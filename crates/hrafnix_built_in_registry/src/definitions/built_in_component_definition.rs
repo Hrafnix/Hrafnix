@@ -1,0 +1,427 @@
+use crate::definitions::{IconDefinition, PortDefinition};
+use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
+use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
+use hrafnix_keys::ConstBuiltinComponentKey;
+use hrafnix_message::message::Message;
+
+/// Function that validates relationships between evaluated parameters and variables.
+pub type ConstraintCheckFn =
+    fn(&ParameterObjectComputedData, &VariableObjectComputedData) -> Result<(), Vec<Message>>;
+
+/// Static metadata shared by a built-in component version.
+#[derive(Debug)]
+pub struct BuiltInComponentDefinition {
+    /// Plugin, component identifier, and version of this definition.
+    key: ConstBuiltinComponentKey,
+    /// Human-readable description of this component version.
+    display_name: &'static str,
+    /// Compile-time parameter schema.
+    parameters: ParameterObjectCompileTime,
+    /// Compile-time expression-variable schema, not simulation state or results.
+    variables: VariableObjectCompileTime,
+    /// Icon for this component.
+    icon: IconDefinition,
+    /// Ports of the component.
+    ports: &'static [PortDefinition],
+    /// Optional cross-item constraint validator for evaluated parameters and variables.
+    check_constraints: Option<ConstraintCheckFn>,
+}
+
+impl BuiltInComponentDefinition {
+    /// Backing constructor for [`built_in_component_definition!`].
+    #[must_use]
+    pub(crate) const fn __new(
+        key: ConstBuiltinComponentKey,
+        display_name: &'static str,
+        parameters: ParameterObjectCompileTime,
+        variables: VariableObjectCompileTime,
+        icon: IconDefinition,
+        ports: &'static [PortDefinition],
+        check_constraints: Option<ConstraintCheckFn>,
+    ) -> Self {
+        Self {
+            key,
+            display_name,
+            parameters,
+            variables,
+            icon,
+            ports,
+            check_constraints,
+        }
+    }
+
+    /// Returns the plugin, component identifier, and version.
+    #[must_use]
+    pub const fn key(&self) -> ConstBuiltinComponentKey {
+        self.key
+    }
+
+    /// Returns the component display name.
+    #[must_use]
+    pub const fn display_name(&self) -> &'static str {
+        self.display_name
+    }
+
+    /// Returns the component parameters.
+    #[must_use]
+    pub const fn parameters(&self) -> ParameterObjectCompileTime {
+        self.parameters
+    }
+
+    /// Returns the component's expression-variable schema.
+    #[must_use]
+    pub const fn variables(&self) -> VariableObjectCompileTime {
+        self.variables
+    }
+
+    /// Returns the component icon.
+    #[must_use]
+    pub const fn icon(&self) -> IconDefinition {
+        self.icon
+    }
+
+    /// Returns the component ports.
+    #[must_use]
+    pub const fn ports(&self) -> &'static [PortDefinition] {
+        self.ports
+    }
+
+    /// Checks relationships between evaluated parameters and variables.
+    ///
+    /// Components without cross-item constraints accept the evaluated values.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized messages for all failed constraints.
+    pub fn check_constraints(
+        &self,
+        parameters: &ParameterObjectComputedData,
+        variables: &VariableObjectComputedData,
+    ) -> Result<(), Vec<Message>> {
+        self.check_constraints
+            .map_or(Ok(()), |check| check(parameters, variables))
+    }
+}
+
+/// Creates a [`BuiltInComponentDefinition`] from a component's static metadata.
+///
+/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
+/// (`'static`) expression. The definition is validated at compile time even when the
+/// result is bound with a plain `let` instead of `const`.
+///
+/// # Syntax
+/// ```text
+/// built_in_component_definition!(
+///     key,
+///     display_name,
+///     parameters,
+///     variables,
+///     icon,
+///     ports,
+///     // Optional:
+///     check_constraints = validator_fn,
+/// )
+/// ```
+///
+/// # Arguments
+/// - `key`: [`ConstBuiltinComponentKey`] containing the plugin, component identifier,
+///   and `u32` version, constructed with `hrafnix_keys::builtin_component_key!`.
+/// - `display_name`: `&'static str` human-readable display name of this version.
+/// - `parameters`: [`ParameterObjectCompileTime`] schema for user-configurable values.
+/// - `variables`: [`VariableObjectCompileTime`] schema for expressions evaluated
+///   using globals and computed parameters, not simulation state or results.
+/// - `icon`: [`IconDefinition`] describing the component's image and dimensions.
+/// - `ports`: an array expression or `&'static [PortDefinition]` containing the
+///   component's ports. Port identifiers must be unique and port locations must
+///   fit within `icon.dimensions()`.
+/// - `check_constraints = ...` (optional): [`ConstraintCheckFn`] validating cross-item
+///   relationships between evaluated parameters and variables.
+///
+/// # Examples
+/// ```text
+/// const DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+///     builtin_component_key!("builtin", "adder", 1),
+///     "Adds two input values",
+///     const_parameter_object!(&[]),
+///     const_variable_object!([]),
+///     icon_definition!("<svg></svg>", (32, 32)),
+///     [port_definition!(
+///         "input",
+///         "Input",
+///         PortType::Input(SignalKind::Scalar),
+///         (0, 16),
+///         true,
+///     )],
+/// );
+///
+/// assert_eq!(DEFINITION.key(), builtin_component_key!("builtin", "adder", 1));
+/// assert_eq!(DEFINITION.display_name(), "Adds two input values");
+/// assert_eq!(DEFINITION.ports().len(), 1);
+/// ```
+macro_rules! built_in_component_definition {
+    (
+        $key:expr,
+        $display_name:expr,
+        $parameters:expr,
+        $variables:expr,
+        $icon:expr,
+        [$($port:expr),* $(,)?]
+        $(, check_constraints = $check_constraints:expr)? $(,)?
+    ) => {
+        built_in_component_definition!(
+            $key,
+            $display_name,
+            $parameters,
+            $variables,
+            $icon,
+            &[$($port),*]
+            $(, check_constraints = $check_constraints)?,
+        )
+    };
+    (
+        $key:expr,
+        $display_name:expr,
+        $parameters:expr,
+        $variables:expr,
+        $icon:expr,
+        $ports:expr
+        $(, check_constraints = $check_constraints:expr)? $(,)?
+    ) => {
+        const {
+            let icon: $crate::IconDefinition = $icon;
+            let dimensions = icon.dimensions();
+            let ports: &'static [$crate::PortDefinition] = $ports;
+            let check_constraints: Option<$crate::ConstraintCheckFn> = {
+                let value: Option<$crate::ConstraintCheckFn> = None;
+                $(
+                    let _ = value;
+                    let value: Option<$crate::ConstraintCheckFn> = Some($check_constraints);
+                )?
+                value
+            };
+            let mut unchecked = ports;
+            while let [port, remaining @ ..] = unchecked {
+                let location = port.gui_metadata().location();
+                assert!(
+                    location.x() <= dimensions.width(),
+                    "BuiltInComponentDefinition port x coordinate must not exceed icon width"
+                );
+                assert!(
+                    location.y() <= dimensions.height(),
+                    "BuiltInComponentDefinition port y coordinate must not exceed icon height"
+                );
+                let mut candidates = remaining;
+                while let [candidate, rest @ ..] = candidates {
+                    let mut left = port.id().as_str().as_bytes();
+                    let mut right = candidate.id().as_str().as_bytes();
+                    let equal = loop {
+                        match (left, right) {
+                            ([], []) => break true,
+                            ([left_byte, left_rest @ ..], [right_byte, right_rest @ ..]) => {
+                                if *left_byte != *right_byte {
+                                    break false;
+                                }
+                                left = left_rest;
+                                right = right_rest;
+                            }
+                            _ => break false,
+                        }
+                    };
+                    assert!(!equal, "BuiltInComponentDefinition port ids must be unique");
+                    candidates = rest;
+                }
+                unchecked = remaining;
+            }
+
+            #[allow(clippy::disallowed_methods)]
+            $crate::BuiltInComponentDefinition::__new(
+                $key,
+                $display_name,
+                $parameters,
+                $variables,
+                icon,
+                ports,
+                check_constraints,
+            )
+        }
+    };
+}
+pub(crate) use built_in_component_definition;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::icon_definition::icon_definition;
+    use crate::definitions::port_definition::port_definition;
+    use hrafnix_common::port::{PortType, SignalKind};
+    use hrafnix_keys::builtin_component_key;
+
+    static PORTS: &[PortDefinition] = &[
+        port_definition!(
+            "input",
+            "Input",
+            PortType::Input(SignalKind::Scalar),
+            (0, 16),
+            true
+        ),
+        port_definition!(
+            "output",
+            "Output",
+            PortType::Output(SignalKind::Scalar),
+            (32, 16),
+            false
+        ),
+    ];
+
+    static V1_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+        builtin_component_key!("builtin", "example", 1),
+        "Version one",
+        hrafnix_datastore::const_parameter_object!(&[]),
+        hrafnix_datastore::const_variable_object!([]),
+        icon_definition!("<svg></svg>", (32, 32)),
+        PORTS,
+    );
+
+    #[test]
+    fn definition_exposes_its_metadata() {
+        let definition = &V1_DEFINITION;
+
+        assert_eq!(
+            definition.key(),
+            builtin_component_key!("builtin", "example", 1)
+        );
+        assert_eq!(definition.display_name(), "Version one");
+        assert_eq!(definition.parameters().count(), 0);
+        assert_eq!(definition.variables().count(), 0);
+        assert_eq!(definition.icon().svg_image(), "<svg></svg>");
+        assert_eq!(definition.ports().len(), 2);
+    }
+
+    #[test]
+    fn definitions_preserve_full_width_versions_and_plugin_keys() {
+        static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", u32::MAX),
+            "Latest",
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+        );
+
+        assert_eq!(
+            DEFINITION.key(),
+            builtin_component_key!("example_plugin", "example", u32::MAX)
+        );
+        let runtime_key: hrafnix_keys::BuiltinComponentKey = DEFINITION.key().into();
+        assert_eq!(runtime_key, DEFINITION.key());
+        assert_eq!(runtime_key.version(), u32::MAX);
+    }
+
+    fn number(item: Option<&hrafnix_expression_engine::prelude::ComputedItem>) -> f64 {
+        let Some(hrafnix_expression_engine::prelude::ComputedItem::Float(value)) = item else {
+            panic!("the check must receive evaluated numbers");
+        };
+        *value
+    }
+
+    fn check_nonzero_denominators(
+        parameters: &ParameterObjectComputedData,
+        variables: &VariableObjectComputedData,
+    ) -> Result<(), Vec<Message>> {
+        let a = number(parameters.get("p_a"));
+        let b = number(parameters.get("p_b"));
+        let difference = number(variables.get("v_difference"));
+        let mut errors = Vec::new();
+        for denominator in [std::ops::Add::add(a, b), difference] {
+            if denominator == 0.0 {
+                errors.push(Message::error(
+                    hrafnix_message::message::MessageCategory::Component,
+                    "expression_engine_evaluation_division_by_zero",
+                ));
+            }
+        }
+        if errors.is_empty() {
+            Ok(())
+        } else {
+            Err(errors)
+        }
+    }
+
+    #[test]
+    fn check_constraints_defaults_to_accepting_values_and_runs_custom_validators() {
+        use hrafnix_datastore::editable::ItemEditable;
+        use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+        use hrafnix_datastore::{const_item, const_number};
+        use hrafnix_expression_engine::prelude::{
+            ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
+        };
+
+        static CHECKED_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("builtin", "checked", 1),
+            "Checked",
+            hrafnix_datastore::const_parameter_object!([
+                (
+                    "p_a",
+                    const_item!(number = const_number!("A", default = "1.0"))
+                ),
+                (
+                    "p_b",
+                    const_item!(number = const_number!("B", default = "2.0"))
+                ),
+            ]),
+            hrafnix_datastore::const_variable_object!([(
+                "v_difference",
+                const_item!(number = const_number!("Difference", default = "p_a - p_b")),
+            )]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+            check_constraints = check_nonzero_denominators,
+        );
+
+        let engine = ExpressionEngine::new();
+        let evaluate = |a: &str, b: &str| {
+            let mut parameters =
+                ParameterObjectFrozen::new(CHECKED_DEFINITION.parameters().into_definition())
+                    .thaw();
+            for (key, expression) in [("p_a", a), ("p_b", b)] {
+                let Some(ItemEditable::Number(number)) = parameters.get_mut(key) else {
+                    panic!("expected a number parameter");
+                };
+                number.set(expression);
+            }
+            let variables =
+                VariableObjectFrozen::new(CHECKED_DEFINITION.variables().into_definition());
+            let parameters = engine
+                .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
+                .unwrap();
+            let variables = engine
+                .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
+                .unwrap();
+            (parameters, variables)
+        };
+
+        let (parameters, variables) = evaluate("1.0", "2.0");
+        assert!(
+            V1_DEFINITION
+                .check_constraints(&parameters, &variables)
+                .is_ok()
+        );
+        assert!(
+            CHECKED_DEFINITION
+                .check_constraints(&parameters, &variables)
+                .is_ok()
+        );
+
+        for (a, b, expected_count) in [("1.0", "-1.0", 1), ("0.0", "-0.0", 2), ("2.0", "2.0", 1)] {
+            let (parameters, variables) = evaluate(a, b);
+            let errors = CHECKED_DEFINITION
+                .check_constraints(&parameters, &variables)
+                .unwrap_err();
+            assert_eq!(errors.len(), expected_count);
+            assert!(errors.iter().all(|error| {
+                error.translate_data().message_key()
+                    == "expression_engine_evaluation_division_by_zero"
+            }));
+        }
+    }
+}

@@ -1,0 +1,18 @@
+use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::icon_definition::icon_definition;
+use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
+
+/// Registry key of the private dummy component version.
+pub(super) const KEY: ConstBuiltinComponentKey =
+    builtin_component_key!("registry_test", "dummy", 1);
+
+/// Version one of the private dummy component.
+pub(crate) static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+    KEY,
+    "Dummy",
+    hrafnix_datastore::const_parameter_object!([]),
+    hrafnix_datastore::const_variable_object!([]),
+    icon_definition!("<svg></svg>", (32, 32)),
+    [],
+);

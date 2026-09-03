@@ -16,6 +16,7 @@ blake3 = "1.8.9"
 clap = { version = "4.6.10", features = ["derive", "string"] }
 camino = "1.2.6"
 parking_lot = "0.12.5"
+glob = "0.3.4"
 libm = { version = "=0.2.16", default-features = false }
 rustc-hash = "2.1.4"
 serde = { version = "1.0.228", features = ["derive"] }
@@ -27,6 +28,7 @@ hotpath = { version = "0.33.0", default-features = false }
 
 hrafnix_common = { path = "crates/hrafnix_common" }
 hrafnix_datastore = { path = "crates/hrafnix_datastore" }
+hrafnix_expression_engine = { path = "crates/hrafnix_expression_engine" }
 hrafnix_files = { path = "crates/hrafnix_files" }
 hrafnix_gui_common = { path = "crates/hrafnix_gui_common" }
 hrafnix_keys = { path = "crates/hrafnix_keys" }
