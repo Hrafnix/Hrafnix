@@ -1,7 +1,8 @@
 use crate::common::deserialize::{deserialize_object, deserialize_unit_variant};
+use crate::common::validate::invalid_port_kind_error;
 use crate::data::graphics::Dimension;
 use crate::data::port::{Port, PortGuiMetadata, PortLocation};
-use hrafnix_common::port::PortType;
+use hrafnix_common::port::{PortType, PowerKind, SignalKind};
 use hrafnix_keys::PortKey;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
@@ -15,6 +16,9 @@ pub(crate) struct PortReaderV1 {
     /// The role of the connection, represented by a plain string.
     #[serde(rename = "type", deserialize_with = "deserialize_unit_variant")]
     port_type: PortTypeReaderV1,
+    /// The node domain, represented by a plain string.
+    #[serde(deserialize_with = "deserialize_unit_variant")]
+    kind: PortDomainReaderV1,
     /// Drawing metadata for the port.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: PortGuiMetadataReaderV1,
@@ -26,7 +30,7 @@ impl PortReaderV1 {
         let location = self.gui_metadata.location;
         Ok(Port::new(
             PortKey::new(self.id.into())?,
-            self.port_type.into(),
+            self.port_type.try_into_port_type(self.kind)?,
             PortGuiMetadata::new(PortLocation::new(
                 location.x.min(dimensions.width()),
                 location.y.min(dimensions.height()),
@@ -56,7 +60,7 @@ struct PortGuiMetadataReaderV1 {
 }
 
 /// The version 1 names for connection roles.
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 enum PortTypeReaderV1 {
     /// Receives a signal.
@@ -67,24 +71,105 @@ enum PortTypeReaderV1 {
     Power,
     /// Exchanges signals in both directions.
     BidirectionalSignal,
-    /// Exposes a subsystem connection.
-    System,
-    /// Contains multiple physical subports.
+    /// Contains multiple power subports.
     PowerMulti,
     /// Contains multiple signal-input subports.
     InputMulti,
+    /// Exchanges discrete Petri-net state and token flow.
+    PetriNet,
+    /// Contains multiple Petri-net subports.
+    PetriNetMulti,
+    /// A temporary placeholder retained for semantic validation.
+    Unknown,
 }
 
-impl From<PortTypeReaderV1> for PortType {
-    fn from(port_type: PortTypeReaderV1) -> Self {
-        match port_type {
-            PortTypeReaderV1::Input => Self::Input,
-            PortTypeReaderV1::Output => Self::Output,
-            PortTypeReaderV1::Power => Self::Power,
-            PortTypeReaderV1::BidirectionalSignal => Self::BidirectionalSignal,
-            PortTypeReaderV1::System => Self::System,
-            PortTypeReaderV1::PowerMulti => Self::PowerMulti,
-            PortTypeReaderV1::InputMulti => Self::InputMulti,
+impl PortTypeReaderV1 {
+    /// Combines a role with its domain, rejecting unsupported pairs.
+    fn try_into_port_type(self, kind: PortDomainReaderV1) -> Result<PortType, Message> {
+        let domain = kind.as_str();
+        let port_type = match self {
+            Self::Input => SignalKind::from_id(domain).map(PortType::Input),
+            Self::Output => SignalKind::from_id(domain).map(PortType::Output),
+            Self::Power => PowerKind::from_id(domain).map(PortType::Power),
+            Self::BidirectionalSignal => {
+                SignalKind::from_id(domain).map(PortType::BidirectionalSignal)
+            }
+            Self::PowerMulti => PowerKind::from_id(domain).map(PortType::PowerMulti),
+            Self::InputMulti => SignalKind::from_id(domain).map(PortType::InputMulti),
+            Self::PetriNet => (domain == "petri_net").then_some(PortType::PetriNet),
+            Self::PetriNetMulti => (domain == "petri_net").then_some(PortType::PetriNetMulti),
+            Self::Unknown => (domain == "unknown").then_some(PortType::Unknown),
+        };
+        port_type.ok_or_else(|| invalid_port_kind_error(self.as_str(), domain))
+    }
+
+    /// Returns the version 1 name of this connection role.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Input => "input",
+            Self::Output => "output",
+            Self::Power => "power",
+            Self::BidirectionalSignal => "bidirectional-signal",
+            Self::PowerMulti => "power-multi",
+            Self::InputMulti => "input-multi",
+            Self::PetriNet => "petri-net",
+            Self::PetriNetMulti => "petri-net-multi",
+            Self::Unknown => "unknown",
+        }
+    }
+}
+
+/// The version 1 names for node domains.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "snake_case")]
+enum PortDomainReaderV1 {
+    /// A scalar signal.
+    Signal,
+    /// A dynamically sized multidimensional signal.
+    SignalNd,
+    /// A two-dimensional signal.
+    #[serde(rename = "signal_2d")]
+    Signal2D,
+    /// A three-dimensional signal.
+    #[serde(rename = "signal_3d")]
+    Signal3D,
+    /// Hydraulic pressure and flow.
+    Hydraulic,
+    /// Temperature-aware hydraulics.
+    HydraulicTemperature,
+    /// Pneumatic pressure, energy flow, and mass flow.
+    Pneumatic,
+    /// Translational force and velocity.
+    TranslationalMechanical,
+    /// Rotational torque and angular velocity.
+    RotationalMechanical,
+    /// Electric voltage and current.
+    Electric,
+    /// Planar mechanical force, velocity, and torque.
+    PlanarMechanical,
+    /// Petri net state and flow.
+    PetriNet,
+    /// The absent domain of a temporary unknown port.
+    Unknown,
+}
+
+impl PortDomainReaderV1 {
+    /// Returns the version 1 name of this node domain.
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Signal => "signal",
+            Self::SignalNd => "signal_nd",
+            Self::Signal2D => "signal_2d",
+            Self::Signal3D => "signal_3d",
+            Self::Hydraulic => "hydraulic",
+            Self::HydraulicTemperature => "hydraulic_temperature",
+            Self::Pneumatic => "pneumatic",
+            Self::TranslationalMechanical => "translational_mechanical",
+            Self::RotationalMechanical => "rotational_mechanical",
+            Self::Electric => "electric",
+            Self::PlanarMechanical => "planar_mechanical",
+            Self::PetriNet => "petri_net",
+            Self::Unknown => "unknown",
         }
     }
 }
@@ -106,7 +191,7 @@ mod tests {
     use crate::common::test_support::ReadError;
     use crate::data::graphics::Dimension;
     use crate::data::port::{Port, PortGuiMetadata, PortLocation};
-    use hrafnix_common::port::PortType;
+    use hrafnix_common::port::{PortType, SignalKind};
     use hrafnix_keys::port_key;
     use serde_json::{Value, json};
 
@@ -115,6 +200,7 @@ mod tests {
         json!({
             "id": "temperature",
             "type": "output",
+            "kind": "signal",
             "gui_metadata": {"location": {"x": 100, "y": 25}},
         })
     }
@@ -144,7 +230,7 @@ mod tests {
             read(&port_json()).unwrap(),
             Port::new(
                 port_key!("temperature").into(),
-                PortType::Output,
+                PortType::Output(SignalKind::Scalar),
                 PortGuiMetadata::new(PortLocation::new(100, 25)),
             ),
         );
@@ -178,7 +264,7 @@ mod tests {
     #[test]
     fn fields_are_required_and_unknown_fields_are_rejected() {
         for (pointer, fields) in [
-            ("", &["id", "type", "gui_metadata"][..]),
+            ("", &["id", "type", "kind", "gui_metadata"][..]),
             ("/gui_metadata", &["location"][..]),
             ("/gui_metadata/location", &["x", "y"][..]),
         ] {
@@ -205,7 +291,10 @@ mod tests {
     fn port_types_require_known_plain_strings() {
         for invalid in [
             json!("Output"),
-            json!("unknown"),
+            json!("PetriNet"),
+            json!("petri_net"),
+            json!("Unknown"),
+            json!("system"),
             json!(""),
             json!({"output": null}),
             json!(["output"]),
@@ -229,11 +318,108 @@ mod tests {
     }
 
     #[test]
+    fn port_type_kind_matrix_accepts_only_supported_combinations() {
+        let signal_roles = ["input", "output", "bidirectional-signal", "input-multi"];
+        let power_roles = ["power", "power-multi"];
+        let petri_net_roles = ["petri-net", "petri-net-multi"];
+        let mut accepted = 0;
+        let mut rejected = 0;
+        for (kind, roles) in [
+            ("signal", signal_roles.as_slice()),
+            ("signal_nd", signal_roles.as_slice()),
+            ("signal_2d", signal_roles.as_slice()),
+            ("signal_3d", signal_roles.as_slice()),
+            ("hydraulic", power_roles.as_slice()),
+            ("hydraulic_temperature", power_roles.as_slice()),
+            ("pneumatic", power_roles.as_slice()),
+            ("translational_mechanical", power_roles.as_slice()),
+            ("rotational_mechanical", power_roles.as_slice()),
+            ("electric", power_roles.as_slice()),
+            ("planar_mechanical", power_roles.as_slice()),
+            ("petri_net", petri_net_roles.as_slice()),
+            ("unknown", &["unknown"][..]),
+        ] {
+            for role in [
+                "input",
+                "output",
+                "power",
+                "bidirectional-signal",
+                "power-multi",
+                "input-multi",
+                "petri-net",
+                "petri-net-multi",
+                "unknown",
+            ] {
+                let mut value = port_json();
+                value["type"] = json!(role);
+                value["kind"] = json!(kind);
+                if roles.contains(&role) {
+                    let port = read(&value).unwrap();
+                    assert_eq!(port.port_type().as_str(), role);
+                    match port.port_type() {
+                        PortType::Input(domain)
+                        | PortType::Output(domain)
+                        | PortType::BidirectionalSignal(domain)
+                        | PortType::InputMulti(domain) => assert_eq!(domain.as_str(), kind),
+                        PortType::Power(domain) | PortType::PowerMulti(domain) => {
+                            assert_eq!(domain.as_str(), kind);
+                        }
+                        PortType::PetriNet | PortType::PetriNetMulti => {
+                            assert_eq!(kind, "petri_net");
+                        }
+                        PortType::Unknown => assert_eq!(kind, "unknown"),
+                    }
+                    accepted += 1;
+                } else {
+                    let error = read(&value).unwrap_err().message();
+                    assert_eq!(error.level(), hrafnix_message::message::MessageLevel::Error);
+                    assert_eq!(
+                        error.category(),
+                        hrafnix_message::message::MessageCategory::File
+                    );
+                    assert_eq!(
+                        error.translate_data().message_key().as_str(),
+                        "files_invalid_port_kind",
+                        "{role}/{kind}",
+                    );
+                    assert_eq!(error.translate_data().message_params()["type"], role);
+                    assert_eq!(error.translate_data().message_params()["kind"], kind);
+                    rejected += 1;
+                }
+            }
+        }
+        assert_eq!((accepted, rejected), (33, 84));
+    }
+
+    #[test]
+    fn port_kinds_require_known_plain_strings() {
+        for invalid in [
+            json!("Signal"),
+            json!("Unknown"),
+            json!("empty"),
+            json!(""),
+            json!("signal_input"),
+            json!("signal_output"),
+            json!("modelica"),
+            json!({"signal": null}),
+            json!(["signal"]),
+            json!({}),
+            json!(100),
+            json!(false),
+            Value::Null,
+        ] {
+            let mut value = port_json();
+            value["kind"] = invalid;
+            assert_data_error(&value);
+        }
+    }
+
+    #[test]
     fn structs_require_json_objects() {
         for (pointer, positional) in [
             (
                 "",
-                json!(["temperature", "output", {"location": {"x": 100, "y": 25}}]),
+                json!(["temperature", "output", "signal", {"location": {"x": 100, "y": 25}}]),
             ),
             ("/gui_metadata", json!([{"x": 100, "y": 25}])),
             ("/gui_metadata/location", json!([100, 25])),
@@ -278,7 +464,7 @@ mod tests {
         }
         for coordinate in ["1e1", "1.0"] {
             let text = format!(
-                r#"{{"id":"p","type":"input","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
+                r#"{{"id":"p","type":"input","kind":"signal","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
             );
             assert!(serde_json::from_str::<RootObject<PortReaderV1>>(&text).is_err());
         }
@@ -315,6 +501,7 @@ mod tests {
         for (pointer, field) in [
             ("", "id"),
             ("", "type"),
+            ("", "kind"),
             ("", "gui_metadata"),
             ("/gui_metadata", "location"),
             ("/gui_metadata/location", "x"),

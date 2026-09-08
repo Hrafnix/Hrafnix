@@ -75,7 +75,7 @@ fn document(root: &str) -> Value {
         {"id": "first", "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
          "position": {"x": 200, "y": 8},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
-         "ports": [{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
+         "ports": [{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
               "definition": {"description": "First", "default": "1", "constraint": {"type": "none"}},
@@ -87,7 +87,7 @@ fn document(root: &str) -> Value {
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "position": {"x": 400, "y": 10},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
-         "ports": [{"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
+         "ports": [{"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
     data["connections"] = json!([
@@ -116,8 +116,8 @@ fn document(root: &str) -> Value {
         ]);
     } else {
         data["ports"] = json!([
-            {"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}},
-            {"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}
+            {"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}},
+            {"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}
         ]);
     }
     document
@@ -426,6 +426,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
             ("/components/0/ports/0/id", json!("other")),
             ("/components/0/ports/0/type", json!("input")),
+            ("/components/0/ports/0/kind", json!("signal_2d")),
             ("/components/0/ports/0/gui_metadata/location/x", json!(11)),
             ("/components/0/ports/0/gui_metadata/location/y", json!(21)),
             ("/components/0/ports", json!([])),
@@ -527,12 +528,13 @@ fn file_hashes_cover_interface_fields() {
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
                 ("/ports/0/id", json!("renamed")),
-                ("/ports/0/type", json!("power")),
+                ("/ports/0/type", json!("input")),
+                ("/ports/0/kind", json!("signal_2d")),
                 ("/ports/0/gui_metadata/location/x", json!(11)),
                 ("/ports/0/gui_metadata/location/y", json!(21)),
                 (
                     "/ports",
-                    json!([{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
+                    json!([{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
                 ),
             ]);
         }

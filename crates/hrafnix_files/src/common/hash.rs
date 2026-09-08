@@ -134,6 +134,16 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
     for port in ports {
         update_string_hash(hasher, port.id().as_str());
         hasher.update(&[port_type_discriminant(port.port_type())]);
+        let domain = match port.port_type() {
+            PortType::Input(kind)
+            | PortType::Output(kind)
+            | PortType::BidirectionalSignal(kind)
+            | PortType::InputMulti(kind) => kind.as_str(),
+            PortType::Power(kind) | PortType::PowerMulti(kind) => kind.as_str(),
+            PortType::PetriNet | PortType::PetriNetMulti => "petri_net",
+            PortType::Unknown => "unknown",
+        };
+        update_string_hash(hasher, domain);
         hasher.update(&port.gui_metadata().location().x().to_le_bytes());
         hasher.update(&port.gui_metadata().location().y().to_le_bytes());
     }
@@ -267,12 +277,14 @@ fn update_length_hash(hasher: &mut blake3::Hasher, length: usize) {
 /// Returns the stable interface encoding for a port type.
 const fn port_type_discriminant(port_type: PortType) -> u8 {
     match port_type {
-        PortType::Input => 0,
-        PortType::Output => 1,
-        PortType::Power => 2,
-        PortType::BidirectionalSignal => 3,
-        PortType::System => 4,
-        PortType::PowerMulti => 5,
-        PortType::InputMulti => 6,
+        PortType::Input(_) => 0,
+        PortType::Output(_) => 1,
+        PortType::Power(_) => 2,
+        PortType::BidirectionalSignal(_) => 3,
+        PortType::PowerMulti(_) => 5,
+        PortType::InputMulti(_) => 6,
+        PortType::PetriNet => 7,
+        PortType::PetriNetMulti => 8,
+        PortType::Unknown => 9,
     }
 }

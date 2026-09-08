@@ -73,11 +73,13 @@
 //! `components` and `interface_components`, and each exposed port may be
 //! referenced by at most one interface component. An interface component exposes one
 //! internal connection point using its `port` identifier. Its connection role
-//! comes from the referenced port definition; no separate type is saved.
+//! and node domain come from the referenced port definition; neither is saved separately.
 //! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`
 //! can be connected with `from_component: "inlet"` and `from_port: "flow"`
 //! (or the corresponding `to_` fields). Interface placement and wiring affect
 //! the file hash but not the external interface hash. Models have no interface components.
+//! Interface-to-instance connections require exactly equal port types, including
+//! the role, domain, and single/multi variant.
 //!
 //! ## GUI metadata and ports
 //!
@@ -94,13 +96,38 @@
 //! Component definitions and saved instances require a `ports` array alongside
 //! `gui_metadata`, including when empty. Port IDs must be unique within each
 //! definition or snapshot. Each port has a plain-string `id` validated as a
-//! [`hrafnix_keys::PortKey`], a plain-string `type`, and a required `gui_metadata`
-//! object containing a `location` object with unsigned
-//! 16-bit `x` and `y` drawing coordinates. Readers and writers cap `x` to the
-//! containing component's declared icon width and `y` to its height.
-//! For example, `{"id":"flow","type":"input","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! [`hrafnix_keys::PortKey`], a plain-string role `type`, a plain-string node
+//! domain `kind`, and a required `gui_metadata` object containing a `location`
+//! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
+//! cap `x` to the containing component's declared icon width and `y` to its height.
+//! For example, `{"id":"flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
+//! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
+//! Signal roles (`input`, `output`,
+//! `bidirectional-signal`, and `input-multi`) accept only `signal`, `signal_nd`,
+//! `signal_2d`, and `signal_3d`. Power roles (`power` and `power-multi`) accept
+//! only `hydraulic`, `hydraulic_temperature`, `pneumatic`,
+//! `translational_mechanical`, `rotational_mechanical`, `electric`,
+//! and `planar_mechanical`. Petri-net roles (`petri-net` and `petri-net-multi`)
+//! accept only `petri_net`, representing discrete state and token flow rather
+//! than physical power. Component boundaries use these same concrete types;
+//! `system`, `empty`, and `modelica` are not supported.
+//! Petri-net ports formerly tagged `power` or `power-multi` are rejected; use
+//! `petri-net` or `petri-net-multi` respectively, retaining `kind: "petri_net"`.
+//! In memory, [`hrafnix_common::port::PortType`] carries its supported domain;
+//! ports do not store a separate, freely interchangeable kind.
+//! [`hrafnix_common::port::PortType::Unknown`] is a temporary placeholder.
+//! Readers retain `{"type":"unknown","kind":"unknown"}` so it can be repaired;
+//! validation and writing reject any unknown port in definitions or instance
+//! snapshots.
+//! No concrete role accepts `kind: "unknown"`, and the `unknown` role accepts
+//! no concrete domain.
+//! Readers reject incompatible `type`/`kind` pairs with a localized diagnostic.
+//! Signal direction is expressed by `type`, not `kind`; `signal_input` and
+//! `signal_output` are not domains. Missing `kind` fields are rejected, with
+//! no inferred default or migration from role-only ports.
 //! Port definitions live in [`crate::data::port`], independently of component drawing
-//! metadata. Port identities, types, and drawing metadata contribute to interface hashes.
+//! metadata. Port identities, roles, domains, and drawing metadata contribute to interface hashes.
 //! The previous `gui_metadata.ports` and direct port `location` fields are rejected.
 //!
 //! ## Translations
@@ -133,11 +160,18 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, invalid component source file names, unknown
-//! or duplicate interface port references, connections to unknown components or
-//! ports, or overlapping foreground decorations, components, interface components,
-//! and connection midpoints) so callers can surface them for repair. Writing rejects
-//! files while those errors remain.
+//! (duplicate component or port IDs, unknown port types, invalid component source
+//! file names, unknown or duplicate interface port references, connections to
+//! unknown components or ports, self-connections, duplicate connections except
+//! when either endpoint is `input-multi`, incompatible connection types, or overlapping
+//! foreground decorations, components, interface components, and connection
+//! midpoints) so callers can surface them for
+//! repair. Writing rejects files while those errors remain.
+//! Connection compatibility uses [`hrafnix_common::connections::can_connect`]
+//! for instance-to-instance and interface-to-interface links, and
+//! [`hrafnix_common::connections::interface_matches`] for interface-to-instance
+//! links. These are order-independent pairwise checks; driver/peer counts and
+//! other graph-wide rules are not checked.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
 //! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
 //! in canvas iteration order as translation parameters. Counting indexes both
@@ -164,7 +198,7 @@ mod tests {
     use crate::data::port::{Port, PortGuiMetadata, PortLocation};
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
-    use hrafnix_common::port::PortType;
+    use hrafnix_common::port::{PortType, SignalKind};
     use hrafnix_common::project::{PackageVersion, ProjectPackage};
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
@@ -335,9 +369,42 @@ mod tests {
 
     #[test]
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("duplicate_ids");
+        let port = Port::new(
+            port_key!("flow").into(),
+            PortType::Input(SignalKind::Scalar),
+            PortGuiMetadata::new(PortLocation::new(0, 0)),
+        );
+        assert_invalid_ports_preserve_the_existing_document(
+            &[port.clone(), port],
+            "files_duplicate_port_id",
+        );
+    }
+
+    #[test]
+    fn writing_unknown_port_types_preserves_the_existing_document() {
+        let port = Port::new(
+            port_key!("flow").into(),
+            PortType::Unknown,
+            PortGuiMetadata::new(PortLocation::new(0, 0)),
+        );
+        assert_invalid_ports_preserve_the_existing_document(&[port], "files_unknown_port_type");
+    }
+
+    /// Checks validation failures leave both the destination and directory unchanged.
+    fn assert_invalid_ports_preserve_the_existing_document(ports: &[Port], message_key: &str) {
+        let directory = PreflightDirectory::new("invalid_ports");
         let original = b"{\"existing\":\"document\"}\n";
-        for target in ["component", "component-snapshot", "model-snapshot"] {
+        for target in [
+            "component",
+            "component-snapshot",
+            "component-and-snapshot",
+            "model-snapshot",
+        ] {
+            let expected_error_count = if target == "component-and-snapshot" {
+                2
+            } else {
+                1
+            };
             let subdir = if target == "model-snapshot" {
                 "models"
             } else {
@@ -345,12 +412,7 @@ mod tests {
             };
             let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
-            let port = Port::new(
-                port_key!("flow").into(),
-                PortType::Input,
-                PortGuiMetadata::new(PortLocation::new(0, 0)),
-            );
-            let ports = vec![port.clone(), port];
+            let ports = ports.to_vec();
             let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
@@ -371,55 +433,52 @@ mod tests {
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if target == "model-snapshot" {
-                write_model_file(
-                    &ModelFile::new(
-                        metadata,
-                        Vec::new(),
-                        Vec::new(),
-                        GlobalObjectFrozen::new(GlobalObjectDefinition::default()),
-                        vec![instance],
-                        Vec::new(),
-                        translations,
-                        ParameterObjectDefinition::default(),
-                        VariableObjectDefinition::default(),
-                    ),
-                    &directory.path,
-                    &directory.file_name(subdir),
-                )
+                let model = ModelFile::new(
+                    metadata,
+                    Vec::new(),
+                    Vec::new(),
+                    GlobalObjectFrozen::new(GlobalObjectDefinition::default()),
+                    vec![instance],
+                    Vec::new(),
+                    translations,
+                    ParameterObjectDefinition::default(),
+                    VariableObjectDefinition::default(),
+                );
+                assert_eq!(model.validate().unwrap_err().len(), expected_error_count);
+                write_model_file(&model, &directory.path, &directory.file_name(subdir))
             } else {
-                write_component_file(
-                    &ComponentFile::new(
-                        metadata,
-                        directory.component_source(),
-                        gui_metadata,
-                        if target == "component" {
-                            ports
-                        } else {
-                            Vec::new()
-                        },
-                        Vec::new(),
-                        Vec::new(),
-                        vec![instance],
-                        Vec::new(),
-                        Vec::new(),
-                        translations,
-                        ParameterObjectDefinition::default(),
-                        VariableObjectDefinition::default(),
-                    ),
-                    &directory.path,
-                    &directory.file_name(subdir),
-                )
+                let component = ComponentFile::new(
+                    metadata,
+                    directory.component_source(),
+                    gui_metadata,
+                    if matches!(target, "component" | "component-and-snapshot") {
+                        ports
+                    } else {
+                        Vec::new()
+                    },
+                    Vec::new(),
+                    Vec::new(),
+                    vec![instance],
+                    Vec::new(),
+                    Vec::new(),
+                    translations,
+                    ParameterObjectDefinition::default(),
+                    VariableObjectDefinition::default(),
+                );
+                assert_eq!(
+                    component.validate().unwrap_err().len(),
+                    expected_error_count
+                );
+                write_component_file(&component, &directory.path, &directory.file_name(subdir))
             }
             .unwrap_err();
-            assert_eq!(errors.len(), 1);
-            let error = &errors[0];
-            assert_eq!(error.level(), MessageLevel::Error);
-            assert_eq!(error.category(), MessageCategory::File);
-            assert_eq!(
-                error.translate_data().message_key().as_str(),
-                "files_duplicate_port_id"
-            );
-            assert_eq!(error.translate_data().message_params()["key"], "flow");
+            assert_eq!(errors.len(), expected_error_count);
+            for error in errors {
+                assert_eq!(error.level(), MessageLevel::Error);
+                assert_eq!(error.category(), MessageCategory::File);
+                assert_eq!(error.translate_data().message_key().as_str(), message_key);
+                assert_eq!(error.translate_data().message_params()["key"], "flow");
+            }
             assert_eq!(fs::read(&path).unwrap(), original);
             assert_eq!(
                 fs::read_dir(directory.path.join(subdir)).unwrap().count(),
@@ -435,7 +494,7 @@ mod tests {
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
             port_key!("flow").into(),
-            PortType::Input,
+            PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
         let source = ComponentSource::Builtin {

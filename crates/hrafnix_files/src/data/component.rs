@@ -99,9 +99,10 @@ impl ComponentFile {
     /// # Errors
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
-    /// invalid component source file names, unknown or duplicate interface port
-    /// references, unknown connection endpoints, and overlapping canvas elements. Overlaps are aggregated into one error with
-    /// the total pair count in [`Message::occurrence_count`].
+    /// unknown port types, invalid component source file names, unknown or duplicate
+    /// interface port references, unknown or incompatible connection endpoints, and
+    /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
+    /// [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
         validate_component_file(self)
     }

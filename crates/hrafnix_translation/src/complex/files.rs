@@ -91,6 +91,138 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_connection_self",
+        HashMap::from([
+            ("en", "Port '%{component}.%{port}' cannot connect to itself"),
+            ("zh", "端口“%{component}.%{port}”不能连接到自身"),
+            (
+                "de",
+                "Port '%{component}.%{port}' kann nicht mit sich selbst verbunden werden",
+            ),
+            (
+                "es",
+                "El puerto '%{component}.%{port}' no puede conectarse consigo mismo",
+            ),
+            (
+                "fr",
+                "Le port '%{component}.%{port}' ne peut pas être connecté à lui-même",
+            ),
+            (
+                "ja",
+                "ポート '%{component}.%{port}' を自身に接続することはできません",
+            ),
+            (
+                "ko",
+                "포트 '%{component}.%{port}'은(는) 자기 자신에 연결할 수 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_connection_duplicate",
+        HashMap::from([
+            (
+                "en",
+                "Duplicate connection between '%{from_component}.%{from_port}' and '%{to_component}.%{to_port}'",
+            ),
+            (
+                "zh",
+                "“%{from_component}.%{from_port}”与“%{to_component}.%{to_port}”之间存在重复连接",
+            ),
+            (
+                "de",
+                "Doppelte Verbindung zwischen '%{from_component}.%{from_port}' und '%{to_component}.%{to_port}'",
+            ),
+            (
+                "es",
+                "Conexión duplicada entre '%{from_component}.%{from_port}' y '%{to_component}.%{to_port}'",
+            ),
+            (
+                "fr",
+                "Connexion en double entre '%{from_component}.%{from_port}' et '%{to_component}.%{to_port}'",
+            ),
+            (
+                "ja",
+                "'%{from_component}.%{from_port}' と '%{to_component}.%{to_port}' の間に重複した接続があります",
+            ),
+            (
+                "ko",
+                "'%{from_component}.%{from_port}'와(과) '%{to_component}.%{to_port}' 사이에 중복된 연결이 있습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_connection_incompatible_ports",
+        HashMap::from([
+            (
+                "en",
+                "Ports '%{from_component}.%{from_port}' and '%{to_component}.%{to_port}' have incompatible types",
+            ),
+            (
+                "zh",
+                "端口“%{from_component}.%{from_port}”与“%{to_component}.%{to_port}”的类型不兼容",
+            ),
+            (
+                "de",
+                "Ports '%{from_component}.%{from_port}' und '%{to_component}.%{to_port}' haben inkompatible Typen",
+            ),
+            (
+                "es",
+                "Los puertos '%{from_component}.%{from_port}' y '%{to_component}.%{to_port}' tienen tipos incompatibles",
+            ),
+            (
+                "fr",
+                "Les ports '%{from_component}.%{from_port}' et '%{to_component}.%{to_port}' ont des types incompatibles",
+            ),
+            (
+                "ja",
+                "ポート '%{from_component}.%{from_port}' と '%{to_component}.%{to_port}' のタイプに互換性がありません",
+            ),
+            (
+                "ko",
+                "포트 '%{from_component}.%{from_port}'와(과) '%{to_component}.%{to_port}'의 유형이 호환되지 않습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_invalid_port_kind",
+        HashMap::from([
+            ("en", "Port type '%{type}' does not support kind '%{kind}'"),
+            ("zh", "端口类型“%{type}”不支持种类“%{kind}”"),
+            (
+                "de",
+                "Porttyp '%{type}' unterstützt die Art '%{kind}' nicht",
+            ),
+            (
+                "es",
+                "El tipo de puerto '%{type}' no admite la clase '%{kind}'",
+            ),
+            (
+                "fr",
+                "Le type de port '%{type}' ne prend pas en charge la catégorie '%{kind}'",
+            ),
+            (
+                "ja",
+                "ポートタイプ '%{type}' は種類 '%{kind}' をサポートしていません",
+            ),
+            (
+                "ko",
+                "포트 유형 '%{type}'은(는) 종류 '%{kind}'을(를) 지원하지 않습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_unknown_port_type",
+        HashMap::from([
+            ("en", "Port '%{key}' has an unknown type"),
+            ("zh", "端口“%{key}”的类型未知"),
+            ("de", "Port '%{key}' hat einen unbekannten Typ"),
+            ("es", "El puerto '%{key}' tiene un tipo desconocido"),
+            ("fr", "Le port '%{key}' a un type inconnu"),
+            ("ja", "ポート '%{key}' のタイプが不明です"),
+            ("ko", "포트 '%{key}'의 유형을 알 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_duplicate_port_id",
         HashMap::from([
             ("en", "Duplicate port ID '%{key}'"),

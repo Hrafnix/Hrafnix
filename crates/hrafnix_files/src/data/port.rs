@@ -8,14 +8,14 @@ use hrafnix_shareable_string::SharedStringStore;
 pub struct Port {
     /// Validated identifier of the port.
     id: PortKey,
-    /// The role of the connection.
+    /// The connection role and its supported domain.
     port_type: PortType,
     /// Drawing metadata for the port.
     gui_metadata: PortGuiMetadata,
 }
 
 impl Port {
-    /// Creates a new port with the given identifier, type, and drawing metadata.
+    /// Creates a new port with the given identifier, connection type, and drawing metadata.
     #[must_use]
     pub(crate) const fn new(
         id: PortKey,
@@ -35,7 +35,7 @@ impl Port {
         &self.id
     }
 
-    /// Returns the role of the connection.
+    /// Returns the concrete connection type or its temporary unknown placeholder.
     #[must_use]
     pub const fn port_type(&self) -> PortType {
         self.port_type
