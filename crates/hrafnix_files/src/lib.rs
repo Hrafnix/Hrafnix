@@ -167,6 +167,8 @@
     )
 )]
 
+/// Public builders for constructing validated file-data snapshots.
+pub mod builder;
 /// Shared file I/O and localized diagnostics.
 mod common;
 /// In-memory project, model, component, and nested file-data types.

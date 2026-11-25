@@ -1,3 +1,10 @@
+use crate::built_in_component::BuiltInComponent;
+use crate::component_instance::ComponentInstance;
+use crate::component_source::ResolvedComponent;
+use crate::file_cache::FileCache;
+use crate::model::Model;
+use crate::types::{ComponentSource, GuiMetadata, Metadata, PackageReference, Position};
+use crate::user_component::UserComponent;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::paths::{
     get_components_dir, get_data_dir, get_dependencies_dir, get_manifest_file, get_models_dir,
@@ -5,11 +12,12 @@ use hrafnix_common::paths::{
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_files::data::project::ProjectFile;
 use hrafnix_files::formats::project::{read_project_file, write_project_file};
-use hrafnix_keys::ProjectKey;
+use hrafnix_keys::{ComponentKey, ProjectKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_translation::generate_translation_map;
 use parking_lot::{Mutex, RwLock};
+use rustc_hash::FxHashMap;
 use std::collections::{BTreeMap, HashMap};
 use std::io::ErrorKind;
 use std::sync::Arc;
@@ -42,7 +50,7 @@ fn ensure_working_directory(path: &Utf8Path) -> Result<(), Message> {
 
 /// Shared interior-mutable project state used by open design objects.
 #[derive(Debug, Clone)]
-pub(crate) struct ProjectData {
+pub struct ProjectData {
     /// Absolute root working directory of the project.
     working_directory: Arc<Utf8PathBuf>,
     /// Shared interned string store for the project.
@@ -55,7 +63,16 @@ pub(crate) struct ProjectData {
     save_lock: Arc<Mutex<()>>,
     /// Unresolved dependencies preserved from the project manifest.
     dependencies: Arc<BTreeMap<ProjectKey, PackageVersion>>,
+    /// Shared cache of loaded model and component file snapshots.
+    file_cache: FileCache,
+    /// Immutable built-in descriptors keyed by exact name and version.
+    built_in_components: Arc<RwLock<BuiltInComponents>>,
+    /// Explicit roots for relative paths in exact package versions.
+    package_roots: Arc<RwLock<FxHashMap<PackageReference, Utf8PathBuf>>>,
 }
+
+/// Exact-version built-in descriptors shared by an open project.
+type BuiltInComponents = FxHashMap<(ShareableString, u32), Arc<BuiltInComponent>>;
 
 impl ProjectData {
     /// Returns the project's root working directory.
@@ -92,6 +109,115 @@ impl ProjectData {
     #[must_use]
     pub(crate) fn manifest_path(&self) -> Utf8PathBuf {
         get_manifest_file(self.working_directory())
+    }
+
+    /// Resolves a model path inside `<project>/models` when relative.
+    #[must_use]
+    pub(crate) fn resolve_model_path(&self, path: &Utf8Path) -> Utf8PathBuf {
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            self.models_dir().join(path)
+        }
+    }
+
+    /// Resolves a user component path inside `<project>/components` when relative.
+    #[must_use]
+    pub(crate) fn resolve_component_path(&self, path: &Utf8Path) -> Utf8PathBuf {
+        if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            self.components_dir().join(path)
+        }
+    }
+
+    /// Resolves a source using registered provenance and the containing file's directory.
+    ///
+    /// `reload` bypasses cached file snapshots; no project or registry lock is held during I/O.
+    pub(crate) fn resolve_component_source(
+        &self,
+        source: &ComponentSource,
+        containing_file: &Utf8Path,
+        reload: bool,
+    ) -> Result<ResolvedComponent, Message> {
+        let mut source = source.clone();
+        source.launder(self.shared_string_store());
+        match &source {
+            ComponentSource::Builtin { name, version } => {
+                let component = self
+                    .built_in_components
+                    .read()
+                    .get(&(name.clone(), *version))
+                    .cloned()
+                    .ok_or_else(|| {
+                        Message::new_with_params(
+                            MessageLevel::Error,
+                            MessageCategory::Component,
+                            "design_builtin_not_found".into(),
+                            HashMap::from([
+                                ("name".into(), name.clone()),
+                                ("version".into(), version.to_string().into()),
+                            ]),
+                            None,
+                        )
+                    })?;
+                Ok(ResolvedComponent::from_builtin(source, component))
+            }
+            ComponentSource::File { package, path } => {
+                let resolved_path = if path.is_absolute() {
+                    path.clone()
+                } else if let Some(package) = package {
+                    let root =
+                        self.package_roots
+                            .read()
+                            .get(package)
+                            .cloned()
+                            .ok_or_else(|| {
+                                let version = package.version();
+                                Message::new_with_params(
+                                    MessageLevel::Error,
+                                    MessageCategory::Component,
+                                    "design_package_not_registered".into(),
+                                    HashMap::from([
+                                        (
+                                            "name".into(),
+                                            package.name().as_shareable_string().clone(),
+                                        ),
+                                        (
+                                            "version".into(),
+                                            format!(
+                                                "{}.{}.{}",
+                                                version.major(),
+                                                version.minor(),
+                                                version.patch()
+                                            )
+                                            .into(),
+                                        ),
+                                    ]),
+                                    None,
+                                )
+                            })?;
+                    root.join(path)
+                } else {
+                    let parent = containing_file.parent().ok_or_else(|| {
+                        Message::error_with_param(
+                            MessageCategory::File,
+                            "files_io_invalid_input",
+                            "path",
+                            containing_file.as_str(),
+                        )
+                    })?;
+                    parent.join(path)
+                };
+                let package = package.clone();
+                let file = if reload {
+                    self.file_cache.reload_component(&resolved_path, package)?
+                } else {
+                    self.file_cache.load_component(&resolved_path, package)?
+                };
+                Ok(ResolvedComponent::from_file(source, file))
+            }
+        }
     }
 
     /// Returns the shared interned string store.
@@ -151,9 +277,22 @@ impl ProjectData {
         self.metadata.write().set_version(parsed_version);
         Ok(())
     }
+
+    /// Returns the shared file cache.
+    #[must_use]
+    pub(crate) const fn file_cache(&self) -> &FileCache {
+        &self.file_cache
+    }
 }
 
 /// Top-level handle for an open Hrafnix project and its shared resources.
+///
+/// Project directory layout:
+/// - `<root>/.hrafnix/dependencies` — project dependencies
+/// - `<root>/data` — miscellaneous project data files
+/// - `<root>/components` — user component `.hxc` files
+/// - `<root>/models` — simulation model `.hxm` files
+/// - `<root>/hrafnix.toml` — project manifest
 #[derive(Debug, Clone)]
 pub struct Project {
     /// Shared project state.
@@ -175,6 +314,7 @@ impl Project {
         let mut project_file = read_project_file(&get_manifest_file(&working_directory))?;
         let shared_string_store = SharedStringStore::new();
         project_file.launder(&shared_string_store);
+        let file_cache = FileCache::new(shared_string_store.clone());
         let data = ProjectData {
             working_directory: Arc::new(working_directory),
             translation_map: generate_translation_map(&shared_string_store),
@@ -182,6 +322,9 @@ impl Project {
             metadata: Arc::new(RwLock::new(project_file.package().clone())),
             save_lock: Arc::new(Mutex::new(())),
             dependencies: Arc::new(project_file.dependencies().clone()),
+            file_cache,
+            built_in_components: Arc::new(RwLock::new(FxHashMap::default())),
+            package_roots: Arc::new(RwLock::new(FxHashMap::default())),
         };
         Ok(Self { data })
     }
@@ -233,6 +376,7 @@ impl Project {
         let shared_string_store = SharedStringStore::new();
         name.launder(&shared_string_store);
         let metadata = ProjectPackage::new(name, PackageVersion::new());
+        let file_cache = FileCache::new(shared_string_store.clone());
         let data = ProjectData {
             working_directory: Arc::new(working_directory),
             translation_map: generate_translation_map(&shared_string_store),
@@ -240,6 +384,9 @@ impl Project {
             metadata: Arc::new(RwLock::new(metadata)),
             save_lock: Arc::new(Mutex::new(())),
             dependencies: Arc::new(BTreeMap::new()),
+            file_cache,
+            built_in_components: Arc::new(RwLock::new(FxHashMap::default())),
+            package_roots: Arc::new(RwLock::new(FxHashMap::default())),
         };
         Ok(Self { data })
     }
@@ -257,11 +404,40 @@ impl Project {
     pub fn save(&self) -> Result<(), Message> {
         let _save_guard = self.data.save_lock.lock();
         ensure_working_directory(self.working_directory())?;
-        let project_file = {
-            let metadata = self.data.metadata.read();
-            ProjectFile::new(metadata.clone(), (*self.data.dependencies).clone())
-        };
+        let project_file = self.to_project_file();
         write_project_file(project_file, &self.data.manifest_path())
+    }
+
+    /// Returns an immutable snapshot of the project metadata and dependencies.
+    #[must_use]
+    pub fn to_project_file(&self) -> ProjectFile {
+        let metadata = self.data.metadata.read();
+        ProjectFile::new(metadata.clone(), (*self.data.dependencies).clone())
+    }
+
+    /// Reloads metadata from the manifest, updating all cloned project handles.
+    ///
+    /// Keeps the string store, file cache, and open design objects intact. If reading
+    /// or parsing fails, existing metadata is unchanged. Dependencies remain those
+    /// loaded when the project was opened.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the manifest cannot be read or parsed.
+    pub fn reload(&self) -> Result<(), Message> {
+        let _save_guard = self.data.save_lock.lock();
+        let mut file = read_project_file(&self.manifest_path())?;
+        if self.data.dependencies.contains_key(file.package().name()) {
+            return Err(Message::error_with_param(
+                MessageCategory::Project,
+                "project_self_dependency",
+                "key",
+                file.package().name().as_str(),
+            ));
+        }
+        file.launder(self.shared_string_store());
+        *self.data.metadata.write() = file.package().clone();
+        Ok(())
     }
 
     /// Returns the project's absolute root working directory.
@@ -328,6 +504,151 @@ impl Project {
         self.data.set_name(name)
     }
 
+    /// Returns the shared cache of loaded model and component file snapshots.
+    #[must_use]
+    pub const fn file_cache(&self) -> &FileCache {
+        self.data.file_cache()
+    }
+
+    /// Registers or replaces a built-in descriptor for its exact name and version.
+    ///
+    /// Returns the previous descriptor, if any. Existing resolved snapshots remain
+    /// immutable; subsequent resolution sees the replacement. Strings are interned
+    /// in this project's store, and registration is shared by cloned project handles.
+    #[must_use]
+    pub fn register_built_in(
+        &self,
+        mut component: BuiltInComponent,
+    ) -> Option<Arc<BuiltInComponent>> {
+        component.launder(self.shared_string_store());
+        self.data.built_in_components.write().insert(
+            (component.name().clone(), component.version()),
+            Arc::new(component),
+        )
+    }
+
+    /// Registers or replaces the root for an exact package version.
+    ///
+    /// Relative roots use the project directory. Relative packaged source paths
+    /// use this root directly, without an implicit `components` subdirectory.
+    /// Returns the previous root, if any. Registration does not perform file I/O
+    /// or alter the project manifest and is shared by cloned project handles.
+    pub fn register_package_root(
+        &self,
+        mut package: PackageReference,
+        path: impl AsRef<Utf8Path>,
+    ) -> Option<Utf8PathBuf> {
+        package.launder(self.shared_string_store());
+        let path = path.as_ref();
+        let root = if path.is_absolute() {
+            path.to_path_buf()
+        } else {
+            self.working_directory().join(path)
+        };
+        self.data.package_roots.write().insert(package, root)
+    }
+
+    /// Resolves a component source, using a cached file snapshot when available.
+    ///
+    /// Loose relative paths use `containing_file`'s directory. Packaged relative
+    /// paths require an explicitly registered package root. Absolute paths are
+    /// used unchanged, retaining any package provenance. Built-in names and
+    /// versions must match a registered descriptor exactly. Resolution is shallow.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for unregistered sources, invalid containing
+    /// paths, or file I/O and parsing failures.
+    pub fn resolve_component_source(
+        &self,
+        source: &ComponentSource,
+        containing_file: &Utf8Path,
+    ) -> Result<ResolvedComponent, Message> {
+        self.data
+            .resolve_component_source(source, containing_file, false)
+    }
+
+    /// Resolves a source after rereading its file and replacing its cached snapshot.
+    ///
+    /// Built-ins use the currently registered exact version without file I/O.
+    /// Existing resolved snapshots and instances are not changed.
+    ///
+    /// # Errors
+    ///
+    /// Returns the same localized errors as [`Self::resolve_component_source`].
+    pub fn reload_component_source(
+        &self,
+        source: &ComponentSource,
+        containing_file: &Utf8Path,
+    ) -> Result<ResolvedComponent, Message> {
+        self.data
+            .resolve_component_source(source, containing_file, true)
+    }
+
+    /// Creates a new in-memory editable [`Model`] backed by `<project>/models/<path>` (or an absolute path).
+    ///
+    /// Call [`Model::save`] to write the new model file to disk.
+    #[must_use]
+    pub fn create_model(&self, path: impl AsRef<Utf8Path>, metadata: Metadata) -> Model {
+        Model::create(self.data.clone(), path.as_ref(), metadata)
+    }
+
+    /// Opens an editable [`Model`] from `<project>/models/<path>` (or an absolute path).
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the model file cannot be read or parsed.
+    pub fn open_model(&self, path: impl AsRef<Utf8Path>) -> Result<Model, Message> {
+        Model::open(self.data.clone(), path.as_ref())
+    }
+
+    /// Creates a new in-memory editable [`UserComponent`] backed by `<project>/components/<path>` (or an absolute path).
+    ///
+    /// Call [`UserComponent::save`] to write the new component file to disk.
+    #[must_use]
+    pub fn create_user_component(
+        &self,
+        path: impl AsRef<Utf8Path>,
+        metadata: Metadata,
+        gui_metadata: GuiMetadata,
+    ) -> UserComponent {
+        UserComponent::create(self.data.clone(), path.as_ref(), metadata, gui_metadata)
+    }
+
+    /// Opens an editable [`UserComponent`] from `<project>/components/<path>` (or an absolute path).
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the component file cannot be read or parsed.
+    pub fn open_user_component(
+        &self,
+        path: impl AsRef<Utf8Path>,
+        package: Option<&PackageReference>,
+    ) -> Result<UserComponent, Message> {
+        UserComponent::open(self.data.clone(), path.as_ref(), package)
+    }
+
+    /// Instantiates a [`BuiltInComponent`] into a [`ComponentInstance`] using this project's string store.
+    ///
+    /// Does not register the descriptor. Use [`Self::register_built_in`] to make
+    /// its exact name and version available for later source resolution.
+    #[must_use]
+    pub fn instantiate_built_in(
+        &self,
+        component: &BuiltInComponent,
+        id: ComponentKey,
+        position: Position,
+    ) -> ComponentInstance {
+        component.instantiate(self.shared_string_store(), id, position)
+    }
+
+    /// Returns a clone of the shared internal project state for diagnostic inspection.
+    #[cfg(feature = "diagnostics")]
+    #[must_use]
+    pub fn data(&self) -> ProjectData {
+        self.data.clone()
+    }
+
     /// Returns the version of the project.
     #[must_use]
     pub fn version(&self) -> ShareableString {
@@ -348,6 +669,7 @@ impl Project {
 #[cfg(test)]
 mod tests {
     use super::{Project, ProjectData};
+    use crate::file_cache::FileCache;
     use camino::Utf8PathBuf;
     use hrafnix_common::project::{PackageVersion, ProjectPackage};
     use hrafnix_files::formats::project::read_project_file;
@@ -356,6 +678,7 @@ mod tests {
     use hrafnix_shareable_string::SharedStringStore;
     use hrafnix_translation::generate_translation_map;
     use parking_lot::{Mutex, RwLock};
+    use rustc_hash::FxHashMap;
     use std::collections::BTreeMap;
     use std::fs;
     use std::process::Command;
@@ -922,6 +1245,9 @@ mod tests {
     fn project_data() -> ProjectData {
         let store = SharedStringStore::new();
         ProjectData {
+            file_cache: FileCache::new(store.clone()),
+            built_in_components: Arc::new(RwLock::new(FxHashMap::default())),
+            package_roots: Arc::new(RwLock::new(FxHashMap::default())),
             working_directory: Arc::new(
                 Utf8PathBuf::try_from(std::env::temp_dir())
                     .unwrap()

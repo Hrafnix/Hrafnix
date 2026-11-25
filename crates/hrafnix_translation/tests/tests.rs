@@ -6,13 +6,18 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 203] = [
+const TRANSLATION_KEYS: [&str; 208] = [
     "files_canvas_overlap",
     "files_connection_unknown_component",
     "files_connection_unknown_port",
     "files_duplicate_port_id",
     "files_duplicate_interface_component_port",
     "files_interface_component_unknown_port",
+    "design_builtin_not_found",
+    "design_package_not_registered",
+    "design_component_not_found",
+    "design_component_source_mismatch",
+    "files_io_created_sync_failed",
     "files_io_replaced_sync_failed",
     "files_io_error",
     "files_io_not_found",

@@ -362,12 +362,14 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_common",
+ "hrafnix_datastore",
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "parking_lot",
+ "rustc-hash",
 ]
 
 [[package]]
