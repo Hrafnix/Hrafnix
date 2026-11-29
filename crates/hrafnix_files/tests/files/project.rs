@@ -1,8 +1,8 @@
 //! Tests for versioned project TOML manifests and public file APIs.
 
 use super::common::{self, TestDirectory};
+use hrafnix_common::project::PackageVersion;
 use hrafnix_files::data::project::ProjectPackage;
-use hrafnix_files::data::source::PackageVersion;
 use hrafnix_files::formats::project::{read_project_file, write_project_file};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{MessageCategory, MessageLevel};
@@ -28,7 +28,7 @@ fn reading_accepts_toml_layout_variants() {
         fs::write(&path, contents).unwrap();
         let project = read_project_file(&path).unwrap();
         assert_eq!(project.package().name().as_str(), "example");
-        assert_eq!(project.package().version(), PackageVersion::new(3, 2, 1));
+        assert_eq!(project.package().version(), PackageVersion::from_parts(3, 2, 1));
     }
 }
 
@@ -125,9 +125,15 @@ fn exact_dependencies_round_trip_and_launder_in_key_order() {
                 .map(|(name, version)| (name.as_str(), *version))
                 .collect::<Vec<_>>(),
             [
-                ("@ne-test-org/hello-world", PackageVersion::new(3, 2, 1)),
-                ("a", PackageVersion::new(0, 0, 0)),
-                ("z-last", PackageVersion::new(u16::MAX, u16::MAX, u16::MAX)),
+                (
+                    "@ne-test-org/hello-world",
+                    PackageVersion::from_parts(3, 2, 1)
+                ),
+                ("a", PackageVersion::from_parts(0, 0, 0)),
+                (
+                    "z-last",
+                    PackageVersion::from_parts(u16::MAX, u16::MAX, u16::MAX)
+                ),
             ]
         );
         let original = project.clone();
@@ -217,7 +223,7 @@ fn dependency_names_use_project_key_validation() {
                 let project = read_project_file(&path).unwrap();
                 assert_eq!(
                     project.dependencies().get(&key),
-                    Some(&PackageVersion::new(1, 2, 3))
+                    Some(&PackageVersion::from_parts(1, 2, 3))
                 );
                 write_project_file(project, &path).unwrap();
                 let written: toml::Value =

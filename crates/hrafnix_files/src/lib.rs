@@ -4,8 +4,8 @@
 //! string and a `[package]` table with required string `name` and `version`
 //! fields. Unknown fields, duplicate keys, and unsupported or non-string file
 //! versions are rejected. Package versions such as `"3.2.1"` are parsed into
-//! [`data::source::PackageVersion`], with unsigned 16-bit major, minor, and patch
-//! components. Exactly three decimal components are required; leading zeros,
+//! [`hrafnix_common::project::PackageVersion`], with unsigned 16-bit major, minor, and patch
+//! components via [`str::parse`]. Exactly three decimal components are required; leading zeros,
 //! prerelease suffixes, and build metadata are rejected. Writers emit
 //! `major.minor.patch` strings. Package metadata is stored in
 //! [`data::project::ProjectPackage`], accessed through
@@ -43,13 +43,13 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
-//! Its `source` is tagged with `"type": "file"` (string `path`
-//! and optional `package` object with required string `name` and
-//! `version` object containing unsigned 16-bit `major`, `minor`, and `patch`
-//! integers) or `"type": "builtin"` (string `name` and unsigned 32-bit `version`). File sources
-//! have no standalone version; loose files omit the package. Source versions,
-//! names and paths are stored unchanged without resolution or
-//! verification. GUI metadata and parameters are saved snapshots, not loaded
+//! Its `source` is tagged with `"type": "file"` (string `path`),
+//! `"type": "external_file"` (string `path` and required `package` object with
+//! required string `name` and `version` object containing unsigned 16-bit `major`,
+//! `minor`, and `patch` integers), or `"type": "builtin"` (string `name` and
+//! unsigned 32-bit `version`). File sources have no standalone version. Source versions
+//! and paths are stored unchanged without resolution; package names are validated
+//! as project keys. GUI metadata and parameters are saved snapshots, not loaded
 //! from the referenced source.
 //! Component contents also require a `gui_metadata` object with `dimensions`
 //! (`width` and `height` as unsigned 16-bit integers) and an `icon` path string.
@@ -91,8 +91,9 @@
 //!
 //! File-data constructors are crate-private. Callers obtain data through the readers
 //! and inspect it through public getter accessors.
-//! [`data::source::PackageReference::new`] and [`data::source::PackageVersion::new`]
-//! remain public for reader input.
+//! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
+//! Package metadata for component reader input can be cloned from
+//! [`data::project::ProjectFile::package`].
 //! String-bearing file-data types expose `launder(&mut self, store)` to intern
 //! their strings recursively in place, preserving values, ordering, paths, and hashes.
 //!

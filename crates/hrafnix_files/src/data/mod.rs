@@ -23,7 +23,5 @@ pub mod metadata_gui;
 pub mod model;
 /// Project manifest information.
 pub mod project;
-/// Component source references and package provenance.
-pub mod source;
 /// Source languages and translated text shared by model and component files.
 pub mod translations;

@@ -6,9 +6,11 @@
 use super::common::{self, TestDirectory};
 
 use camino::Utf8PathBuf;
+use hrafnix_common::project::{PackageVersion, ProjectPackage};
+use hrafnix_common::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
-use hrafnix_files::data::source::{ComponentSource, PackageReference, PackageVersion};
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
+use hrafnix_keys::project_key;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
 use serde_json::{Value, json};
@@ -34,7 +36,10 @@ fn minimal_text() -> String {
 
 #[test]
 fn package_information_is_preserved_in_component_source() {
-    let package = PackageReference::new("hrafnix.components".into(), PackageVersion::new(1, 2, 3));
+    let package = ProjectPackage::new(
+        project_key!("@hrafnix/components").into(),
+        PackageVersion::from_parts(1, 2, 3),
+    );
     let component = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         Some(package.clone()),
@@ -43,8 +48,8 @@ fn package_information_is_preserved_in_component_source() {
 
     assert_eq!(
         component.source(),
-        &ComponentSource::File {
-            package: Some(package),
+        &ComponentSource::ExternalFile {
+            package,
             path: Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         }
     );

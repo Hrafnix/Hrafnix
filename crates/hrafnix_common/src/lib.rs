@@ -6,3 +6,7 @@ pub mod math;
 pub mod paths;
 /// Signal and physical connection types.
 pub mod port;
+/// Shared project package metadata and versions.
+pub mod project;
+/// Shared component source types.
+pub mod source;

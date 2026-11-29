@@ -52,7 +52,7 @@ mod tests {
     use crate::data::component_instance::ComponentInstance;
     use crate::data::graphics::{Dimension, Position, Rotation};
     use crate::data::metadata_gui::GuiMetadata;
-    use crate::data::source::ComponentSource;
+    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
     use hrafnix_keys::{ComponentKey, component_key};

@@ -1,7 +1,8 @@
 use crate::common::deserialize::{deserialize_entries, deserialize_object};
 use crate::common::validate::unique_entries;
 use crate::data::project::{ProjectFile, ProjectPackage};
-use crate::scheme::reader::v1::package::{PackageReaderV1, parse_package_version};
+use crate::scheme::reader::v1::package::PackageReaderV1;
+use hrafnix_common::project::PackageVersion;
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{Message, MessageCategory};
 use serde::Deserialize;
@@ -44,7 +45,7 @@ impl TryFrom<ProjectReader> for ProjectFile {
                                 name.as_str(),
                             ));
                         }
-                        Ok((name, parse_package_version(&version)?))
+                        Ok((name, version.parse::<PackageVersion>()?))
                     })
                     .collect::<Result<_, Message>>()?;
                 Ok(Self::new(package, dependencies))

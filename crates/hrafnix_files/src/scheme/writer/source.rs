@@ -1,5 +1,8 @@
-use crate::common::serialize::serialize_shareable_string;
-use crate::data::source::{ComponentSource, PackageReference, PackageVersion};
+use crate::common::serialize::{serialize_project_key, serialize_shareable_string};
+use crate::data::project::ProjectPackage;
+use hrafnix_common::project::PackageVersion;
+use hrafnix_common::source::ComponentSource;
+use hrafnix_keys::ProjectKey;
 use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
 
@@ -7,11 +10,16 @@ use serde::Serialize;
 #[derive(Debug, Serialize)]
 #[serde(tag = "type", rename_all = "snake_case")]
 pub(crate) enum ComponentSourceWriter {
-    /// File-defined component provenance.
+    /// External file-defined component provenance.
+    ExternalFile {
+        /// Package containing the component.
+        package: ProjectPackageWriter,
+        /// Unresolved component path.
+        #[serde(serialize_with = "serialize_shareable_string")]
+        path: ShareableString,
+    },
+    /// Local file-defined component provenance.
     File {
-        /// Package omitted for loose component files.
-        #[serde(skip_serializing_if = "Option::is_none")]
-        package: Option<PackageReferenceWriter>,
         /// Unresolved component path.
         #[serde(serialize_with = "serialize_shareable_string")]
         path: ShareableString,
@@ -29,8 +37,11 @@ pub(crate) enum ComponentSourceWriter {
 impl From<&ComponentSource> for ComponentSourceWriter {
     fn from(source: &ComponentSource) -> Self {
         match source {
-            ComponentSource::File { package, path } => Self::File {
-                package: package.as_ref().map(Into::into),
+            ComponentSource::ExternalFile { package, path } => Self::ExternalFile {
+                package: package.into(),
+                path: path.as_str().into(),
+            },
+            ComponentSource::File { path } => Self::File {
                 path: path.as_str().into(),
             },
             ComponentSource::Builtin { name, version } => Self::Builtin {
@@ -43,16 +54,16 @@ impl From<&ComponentSource> for ComponentSourceWriter {
 
 /// Current JSON representation of a package name and version.
 #[derive(Debug, Serialize)]
-pub(crate) struct PackageReferenceWriter {
-    /// Unresolved package name.
-    #[serde(serialize_with = "serialize_shareable_string")]
-    name: ShareableString,
+pub(crate) struct ProjectPackageWriter {
+    /// Validated project identifier, serialized as a plain string.
+    #[serde(serialize_with = "serialize_project_key")]
+    name: ProjectKey,
     /// Package version.
     version: PackageVersionWriter,
 }
 
-impl From<&PackageReference> for PackageReferenceWriter {
-    fn from(package: &PackageReference) -> Self {
+impl From<&ProjectPackage> for ProjectPackageWriter {
+    fn from(package: &ProjectPackage) -> Self {
         Self {
             name: package.name().clone(),
             version: package.version().into(),
@@ -84,13 +95,15 @@ impl From<PackageVersion> for PackageVersionWriter {
 #[cfg(test)]
 mod tests {
     use super::ComponentSourceWriter;
-    use crate::data::source::{ComponentSource, PackageReference, PackageVersion};
+    use crate::data::project::ProjectPackage;
+    use hrafnix_common::project::PackageVersion;
+    use hrafnix_common::source::ComponentSource;
+    use hrafnix_keys::project_key;
     use serde_json::json;
 
     #[test]
     fn writes_loose_files_without_a_package_or_standalone_version() {
         let source = ComponentSource::File {
-            package: None,
             path: "../missing.hxc".into(),
         };
         assert_eq!(
@@ -101,18 +114,18 @@ mod tests {
 
     #[test]
     fn writes_packaged_files_and_builtins_with_their_distinct_version_shapes() {
-        let source = ComponentSource::File {
-            package: Some(PackageReference::new(
-                "example.package".into(),
-                PackageVersion::new(1, 2, u16::MAX),
-            )),
+        let source = ComponentSource::ExternalFile {
+            package: ProjectPackage::new(
+                project_key!("@example/package").into(),
+                PackageVersion::from_parts(1, 2, u16::MAX),
+            ),
             path: "components/example.hxc".into(),
         };
         assert_eq!(
             serde_json::to_value(ComponentSourceWriter::from(&source)).unwrap(),
             json!({
-                "type": "file", "path": "components/example.hxc",
-                "package": {"name": "example.package", "version": {"major": 1, "minor": 2, "patch": 65535}},
+                "type": "external_file", "path": "components/example.hxc",
+                "package": {"name": "@example/package", "version": {"major": 1, "minor": 2, "patch": 65535}},
             }),
         );
         let source = ComponentSource::Builtin {

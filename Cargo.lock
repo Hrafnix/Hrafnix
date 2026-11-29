@@ -339,6 +339,9 @@ name = "hrafnix_common"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hrafnix_keys",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
 ]
 
 [[package]]
