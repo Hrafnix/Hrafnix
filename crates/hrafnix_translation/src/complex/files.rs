@@ -769,6 +769,51 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_toml_parse",
+        HashMap::from([
+            ("en", "'%{path}': Invalid TOML syntax or data structure"),
+            ("zh", "“%{path}”：TOML 语法或数据结构无效"),
+            ("de", "'%{path}': Ungültige TOML-Syntax oder Datenstruktur"),
+            (
+                "es",
+                "'%{path}': Sintaxis TOML o estructura de datos no válida",
+            ),
+            (
+                "fr",
+                "'%{path}' : Syntaxe TOML ou structure de données non valide",
+            ),
+            ("ja", "'%{path}': TOML 構文またはデータ構造が無効です"),
+            (
+                "ko",
+                "'%{path}': TOML 구문 또는 데이터 구조가 잘못되었습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_toml_serialization",
+        HashMap::from([
+            ("en", "'%{path}': Data could not be serialized as TOML"),
+            ("zh", "“%{path}”：数据无法序列化为 TOML"),
+            (
+                "de",
+                "'%{path}': Daten konnten nicht als TOML serialisiert werden",
+            ),
+            (
+                "es",
+                "'%{path}': No se pudieron serializar los datos como TOML",
+            ),
+            (
+                "fr",
+                "'%{path}' : Les données n’ont pas pu être sérialisées en TOML",
+            ),
+            (
+                "ja",
+                "'%{path}': データを TOML にシリアライズできませんでした",
+            ),
+            ("ko", "'%{path}': 데이터를 TOML으로 직렬화할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_invalid_utf8",
         HashMap::from([
             ("en", "'%{path}': Invalid UTF-8 at byte %{position} (invalid sequence length: %{length})"),

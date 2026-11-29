@@ -60,4 +60,37 @@ pub(crate) fn add_project_translation_map(translation_map: &mut SharedStringTran
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "project_version_invalid_format",
+        HashMap::from([
+            (
+                "en",
+                "Invalid package version: '%{version}'. Use major.minor.patch with integers from 0 to 65535 and no leading zeros",
+            ),
+            (
+                "zh",
+                "无效包版本：“%{version}”。请使用 major.minor.patch，各部分必须是 0 到 65535 的整数，且不能有前导零",
+            ),
+            (
+                "de",
+                "Ungültige Paketversion: '%{version}'. Verwenden Sie major.minor.patch mit Ganzzahlen von 0 bis 65535 ohne führende Nullen",
+            ),
+            (
+                "es",
+                "Versión de paquete no válida: '%{version}'. Use major.minor.patch con enteros de 0 a 65535 y sin ceros iniciales",
+            ),
+            (
+                "fr",
+                "Version de paquet non valide : '%{version}'. Utilisez major.minor.patch avec des entiers de 0 à 65535 sans zéros initiaux",
+            ),
+            (
+                "ja",
+                "無効なパッケージバージョン: '%{version}'。0 から 65535 までの整数を使用し、先頭にゼロを付けずに major.minor.patch の形式で指定してください",
+            ),
+            (
+                "ko",
+                "잘못된 패키지 버전: '%{version}'. 0부터 65535까지의 정수를 사용하고 앞에 0을 붙이지 않는 major.minor.patch 형식을 사용하세요",
+            ),
+        ]),
+    );
 }

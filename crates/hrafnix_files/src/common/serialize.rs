@@ -1,4 +1,6 @@
-use hrafnix_keys::{ComponentKey, GlobalKey, ParameterKey, PortKey, StoreKey, VariableKey};
+use hrafnix_keys::{
+    ComponentKey, GlobalKey, ParameterKey, PortKey, ProjectKey, StoreKey, VariableKey,
+};
 use hrafnix_shareable_string::ShareableString;
 use serde::{Serialize, Serializer};
 
@@ -33,6 +35,14 @@ pub(crate) fn serialize_component_key<S: Serializer>(
 /// Serializes a port key using its underlying shared string.
 pub(crate) fn serialize_port_key<S: Serializer>(
     key: &PortKey,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serialize_shareable_string(key.as_shareable_string(), serializer)
+}
+
+/// Serializes a project key using its underlying shared string.
+pub(crate) fn serialize_project_key<S: Serializer>(
+    key: &ProjectKey,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
     serialize_shareable_string(key.as_shareable_string(), serializer)

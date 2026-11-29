@@ -1,10 +1,26 @@
 //! Project, model, and component files.
 //!
+//! Project manifests (`hrafnix.toml`) require a top-level `file-version = "1"`
+//! string and a `[package]` table with required string `name` and `version`
+//! fields. Unknown fields, duplicate keys, and unsupported or non-string file
+//! versions are rejected. Package versions such as `"3.2.1"` are parsed into
+//! [`data::source::PackageVersion`], with unsigned 16-bit major, minor, and patch
+//! components. Exactly three decimal components are required; leading zeros,
+//! prerelease suffixes, and build metadata are rejected. Writers emit
+//! `major.minor.patch` strings. Package metadata is stored in
+//! [`data::project::ProjectPackage`], accessed through
+//! [`data::project::ProjectFile::package`].
+//! Names are validated as [`hrafnix_keys::ProjectKey`] identifiers: an unscoped
+//! name or `@scope/name`, with each segment having 1-64 characters, starting with
+//! a lowercase ASCII letter, and containing only lowercase ASCII letters,
+//! digits, underscores, and hyphens. Reserved device names are rejected on all
+//! platforms. Valid names are preserved unchanged and serialized as plain strings.
+//!
 //! Model and component documents use a string `"file-version"` tag and a named
 //! `"model"` or `"component"` object containing metadata. Version 1 is currently
 //! supported. Readers accept a leading UTF-8 BOM and reject unknown fields.
-//! Documents and their struct contents must be JSON objects; positional arrays
-//! are rejected.
+//! Model and component documents and their struct contents must be JSON objects;
+//! positional arrays are rejected.
 //! Model and component contents require `foreground_decorations` and
 //! `background_decorations` arrays, including when those arrays are empty.
 //! Model and component contents also require a `connections` array, including
@@ -71,17 +87,17 @@
 //! String-bearing file-data types expose `launder(&mut self, store)` to intern
 //! their strings recursively in place, preserving values, ordering, paths, and hashes.
 //!
-//! The public read and write functions live in [`formats::model`] and
+//! The public read and write functions live in [`formats::project`], [`formats::model`], and
 //! [`formats::component`].
-//! JSON readers and writers live under [`scheme`], with version-1 readers grouped
+//! JSON and TOML readers and writers live under [`scheme`], with version-1 readers grouped
 //! in [`scheme::reader::v1`] and current-format writers in [`scheme::writer`].
 //! File-version dispatch lives in [`scheme::reader`]; in-memory file-data types
 //! live under [`data`].
 //! Writers consume the file data and atomically replace the destination with
-//! pretty-printed JSON, without a final newline. Reads and writes are limited to
-//! 256 MiB.
-//! Readers compute `file_hash` from all validated data using field-by-field
-//! BLAKE3 encoding, not from JSON bytes. Whitespace, object key order, and a
+//! pretty-printed TOML for projects or JSON without a final newline for models
+//! and components. Reads and writes are limited to 256 MiB.
+//! Model and component readers compute `file_hash` from all validated data using
+//! field-by-field BLAKE3 encoding, not from JSON bytes. Whitespace, object key order, and a
 //! leading BOM do not affect these hashes; ordered arrays retain their order.
 //! Component hashes include the loaded source provenance, like `interface_hash`.
 //! Hashes are read-time snapshots and are not serialized.
@@ -110,9 +126,9 @@
 
 /// Shared file I/O and localized diagnostics.
 mod common;
-/// In-memory model, component, and nested file-data types.
+/// In-memory project, model, component, and nested file-data types.
 pub mod data;
 /// Public file-format reading and writing.
 pub mod formats;
-/// Versioned JSON schemas for model and component files.
+/// Versioned TOML project and JSON model and component schemas.
 pub mod scheme;

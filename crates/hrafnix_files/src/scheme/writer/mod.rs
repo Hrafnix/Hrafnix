@@ -1,4 +1,4 @@
-//! JSON serialization of file data in the current format.
+//! JSON and TOML serialization of file data in the current format.
 
 /// Component file envelope and contents.
 pub(crate) mod component;
@@ -28,6 +28,8 @@ pub(crate) mod metadata_general;
 pub(crate) mod metadata_gui;
 /// Model file envelope and contents.
 pub(crate) mod model;
+/// Project TOML envelope and package contents.
+pub(crate) mod package;
 /// Component source references.
 pub(crate) mod source;
 /// Source languages and translated text.
