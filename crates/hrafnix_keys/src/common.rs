@@ -1,6 +1,32 @@
 /// Reserved keyword strings that are not valid as bare `StoreKey` values.
 pub(crate) const KEY_WORDS: [&str; 2] = ["true", "false"];
 
+/// Checks for a lowercase ASCII first letter followed by lowercase letters,
+/// digits, underscores, and optionally hyphens.
+#[allow(
+    clippy::indexing_slicing,
+    reason = "All indexed access is guarded by explicit length and loop-bound checks."
+)]
+pub(crate) const fn is_valid_key_characters(bytes: &[u8], allow_hyphens: bool) -> bool {
+    if bytes.is_empty() || !bytes[0].is_ascii_lowercase() {
+        return false;
+    }
+
+    let mut i = 1;
+    while i < bytes.len() {
+        let c = bytes[i];
+        if !(c.is_ascii_lowercase()
+            || c.is_ascii_digit()
+            || c == b'_'
+            || (allow_hyphens && c == b'-'))
+        {
+            return false;
+        }
+        i = i.saturating_add(1);
+    }
+    true
+}
+
 /// Returns `true` if `s` is a non-empty key that starts with `prefix` and whose
 /// remaining characters satisfy the standard key rules (first char `a-z`, rest
 /// `a-z | 0-9 | _`). When `prefix` is empty, the key must also not match any
@@ -25,16 +51,12 @@ pub(crate) const fn is_valid_key_with_prefix(s: &str, prefix: &str) -> bool {
         i = i.saturating_add(1);
     }
 
-    let rest = s_bytes.len().saturating_sub(prefix_bytes.len());
-    if rest == 0 {
+    let (_, remaining) = s_bytes.split_at(prefix_bytes.len());
+    if !is_valid_key_characters(remaining, false) {
         return false;
     }
 
-    let first_after_prefix = s_bytes[prefix_bytes.len()];
     if prefix_bytes.is_empty() && s_bytes.len() > 1 && s_bytes[1] == b'_' {
-        return false;
-    }
-    if !first_after_prefix.is_ascii_lowercase() {
         return false;
     }
 
@@ -61,14 +83,6 @@ pub(crate) const fn is_valid_key_with_prefix(s: &str, prefix: &str) -> bool {
         }
     }
 
-    let mut i = prefix_bytes.len().saturating_add(1);
-    while i < s_bytes.len() {
-        let c = s_bytes[i];
-        if !c.is_ascii_lowercase() && !c.is_ascii_digit() && c != b'_' {
-            return false;
-        }
-        i = i.saturating_add(1);
-    }
     true
 }
 
@@ -99,6 +113,16 @@ mod tests {
             for letter in 'a'..='z' {
                 let key = format!("{prefix}{letter}_key");
                 assert!(is_valid_key_with_prefix(&key, prefix), "{key}");
+            }
+        }
+    }
+
+    #[test]
+    fn existing_keys_reject_hyphens_and_scopes() {
+        for prefix in ["", "g_", "p_", "u_", "v_"] {
+            for text in ["hello-world", "@scope/name"] {
+                let key = format!("{prefix}{text}");
+                assert!(!is_valid_key_with_prefix(&key, prefix), "{key}");
             }
         }
     }

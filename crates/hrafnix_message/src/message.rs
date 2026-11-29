@@ -37,6 +37,8 @@ pub enum MessageCategory {
     Datastore,
     /// A message related to a component.
     Component,
+    /// A message related to a project.
+    Project,
     /// A message related to expression parsing.
     ExpressionParsing,
     /// A message related to expression evaluation.
@@ -49,6 +51,7 @@ impl fmt::Display for MessageCategory {
             MessageCategory::File => "File",
             MessageCategory::Datastore => "Datastore",
             MessageCategory::Component => "Component",
+            MessageCategory::Project => "Project",
             MessageCategory::ExpressionParsing => "Expression Parsing",
             MessageCategory::ExpressionEvaluation => "Expression Evaluation",
         };
