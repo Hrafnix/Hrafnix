@@ -943,6 +943,18 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_duplicate_dependency_key",
+        HashMap::from([
+            ("en", "Duplicate dependency name '%{key}'"),
+            ("zh", "依赖项名称“%{key}”重复"),
+            ("de", "Doppelter Abhängigkeitsname '%{key}'"),
+            ("es", "Nombre de dependencia duplicado '%{key}'"),
+            ("fr", "Nom de dépendance en double '%{key}'"),
+            ("ja", "依存関係名 '%{key}' が重複しています"),
+            ("ko", "종속성 이름 '%{key}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_duplicate_translation_key",
         HashMap::from([
             ("en", "Duplicate translation key '%{key}'"),

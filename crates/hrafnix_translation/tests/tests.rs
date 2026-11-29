@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 191] = [
+const TRANSLATION_KEYS: [&str; 193] = [
     "files_io_replaced_sync_failed",
     "files_io_error",
     "files_io_not_found",
@@ -63,6 +63,7 @@ const TRANSLATION_KEYS: [&str; 191] = [
     "files_duplicate_column_key",
     "files_duplicate_map_item_key",
     "files_duplicate_map_entry_key",
+    "files_duplicate_dependency_key",
     "files_duplicate_translation_key",
     "files_duplicate_translation_language",
     "files_table_default_row_width",
@@ -81,6 +82,7 @@ const TRANSLATION_KEYS: [&str; 191] = [
     "project_key_empty",
     "project_key_invalid_format",
     "project_version_invalid_format",
+    "project_self_dependency",
     "expression_engine_lexer_invalid_character",
     "expression_engine_lexer_invalid_number",
     "expression_engine_lexer_invalid_operator",

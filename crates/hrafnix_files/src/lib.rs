@@ -16,6 +16,15 @@
 //! digits, underscores, and hyphens. Reserved device names are rejected on all
 //! platforms. Valid names are preserved unchanged and serialized as plain strings.
 //!
+//! An optional top-level `[dependencies]` table maps validated project names to
+//! exact package version strings, for example `"@scope/sensors" = "1.2.3"`.
+//! Dependencies use the same name and version validation as `[package]` and are
+//! available through [`data::project::ProjectFile::dependencies`] in key order.
+//! A project cannot list itself as a dependency.
+//! Omitted and empty tables both mean no dependencies; writers omit empty tables.
+//! Version ranges, local paths, and Git sources are not supported. Dependency
+//! declarations are stored without downloading or resolving packages.
+//!
 //! Model and component documents use a string `"file-version"` tag and a named
 //! `"model"` or `"component"` object containing metadata. Version 1 is currently
 //! supported. Readers accept a leading UTF-8 BOM and reject unknown fields.

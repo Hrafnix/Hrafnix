@@ -139,6 +139,10 @@ mod tests {
                 "Duplicate map entry key 'pump'",
             ),
             (
+                "files_duplicate_dependency_key",
+                "Duplicate dependency name 'pump'",
+            ),
+            (
                 "files_duplicate_translation_key",
                 "Duplicate translation key 'pump'",
             ),

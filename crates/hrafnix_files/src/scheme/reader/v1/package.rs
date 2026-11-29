@@ -26,7 +26,7 @@ impl TryFrom<PackageReaderV1> for ProjectPackage {
 }
 
 /// Parses three unsigned 16-bit version components without leading zeros.
-fn parse_package_version(version: &str) -> Result<PackageVersion, Message> {
+pub(crate) fn parse_package_version(version: &str) -> Result<PackageVersion, Message> {
     let invalid_version = || {
         Message::error_with_param(
             MessageCategory::Project,

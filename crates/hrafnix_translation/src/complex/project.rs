@@ -93,4 +93,22 @@ pub(crate) fn add_project_translation_map(translation_map: &mut SharedStringTran
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "project_self_dependency",
+        HashMap::from([
+            ("en", "Project '%{key}' cannot depend on itself"),
+            ("zh", "项目“%{key}”不能依赖自身"),
+            (
+                "de",
+                "Das Projekt '%{key}' kann nicht von sich selbst abhängen",
+            ),
+            ("es", "El proyecto '%{key}' no puede depender de sí mismo"),
+            ("fr", "Le projet '%{key}' ne peut pas dépendre de lui-même"),
+            ("ja", "プロジェクト '%{key}' は自身に依存できません"),
+            (
+                "ko",
+                "프로젝트 '%{key}'은(는) 자기 자신에 의존할 수 없습니다",
+            ),
+        ]),
+    );
 }

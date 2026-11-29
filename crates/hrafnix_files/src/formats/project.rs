@@ -13,7 +13,7 @@ use hrafnix_message::message::Message;
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
 /// contains invalid UTF-8, does not match a supported project TOML format, or
-/// contains an invalid project key or package version.
+/// contains an invalid package or dependency name or version.
 pub fn read_project_file(path: &Utf8Path) -> Result<ProjectFile, Message> {
     let contents = read_file_to_string(path)?;
     let reader: RootObject<ProjectReader> =

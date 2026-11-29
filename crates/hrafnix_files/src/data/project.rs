@@ -1,19 +1,28 @@
 use crate::data::source::PackageVersion;
 use hrafnix_keys::ProjectKey;
 use hrafnix_shareable_string::SharedStringStore;
+use std::collections::BTreeMap;
 
 /// Project information stored in a Hrafnix TOML manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ProjectFile {
     /// Package metadata declared by the project.
     package: ProjectPackage,
+    /// Unresolved dependencies mapped to their exact package versions.
+    dependencies: BTreeMap<ProjectKey, PackageVersion>,
 }
 
 impl ProjectFile {
     /// Creates project file data.
     #[must_use]
-    pub(crate) const fn new(package: ProjectPackage) -> Self {
-        Self { package }
+    pub(crate) const fn new(
+        package: ProjectPackage,
+        dependencies: BTreeMap<ProjectKey, PackageVersion>,
+    ) -> Self {
+        Self {
+            package,
+            dependencies,
+        }
     }
 
     /// Returns the project's package metadata.
@@ -22,9 +31,24 @@ impl ProjectFile {
         &self.package
     }
 
+    /// Returns dependency names and their exact versions in key order.
+    #[must_use]
+    pub const fn dependencies(&self) -> &BTreeMap<ProjectKey, PackageVersion> {
+        &self.dependencies
+    }
+
     /// Interns the project's strings in `store`, preserving their values.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.package.launder(store);
+        self.dependencies = self
+            .dependencies
+            .iter()
+            .map(|(name, version)| {
+                let mut name = name.clone();
+                name.launder(store);
+                (name, *version)
+            })
+            .collect();
     }
 }
 
