@@ -1,4 +1,4 @@
-//! In-memory file data, independent of versioned JSON representations.
+//! In-memory file data, independent of versioned JSON and TOML representations.
 //!
 //! Constructors are crate-private except for package provenance supplied to
 //! component readers. Public getters expose validated file contents.
@@ -21,6 +21,8 @@ pub mod metadata_general;
 pub mod metadata_gui;
 /// Simulation model definitions and their data hashes.
 pub mod model;
+/// Project manifest information.
+pub mod project;
 /// Component source references and package provenance.
 pub mod source;
 /// Source languages and translated text shared by model and component files.

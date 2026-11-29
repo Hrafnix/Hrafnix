@@ -4,7 +4,7 @@ use serde::{Deserialize, Deserializer};
 use std::fmt;
 use std::marker::PhantomData;
 
-/// A document that must be written as a JSON object rather than a positional array.
+/// A document that must be written as an object or table rather than a positional array.
 #[derive(Debug)]
 pub(crate) struct RootObject<T> {
     /// The deserialized document.

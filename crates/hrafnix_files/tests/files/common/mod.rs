@@ -536,7 +536,7 @@ fn assert_fifo_operation_rejected(
 
 /// Checks that an existing read-only file is neither replaced nor accompanied by a
 /// leftover temporary file.
-pub(super) fn assert_read_only_file_preserved(write: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_read_only_file_preserved(write: impl Fn(&Utf8Path) -> Result<(), Message>) {
     let directory = TestDirectory::new();
     let path = directory.path.join("read-only.json");
     fs::write(&path, "original contents").unwrap();

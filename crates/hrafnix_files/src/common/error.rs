@@ -111,6 +111,30 @@ pub(crate) fn json_serialization_error(path: &Utf8Path, error: serde_json::Error
     )
 }
 
+/// Maps TOML syntax and schema errors to a localized diagnostic.
+///
+/// The parser's message and source position are retained as extra detail.
+pub(crate) fn toml_error(path: &Utf8Path, error: &toml::de::Error) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_toml_parse".into(),
+        HashMap::from([("path".into(), path.as_str().into())]),
+        Some(error.to_string().into()),
+    )
+}
+
+/// Maps a TOML serialization error to a localized diagnostic with extra detail.
+pub(crate) fn toml_serialization_error(path: &Utf8Path, error: &toml::ser::Error) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_toml_serialization".into(),
+        HashMap::from([("path".into(), path.as_str().into())]),
+        Some(error.to_string().into()),
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -118,6 +142,16 @@ mod tests {
     use hrafnix_translation::generate_translation_map;
     use serde::{Serialize, Serializer};
     use serde_json::Value;
+
+    /// A value that cannot be serialized.
+    #[derive(Debug)]
+    struct Failing;
+
+    impl Serialize for Failing {
+        fn serialize<S: Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
+            Err(serde::ser::Error::custom("unrepresentable value"))
+        }
+    }
 
     /// Returns the named parameter of `message` as text.
     fn param<'a>(message: &'a Message, name: &str) -> Option<&'a str> {
@@ -212,16 +246,6 @@ mod tests {
 
     #[test]
     fn serialization_errors_have_a_localized_diagnostic() {
-        /// A value that cannot be represented in JSON.
-        #[derive(Debug)]
-        struct Failing;
-
-        impl Serialize for Failing {
-            fn serialize<S: Serializer>(&self, _serializer: S) -> Result<S::Ok, S::Error> {
-                Err(serde::ser::Error::custom("unrepresentable value"))
-            }
-        }
-
         let path = Utf8Path::new("model.hxm");
         let error = serde_json::to_string(&Failing).unwrap_err();
         let diagnostic = error.to_string();
@@ -257,6 +281,58 @@ mod tests {
         assert_eq!(
             json_serialization_error(path, serde_json::Error::io(error)),
             expected
+        );
+    }
+
+    #[test]
+    fn toml_parse_errors_have_localized_diagnostics_and_parser_details() {
+        let path = Utf8Path::new("hrafnix.toml");
+        for contents in ["name = [", "name = 1"] {
+            let error = toml::from_str::<HashMap<String, String>>(contents).unwrap_err();
+            let diagnostic = error.to_string();
+            let message = toml_error(path, &error);
+
+            assert_eq!(message.level(), MessageLevel::Error);
+            assert_eq!(message.category(), MessageCategory::File);
+            assert_eq!(
+                message.translate_data().message_key().as_str(),
+                "files_toml_parse"
+            );
+            assert_eq!(message.translate_data().message_params().len(), 1);
+            assert_eq!(param(&message, "path"), Some(path.as_str()));
+            assert_eq!(
+                message.extra_detail().map(ShareableString::as_str),
+                Some(diagnostic.as_str())
+            );
+            assert_translates_everywhere(
+                &message,
+                "'hrafnix.toml': Invalid TOML syntax or data structure",
+            );
+        }
+    }
+
+    #[test]
+    fn toml_serialization_errors_have_localized_diagnostics() {
+        let path = Utf8Path::new("hrafnix.toml");
+        let error = toml::to_string(&Failing).unwrap_err();
+        let diagnostic = error.to_string();
+        let message = toml_serialization_error(path, &error);
+
+        assert_eq!(message.level(), MessageLevel::Error);
+        assert_eq!(message.category(), MessageCategory::File);
+        assert_eq!(
+            message.translate_data().message_key().as_str(),
+            "files_toml_serialization"
+        );
+        assert_eq!(message.translate_data().message_params().len(), 1);
+        assert_eq!(param(&message, "path"), Some(path.as_str()));
+        assert_eq!(
+            message.extra_detail().map(ShareableString::as_str),
+            Some(diagnostic.as_str())
+        );
+        assert_translates_everywhere(
+            &message,
+            "'hrafnix.toml': Data could not be serialized as TOML",
         );
     }
 

@@ -1,4 +1,4 @@
-//! Version 1 JSON deserialization into validated file data.
+//! Version 1 JSON and TOML deserialization into validated file data.
 
 /// Component contents.
 pub(crate) mod component;
@@ -28,6 +28,8 @@ pub(crate) mod metadata_general;
 pub(crate) mod metadata_gui;
 /// Model contents.
 pub(crate) mod model;
+/// Project package TOML contents.
+pub(crate) mod package;
 /// Component source references.
 pub(crate) mod source;
 /// Source languages and translated text.

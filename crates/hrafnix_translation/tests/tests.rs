@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 186] = [
+const TRANSLATION_KEYS: [&str; 193] = [
     "files_io_replaced_sync_failed",
     "files_io_error",
     "files_io_not_found",
@@ -52,6 +52,8 @@ const TRANSLATION_KEYS: [&str; 186] = [
     "files_json_unexpected_eof",
     "files_json_data",
     "files_json_serialization",
+    "files_toml_parse",
+    "files_toml_serialization",
     "files_invalid_utf8",
     "files_incomplete_utf8",
     "files_duplicate_component_id",
@@ -61,6 +63,7 @@ const TRANSLATION_KEYS: [&str; 186] = [
     "files_duplicate_column_key",
     "files_duplicate_map_item_key",
     "files_duplicate_map_entry_key",
+    "files_duplicate_dependency_key",
     "files_duplicate_translation_key",
     "files_duplicate_translation_language",
     "files_table_default_row_width",
@@ -76,6 +79,10 @@ const TRANSLATION_KEYS: [&str; 186] = [
     "datastore_missing_schema",
     "datastore_map_value_set_not_supported",
     "datastore_tab_or_separator_value_set_not_supported",
+    "project_key_empty",
+    "project_key_invalid_format",
+    "project_version_invalid_format",
+    "project_self_dependency",
     "expression_engine_lexer_invalid_character",
     "expression_engine_lexer_invalid_number",
     "expression_engine_lexer_invalid_operator",

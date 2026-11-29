@@ -3,6 +3,11 @@
 //! Runtime key strings are private; use their accessors or conversions to read them.
 //! Runtime keys can be interned in place with `key.launder(&store)` without
 //! changing their validated contents or hashes.
+//! Project keys are names or scoped `@scope/name` identifiers. Each segment has
+//! 1-64 characters, starts with a lowercase ASCII letter, and contains only
+//! lowercase ASCII letters, digits, underscores, and hyphens. Windows reserved
+//! device names are rejected on every platform. Unlike store keys, they allow
+//! all prefixes and the words `true` and `false`.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -36,6 +41,8 @@ pub mod global_key;
 pub mod parameter_key;
 /// Keys for ports.
 pub mod port_key;
+/// Keys for projects.
+pub mod project_key;
 /// Keys for store objects.
 pub mod store_key;
 /// Keys for units.
@@ -47,6 +54,7 @@ pub use component_key::*;
 pub use global_key::*;
 pub use parameter_key::*;
 pub use port_key::*;
+pub use project_key::*;
 pub use store_key::*;
 pub use unit_key::*;
 pub use variable_key::*;
@@ -79,6 +87,8 @@ mod tests {
         check!(GlobalKey, "g_setting");
         check!(ParameterKey, "p_parameter");
         check!(PortKey, "port");
+        check!(ProjectKey, "p_project");
+        check!(ProjectKey, "@ne-test-org/hello-world");
         check!(StoreKey, "value");
         check!(UnitKey, "u_unit");
         check!(VariableKey, "v_variable");
