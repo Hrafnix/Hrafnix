@@ -14,12 +14,13 @@ pub struct ProjectFile {
 }
 
 impl ProjectFile {
-    /// Creates project file data.
+    /// Creates project file data, dropping any self-dependency.
     #[must_use]
-    pub(crate) const fn new(
+    pub fn new(
         package: ProjectPackage,
-        dependencies: BTreeMap<ProjectKey, PackageVersion>,
+        mut dependencies: BTreeMap<ProjectKey, PackageVersion>,
     ) -> Self {
+        dependencies.remove(package.name());
         Self {
             package,
             dependencies,

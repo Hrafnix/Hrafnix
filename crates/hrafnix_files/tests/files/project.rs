@@ -2,13 +2,13 @@
 
 use super::common::{self, TestDirectory};
 use hrafnix_common::project::PackageVersion;
-use hrafnix_files::data::project::ProjectPackage;
+use hrafnix_files::data::project::{ProjectFile, ProjectPackage};
 use hrafnix_files::formats::project::{read_project_file, write_project_file};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
-use std::fs;
+use std::{collections::BTreeMap, fs};
 
 /// A minimal version 1 project manifest.
 const MANIFEST: &str =
@@ -296,48 +296,96 @@ fn dependency_versions_require_exact_package_versions() {
 }
 
 #[test]
-fn self_dependencies_are_rejected_with_localized_error() {
+fn reading_drops_self_dependencies() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");
-    let translations = generate_translation_map(&SharedStringStore::new());
     for name in ["example", "@scope/example"] {
-        let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
-        document["package"]["name"] = toml::Value::String(name.to_owned());
-        document.as_table_mut().unwrap().insert(
-            "dependencies".to_owned(),
-            toml::Value::Table(
-                [
-                    (
-                        "sensors".to_owned(),
-                        toml::Value::String("1.2.3".to_owned()),
-                    ),
-                    (name.to_owned(), toml::Value::String("3.2.1".to_owned())),
-                ]
-                .into_iter()
-                .collect(),
-            ),
-        );
-        fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
+        for include_other in [false, true] {
+            let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
+            document["package"]["name"] = toml::Value::String(name.to_owned());
+            let mut dependencies = toml::Table::from_iter([(
+                name.to_owned(),
+                toml::Value::String("0.1.0".to_owned()),
+            )]);
+            if include_other {
+                dependencies.insert(
+                    "sensors".to_owned(),
+                    toml::Value::String("1.2.3".to_owned()),
+                );
+            }
+            document
+                .as_table_mut()
+                .unwrap()
+                .insert("dependencies".to_owned(), toml::Value::Table(dependencies));
+            let contents = toml::to_string(&document).unwrap();
+            fs::write(&path, &contents).unwrap();
+            let project = read_project_file(&path).unwrap();
+            let expected_dependencies = if include_other {
+                BTreeMap::from([(
+                    ProjectKey::new("sensors".into()).unwrap(),
+                    PackageVersion::from_parts(1, 2, 3),
+                )])
+            } else {
+                BTreeMap::new()
+            };
+            assert_eq!(project.dependencies(), &expected_dependencies);
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+        }
+    }
+}
+
+#[test]
+fn self_dependency_versions_are_validated_before_dropping() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    for version in ["1.2", "01.2.3", "^1.2.3"] {
+        fs::write(
+            &path,
+            format!("{MANIFEST}\n[dependencies]\nexample = '{version}'\n"),
+        )
+        .unwrap();
         let error = read_project_file(&path).unwrap_err();
-        assert_eq!(error.level(), MessageLevel::Error);
-        assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_self_dependency",
-            "{name}"
+            "project_version_invalid_format"
         );
-        assert_eq!(error.translate_data().message_params()["key"], name);
-        assert_eq!(
-            error
-                .translated_message(&translations, "en")
-                .unwrap()
-                .as_str(),
-            format!("Project '{name}' cannot depend on itself")
-        );
-        for language in ["en", "zh", "de", "es", "fr", "ja", "ko"] {
-            let translated = error.translated_message(&translations, language).unwrap();
-            assert!(!translated.as_str().contains("%{"), "{name}: {language}");
-            assert!(translated.as_str().contains(name), "{name}: {language}");
+        assert_eq!(error.translate_data().message_params()["version"], version);
+    }
+}
+
+#[test]
+fn constructing_and_writing_project_file_drops_self_dependencies() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    for name in ["example", "@scope/example"] {
+        for include_other in [false, true] {
+            let expected_dependencies = if include_other {
+                BTreeMap::from([(
+                    ProjectKey::new("sensors".into()).unwrap(),
+                    PackageVersion::from_parts(1, 2, 3),
+                )])
+            } else {
+                BTreeMap::new()
+            };
+            let key = ProjectKey::new(name.into()).unwrap();
+            let mut dependencies = expected_dependencies.clone();
+            dependencies.insert(key.clone(), PackageVersion::new());
+            let package = ProjectPackage::new(key, PackageVersion::from_parts(3, 2, 1));
+            let project = ProjectFile::new(package, dependencies);
+            assert_eq!(project.dependencies(), &expected_dependencies);
+
+            write_project_file(project, &path).unwrap();
+            let written = fs::read_to_string(&path).unwrap();
+            let document: toml::Value = toml::from_str(&written).unwrap();
+            if include_other {
+                let table = document["dependencies"].as_table().unwrap();
+                assert_eq!(table.len(), 1);
+                assert_eq!(table["sensors"].as_str(), Some("1.2.3"));
+            } else {
+                assert!(document.get("dependencies").is_none());
+            }
+            let reread = read_project_file(&path).unwrap();
+            assert_eq!(reread.dependencies(), &expected_dependencies);
         }
     }
 }
@@ -353,6 +401,7 @@ fn dependency_structure_and_duplicate_keys_are_rejected() {
         format!("dependencies = false\n{MANIFEST}"),
         format!("{MANIFEST}\n[dependencies]\nsensors = 123\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = false\n"),
+        format!("{MANIFEST}\n[dependencies]\nexample = false\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = ['1.2.3']\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = {{ version = '1.2.3' }}\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = {{ path = '../sensors' }}\n"),
@@ -362,6 +411,7 @@ fn dependency_structure_and_duplicate_keys_are_rejected() {
         format!("{MANIFEST}\n[dependencies.sensors]\nversion = '1.2.3'\n"),
         format!("{MANIFEST}\n[[dependencies]]\nsensors = '1.2.3'\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = '1.2.3'\nsensors = '2.0.0'\n"),
+        format!("{MANIFEST}\n[dependencies]\nexample = '1.2.3'\nexample = '2.0.0'\n"),
         format!("{MANIFEST}\n[dependencies]\nsensors = '1.2.3'\n'sensors' = '2.0.0'\n"),
         format!("dependencies = {{}}\ndependencies = {{}}\n{MANIFEST}"),
         format!("{MANIFEST}\ndependencies = {{ sensors = '1.2.3' }}\n"),

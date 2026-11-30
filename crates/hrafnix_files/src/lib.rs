@@ -20,7 +20,7 @@
 //! exact package version strings, for example `"@scope/sensors" = "1.2.3"`.
 //! Dependencies use the same name and version validation as `[package]` and are
 //! available through [`data::project::ProjectFile::dependencies`] in key order.
-//! A project cannot list itself as a dependency.
+//! Readers drop self-dependencies after validation; writers omit them from the output.
 //! Omitted and empty tables both mean no dependencies; writers omit empty tables.
 //! Version ranges, local paths, and Git sources are not supported. Dependency
 //! declarations are stored without downloading or resolving packages.
@@ -89,8 +89,9 @@
 //! `"Frame"`. Font sizes are plain integers in hundredths of a drawing unit
 //! (`1234` means `12.34`); decimal and exponent values are rejected.
 //!
-//! File-data constructors are crate-private. Callers obtain data through the readers
-//! and inspect it through public getter accessors.
+//! File-data constructors are crate-private except for [`data::project::ProjectFile::new`],
+//! which supports creating project manifests. Callers otherwise obtain data through
+//! the readers and inspect it through public getter accessors.
 //! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
 //! Package metadata for component reader input can be cloned from
 //! [`data::project::ProjectFile::package`].

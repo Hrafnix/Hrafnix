@@ -9,6 +9,8 @@ use hrafnix_message::message::Message;
 
 /// Reads a project manifest such as `hrafnix.toml` from disk.
 ///
+/// Drops self-dependencies after validating dependency names and versions.
+///
 /// # Errors
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
