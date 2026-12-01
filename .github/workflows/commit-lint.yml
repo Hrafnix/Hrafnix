@@ -30,3 +30,16 @@ jobs:
             printf 'Rejected commits:\n%s\n' "$commits"
             exit 1
           fi
+      - name: Reject agent-authored commits
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          agent_pattern='copilot|claude|anthropic|openai|chatgpt|codex|cursor|devin|gemini|google-labs-jules|jules|aider|sweep|codegen|amazon-q|codeium|windsurf|tabnine|openhands|swe-agent'
+          commits=$(git log "$BASE_SHA..$HEAD_SHA" --format='%H%x09%an <%ae>%x09%cn <%ce>' \
+            | grep --ignore-case --extended-regexp $'\t[^\t]*('"$agent_pattern"')' || true)
+          if [ -n "$commits" ]; then
+            echo "::error::Commits must not be authored or committed by AI agents."
+            printf 'Rejected commits:\n%s\n' "$commits"
+            exit 1
+          fi
