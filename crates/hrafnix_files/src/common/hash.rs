@@ -9,9 +9,9 @@ use crate::data::graphics::{Dimension, Position};
 use crate::data::metadata_general::MetadataFile;
 use crate::data::metadata_gui::GuiMetadata;
 use crate::data::model::ModelFile;
-use crate::data::source::ComponentSource;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::port::PortType;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
 
 /// Hashes all validated component data, including its unresolved provenance.
@@ -88,25 +88,22 @@ fn update_metadata_hash(hasher: &mut blake3::Hasher, metadata: &MetadataFile) {
 /// Adds unresolved component provenance to a hash.
 fn update_source_hash(hasher: &mut blake3::Hasher, source: &ComponentSource) {
     match source {
-        ComponentSource::File { package, path } => {
+        ComponentSource::ExternalFile { package, path } => {
             hasher.update(&[0]);
+            hasher.update(b"ExternalFile");
+            update_string_hash(hasher, package.name().as_str());
+            hasher.update(&package.version().major().to_le_bytes());
+            hasher.update(&package.version().minor().to_le_bytes());
+            hasher.update(&package.version().patch().to_le_bytes());
+            update_string_hash(hasher, path.as_str());
+        }
+        ComponentSource::File { path } => {
+            hasher.update(&[1]);
             hasher.update(b"File");
-            match package {
-                Some(package) => {
-                    hasher.update(&[1]);
-                    update_string_hash(hasher, package.name().as_str());
-                    hasher.update(&package.version().major().to_le_bytes());
-                    hasher.update(&package.version().minor().to_le_bytes());
-                    hasher.update(&package.version().patch().to_le_bytes());
-                }
-                None => {
-                    hasher.update(&[0]);
-                }
-            }
             update_string_hash(hasher, path.as_str());
         }
         ComponentSource::Builtin { name, version } => {
-            hasher.update(&[1]);
+            hasher.update(&[2]);
             hasher.update(b"Builtin");
             update_string_hash(hasher, name.as_str());
             hasher.update(&version.to_le_bytes());

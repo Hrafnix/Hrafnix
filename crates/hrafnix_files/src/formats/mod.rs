@@ -17,9 +17,9 @@ mod tests {
     use crate::data::metadata_general::MetadataFile;
     use crate::data::metadata_gui::GuiMetadata;
     use crate::data::model::ModelFile;
-    use crate::data::source::ComponentSource;
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
+    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };

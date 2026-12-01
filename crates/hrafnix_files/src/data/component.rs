@@ -5,8 +5,8 @@ use crate::data::decoration_background::BackgroundDecoration;
 use crate::data::decoration_foreground::ForegroundDecoration;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::metadata_gui::GuiMetadata;
-use crate::data::source::ComponentSource;
 use crate::data::translations::TranslationsFile;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_shareable_string::SharedStringStore;
 

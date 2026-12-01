@@ -55,7 +55,7 @@ fn document(root: &str) -> Value {
              {"key": "p_second", "type": "number",
               "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
               "value": "4"}]},
-        {"id": "second", "source": {"type": "file", "path": "sensor.hxc",
+        {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "position": {"x": 9, "y": 10},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": "", "ports": []},
@@ -103,8 +103,8 @@ fn assert_interned_sections(
     translations: &hrafnix_files::data::translations::TranslationsFile,
     store: &SharedStringStore,
 ) {
+    use hrafnix_common::source::ComponentSource;
     use hrafnix_files::data::decoration_foreground::ForegroundDecorationKind;
-    use hrafnix_files::data::source::ComponentSource;
 
     for decoration in foreground {
         assert_interned(decoration.id(), store);
@@ -119,11 +119,10 @@ fn assert_interned_sections(
         assert_interned(component.id().as_shareable_string(), store);
         match component.source() {
             ComponentSource::Builtin { name, .. } => assert_interned(name, store),
-            ComponentSource::File { package, .. } => {
-                if let Some(package) = package {
-                    assert_interned(package.name(), store);
-                }
+            ComponentSource::ExternalFile { package, .. } => {
+                assert_interned(package.name().as_shareable_string(), store);
             }
+            ComponentSource::File { .. } => {}
         }
         for port in component.gui_metadata().ports() {
             assert_interned(port.id().as_shareable_string(), store);
@@ -205,9 +204,9 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.variable_definition().clone(),
             )
         } else {
-            let package = hrafnix_files::data::source::PackageReference::new(
-                ShareableString::new("sensors"),
-                hrafnix_files::data::source::PackageVersion::new(1, 2, 3),
+            let package = hrafnix_common::project::ProjectPackage::new(
+                hrafnix_keys::project_key!("sensors").into(),
+                hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
             let original = read_component_file(&path, Some(package)).unwrap();
             let mut file = original.clone();
@@ -225,14 +224,12 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.translations(),
                 &store,
             );
-            let hrafnix_files::data::source::ComponentSource::File {
-                package: Some(package),
-                ..
-            } = file.source()
+            let hrafnix_common::source::ComponentSource::ExternalFile { package, .. } =
+                file.source()
             else {
                 panic!("expected packaged source");
             };
-            assert_interned(package.name(), &store);
+            assert_interned(package.name().as_shareable_string(), &store);
             (
                 file.metadata().clone(),
                 file.parameter_definition().clone(),
@@ -494,9 +491,9 @@ fn component_file_hash_includes_loaded_provenance() {
     let without_package = read_component_file(&first, None).unwrap();
     let with_package = read_component_file(
         &first,
-        Some(hrafnix_files::data::source::PackageReference::new(
-            "package".into(),
-            hrafnix_files::data::source::PackageVersion::new(1, 0, 0),
+        Some(hrafnix_common::project::ProjectPackage::new(
+            hrafnix_keys::project_key!("package").into(),
+            hrafnix_common::project::PackageVersion::from_parts(1, 0, 0),
         )),
     )
     .unwrap();

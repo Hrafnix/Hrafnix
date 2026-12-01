@@ -1,7 +1,9 @@
-use crate::common::deserialize::{
-    StringTagDeserializer, deserialize_object, deserialize_optional_object,
-};
-use crate::data::source::{ComponentSource, PackageReference, PackageVersion};
+use crate::common::deserialize::{StringTagDeserializer, deserialize_object};
+use crate::data::project::ProjectPackage;
+use hrafnix_common::project::PackageVersion;
+use hrafnix_common::source::ComponentSource;
+use hrafnix_keys::ProjectKey;
+use hrafnix_message::message::Message;
 use serde::{Deserialize, Deserializer};
 
 /// Version 1 source reference selected by a plain-string type tag.
@@ -13,11 +15,16 @@ use serde::{Deserialize, Deserializer};
     deny_unknown_fields
 )]
 pub(crate) enum ComponentSourceReaderV1 {
-    /// Unresolved file reference.
+    /// Unresolved external file reference.
+    ExternalFile {
+        /// Required package name and version.
+        #[serde(deserialize_with = "deserialize_object")]
+        package: ProjectPackageReaderV1,
+        /// Unresolved component path.
+        path: String,
+    },
+    /// Unresolved local file reference.
     File {
-        /// Optional object containing the package name and version.
-        #[serde(default, deserialize_with = "deserialize_optional_object")]
-        package: Option<PackageReferenceReaderV1>,
         /// Unresolved component path.
         path: String,
     },
@@ -36,35 +43,43 @@ impl<'de> Deserialize<'de> for ComponentSourceReaderV1 {
     }
 }
 
-impl From<ComponentSourceReaderV1> for ComponentSource {
-    fn from(source: ComponentSourceReaderV1) -> Self {
-        match source {
-            ComponentSourceReaderV1::File { package, path } => Self::File {
-                package: package.map(Into::into),
+impl TryFrom<ComponentSourceReaderV1> for ComponentSource {
+    type Error = Message;
+
+    fn try_from(source: ComponentSourceReaderV1) -> Result<Self, Self::Error> {
+        Ok(match source {
+            ComponentSourceReaderV1::ExternalFile { package, path } => Self::ExternalFile {
+                package: package.try_into()?,
                 path: path.into(),
             },
+            ComponentSourceReaderV1::File { path } => Self::File { path: path.into() },
             ComponentSourceReaderV1::Builtin { name, version } => Self::Builtin {
                 name: name.into(),
                 version,
             },
-        }
+        })
     }
 }
 
 /// Version 1 package reference with a required name and version.
 #[derive(Debug, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct PackageReferenceReaderV1 {
-    /// Unresolved package name.
+pub(crate) struct ProjectPackageReaderV1 {
+    /// Plain-string project identifier, validated during conversion.
     name: String,
     /// Package version.
     #[serde(deserialize_with = "deserialize_object")]
     version: PackageVersionReaderV1,
 }
 
-impl From<PackageReferenceReaderV1> for PackageReference {
-    fn from(package: PackageReferenceReaderV1) -> Self {
-        Self::new(package.name.into(), package.version.into())
+impl TryFrom<ProjectPackageReaderV1> for ProjectPackage {
+    type Error = Message;
+
+    fn try_from(package: ProjectPackageReaderV1) -> Result<Self, Self::Error> {
+        Ok(Self::new(
+            ProjectKey::new(package.name.into())?,
+            package.version.into(),
+        ))
     }
 }
 
@@ -82,7 +97,7 @@ pub(crate) struct PackageVersionReaderV1 {
 
 impl From<PackageVersionReaderV1> for PackageVersion {
     fn from(version: PackageVersionReaderV1) -> Self {
-        Self::new(version.major, version.minor, version.patch)
+        Self::from_parts(version.major, version.minor, version.patch)
     }
 }
 
@@ -90,7 +105,10 @@ impl From<PackageVersionReaderV1> for PackageVersion {
 mod tests {
     use super::ComponentSourceReaderV1;
     use crate::common::deserialize::RootObject;
-    use crate::data::source::{ComponentSource, PackageReference, PackageVersion};
+    use crate::data::project::ProjectPackage;
+    use hrafnix_common::project::PackageVersion;
+    use hrafnix_common::source::ComponentSource;
+    use hrafnix_keys::project_key;
     use serde_json::json;
 
     #[test]
@@ -99,27 +117,19 @@ mod tests {
             (
                 json!({"type": "file", "path": "../missing.hxc"}),
                 ComponentSource::File {
-                    package: None,
                     path: "../missing.hxc".into(),
                 },
             ),
             (
-                json!({"type": "file", "package": null, "path": ""}),
-                ComponentSource::File {
-                    package: None,
-                    path: "".into(),
-                },
-            ),
-            (
                 json!({
-                    "type": "file", "path": "components/example.hxc",
-                    "package": {"name": "example.package", "version": {"major": 1, "minor": 2, "patch": 65535}},
+                    "type": "external_file", "path": "components/example.hxc",
+                    "package": {"name": "@example/package", "version": {"major": 1, "minor": 2, "patch": 65535}},
                 }),
-                ComponentSource::File {
-                    package: Some(PackageReference::new(
-                        "example.package".into(),
-                        PackageVersion::new(1, 2, u16::MAX),
-                    )),
+                ComponentSource::ExternalFile {
+                    package: ProjectPackage::new(
+                        project_key!("@example/package").into(),
+                        PackageVersion::from_parts(1, 2, u16::MAX),
+                    ),
                     path: "components/example.hxc".into(),
                 },
             ),
@@ -133,7 +143,28 @@ mod tests {
         ] {
             let reader: RootObject<ComponentSourceReaderV1> =
                 serde_json::from_value(value).unwrap();
-            assert_eq!(ComponentSource::from(reader.document), expected);
+            assert_eq!(
+                ComponentSource::try_from(reader.document).unwrap(),
+                expected
+            );
+        }
+    }
+
+    #[test]
+    fn rejects_invalid_package_names() {
+        for (name, message_key) in [
+            ("", "project_key_empty"),
+            ("example.package", "project_key_invalid_format"),
+            ("@scope/Invalid", "project_key_invalid_format"),
+            ("con", "project_key_invalid_format"),
+        ] {
+            let reader: RootObject<ComponentSourceReaderV1> = serde_json::from_value(json!({
+                "type": "external_file", "path": "example.hxc",
+                "package": {"name": name, "version": {"major": 1, "minor": 2, "patch": 3}},
+            }))
+            .unwrap();
+            let error = ComponentSource::try_from(reader.document).unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), message_key);
         }
     }
 
@@ -143,12 +174,14 @@ mod tests {
             json!({"type": 0, "path": "example.hxc"}),
             json!({"type": "unknown", "path": "example.hxc"}),
             json!({"type": "file"}),
+            json!({"type": "file", "path": "", "package": null}),
+            json!({"type": "external_file", "path": "example.hxc"}),
             json!({"type": "file", "path": "", "extra": 1}),
             json!({"type": "builtin", "name": "example", "version": -1}),
             json!({"type": "builtin", "name": "example", "version": 4294967296_u64}),
-            json!({"type": "file", "path": "", "package": {"name": "example", "version": [1, 2, 3]}}),
-            json!({"type": "file", "path": "", "package": {"name": "example", "version": {"major": 1, "minor": 2}}}),
-            json!({"type": "file", "path": "", "package": {"name": "example", "version": {"major": 65536, "minor": 2, "patch": 3}}}),
+            json!({"type": "external_file", "path": "", "package": {"name": "example", "version": [1, 2, 3]}}),
+            json!({"type": "external_file", "path": "", "package": {"name": "example", "version": {"major": 1, "minor": 2}}}),
+            json!({"type": "external_file", "path": "", "package": {"name": "example", "version": {"major": 65536, "minor": 2, "patch": 3}}}),
         ] {
             assert!(
                 serde_json::from_value::<RootObject<ComponentSourceReaderV1>>(value.clone())

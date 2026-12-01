@@ -21,3 +21,6 @@
         clippy::arithmetic_side_effects
     )
 )]
+
+/// Project context and directory layout shared across open design objects.
+pub mod project;

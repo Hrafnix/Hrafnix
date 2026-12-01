@@ -2,11 +2,12 @@ use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
 use crate::data::component::ComponentFile;
-use crate::data::source::{ComponentSource, PackageReference};
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
 use crate::scheme::writer::component_instance::ensure_unique_component_ids;
 use camino::Utf8Path;
+use hrafnix_common::project::ProjectPackage;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
 
 /// Reads a component file from disk with optional package provenance.
@@ -18,15 +19,20 @@ use hrafnix_message::message::Message;
 /// has instance parameter values that do not match their embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
-    package_information: Option<PackageReference>,
+    package_information: Option<ProjectPackage>,
 ) -> Result<ComponentFile, Message> {
     let component_string = read_file_to_string(path)?;
 
     let component_deserialized: RootObject<ComponentReader> =
         serde_json::from_str(&component_string).map_err(|error| json_error(path, error))?;
-    let source = ComponentSource::File {
-        package: package_information,
-        path: path.to_owned(),
+    let source = match package_information {
+        Some(package) => ComponentSource::ExternalFile {
+            package,
+            path: path.to_owned(),
+        },
+        None => ComponentSource::File {
+            path: path.to_owned(),
+        },
     };
     component_deserialized
         .document

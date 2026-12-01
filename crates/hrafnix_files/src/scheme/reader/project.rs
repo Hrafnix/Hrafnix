@@ -1,10 +1,12 @@
 use crate::common::deserialize::{deserialize_entries, deserialize_object};
 use crate::common::validate::unique_entries;
 use crate::data::project::{ProjectFile, ProjectPackage};
-use crate::scheme::reader::v1::package::{PackageReaderV1, parse_package_version};
+use crate::scheme::reader::v1::package::PackageReaderV1;
+use hrafnix_common::project::PackageVersion;
 use hrafnix_keys::ProjectKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::Message;
 use serde::Deserialize;
+use std::collections::BTreeMap;
 
 /// Project data selected by the `file-version` tag.
 #[derive(Debug, Deserialize)]
@@ -36,17 +38,9 @@ impl TryFrom<ProjectReader> for ProjectFile {
                     .into_iter()
                     .map(|(name, version)| {
                         let name = ProjectKey::new(name.into())?;
-                        if &name == package.name() {
-                            return Err(Message::error_with_param(
-                                MessageCategory::Project,
-                                "project_self_dependency",
-                                "key",
-                                name.as_str(),
-                            ));
-                        }
-                        Ok((name, parse_package_version(&version)?))
+                        Ok((name, version.parse::<PackageVersion>()?))
                     })
-                    .collect::<Result<_, Message>>()?;
+                    .collect::<Result<BTreeMap<_, _>, Message>>()?;
                 Ok(Self::new(package, dependencies))
             }
         }

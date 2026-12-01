@@ -3,15 +3,15 @@
 use super::common::{self, TestDirectory};
 
 use camino::Utf8Path;
+use hrafnix_common::project::{PackageVersion, ProjectPackage};
+use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{NumberDefinition, ParameterObjectDefinition, UnitDefinition};
 use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen, UnitFrozen};
-use hrafnix_files::data::component_instance::{
-    ComponentInstance, ComponentSource, PackageReference, PackageVersion,
-};
+use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::data::graphics::Rotation;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
-use hrafnix_keys::parameter_key;
+use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
 use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
@@ -23,9 +23,9 @@ fn instances_json() -> Value {
         {
             "id": "temperature_sensor",
             "source": {
-                "type": "file",
+                "type": "external_file",
                 "package": {
-                    "name": "hrafnix.sensors",
+                    "name": "@hrafnix/sensors",
                     "version": {"major": 1, "minor": 2, "patch": 3}
                 },
                 "path": "temperature_sensor.hxc"
@@ -174,18 +174,17 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
         );
         assert_eq!(
             instances[0].source(),
-            &ComponentSource::File {
-                package: Some(PackageReference::new(
-                    "hrafnix.sensors".into(),
-                    PackageVersion::new(1, 2, 3),
-                )),
+            &ComponentSource::ExternalFile {
+                package: ProjectPackage::new(
+                    project_key!("@hrafnix/sensors").into(),
+                    PackageVersion::from_parts(1, 2, 3),
+                ),
                 path: "temperature_sensor.hxc".into(),
             }
         );
         assert_eq!(
             instances[1].source(),
             &ComponentSource::File {
-                package: None,
                 path: "heater.hxc".into(),
             }
         );
@@ -303,25 +302,13 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
 }
 
 #[test]
-fn null_packages_are_written_without_package_or_version_fields() {
+fn loose_files_reject_package_fields() {
     let directory = TestDirectory::new();
     let path = directory.path.join("loose-files.json");
     for root in ["model", "component"] {
-        let document = document(root, instances_json());
-        let mut value = document.clone();
-        value[root]["components"][1]["source"]["package"] = Value::Null;
-        fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
-        let instances = read(root, &path).unwrap();
-        assert!(matches!(
-            instances[1].source(),
-            ComponentSource::File { package: None, .. }
-        ));
-
-        write(root, &path).unwrap();
-
-        assert_eq!(read(root, &path).unwrap(), instances);
-        let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written, document);
+        let mut document = document(root, instances_json());
+        document[root]["components"][1]["source"]["package"] = Value::Null;
+        assert_rejected(root, &path, &serde_json::to_string(&document).unwrap());
     }
 }
 
@@ -427,8 +414,8 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
     for root in ["model", "component"] {
         let mut document = document(root, instances_json());
         document[root]["components"][0]["source"] = json!({
-            "type": "file",
-            "package": {"name": "", "version": {"major": u16::MAX, "minor": 0, "patch": 1}},
+            "type": "external_file",
+            "package": {"name": "@missing/component", "version": {"major": u16::MAX, "minor": 0, "patch": 1}},
             "path": "../missing/component.hxc"
         });
         document[root]["components"][2]["source"] = json!({

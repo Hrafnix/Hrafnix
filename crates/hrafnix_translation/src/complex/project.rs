@@ -4,6 +4,111 @@ use std::collections::HashMap;
 /// Adds translations for project messages to the provided translation map.
 pub(crate) fn add_project_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "project_working_directory_resolve_failed",
+        HashMap::from([
+            (
+                "en",
+                "Could not resolve the project working directory: %{error}",
+            ),
+            ("zh", "无法解析项目工作目录：%{error}"),
+            (
+                "de",
+                "Das Projektarbeitsverzeichnis konnte nicht aufgelöst werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo resolver el directorio de trabajo del proyecto: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de résoudre le répertoire de travail du projet : %{error}",
+            ),
+            (
+                "ja",
+                "プロジェクトの作業ディレクトリを解決できませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "프로젝트 작업 디렉터리를 확인할 수 없습니다: %{error}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "project_create_working_directory_failed",
+        HashMap::from([
+            (
+                "en",
+                "Could not create the project working directory: %{error}",
+            ),
+            ("zh", "无法创建项目工作目录：%{error}"),
+            (
+                "de",
+                "Das Projektarbeitsverzeichnis konnte nicht erstellt werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo crear el directorio de trabajo del proyecto: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de créer le répertoire de travail du projet : %{error}",
+            ),
+            (
+                "ja",
+                "プロジェクトの作業ディレクトリを作成できませんでした: %{error}",
+            ),
+            ("ko", "프로젝트 작업 디렉터리를 만들 수 없습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "project_create_manifest_exists",
+        HashMap::from([
+            ("en", "A project manifest already exists at '%{path}'"),
+            ("zh", "项目清单已存在于“%{path}”"),
+            (
+                "de",
+                "Unter '%{path}' existiert bereits ein Projektmanifest",
+            ),
+            ("es", "Ya existe un manifiesto de proyecto en '%{path}'"),
+            (
+                "fr",
+                "Un manifeste de projet existe déjà à l'emplacement '%{path}'",
+            ),
+            ("ja", "'%{path}' にプロジェクトマニフェストが既に存在します"),
+            ("ko", "'%{path}'에 프로젝트 매니페스트가 이미 존재합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "project_create_manifest_check_failed",
+        HashMap::from([
+            (
+                "en",
+                "Could not check the project manifest at '%{path}': %{error}",
+            ),
+            ("zh", "无法检查位于“%{path}”的项目清单：%{error}"),
+            (
+                "de",
+                "Das Projektmanifest unter '%{path}' konnte nicht geprüft werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo comprobar el manifiesto del proyecto en '%{path}': %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de vérifier le manifeste de projet à l'emplacement '%{path}' : %{error}",
+            ),
+            (
+                "ja",
+                "'%{path}' のプロジェクトマニフェストを確認できませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "'%{path}'의 프로젝트 매니페스트를 확인할 수 없습니다: %{error}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "project_key_empty",
         HashMap::from([
             ("en", "Invalid project key: project key cannot be empty"),

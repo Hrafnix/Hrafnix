@@ -1,6 +1,5 @@
 use crate::common::serialize::{serialize_project_key, serialize_shareable_string};
 use crate::data::project::{ProjectFile, ProjectPackage};
-use crate::data::source::PackageVersion;
 use hrafnix_keys::ProjectKey;
 use hrafnix_shareable_string::ShareableString;
 use serde::ser::SerializeMap;
@@ -42,12 +41,7 @@ impl From<ProjectFile> for ProjectWriter {
             dependencies: project
                 .dependencies()
                 .iter()
-                .map(|(name, version)| {
-                    (
-                        name.as_shareable_string().clone(),
-                        format_package_version(*version),
-                    )
-                })
+                .map(|(name, version)| (name.as_shareable_string().clone(), version.to_string()))
                 .collect(),
         }
     }
@@ -57,19 +51,9 @@ impl From<&ProjectPackage> for PackageDataWriter {
     fn from(package: &ProjectPackage) -> Self {
         Self {
             name: package.name().clone(),
-            version: format_package_version(package.version()),
+            version: package.version().to_string(),
         }
     }
-}
-
-/// Formats an exact package version using the project manifest representation.
-fn format_package_version(version: PackageVersion) -> String {
-    format!(
-        "{}.{}.{}",
-        version.major(),
-        version.minor(),
-        version.patch()
-    )
 }
 
 /// Serializes dependency names as plain strings in key order.

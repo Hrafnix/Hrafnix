@@ -337,6 +337,12 @@ version = "0.1.0"
 [[package]]
 name = "hrafnix_common"
 version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_keys",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
+]
 
 [[package]]
 name = "hrafnix_datastore"
@@ -353,6 +359,16 @@ dependencies = [
 [[package]]
 name = "hrafnix_design"
 version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_common",
+ "hrafnix_files",
+ "hrafnix_keys",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
+ "hrafnix_translation",
+ "parking_lot",
+]
 
 [[package]]
 name = "hrafnix_expression_engine"

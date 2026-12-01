@@ -1,7 +1,9 @@
 use crate::common::hash::instance_interface_hash;
 use crate::data::graphics::Position;
 use crate::data::metadata_gui::GuiMetadata;
-pub use crate::data::source::{ComponentSource, PackageReference, PackageVersion};
+pub use crate::data::project::ProjectPackage;
+pub use hrafnix_common::project::PackageVersion;
+pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_keys::ComponentKey;
 use hrafnix_shareable_string::SharedStringStore;

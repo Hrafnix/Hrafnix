@@ -34,7 +34,7 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
         Ok(Self::new(
             ComponentKey::new(instance.id.into())?,
-            instance.source.into(),
+            instance.source.try_into()?,
             instance.position.into(),
             instance.gui_metadata.try_into()?,
             instance.parameters.try_into()?,
