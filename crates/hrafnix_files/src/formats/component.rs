@@ -49,9 +49,12 @@ pub fn read_component_file(
 ///
 /// # Errors
 ///
-/// Returns a localized error if component or port identifiers or interface port references
+/// Returns localized errors if component or port identifiers or interface port references
 /// are invalid, serialization fails, or atomic file replacement fails.
-pub fn write_component_file(component_file: ComponentFile, path: &Utf8Path) -> Result<(), Message> {
+pub fn write_component_file(
+    component_file: ComponentFile,
+    path: &Utf8Path,
+) -> Result<(), Vec<Message>> {
     validate_component_interfaces(
         component_file.interface_components(),
         component_file.components(),
@@ -60,7 +63,7 @@ pub fn write_component_file(component_file: ComponentFile, path: &Utf8Path) -> R
     let component_writer: ComponentWriter = component_file.into();
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)
-        .map_err(|error| json_serialization_error(path, error))?;
-    write_string_to_file(component_serialized.as_str(), path)?;
+        .map_err(|error| vec![json_serialization_error(path, error)])?;
+    write_string_to_file(component_serialized.as_str(), path).map_err(|error| vec![error])?;
     Ok(())
 }

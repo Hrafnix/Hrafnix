@@ -259,7 +259,8 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
             "files_interface_component_unknown_port",
         ]
     );
-    assert!(write_component_file(file, &path).is_err());
+    let write_errors = write_component_file(file, &path).unwrap_err();
+    assert_eq!(write_errors, errors);
 }
 
 #[test]
@@ -548,12 +549,12 @@ fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> 
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
-fn write(root: &str, path: &Utf8Path) -> Result<(), Message> {
+fn write(root: &str, path: &Utf8Path) -> Result<(), Vec<Message>> {
     if root == "model" {
-        let (file, _) = read_model_file(path)?;
+        let (file, _) = read_model_file(path).map_err(|error| vec![error])?;
         write_model_file(file, path)
     } else {
-        let (file, _) = read_component_file(path, None)?;
+        let (file, _) = read_component_file(path, None).map_err(|error| vec![error])?;
         write_component_file(file, path)
     }
 }
@@ -561,14 +562,14 @@ fn write(root: &str, path: &Utf8Path) -> Result<(), Message> {
 /// Verifies semantic validation errors are returned alongside the loaded file and block writing.
 fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
     fs::write(path, document).unwrap();
-    let (errors, write_error) = if root == "model" {
+    let (errors, write_errors) = if root == "model" {
         let (file, errors) = read_model_file(path).unwrap();
-        let write_error = write_model_file(file, path).unwrap_err();
-        (errors, write_error)
+        let write_errors = write_model_file(file, path).unwrap_err();
+        (errors, write_errors)
     } else {
         let (file, errors) = read_component_file(path, None).unwrap();
-        let write_error = write_component_file(file, path).unwrap_err();
-        (errors, write_error)
+        let write_errors = write_component_file(file, path).unwrap_err();
+        (errors, write_errors)
     };
     assert_eq!(errors.len(), 1, "{document}");
     assert_eq!(
@@ -580,11 +581,7 @@ fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message
         message_key,
         "{document}"
     );
-    assert_eq!(
-        write_error.translate_data().message_key().as_str(),
-        message_key,
-        "{document}"
-    );
+    assert_eq!(write_errors, errors, "{document}");
 }
 
 /// Verifies JSON-schema failures retain the repository's localized diagnostics.

@@ -6,16 +6,18 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 
 /// Checks the shared instance namespace and locally declared interface ports,
-/// returning the first error if any exist.
+/// returning all semantic validation errors if any exist.
 pub(crate) fn validate_component_interfaces(
     interfaces: &[InterfaceComponent],
     components: &[ComponentInstance],
     ports: &[Port],
-) -> Result<(), Message> {
-    collect_component_errors(interfaces, components, ports)
-        .into_iter()
-        .next()
-        .map_or(Ok(()), Err)
+) -> Result<(), Vec<Message>> {
+    let errors = collect_component_errors(interfaces, components, ports);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 /// Collects all semantic validation errors for a component's ports, nested instances,
@@ -307,7 +309,11 @@ mod tests {
             Position::new(0, 0),
             Rotation::Degrees0,
         )];
-        let error = validate_component_interfaces(&interfaces, &[], &[]).unwrap_err();
-        assert_translates_everywhere(&error, "Interface component references unknown port 'flow'");
+        let errors = validate_component_interfaces(&interfaces, &[], &[]).unwrap_err();
+        assert_eq!(errors.len(), 1);
+        assert_translates_everywhere(
+            &errors[0],
+            "Interface component references unknown port 'flow'",
+        );
     }
 }

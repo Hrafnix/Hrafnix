@@ -99,7 +99,7 @@ mod tests {
             );
             let instances = vec![instance.clone(), instance];
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
-            let error = if root == "model" {
+            let errors = if root == "model" {
                 write_model_file(
                     ModelFile::new(
                         metadata,
@@ -134,6 +134,8 @@ mod tests {
                 )
             }
             .unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let error = &errors[0];
 
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
@@ -189,7 +191,7 @@ mod tests {
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
-            let error = if target == "model-snapshot" {
+            let errors = if target == "model-snapshot" {
                 write_model_file(
                     ModelFile::new(
                         metadata,
@@ -228,6 +230,8 @@ mod tests {
                 )
             }
             .unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let error = &errors[0];
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
             assert_eq!(
@@ -305,7 +309,7 @@ mod tests {
         ];
         for (interfaces, expected_key, expected_param) in cases {
             fs::write(&path, original).unwrap();
-            let error = write_component_file(
+            let errors = write_component_file(
                 ComponentFile::new(
                     MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
                     source.clone(),
@@ -323,6 +327,8 @@ mod tests {
                 &path,
             )
             .unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let error = &errors[0];
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
             assert_eq!(error.translate_data().message_key().as_str(), expected_key);

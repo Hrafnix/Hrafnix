@@ -32,14 +32,14 @@ pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Mes
 ///
 /// # Errors
 ///
-/// Returns a localized error if component or port identifiers are duplicated,
+/// Returns localized errors if component or port identifiers are duplicated,
 /// serialization fails, or atomic file replacement fails.
-pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Message> {
+pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Vec<Message>> {
     validate_component_instances(model_file.components())?;
     let model_writer: ModelWriter = model_file.into();
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)
-        .map_err(|error| json_serialization_error(path, error))?;
-    write_string_to_file(model_serialized.as_str(), path)?;
+        .map_err(|error| vec![json_serialization_error(path, error)])?;
+    write_string_to_file(model_serialized.as_str(), path).map_err(|error| vec![error])?;
     Ok(())
 }

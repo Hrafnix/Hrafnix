@@ -84,18 +84,24 @@ fn opening_fifo_does_not_block() {
 #[cfg(unix)]
 #[test]
 fn saving_below_fifo_does_not_block() {
-    common::assert_fifo_parent_rejected(|path| write_model_file(minimal_model(), path));
+    common::assert_fifo_parent_rejected(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[cfg(unix)]
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
-    common::assert_save_error_preserves_file(|path| write_model_file(minimal_model(), path));
+    common::assert_save_error_preserves_file(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[test]
 fn read_only_model_file_is_not_replaced() {
-    common::assert_read_only_file_preserved(|path| write_model_file(minimal_model(), path));
+    common::assert_read_only_file_preserved(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[test]
@@ -265,7 +271,7 @@ fn writing_replaces_an_existing_model_file() {
 fn writing_long_filenames_succeeds() {
     common::assert_long_filenames(
         "hxm",
-        |path| write_model_file(minimal_model(), path),
+        |path| write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0)),
         |path| read_model_file(path).map(|_| ()),
     );
 }
@@ -276,7 +282,9 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     fs::write(directory.path.join("keep.txt"), "kept").unwrap();
     let model = minimal_model();
 
-    let error = write_model_file(model, &directory.path).unwrap_err();
+    let errors = write_model_file(model, &directory.path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
 
     assert_eq!(
         error.category(),
@@ -298,7 +306,9 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let directory = TestDirectory::new();
     let path = directory.path.join("missing").join("model.hxm");
     let model = minimal_model();
-    let error = write_model_file(model, &path).unwrap_err();
+    let errors = write_model_file(model, &path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -320,7 +330,9 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
 fn writing_to_an_invalid_path_reports_localized_io_error() {
     let path = Utf8PathBuf::from("invalid\0.hxm");
     let model = minimal_model();
-    let error = write_model_file(model, &path).unwrap_err();
+    let errors = write_model_file(model, &path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
 
     assert_eq!(
         error.translate_data().message_key().as_str(),

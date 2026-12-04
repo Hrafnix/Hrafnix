@@ -46,12 +46,17 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
     }
 }
 
-/// Rejects repeated component identifiers and repeated port identifiers within snapshots.
-pub(crate) fn validate_component_instances(instances: &[ComponentInstance]) -> Result<(), Message> {
-    collect_component_instance_errors(instances)
-        .into_iter()
-        .next()
-        .map_or(Ok(()), Err)
+/// Rejects repeated component identifiers and repeated port identifiers within snapshots,
+/// returning all semantic validation errors if any exist.
+pub(crate) fn validate_component_instances(
+    instances: &[ComponentInstance],
+) -> Result<(), Vec<Message>> {
+    let errors = collect_component_instance_errors(instances);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
 }
 
 #[cfg(test)]
@@ -110,9 +115,10 @@ mod tests {
         let first = instance(component_key!("example").into());
         let other = instance(component_key!("another").into());
         assert!(validate_component_instances(&[first.clone(), other]).is_ok());
-        let error = validate_component_instances(&[first.clone(), first]).unwrap_err();
+        let errors = validate_component_instances(&[first.clone(), first]).unwrap_err();
+        assert_eq!(errors.len(), 1);
         assert_eq!(
-            error.translate_data().message_key().as_str(),
+            errors[0].translate_data().message_key().as_str(),
             "files_duplicate_component_id"
         );
     }
