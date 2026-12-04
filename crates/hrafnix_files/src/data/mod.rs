@@ -15,12 +15,16 @@ pub mod decoration_background;
 pub mod decoration_foreground;
 /// Geometry and styling values shared by graphical elements.
 pub mod graphics;
+/// Internal connection points for exposed component ports.
+pub mod interface_component;
 /// Metadata shared by model and component files.
 pub mod metadata_general;
-/// Drawing dimensions, rotation, icons, and port locations associated with components.
+/// Drawing dimensions, rotation, and icons associated with components.
 pub mod metadata_gui;
 /// Simulation model definitions and their data hashes.
 pub mod model;
+/// Functional component ports and their per-port drawing metadata.
+pub mod port;
 /// Project manifest information.
 pub mod project;
 /// Source languages and translated text shared by model and component files.

@@ -3,7 +3,7 @@ use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
-use crate::scheme::writer::component_instance::ensure_unique_component_ids;
+use crate::scheme::writer::component_instance::validate_component_instances;
 use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_message::message::Message;
@@ -14,7 +14,8 @@ use hrafnix_message::message::Message;
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
 /// contains invalid UTF-8, does not match a supported model JSON format, or has
-/// global or instance parameter values that do not match their embedded definitions.
+/// invalid or duplicate component/port identifiers, or global or instance parameter
+/// values that do not match their embedded definitions.
 pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
     let model_string = read_file_to_string(path)?;
 
@@ -27,9 +28,10 @@ pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
 ///
 /// # Errors
 ///
-/// Returns a localized error if serialization or atomic file replacement fails.
+/// Returns a localized error if component or port identifiers are duplicated,
+/// serialization fails, or atomic file replacement fails.
 pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Message> {
-    ensure_unique_component_ids(model_file.components())?;
+    validate_component_instances(model_file.components())?;
     let model_writer: ModelWriter = model_file.into();
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)

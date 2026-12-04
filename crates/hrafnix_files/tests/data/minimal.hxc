@@ -14,14 +14,15 @@
         "height": 50
       },
       "rotation": 0,
-      "icon": "../icons/component.svg",
-      "ports": []
+      "icon": "../icons/component.svg"
     },
+    "ports": [],
     "parameter_definition": [],
     "variable_definition": [],
     "foreground_decorations": [],
     "background_decorations": [],
     "components": [],
+    "interface_components": [],
     "connections": [],
     "translations": {
       "language": "en",

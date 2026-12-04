@@ -163,12 +163,12 @@ fn populated_component_sections_round_trip_through_disk() {
     let component = &mut document["component"];
     component["gui_metadata"] = json!({
         "dimensions": {"width": 100, "height": 50},
-        "rotation": 90, "icon": "../icons/missing.svg",
-        "ports": [
-            {"id": "temperature", "type": "output", "location": {"x": 100, "y": 25}},
-            {"id": "power", "type": "power", "location": {"x": 0, "y": 50}}
-        ]
+        "rotation": 90, "icon": "../icons/missing.svg"
     });
+    component["ports"] = json!([
+        {"id": "temperature", "type": "output", "gui_metadata": {"location": {"x": 100, "y": 25}}},
+        {"id": "power", "type": "power", "gui_metadata": {"location": {"x": 0, "y": 50}}}
+    ]);
     component["foreground_decorations"] = json!([{
         "id": "label", "position": {"x": -10, "y": 20},
         "dimensions": {"width": 100, "height": 50},
@@ -209,18 +209,18 @@ fn reading_caps_ports_to_the_icon_bounds() {
     let path = directory.path.join("ports.hxc");
     for (x, y) in [(101, 25), (100, 51), (u16::MAX, u16::MAX)] {
         let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
-        document["component"]["gui_metadata"]["ports"] = json!([{
+        document["component"]["ports"] = json!([{
             "id": "temperature",
             "type": "output",
-            "location": {"x": x, "y": y},
+            "gui_metadata": {"location": {"x": x, "y": y}},
         }]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
         let component = read_component_file(&path, None).unwrap();
-        let ports = component.gui_metadata().ports();
+        let ports = component.ports();
         assert_eq!(ports.len(), 1);
         assert_eq!(ports[0].id().as_str(), "temperature");
-        assert_eq!(ports[0].location().x(), x.min(100));
-        assert_eq!(ports[0].location().y(), y.min(50));
+        assert_eq!(ports[0].gui_metadata().location().x(), x.min(100));
+        assert_eq!(ports[0].gui_metadata().location().y(), y.min(50));
         write_component_file(component.clone(), &path).unwrap();
         common::assert_component_content_eq_ref(
             &component,
@@ -228,7 +228,7 @@ fn reading_caps_ports_to_the_icon_bounds() {
         );
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(
-            written["component"]["gui_metadata"]["ports"][0]["location"],
+            written["component"]["ports"][0]["gui_metadata"]["location"],
             json!({"x": x.min(100), "y": y.min(50)}),
         );
     }

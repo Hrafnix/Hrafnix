@@ -47,11 +47,12 @@ mod tests {
                 },
                 "gui_metadata": {
                     "dimensions": {"width": 0, "height": 0},
-                    "rotation": 0, "icon": "", "ports": []
+                    "rotation": 0, "icon": ""
                 },
+                "ports": [],
                 "parameter_definition": [], "variable_definition": [],
                 "foreground_decorations": [], "background_decorations": [],
-                "components": [], "connections": [],
+                "components": [], "interface_components": [], "connections": [],
                 "translations": {"language": "en", "translations": {}}
             }
         })

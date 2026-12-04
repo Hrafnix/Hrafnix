@@ -4,6 +4,69 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_duplicate_port_id",
+        HashMap::from([
+            ("en", "Duplicate port ID '%{key}'"),
+            ("zh", "端口标识符“%{key}”重复"),
+            ("de", "Doppelte Port-ID '%{key}'"),
+            ("es", "ID de puerto duplicado '%{key}'"),
+            ("fr", "Identifiant de port en double '%{key}'"),
+            ("ja", "ポート ID '%{key}' が重複しています"),
+            ("ko", "중복된 포트 ID '%{key}'"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_duplicate_interface_component_port",
+        HashMap::from([
+            ("en", "Duplicate interface component for port '%{key}'"),
+            ("zh", "端口“%{key}”的接口组件重复"),
+            ("de", "Doppelte Schnittstellenkomponente für Port '%{key}'"),
+            (
+                "es",
+                "Componente de interfaz duplicado para el puerto '%{key}'",
+            ),
+            (
+                "fr",
+                "Composant d'interface en double pour le port '%{key}'",
+            ),
+            (
+                "ja",
+                "ポート '%{key}' に対するインターフェースコンポーネントが重複しています",
+            ),
+            (
+                "ko",
+                "포트 '%{key}'에 대한 인터페이스 컴포넌트가 중복되었습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_interface_component_unknown_port",
+        HashMap::from([
+            ("en", "Interface component references unknown port '%{key}'"),
+            ("zh", "接口组件引用了未知端口“%{key}”"),
+            (
+                "de",
+                "Schnittstellenkomponente verweist auf unbekannten Port '%{key}'",
+            ),
+            (
+                "es",
+                "El componente de interfaz hace referencia al puerto desconocido '%{key}'",
+            ),
+            (
+                "fr",
+                "Le composant d'interface référence le port inconnu '%{key}'",
+            ),
+            (
+                "ja",
+                "インターフェースコンポーネントが不明なポート '%{key}' を参照しています",
+            ),
+            (
+                "ko",
+                "인터페이스 컴포넌트가 알 수 없는 포트 '%{key}'을(를) 참조합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_io_replaced_sync_failed",
         HashMap::from([
             ("en", "File '%{path}' has been replaced, but syncing its parent directory failed; persistence across a crash is uncertain"),

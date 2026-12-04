@@ -46,8 +46,8 @@ fn document(root: &str) -> Value {
     data["components"] = json!([
         {"id": "first", "source": {"type": "builtin", "name": "clock", "version": 1},
          "position": {"x": 7, "y": 8},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg",
-             "ports": [{"id": "time", "type": "output", "location": {"x": 10, "y": 20}}]},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
+         "ports": [{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
               "definition": {"description": "First", "default": "1", "constraint": {"type": "none"}},
@@ -58,7 +58,8 @@ fn document(root: &str) -> Value {
         {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "position": {"x": 9, "y": 10},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": "", "ports": []},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
+         "ports": [],
          "parameters": []}
     ]);
     data["connections"] = json!([
@@ -84,6 +85,11 @@ fn document(root: &str) -> Value {
             {"key": "g_second", "type": "number",
              "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
              "value": "4"}
+        ]);
+    } else {
+        data["ports"] = json!([
+            {"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}},
+            {"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}
         ]);
     }
     document
@@ -124,7 +130,7 @@ fn assert_interned_sections(
             }
             ComponentSource::File { .. } => {}
         }
-        for port in component.gui_metadata().ports() {
+        for port in component.ports() {
             assert_interned(port.id().as_shareable_string(), store);
         }
         for (key, value) in component.parameters().iter() {
@@ -216,6 +222,9 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
             assert_eq!(file, original);
             assert_eq!(file.file_hash(), original.file_hash());
             assert_eq!(file.interface_hash(), original.interface_hash());
+            for port in file.ports() {
+                assert_interned(port.id().as_shareable_string(), &store);
+            }
             assert_interned_sections(
                 file.foreground_decorations(),
                 file.background_decorations(),
@@ -357,10 +366,11 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/gui_metadata/icon", json!("other.svg")),
             ("/components/0/gui_metadata/dimensions/width", json!(101)),
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
-            ("/components/0/gui_metadata/ports/0/id", json!("other")),
-            ("/components/0/gui_metadata/ports/0/type", json!("input")),
-            ("/components/0/gui_metadata/ports/0/location/x", json!(11)),
-            ("/components/0/gui_metadata/ports/0/location/y", json!(21)),
+            ("/components/0/ports/0/id", json!("other")),
+            ("/components/0/ports/0/type", json!("input")),
+            ("/components/0/ports/0/gui_metadata/location/x", json!(11)),
+            ("/components/0/ports/0/gui_metadata/location/y", json!(21)),
+            ("/components/0/ports", json!([])),
             ("/components/0/parameters/0/value", json!("5")),
             (
                 "/components/0/parameters/0/definition/description",
@@ -450,9 +460,13 @@ fn file_hashes_cover_interface_fields() {
                 ("/gui_metadata/rotation", json!(270)),
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
+                ("/ports/0/id", json!("renamed")),
+                ("/ports/0/type", json!("power")),
+                ("/ports/0/gui_metadata/location/x", json!(11)),
+                ("/ports/0/gui_metadata/location/y", json!(21)),
                 (
-                    "/gui_metadata/ports",
-                    json!([{"id": "time", "type": "output", "location": {"x": 10, "y": 20}}]),
+                    "/ports",
+                    json!([{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
                 ),
             ]);
         }
@@ -465,6 +479,14 @@ fn file_hashes_cover_interface_fields() {
             if root == "component" {
                 assert_ne!(actual.1, expected.1, "{root}{pointer}");
             }
+        }
+        if root == "component" {
+            let mut changed = original.clone();
+            changed[root]["ports"].as_array_mut().unwrap().reverse();
+            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+            let actual = read_hashes(root, &path);
+            assert_ne!(actual.0, expected.0);
+            assert_ne!(actual.1, expected.1);
         }
         let mut changed = original;
         changed[root]["parameter_definition"]

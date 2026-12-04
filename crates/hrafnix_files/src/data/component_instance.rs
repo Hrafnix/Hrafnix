@@ -1,6 +1,7 @@
 use crate::common::hash::instance_interface_hash;
 use crate::data::graphics::Position;
 use crate::data::metadata_gui::GuiMetadata;
+use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
 pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
@@ -17,11 +18,13 @@ pub struct ComponentInstance {
     source: ComponentSource,
     /// Position in the containing drawing.
     position: Position,
-    /// Saved dimensions, rotation, icon, and icon-local port locations.
+    /// Saved dimensions, rotation, and icon.
     gui_metadata: GuiMetadata,
+    /// Saved functional ports and their drawing metadata.
+    ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the saved source, GUI, and parameter interface.
+    /// BLAKE3 hash of the saved source, GUI, ports, and parameter interface.
     interface_hash: [u8; 32],
 }
 
@@ -33,15 +36,17 @@ impl ComponentInstance {
         source: ComponentSource,
         position: Position,
         gui_metadata: GuiMetadata,
+        ports: Vec<Port>,
         parameters: ParameterObjectFrozen,
     ) -> Self {
         let interface_hash =
-            instance_interface_hash(&source, &gui_metadata, parameters.definition());
+            instance_interface_hash(&source, &gui_metadata, &ports, parameters.definition());
         Self {
             id,
             source,
             position,
             gui_metadata,
+            ports,
             parameters,
             interface_hash,
         }
@@ -65,10 +70,16 @@ impl ComponentInstance {
         self.position
     }
 
-    /// Returns the saved dimensions, rotation, icon, and icon-local port locations.
+    /// Returns the saved dimensions, rotation, and icon.
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata
+    }
+
+    /// Returns the saved functional ports and their drawing metadata.
+    #[must_use]
+    pub fn ports(&self) -> &[Port] {
+        &self.ports
     }
 
     /// Returns the ordered parameter definitions and current unevaluated expressions.
@@ -77,7 +88,7 @@ impl ComponentInstance {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the saved source, GUI, and parameter interface.
+    /// Returns the BLAKE3 hash of the saved source, GUI, ports, and parameter interface.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
@@ -87,7 +98,9 @@ impl ComponentInstance {
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
         self.source.launder(store);
-        self.gui_metadata.launder(store);
+        for port in &mut self.ports {
+            port.launder(store);
+        }
         self.parameters.launder(store);
     }
 }
@@ -99,6 +112,7 @@ impl PartialEq for ComponentInstance {
             && self.source == other.source
             && self.position == other.position
             && self.gui_metadata == other.gui_metadata
+            && self.ports == other.ports
             && self.parameters == other.parameters
     }
 }

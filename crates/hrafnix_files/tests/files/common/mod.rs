@@ -15,6 +15,7 @@ const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: &ComponentFile) {
     assert_eq!(actual.metadata(), expected.metadata());
     assert_eq!(actual.gui_metadata(), expected.gui_metadata());
+    assert_eq!(actual.ports(), expected.ports());
     assert_eq!(
         actual.foreground_decorations(),
         expected.foreground_decorations()
@@ -24,6 +25,10 @@ pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: 
         expected.background_decorations()
     );
     assert_eq!(actual.components(), expected.components());
+    assert_eq!(
+        actual.interface_components(),
+        expected.interface_components()
+    );
     assert_eq!(actual.connections(), expected.connections());
     assert_eq!(actual.translations(), expected.translations());
     assert_eq!(
@@ -42,7 +47,7 @@ pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": 
 /// Required entries specific to components or models.
 fn root_specific_entries(root: &str) -> &'static str {
     if root == "component" {
-        ", \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"rotation\": 0, \"icon\": \"../icons/component.svg\", \"ports\": []}"
+        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"rotation\": 0, \"icon\": \"../icons/component.svg\"}, \"ports\": []"
     } else {
         ", \"global_settings\": []"
     }

@@ -1,6 +1,47 @@
+use crate::data::component_instance::ComponentInstance;
+use crate::data::interface_component::InterfaceComponent;
+use crate::data::port::Port;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
+
+/// Checks the shared instance namespace and locally declared interface ports.
+pub(crate) fn validate_component_interfaces(
+    interfaces: &[InterfaceComponent],
+    components: &[ComponentInstance],
+    ports: &[Port],
+) -> Result<(), Message> {
+    ensure_unique_keys(ports.iter().map(Port::id), "files_duplicate_port_id")?;
+    for component in components {
+        ensure_unique_keys(
+            component.ports().iter().map(Port::id),
+            "files_duplicate_port_id",
+        )?;
+    }
+    ensure_unique_keys(
+        components
+            .iter()
+            .map(ComponentInstance::id)
+            .chain(interfaces.iter().map(InterfaceComponent::id)),
+        "files_duplicate_component_id",
+    )?;
+    let ports: BTreeSet<_> = ports.iter().map(Port::id).collect();
+    for interface in interfaces {
+        if !ports.contains(interface.port()) {
+            return Err(Message::error_with_param(
+                MessageCategory::File,
+                "files_interface_component_unknown_port",
+                "key",
+                interface.port().as_str(),
+            ));
+        }
+    }
+    ensure_unique_keys(
+        interfaces.iter().map(InterfaceComponent::port),
+        "files_duplicate_interface_component_port",
+    )?;
+    Ok(())
+}
 
 /// Rejects the first key that repeats an earlier key, in iteration order.
 ///
@@ -116,6 +157,11 @@ mod tests {
     #[test]
     fn duplicate_keys_have_localized_diagnostics() {
         let cases = [
+            ("files_duplicate_port_id", "Duplicate port ID 'pump'"),
+            (
+                "files_duplicate_interface_component_port",
+                "Duplicate interface component for port 'pump'",
+            ),
             (
                 "files_duplicate_component_id",
                 "Duplicate component ID 'pump'",
@@ -193,5 +239,20 @@ mod tests {
             &error,
             "Table unit count 1 does not match its column count 3",
         );
+    }
+
+    #[test]
+    fn unknown_interface_ports_have_localized_diagnostics() {
+        use crate::data::graphics::{Position, Rotation};
+        use hrafnix_keys::{component_key, port_key};
+
+        let interfaces = [InterfaceComponent::new(
+            component_key!("inlet").into(),
+            port_key!("flow").into(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+        )];
+        let error = validate_component_interfaces(&interfaces, &[], &[]).unwrap_err();
+        assert_translates_everywhere(&error, "Interface component references unknown port 'flow'");
     }
 }

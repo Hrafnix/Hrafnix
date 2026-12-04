@@ -1,10 +1,10 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
+use crate::common::validate::validate_component_interfaces;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
-use crate::scheme::writer::component_instance::ensure_unique_component_ids;
 use camino::Utf8Path;
 use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
@@ -16,7 +16,8 @@ use hrafnix_message::message::Message;
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
 /// contains invalid UTF-8, does not match a supported component JSON format, or
-/// has instance parameter values that do not match their embedded definitions.
+/// has invalid or duplicate identifiers, unknown interface port references, or
+/// instance parameter values that do not match their embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
     package_information: Option<ProjectPackage>,
@@ -43,9 +44,14 @@ pub fn read_component_file(
 ///
 /// # Errors
 ///
-/// Returns a localized error if serialization or atomic file replacement fails.
+/// Returns a localized error if component or port identifiers or interface port references
+/// are invalid, serialization fails, or atomic file replacement fails.
 pub fn write_component_file(component_file: ComponentFile, path: &Utf8Path) -> Result<(), Message> {
-    ensure_unique_component_ids(component_file.components())?;
+    validate_component_interfaces(
+        component_file.interface_components(),
+        component_file.components(),
+        component_file.ports(),
+    )?;
     let component_writer: ComponentWriter = component_file.into();
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)

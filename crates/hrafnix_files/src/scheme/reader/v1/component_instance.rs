@@ -1,9 +1,11 @@
-use crate::common::deserialize::deserialize_object;
+use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::common::validate::ensure_unique_keys;
 use crate::data::component_instance::ComponentInstance;
+use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
 use crate::scheme::reader::v1::graphics::PositionReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
+use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
@@ -21,9 +23,12 @@ pub(crate) struct ComponentInstanceReaderV1 {
     /// Position in the containing drawing.
     #[serde(deserialize_with = "deserialize_object")]
     position: PositionReaderV1,
-    /// Saved dimensions, rotation, icon path, and ports.
+    /// Saved dimensions, rotation, and icon path.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: GuiMetadataReaderV1,
+    /// Saved functional ports and their drawing metadata.
+    #[serde(deserialize_with = "deserialize_objects")]
+    ports: Vec<PortReaderV1>,
     /// Ordered frozen parameters with embedded definitions.
     parameters: ParameterFrozenReaderV1,
 }
@@ -32,11 +37,14 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     type Error = Message;
 
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
+        let gui_metadata: GuiMetadata = instance.gui_metadata.into();
+        let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
         Ok(Self::new(
             ComponentKey::new(instance.id.into())?,
             instance.source.try_into()?,
             instance.position.into(),
-            instance.gui_metadata.try_into()?,
+            gui_metadata,
+            ports,
             instance.parameters.try_into()?,
         ))
     }
@@ -70,8 +78,9 @@ mod tests {
             "position": {"x": -10, "y": 20},
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},
-                "rotation": 0, "icon": "", "ports": []
+                "rotation": 0, "icon": ""
             },
+            "ports": [],
             "parameters": []
         })
     }

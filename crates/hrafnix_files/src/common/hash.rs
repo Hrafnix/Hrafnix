@@ -6,9 +6,11 @@ use crate::data::decoration_foreground::{
     ForegroundDecoration, ForegroundDecorationKind, ImageFit,
 };
 use crate::data::graphics::{Dimension, Position};
+use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::metadata_gui::GuiMetadata;
 use crate::data::model::ModelFile;
+use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
@@ -23,6 +25,7 @@ pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
     update_foreground_decorations_hash(&mut hasher, component.foreground_decorations());
     update_background_decorations_hash(&mut hasher, component.background_decorations());
     update_components_hash(&mut hasher, component.components());
+    update_interface_components_hash(&mut hasher, component.interface_components());
     update_connections_hash(&mut hasher, component.connections());
     update_translations_hash(&mut hasher, component.translations());
     *hasher.finalize().as_bytes()
@@ -45,11 +48,12 @@ pub(crate) fn model_file_hash(model: &ModelFile) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes a component's externally visible metadata, source, GUI, and parameters.
+/// Hashes a component's externally visible metadata, source, GUI, ports, and parameters.
 pub(crate) fn component_interface_hash(
     metadata: &MetadataFile,
     source: &ComponentSource,
     gui_metadata: &GuiMetadata,
+    ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
@@ -57,20 +61,23 @@ pub(crate) fn component_interface_hash(
     update_metadata_hash(&mut hasher, metadata);
     update_source_hash(&mut hasher, source);
     update_gui_metadata_hash(&mut hasher, gui_metadata);
+    update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's saved source, GUI, and embedded parameter interface.
+/// Hashes an instance's saved source, GUI, ports, and embedded parameter interface.
 pub(crate) fn instance_interface_hash(
     source: &ComponentSource,
     gui_metadata: &GuiMetadata,
+    ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInstanceInterface");
     update_source_hash(&mut hasher, source);
     update_gui_metadata_hash(&mut hasher, gui_metadata);
+    update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
     *hasher.finalize().as_bytes()
 }
@@ -111,19 +118,23 @@ fn update_source_hash(hasher: &mut blake3::Hasher, source: &ComponentSource) {
     }
 }
 
-/// Adds drawing metadata and port definitions to a hash.
+/// Adds component drawing metadata to a hash.
 fn update_gui_metadata_hash(hasher: &mut blake3::Hasher, metadata: &GuiMetadata) {
     hasher.update(b"GuiMetadata");
     hasher.update(&metadata.dimensions().width().to_le_bytes());
     hasher.update(&metadata.dimensions().height().to_le_bytes());
     hasher.update(&metadata.rotation().degrees().to_le_bytes());
     update_string_hash(hasher, metadata.icon().as_str());
-    update_length_hash(hasher, metadata.ports().len());
-    for port in metadata.ports() {
+}
+
+/// Adds ordered functional ports and their drawing metadata to a hash.
+fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
+    update_length_hash(hasher, ports.len());
+    for port in ports {
         update_string_hash(hasher, port.id().as_str());
         hasher.update(&[port_type_discriminant(port.port_type())]);
-        hasher.update(&port.location().x().to_le_bytes());
-        hasher.update(&port.location().y().to_le_bytes());
+        hasher.update(&port.gui_metadata().location().x().to_le_bytes());
+        hasher.update(&port.gui_metadata().location().y().to_le_bytes());
     }
 }
 
@@ -180,8 +191,23 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
         update_source_hash(hasher, component.source());
         update_position_hash(hasher, component.position());
         update_gui_metadata_hash(hasher, component.gui_metadata());
+        update_ports_hash(hasher, component.ports());
         hasher.update(&component.parameters().definition().hash());
         hasher.update(&component.parameters().hash());
+    }
+}
+
+/// Adds ordered references to exposed ports and their internal drawing placement.
+fn update_interface_components_hash(
+    hasher: &mut blake3::Hasher,
+    components: &[InterfaceComponent],
+) {
+    update_length_hash(hasher, components.len());
+    for interface in components {
+        update_string_hash(hasher, interface.id().as_str());
+        update_string_hash(hasher, interface.port().as_str());
+        update_position_hash(hasher, interface.position());
+        hasher.update(&interface.rotation().degrees().to_le_bytes());
     }
 }
 

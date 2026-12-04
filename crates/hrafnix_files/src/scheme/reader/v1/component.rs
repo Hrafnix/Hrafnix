@@ -1,5 +1,7 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
+use crate::common::validate::validate_component_interfaces;
 use crate::data::component::ComponentFile;
+use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::component_instance::{
     ComponentInstanceReaderV1, convert_component_instances,
 };
@@ -8,8 +10,10 @@ use crate::scheme::reader::v1::decoration_background::BackgroundDecorationReader
 use crate::scheme::reader::v1::decoration_foreground::ForegroundDecorationReaderV1;
 use crate::scheme::reader::v1::definition_parameter::ParameterDefinitionReaderV1;
 use crate::scheme::reader::v1::definition_variable::VariableDefinitionReaderV1;
+use crate::scheme::reader::v1::interface_component::InterfaceComponentReaderV1;
 use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
+use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::translations::TranslationsReaderV1;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
@@ -22,9 +26,12 @@ pub(crate) struct ComponentReaderV1 {
     /// Descriptive information about the component.
     #[serde(deserialize_with = "deserialize_object")]
     metadata: MetadataReaderV1,
-    /// Drawing dimensions, rotation, icon, and port locations associated with the component.
+    /// Drawing dimensions, rotation, and icon associated with the component.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: GuiMetadataReaderV1,
+    /// Ordered functional port definitions and their drawing metadata.
+    #[serde(deserialize_with = "deserialize_objects")]
+    ports: Vec<PortReaderV1>,
     /// Required to be ordered parameter-definition array.
     parameter_definition: ParameterDefinitionReaderV1,
     /// Required to be ordered variable-definition array.
@@ -38,6 +45,9 @@ pub(crate) struct ComponentReaderV1 {
     /// Ordered nested component instances with unique identifiers.
     #[serde(deserialize_with = "deserialize_objects")]
     components: Vec<ComponentInstanceReaderV1>,
+    /// Internal connection points for ports exposed by this component.
+    #[serde(deserialize_with = "deserialize_objects")]
+    interface_components: Vec<InterfaceComponentReaderV1>,
     /// Connections between component ports within the component.
     #[serde(deserialize_with = "deserialize_objects")]
     connections: Vec<ConnectionReaderV1>,
@@ -56,10 +66,20 @@ impl ComponentReaderV1 {
         self,
         source: ComponentSource,
     ) -> Result<ComponentFile, Message> {
+        let gui_metadata: GuiMetadata = self.gui_metadata.into();
+        let ports = convert_ports(self.ports, gui_metadata.dimensions())?;
+        let components = convert_component_instances(self.components)?;
+        let interface_components = self
+            .interface_components
+            .into_iter()
+            .map(TryInto::try_into)
+            .collect::<Result<Vec<_>, _>>()?;
+        validate_component_interfaces(&interface_components, &components, &ports)?;
         Ok(ComponentFile::new(
             self.metadata.into(),
             source,
-            self.gui_metadata.try_into()?,
+            gui_metadata,
+            ports,
             self.foreground_decorations
                 .into_iter()
                 .map(Into::into)
@@ -68,7 +88,8 @@ impl ComponentReaderV1 {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
-            convert_component_instances(self.components)?,
+            components,
+            interface_components,
             self.connections
                 .into_iter()
                 .map(TryInto::try_into)
@@ -96,11 +117,12 @@ mod tests {
             },
             "gui_metadata": {
                 "dimensions": {"width": 10, "height": 20},
-                "rotation": 0, "icon": "", "ports": []
+                "rotation": 0, "icon": ""
             },
+            "ports": [],
             "parameter_definition": [], "variable_definition": [],
             "foreground_decorations": [], "background_decorations": [],
-            "components": [], "connections": [],
+            "components": [], "interface_components": [], "connections": [],
             "translations": {"language": "en", "translations": {}}
         })
     }

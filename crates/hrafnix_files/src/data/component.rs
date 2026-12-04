@@ -3,8 +3,10 @@ use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
 use crate::data::decoration_background::BackgroundDecoration;
 use crate::data::decoration_foreground::ForegroundDecoration;
+use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::metadata_gui::GuiMetadata;
+use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -17,14 +19,18 @@ pub struct ComponentFile {
     metadata: MetadataFile,
     /// Unresolved provenance of the loaded component file.
     source: ComponentSource,
-    /// Drawing dimensions, rotation, icon, and port locations associated with the component.
+    /// Drawing dimensions, rotation, and icon associated with the component.
     gui_metadata: GuiMetadata,
+    /// Ordered functional ports and their drawing metadata.
+    ports: Vec<Port>,
     /// Text and images drawn in front of the component's contents.
     foreground_decorations: Vec<ForegroundDecoration>,
     /// Shapes drawn behind the component's contents.
     background_decorations: Vec<BackgroundDecoration>,
-    /// Ordered nested component instances with saved GUI and parameter snapshots.
+    /// Ordered nested component instances with saved GUI, port, and parameter snapshots.
     components: Vec<ComponentInstance>,
+    /// Internal connection points for ports exposed by this component.
+    interface_components: Vec<InterfaceComponent>,
     /// Connections between component ports within the component.
     connections: Vec<Connection>,
     /// Source language and translated text used by the component.
@@ -35,7 +41,7 @@ pub struct ComponentFile {
     variable_definition: VariableObjectDefinition,
     /// BLAKE3 hash of all validated component data, including source provenance.
     file_hash: [u8; 32],
-    /// BLAKE3 hash of the component's metadata, source, GUI, and parameter interface.
+    /// BLAKE3 hash of the component's metadata, source, GUI, ports, and parameter interface.
     interface_hash: [u8; 32],
 }
 
@@ -47,23 +53,32 @@ impl ComponentFile {
         metadata: MetadataFile,
         source: ComponentSource,
         gui_metadata: GuiMetadata,
+        ports: Vec<Port>,
         foreground_decorations: Vec<ForegroundDecoration>,
         background_decorations: Vec<BackgroundDecoration>,
         components: Vec<ComponentInstance>,
+        interface_components: Vec<InterfaceComponent>,
         connections: Vec<Connection>,
         translations: TranslationsFile,
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
     ) -> Self {
-        let interface_hash =
-            component_interface_hash(&metadata, &source, &gui_metadata, &parameter_definition);
+        let interface_hash = component_interface_hash(
+            &metadata,
+            &source,
+            &gui_metadata,
+            &ports,
+            &parameter_definition,
+        );
         let mut component = Self {
             metadata,
             source,
             gui_metadata,
+            ports,
             foreground_decorations,
             background_decorations,
             components,
+            interface_components,
             connections,
             translations,
             parameter_definition,
@@ -87,10 +102,16 @@ impl ComponentFile {
         &self.source
     }
 
-    /// Returns the drawing dimensions, rotation, icon, and port locations associated with the component.
+    /// Returns the drawing dimensions, rotation, and icon associated with the component.
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata
+    }
+
+    /// Returns the ordered functional ports and their drawing metadata.
+    #[must_use]
+    pub fn ports(&self) -> &[Port] {
+        &self.ports
     }
 
     /// Returns the text and images drawn in front of the component's contents.
@@ -105,10 +126,16 @@ impl ComponentFile {
         &self.background_decorations
     }
 
-    /// Returns the ordered nested component instances with saved GUI and parameter snapshots.
+    /// Returns the ordered nested component instances with saved GUI, port, and parameter snapshots.
     #[must_use]
     pub fn components(&self) -> &[ComponentInstance] {
         &self.components
+    }
+
+    /// Returns the ordered internal connection points for exposed ports.
+    #[must_use]
+    pub fn interface_components(&self) -> &[InterfaceComponent] {
+        &self.interface_components
     }
 
     /// Returns the connections between component ports within the component.
@@ -141,7 +168,7 @@ impl ComponentFile {
         self.file_hash
     }
 
-    /// Returns the BLAKE3 hash of the component's metadata, source, GUI, and parameter interface.
+    /// Returns the BLAKE3 hash of the component's metadata, source, GUI, ports, and parameter interface.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
@@ -151,7 +178,9 @@ impl ComponentFile {
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.metadata.launder(store);
         self.source.launder(store);
-        self.gui_metadata.launder(store);
+        for port in &mut self.ports {
+            port.launder(store);
+        }
         self.translations.launder(store);
         self.parameter_definition.launder(store);
         self.variable_definition.launder(store);
@@ -162,6 +191,9 @@ impl ComponentFile {
             value.launder(store);
         }
         for value in &mut self.components {
+            value.launder(store);
+        }
+        for value in &mut self.interface_components {
             value.launder(store);
         }
         for value in &mut self.connections {
@@ -177,9 +209,11 @@ impl PartialEq for ComponentFile {
             && self.metadata == other.metadata
             && self.source == other.source
             && self.gui_metadata == other.gui_metadata
+            && self.ports == other.ports
             && self.foreground_decorations == other.foreground_decorations
             && self.background_decorations == other.background_decorations
             && self.components == other.components
+            && self.interface_components == other.interface_components
             && self.connections == other.connections
             && self.translations == other.translations
             && self.parameter_definition == other.parameter_definition
