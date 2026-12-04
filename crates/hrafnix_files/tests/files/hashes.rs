@@ -9,20 +9,34 @@ use hrafnix_datastore::definition::ItemDefinitionType;
 use hrafnix_datastore::frozen::ItemFrozen;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_message::message::Message;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use serde_json::{Value, json};
 use std::fs;
 
-/// Reads a semantic file hash and, for components, the interface hash.
-fn read_hashes(root: &str, path: &Utf8Path) -> ([u8; 32], Option<[u8; 32]>) {
+/// A semantic file hash and, for components, the interface hash.
+type Hashes = ([u8; 32], Option<[u8; 32]>);
+
+/// Reads a semantic file hash and, for components, the interface hash, requiring
+/// the file to have no validation errors.
+fn read_hashes(root: &str, path: &Utf8Path) -> Hashes {
+    let (hashes, errors) = read_hashes_with_errors(root, path);
+    assert_eq!(errors, []);
+    hashes
+}
+
+/// Reads hashes for a file whose mutation may leave references unresolved; hashes
+/// are still computed for files with validation errors.
+fn read_hashes_with_errors(root: &str, path: &Utf8Path) -> (Hashes, Vec<Message>) {
     if root == "model" {
         let (model, errors) = read_model_file(path).unwrap();
-        assert_eq!(errors, []);
-        (model.file_hash(), None)
+        ((model.file_hash(), None), errors)
     } else {
         let (component, errors) = read_component_file(path, None).unwrap();
-        assert_eq!(errors, []);
-        (component.file_hash(), Some(component.interface_hash()))
+        (
+            (component.file_hash(), Some(component.interface_hash())),
+            errors,
+        )
     }
 }
 
@@ -62,7 +76,7 @@ fn document(root: &str) -> Value {
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "position": {"x": 400, "y": 10},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
-         "ports": [],
+         "ports": [{"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
     data["connections"] = json!([
@@ -416,7 +430,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes_with_errors(root, &path).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }
@@ -483,7 +497,7 @@ fn file_hashes_cover_interface_fields() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes_with_errors(root, &path).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             if root == "component" {
                 assert_ne!(actual.1, expected.1, "{root}{pointer}");

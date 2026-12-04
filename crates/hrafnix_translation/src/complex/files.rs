@@ -31,6 +31,66 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_connection_unknown_component",
+        HashMap::from([
+            (
+                "en",
+                "Connection references unknown component '%{component}'",
+            ),
+            ("zh", "连接引用了未知组件“%{component}”"),
+            (
+                "de",
+                "Verbindung verweist auf unbekannte Komponente '%{component}'",
+            ),
+            (
+                "es",
+                "La conexión hace referencia al componente desconocido '%{component}'",
+            ),
+            (
+                "fr",
+                "La connexion référence le composant inconnu '%{component}'",
+            ),
+            (
+                "ja",
+                "接続が不明なコンポーネント '%{component}' を参照しています",
+            ),
+            (
+                "ko",
+                "연결이 알 수 없는 컴포넌트 '%{component}'을(를) 참조합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_connection_unknown_port",
+        HashMap::from([
+            (
+                "en",
+                "Connection references unknown port '%{port}' on component '%{component}'",
+            ),
+            ("zh", "连接引用了组件“%{component}”上的未知端口“%{port}”"),
+            (
+                "de",
+                "Verbindung verweist auf unbekannten Port '%{port}' der Komponente '%{component}'",
+            ),
+            (
+                "es",
+                "La conexión hace referencia al puerto desconocido '%{port}' del componente '%{component}'",
+            ),
+            (
+                "fr",
+                "La connexion référence le port inconnu '%{port}' du composant '%{component}'",
+            ),
+            (
+                "ja",
+                "接続がコンポーネント '%{component}' の不明なポート '%{port}' を参照しています",
+            ),
+            (
+                "ko",
+                "연결이 컴포넌트 '%{component}'의 알 수 없는 포트 '%{port}'을(를) 참조합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_duplicate_port_id",
         HashMap::from([
             ("en", "Duplicate port ID '%{key}'"),

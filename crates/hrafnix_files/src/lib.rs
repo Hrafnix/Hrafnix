@@ -38,8 +38,10 @@
 //! keys, and a `line` object with a required `midpoints` array. Midpoints use
 //! signed 32-bit integer `x` and `y` drawing coordinates and retain their order;
 //! consecutive repeats of the same midpoint are collapsed into one.
-//! Connections have no style field. Endpoint references are stored without
-//! resolving the referenced components or ports.
+//! Connections have no style field. Each endpoint must name a component instance
+//! (or, in component files, an interface component) and one of its ports: an
+//! instance's saved snapshot `ports`, or an interface component's `port`. Unknown
+//! endpoints are reported as validation errors.
 //! Model and component contents require a `components` array, including when
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
@@ -61,8 +63,9 @@
 //! referenced by at most one interface component. Reading a component or model
 //! file returns both the loaded data and any semantic or canvas validation errors
 //! (duplicate component or port IDs, unknown or duplicate interface port
-//! references, or overlapping foreground decorations, components, interface
-//! components, and connection midpoints) so callers can surface them for repair.
+//! references, connections to unknown components or ports, or overlapping
+//! foreground decorations, components, interface components, and connection
+//! midpoints) so callers can surface them for repair.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
 //! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
 //! in canvas iteration order as translation parameters. Counting indexes both

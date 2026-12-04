@@ -1,6 +1,6 @@
 //! Saved component instances in model and component documents.
 
-use super::common::{self, TestDirectory};
+use super::common::{self, TestDirectory, instances_json};
 
 use camino::Utf8Path;
 use hrafnix_common::port::PortType;
@@ -17,88 +17,6 @@ use hrafnix_message::message::Message;
 use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs};
-
-/// Example file-backed sensor and heater followed by a built-in clock.
-fn instances_json() -> Value {
-    json!([
-        {
-            "id": "temperature_sensor",
-            "source": {
-                "type": "external_file",
-                "package": {
-                    "name": "@hrafnix/sensors",
-                    "version": {"major": 1, "minor": 2, "patch": 3}
-                },
-                "path": "temperature_sensor.hxc"
-            },
-            "position": {"x": 150, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 120, "height": 60},
-                "rotation": 0,
-                "icon": "temperature-sensor.svg"
-            },
-            "ports": [{
-                "id": "temperature",
-                "type": "output",
-                "gui_metadata": {"location": {"x": 120, "y": 30}}
-            }],
-            "parameters": [{
-                "key": "p_unit",
-                "type": "unit",
-                "definition": {
-                    "description": "Unit",
-                    "unit_family": "temperature",
-                    "default": "u_temperature_celsius"
-                },
-                "value": "u_temperature_celsius"
-            }]
-        },
-        {
-            "id": "heater",
-            "source": {
-                "type": "file",
-                "path": "heater.hxc"
-            },
-            "position": {"x": 320, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 120, "height": 60},
-                "rotation": 90,
-                "icon": "heater.svg"
-            },
-            "ports": [{
-                "id": "temperature_input",
-                "type": "input",
-                "gui_metadata": {"location": {"x": 0, "y": 30}}
-            }],
-            "parameters": [{
-                "key": "p_maximum_power",
-                "type": "number",
-                "definition": {
-                    "description": "Maximum power",
-                    "default": "2000",
-                    "constraint": {"type": "none"}
-                },
-                "value": "2000"
-            }]
-        },
-        {
-            "id": "simulation_clock",
-            "source": {"type": "builtin", "name": "builtin.clock", "version": 1},
-            "position": {"x": 0, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 100, "height": 50},
-                "rotation": 180,
-                "icon": ""
-            },
-            "ports": [{
-                "id": "time",
-                "type": "output",
-                "gui_metadata": {"location": {"x": 100, "y": 25}}
-            }],
-            "parameters": []
-        }
-    ])
-}
 
 /// Creates an otherwise minimal model or component document.
 fn document(root: &str, instances: Value) -> Value {
@@ -197,35 +115,48 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
             diagnostic,
         );
     }
-    for (pointer, value, diagnostic) in [
+    // Each change also breaks the connection wired to the original interface endpoint.
+    for (pointer, value, diagnostics) in [
         (
             "/interface_components/0/port",
             json!("missing"),
-            "files_interface_component_unknown_port",
+            [
+                "files_interface_component_unknown_port",
+                "files_connection_unknown_port",
+            ],
         ),
         (
             "/interface_components/1/port",
             json!("setpoint"),
-            "files_duplicate_interface_component_port",
+            [
+                "files_duplicate_interface_component_port",
+                "files_connection_unknown_port",
+            ],
         ),
         (
             "/interface_components/1/id",
             json!("inlet"),
-            "files_duplicate_component_id",
+            [
+                "files_duplicate_component_id",
+                "files_connection_unknown_component",
+            ],
         ),
         (
             "/interface_components/0/id",
             json!("heater"),
-            "files_duplicate_component_id",
+            [
+                "files_duplicate_component_id",
+                "files_connection_unknown_component",
+            ],
         ),
     ] {
         let mut document = interface_document();
         *document["component"].pointer_mut(pointer).unwrap() = value;
-        assert_loaded_with_error(
+        assert_loaded_with_errors(
             "component",
             &path,
             &serde_json::to_string(&document).unwrap(),
-            diagnostic,
+            &diagnostics,
         );
     }
 
@@ -257,6 +188,7 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
             "files_duplicate_port_id",
             "files_duplicate_component_id",
             "files_interface_component_unknown_port",
+            "files_connection_unknown_component",
         ]
     );
     let write_errors = write_component_file(file, &path).unwrap_err();
@@ -338,6 +270,86 @@ fn canvas_overlaps_are_reported_on_read_and_rejected_on_write() {
         &path,
         &serde_json::to_string(&interface_midpoint).unwrap(),
         "files_canvas_overlap",
+    );
+}
+
+#[test]
+fn connections_must_reference_existing_components_and_ports() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("connection-endpoints.json");
+    for root in ["model", "component"] {
+        let mut valid = document(root, instances_json());
+        valid[root]["connections"] = common::connections_json();
+        fs::write(&path, serde_json::to_string(&valid).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        for (pointer, value, expected) in [
+            (
+                "/connections/0/from_component",
+                json!("missing"),
+                ("files_connection_unknown_component", "missing", None),
+            ),
+            (
+                "/connections/1/to_component",
+                json!("missing"),
+                ("files_connection_unknown_component", "missing", None),
+            ),
+            (
+                "/connections/0/from_port",
+                json!("missing"),
+                (
+                    "files_connection_unknown_port",
+                    "simulation_clock",
+                    Some("missing"),
+                ),
+            ),
+            // A port that exists, but on a different component.
+            (
+                "/connections/1/to_port",
+                json!("time"),
+                ("files_connection_unknown_port", "heater", Some("time")),
+            ),
+        ] {
+            let mut invalid = valid.clone();
+            *invalid[root].pointer_mut(pointer).unwrap() = value;
+            let text = serde_json::to_string(&invalid).unwrap();
+            assert_loaded_with_error(root, &path, &text, expected.0);
+            let errors = if root == "model" {
+                read_model_file(&path).unwrap().1
+            } else {
+                read_component_file(&path, None).unwrap().1
+            };
+            let params = errors[0].translate_data().message_params();
+            assert_eq!(params["component"], expected.1, "{root}{pointer}");
+            match expected.2 {
+                Some(port) => assert_eq!(params["port"], port, "{root}{pointer}"),
+                None => assert_eq!(params.len(), 1, "{root}{pointer}"),
+            }
+        }
+
+        // Both endpoints of one connection are reported independently.
+        let mut both = valid.clone();
+        both[root]["connections"][0]["from_component"] = json!("missing");
+        both[root]["connections"][0]["to_port"] = json!("missing");
+        assert_loaded_with_errors(
+            root,
+            &path,
+            &serde_json::to_string(&both).unwrap(),
+            &[
+                "files_connection_unknown_component",
+                "files_connection_unknown_port",
+            ],
+        );
+    }
+
+    // Interface components expose only their own port, and only in component files.
+    let mut wrong_interface_port = interface_document();
+    wrong_interface_port["component"]["connections"][0]["from_port"] = json!("temperature");
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&wrong_interface_port).unwrap(),
+        "files_connection_unknown_port",
     );
 }
 
@@ -479,7 +491,16 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         *changed["component"].pointer_mut(pointer).unwrap() = value;
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
         let (changed, errors) = read_component_file(&path, None).unwrap();
-        assert_eq!(errors, []);
+        // Renaming, re-pointing, or removing interfaces can strand their connections;
+        // hashes are still computed for files with validation errors.
+        assert!(
+            errors.iter().all(|error| error
+                .translate_data()
+                .message_key()
+                .as_str()
+                .starts_with("files_connection_unknown_")),
+            "{pointer}: {errors:?}"
+        );
         assert_ne!(changed.file_hash(), file.file_hash(), "{pointer}");
         assert_eq!(changed.interface_hash(), file.interface_hash(), "{pointer}");
     }
@@ -687,8 +708,13 @@ fn write(root: &str, path: &Utf8Path) -> Result<(), Vec<Message>> {
     }
 }
 
-/// Verifies semantic validation errors are returned alongside the loaded file and block writing.
+/// Verifies a single semantic validation error is returned alongside the loaded file and blocks writing.
 fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
+    assert_loaded_with_errors(root, path, document, &[message_key]);
+}
+
+/// Verifies semantic validation errors are returned in order alongside the loaded file and block writing.
+fn assert_loaded_with_errors(root: &str, path: &Utf8Path, document: &str, message_keys: &[&str]) {
     fs::write(path, document).unwrap();
     let (errors, write_errors) = if root == "model" {
         let (file, errors) = read_model_file(path).unwrap();
@@ -699,16 +725,16 @@ fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message
         let write_errors = write_component_file(file, path).unwrap_err();
         (errors, write_errors)
     };
-    assert_eq!(errors.len(), 1, "{document}");
-    assert_eq!(
-        errors[0].level(),
-        hrafnix_message::message::MessageLevel::Error
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.level() == hrafnix_message::message::MessageLevel::Error)
     );
-    assert_eq!(
-        errors[0].translate_data().message_key().as_str(),
-        message_key,
-        "{document}"
-    );
+    let keys: Vec<&str> = errors
+        .iter()
+        .map(|error| error.translate_data().message_key().as_str())
+        .collect();
+    assert_eq!(keys, message_keys, "{document}");
     assert_eq!(write_errors, errors, "{document}");
 }
 

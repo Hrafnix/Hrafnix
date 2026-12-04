@@ -11,7 +11,8 @@ use hrafnix_message::message::Message;
 /// Reads a model file from disk.
 ///
 /// Returns the loaded model file together with any semantic validation errors
-/// (such as duplicate component or snapshot port identifiers) so callers can
+/// (such as duplicate component or snapshot port identifiers, or connections to
+/// unknown components or ports) so callers can
 /// display and repair them. Files with such errors cannot be written back until fixed.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
@@ -34,8 +35,9 @@ pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Mes
 ///
 /// # Errors
 ///
-/// Returns localized errors if component or port identifiers are duplicated, canvas elements overlap,
-/// serialization fails, or atomic file replacement fails.
+/// Returns localized errors if component or port identifiers are duplicated, connection
+/// endpoints are unknown, canvas elements overlap, serialization fails, or atomic file
+/// replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Vec<Message>> {

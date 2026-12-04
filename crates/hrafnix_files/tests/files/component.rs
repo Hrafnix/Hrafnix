@@ -176,7 +176,7 @@ fn populated_component_sections_round_trip_through_disk() {
         {"id": "power", "type": "power", "gui_metadata": {"location": {"x": 0, "y": 50}}}
     ]);
     component["foreground_decorations"] = json!([{
-        "id": "label", "position": {"x": -10, "y": 20},
+        "id": "label", "position": {"x": -10, "y": 60},
         "dimensions": {"width": 100, "height": 50},
         "kind": {"Text": {"text": "Title", "font_size": 2050}}
     }]);
@@ -184,6 +184,7 @@ fn populated_component_sections_round_trip_through_disk() {
         "id": "shape", "position": {"x": -20, "y": -30},
         "dimensions": {"width": 120, "height": 80}, "kind": "Frame"
     }]);
+    component["components"] = common::instances_json();
     component["connections"] = common::connections_json();
     component["translations"] = json!({
         "language": "en",

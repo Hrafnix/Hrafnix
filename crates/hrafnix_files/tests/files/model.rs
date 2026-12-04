@@ -151,7 +151,7 @@ fn populated_model_sections_round_trip_through_disk() {
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
     let model = &mut document["model"];
     model["foreground_decorations"] = json!([{
-        "id": "label", "position": {"x": -10, "y": 20},
+        "id": "label", "position": {"x": -10, "y": 60},
         "dimensions": {"width": 100, "height": 50},
         "kind": {"Text": {"text": "Title", "font_size": 2050}}
     }]);
@@ -159,6 +159,7 @@ fn populated_model_sections_round_trip_through_disk() {
         "id": "shape", "position": {"x": -20, "y": -30},
         "dimensions": {"width": 120, "height": 80}, "kind": "Frame"
     }]);
+    model["components"] = common::instances_json();
     model["connections"] = common::connections_json();
     model["translations"] = json!({
         "language": "en",

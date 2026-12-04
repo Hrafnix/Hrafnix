@@ -6,6 +6,7 @@ use crate::data::graphics::{Dimension, Position, Rotation};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
+use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
@@ -39,6 +40,11 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
         component.ports(),
         &mut errors,
     );
+    collect_connection_endpoint_errors(
+        component.connections(),
+        &connection_endpoints(component.components(), component.interface_components()),
+        &mut errors,
+    );
     collect_canvas_overlap_errors(
         component.foreground_decorations(),
         component.components(),
@@ -52,6 +58,11 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
 /// Collects all semantic and canvas validation errors for a model file.
 pub(crate) fn collect_model_errors(model: &ModelFile) -> Vec<Message> {
     let mut errors = collect_component_instance_errors(model.components());
+    collect_connection_endpoint_errors(
+        model.connections(),
+        &connection_endpoints(model.components(), &[]),
+        &mut errors,
+    );
     collect_canvas_overlap_errors(
         model.foreground_decorations(),
         model.components(),
@@ -125,6 +136,67 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
         );
     }
     errors
+}
+
+/// Maps each connectable component identifier to the port identifiers it exposes.
+///
+/// Nested instances expose their saved snapshot ports; interface components expose
+/// only the containing component's port they reference.
+fn connection_endpoints<'a>(
+    components: &'a [ComponentInstance],
+    interfaces: &'a [InterfaceComponent],
+) -> BTreeMap<&'a ComponentKey, BTreeSet<&'a PortKey>> {
+    let mut endpoints: BTreeMap<&ComponentKey, BTreeSet<&PortKey>> = BTreeMap::new();
+    for component in components {
+        endpoints
+            .entry(component.id())
+            .or_default()
+            .extend(component.ports().iter().map(Port::id));
+    }
+    for interface in interfaces {
+        endpoints
+            .entry(interface.id())
+            .or_default()
+            .insert(interface.port());
+    }
+    endpoints
+}
+
+/// Appends an error for each connection endpoint whose component or port does not exist.
+fn collect_connection_endpoint_errors(
+    connections: &[Connection],
+    endpoints: &BTreeMap<&ComponentKey, BTreeSet<&PortKey>>,
+    errors: &mut Vec<Message>,
+) {
+    for connection in connections {
+        for (component, port) in [
+            (connection.from_component(), connection.from_port()),
+            (connection.to_component(), connection.to_port()),
+        ] {
+            match endpoints.get(component) {
+                None => errors.push(Message::error_with_param(
+                    MessageCategory::File,
+                    "files_connection_unknown_component",
+                    "component",
+                    component.as_str(),
+                )),
+                Some(ports) if !ports.contains(port) => {
+                    errors.push(Message::new_with_params(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "files_connection_unknown_port".into(),
+                        [
+                            ("component".into(), component.as_str().into()),
+                            ("port".into(), port.as_str().into()),
+                        ]
+                        .into(),
+                        None,
+                    ));
+                }
+                Some(_) => {}
+            }
+        }
+    }
 }
 
 /// Axis-aligned bounding box in doubled integer coordinates so half-unit

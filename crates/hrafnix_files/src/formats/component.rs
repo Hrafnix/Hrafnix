@@ -14,8 +14,8 @@ use hrafnix_message::message::Message;
 ///
 /// Returns the loaded component file together with any semantic validation errors
 /// (such as duplicate component or port identifiers, unknown interface port
-/// references, or duplicate interface components for the same port) so callers can
-/// display and repair them. Files with such errors cannot be written back until fixed.
+/// references, duplicate interface components for the same port, or connections to
+/// unknown components or ports) so callers can display and repair them. Files with such errors cannot be written back until fixed.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 ///
@@ -51,8 +51,9 @@ pub fn read_component_file(
 ///
 /// # Errors
 ///
-/// Returns localized errors if component or port identifiers or interface port references
-/// are invalid, canvas elements overlap, serialization fails, or atomic file replacement fails.
+/// Returns localized errors if component or port identifiers, interface port references,
+/// or connection endpoints are invalid, canvas elements overlap, serialization fails, or
+/// atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 pub fn write_component_file(
