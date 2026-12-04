@@ -1,7 +1,6 @@
 use crate::common::serialize::serialize_component_key;
-use crate::common::validate::ensure_unique_keys;
+use crate::common::validate::collect_component_instance_errors;
 use crate::data::component_instance::ComponentInstance;
-use crate::data::port::Port;
 use crate::scheme::writer::frozen_parameter::ParameterFrozenWriter;
 use crate::scheme::writer::graphics::PositionWriter;
 use crate::scheme::writer::metadata_gui::GuiMetadataWriter;
@@ -49,17 +48,10 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
 
 /// Rejects repeated component identifiers and repeated port identifiers within snapshots.
 pub(crate) fn validate_component_instances(instances: &[ComponentInstance]) -> Result<(), Message> {
-    ensure_unique_keys(
-        instances.iter().map(ComponentInstance::id),
-        "files_duplicate_component_id",
-    )?;
-    for instance in instances {
-        ensure_unique_keys(
-            instance.ports().iter().map(Port::id),
-            "files_duplicate_port_id",
-        )?;
-    }
-    Ok(())
+    collect_component_instance_errors(instances)
+        .into_iter()
+        .next()
+        .map_or(Ok(()), Err)
 }
 
 #[cfg(test)]

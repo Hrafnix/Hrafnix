@@ -12,16 +12,21 @@ use hrafnix_message::message::Message;
 
 /// Reads a component file from disk with optional package provenance.
 ///
+/// Returns the loaded component file together with any semantic validation errors
+/// (such as duplicate component or port identifiers, unknown interface port
+/// references, or duplicate interface components for the same port) so callers can
+/// display and repair them. Files with such errors cannot be written back until fixed.
+///
 /// # Errors
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
 /// contains invalid UTF-8, does not match a supported component JSON format, or
-/// has invalid or duplicate identifiers, unknown interface port references, or
-/// instance parameter values that do not match their embedded definitions.
+/// has invalid identifiers or instance parameter values that do not match their
+/// embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
     package_information: Option<ProjectPackage>,
-) -> Result<ComponentFile, Message> {
+) -> Result<(ComponentFile, Vec<Message>), Message> {
     let component_string = read_file_to_string(path)?;
 
     let component_deserialized: RootObject<ComponentReader> =

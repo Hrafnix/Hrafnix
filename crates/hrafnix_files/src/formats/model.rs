@@ -10,13 +10,17 @@ use hrafnix_message::message::Message;
 
 /// Reads a model file from disk.
 ///
+/// Returns the loaded model file together with any semantic validation errors
+/// (such as duplicate component or snapshot port identifiers) so callers can
+/// display and repair them. Files with such errors cannot be written back until fixed.
+///
 /// # Errors
 ///
 /// Returns a localized error if the file cannot be read, exceeds the size limit,
 /// contains invalid UTF-8, does not match a supported model JSON format, or has
-/// invalid or duplicate component/port identifiers, or global or instance parameter
-/// values that do not match their embedded definitions.
-pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
+/// invalid identifiers or global or instance parameter values that do not match
+/// their embedded definitions.
+pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Message> {
     let model_string = read_file_to_string(path)?;
 
     let model_deserialized: RootObject<ModelReader> =

@@ -88,7 +88,7 @@ mod tests {
             };
             let gui_metadata =
                 GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
-            // Public readers reject duplicates, so construct this invalid snapshot privately.
+            // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
                 source.clone(),

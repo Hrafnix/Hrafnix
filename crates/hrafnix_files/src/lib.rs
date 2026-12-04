@@ -57,7 +57,11 @@
 //! signed 32-bit `position` object (`x` and `y`), and an unsigned 16-bit `rotation`
 //! rounded and written like GUI rotations. IDs must be unique across both
 //! `components` and `interface_components`, and each exposed port may be
-//! referenced by at most one interface component. An interface component exposes one
+//! referenced by at most one interface component. Reading a component or model
+//! file returns both the loaded data and any semantic validation errors
+//! (duplicate component or port IDs, unknown or duplicate interface port
+//! references) so callers can surface them for repair; writing rejects files
+//! while those errors remain. An interface component exposes one
 //! internal connection point using its `port` identifier. Its connection role
 //! comes from the referenced port definition; no separate type is saved.
 //! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`

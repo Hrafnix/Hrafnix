@@ -18,8 +18,9 @@ pub(crate) enum ModelReader {
 }
 
 impl ModelReader {
-    /// Converts a versioned model reader and computes its data hash.
-    pub(crate) fn try_into_model_file(self) -> Result<ModelFile, Message> {
+    /// Converts a versioned model reader, computes its data hash, and collects
+    /// semantic validation errors.
+    pub(crate) fn try_into_model_file(self) -> Result<(ModelFile, Vec<Message>), Message> {
         match self {
             Self::V1 { model } => model.try_into_model_file(),
         }

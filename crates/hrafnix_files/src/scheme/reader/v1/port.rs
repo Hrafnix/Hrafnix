@@ -1,5 +1,4 @@
 use crate::common::deserialize::{deserialize_object, deserialize_unit_variant};
-use crate::common::validate::ensure_unique_keys;
 use crate::data::graphics::Dimension;
 use crate::data::port::{Port, PortGuiMetadata, PortLocation};
 use hrafnix_common::port::PortType;
@@ -36,17 +35,15 @@ impl PortReaderV1 {
     }
 }
 
-/// Converts ports in file order, rejecting repeated identifiers and capping locations.
+/// Converts ports in file order and caps their locations to the component dimensions.
 pub(crate) fn convert_ports(
     ports: Vec<PortReaderV1>,
     dimensions: Dimension,
 ) -> Result<Vec<Port>, Message> {
-    let ports = ports
+    ports
         .into_iter()
         .map(|port| port.try_into_port(dimensions))
-        .collect::<Result<Vec<_>, _>>()?;
-    ensure_unique_keys(ports.iter().map(Port::id), "files_duplicate_port_id")?;
-    Ok(ports)
+        .collect()
 }
 
 /// The version 1 JSON representation of per-port drawing metadata.
@@ -342,7 +339,7 @@ mod tests {
     }
 
     #[test]
-    fn collections_preserve_order_and_reject_duplicate_ids() {
+    fn collections_preserve_order_including_duplicate_ids() {
         let parse = |value| {
             serde_json::from_value::<RootObject<PortReaderV1>>(value)
                 .unwrap()
@@ -366,18 +363,17 @@ mod tests {
             convert_ports(Vec::new(), Dimension::new(0, 0)).unwrap(),
             [] as [Port; 0]
         );
-        let error = convert_ports(
+        let duplicates = convert_ports(
             vec![parse(port_json()), parse(port_json())],
             Dimension::new(100, 50),
         )
-        .unwrap_err();
+        .unwrap();
         assert_eq!(
-            error.translate_data().message_key().as_str(),
-            "files_duplicate_port_id"
-        );
-        assert_eq!(
-            error.translate_data().message_params()["key"],
-            "temperature"
+            duplicates
+                .iter()
+                .map(|port| port.id().as_str())
+                .collect::<Vec<_>>(),
+            ["temperature", "temperature"]
         );
     }
 }

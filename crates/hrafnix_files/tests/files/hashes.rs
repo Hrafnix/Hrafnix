@@ -16,9 +16,12 @@ use std::fs;
 /// Reads a semantic file hash and, for components, the interface hash.
 fn read_hashes(root: &str, path: &Utf8Path) -> ([u8; 32], Option<[u8; 32]>) {
     if root == "model" {
-        (read_model_file(path).unwrap().file_hash(), None)
+        let (model, errors) = read_model_file(path).unwrap();
+        assert_eq!(errors, []);
+        (model.file_hash(), None)
     } else {
-        let component = read_component_file(path, None).unwrap();
+        let (component, errors) = read_component_file(path, None).unwrap();
+        assert_eq!(errors, []);
         (component.file_hash(), Some(component.interface_hash()))
     }
 }
@@ -179,7 +182,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
         }
 
         let (metadata, parameter_definition, variable_definition) = if root == "model" {
-            let original = read_model_file(&path).unwrap();
+            let (original, errors) = read_model_file(&path).unwrap();
+            assert_eq!(errors, []);
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -214,7 +218,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 hrafnix_keys::project_key!("sensors").into(),
                 hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
-            let original = read_component_file(&path, Some(package)).unwrap();
+            let (original, errors) = read_component_file(&path, Some(package)).unwrap();
+            assert_eq!(errors, []);
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -290,9 +295,13 @@ fn formatting_and_round_trips_preserve_file_hashes() {
             assert_eq!(read_hashes(root, &path), expected);
         }
         if root == "model" {
-            write_model_file(read_model_file(&path).unwrap(), &path).unwrap();
+            let (model, errors) = read_model_file(&path).unwrap();
+            assert_eq!(errors, []);
+            write_model_file(model, &path).unwrap();
         } else {
-            write_component_file(read_component_file(&path, None).unwrap(), &path).unwrap();
+            let (component, errors) = read_component_file(&path, None).unwrap();
+            assert_eq!(errors, []);
+            write_component_file(component, &path).unwrap();
         }
         assert_eq!(read_hashes(root, &path), expected);
     }
@@ -510,8 +519,9 @@ fn component_file_hash_includes_loaded_provenance() {
         read_hashes("component", &first),
         read_hashes("component", &second)
     );
-    let without_package = read_component_file(&first, None).unwrap();
-    let with_package = read_component_file(
+    let (without_package, errors) = read_component_file(&first, None).unwrap();
+    assert_eq!(errors, []);
+    let (with_package, errors) = read_component_file(
         &first,
         Some(hrafnix_common::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
@@ -519,6 +529,7 @@ fn component_file_hash_includes_loaded_provenance() {
         )),
     )
     .unwrap();
+    assert_eq!(errors, []);
     assert_ne!(without_package.file_hash(), with_package.file_hash());
 }
 

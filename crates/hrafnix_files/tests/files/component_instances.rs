@@ -139,7 +139,8 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     let mut document = interface_document();
     document["component"]["interface_components"][0]["rotation"] = json!(45);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let original = read_component_file(&path, None).unwrap();
+    let (original, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
     let interfaces = original.interface_components();
     assert_eq!(interfaces.len(), 2);
     assert_eq!(interfaces[0].id().as_str(), "inlet");
@@ -158,7 +159,9 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
 
     write_component_file(original.clone(), &path).unwrap();
-    assert_eq!(read_component_file(&path, None).unwrap(), original);
+    let (reloaded, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, original);
     document["component"]["interface_components"][0]["rotation"] = json!(90);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(written, document);
@@ -184,6 +187,17 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
             json!("Unknown"),
             "datastore_key_invalid_character",
         ),
+    ] {
+        let mut document = interface_document();
+        *document["component"].pointer_mut(pointer).unwrap() = value;
+        assert_rejected_with(
+            "component",
+            &path,
+            &serde_json::to_string(&document).unwrap(),
+            diagnostic,
+        );
+    }
+    for (pointer, value, diagnostic) in [
         (
             "/interface_components/0/port",
             json!("missing"),
@@ -207,13 +221,45 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
     ] {
         let mut document = interface_document();
         *document["component"].pointer_mut(pointer).unwrap() = value;
-        assert_rejected_with(
+        assert_loaded_with_error(
             "component",
             &path,
             &serde_json::to_string(&document).unwrap(),
             diagnostic,
         );
     }
+
+    // Multiple semantic errors in one file are all returned alongside the loaded content.
+    let mut multi = interface_document();
+    multi["component"]["interface_components"][0]["id"] = json!("heater");
+    multi["component"]["interface_components"][0]["port"] = json!("missing");
+    let duplicate_port = multi["component"]["ports"][0].clone();
+    multi["component"]["ports"]
+        .as_array_mut()
+        .unwrap()
+        .push(duplicate_port);
+    fs::write(&path, serde_json::to_string(&multi).unwrap()).unwrap();
+    let (file, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(file.interface_components().len(), 2);
+    assert_eq!(file.ports().len(), 3);
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.level() == hrafnix_message::message::MessageLevel::Error)
+    );
+    let keys: Vec<&str> = errors
+        .iter()
+        .map(|error| error.translate_data().message_key().as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "files_duplicate_port_id",
+            "files_duplicate_component_id",
+            "files_interface_component_unknown_port",
+        ]
+    );
+    assert!(write_component_file(file, &path).is_err());
 }
 
 #[test]
@@ -283,7 +329,8 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         json!({"id": "aux", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-    let file = read_component_file(&path, None).unwrap();
+    let (file, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
     for (pointer, value) in [
         ("/interface_components/0/id", json!("other")),
         ("/interface_components/0/port", json!("aux")),
@@ -302,7 +349,8 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         let mut changed = original.clone();
         *changed["component"].pointer_mut(pointer).unwrap() = value;
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-        let changed = read_component_file(&path, None).unwrap();
+        let (changed, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
         assert_ne!(changed.file_hash(), file.file_hash(), "{pointer}");
         assert_eq!(changed.interface_hash(), file.interface_hash(), "{pointer}");
     }
@@ -347,7 +395,8 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
         let mut document = interface_document();
         document["component"]["ports"][0]["type"] = json!(name);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let original = read_component_file(&path, None).unwrap();
+        let (original, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
         let interface = &original.interface_components()[0];
         let port = original
             .ports()
@@ -356,7 +405,9 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             .unwrap();
         assert_eq!(port.port_type(), port_type);
         write_component_file(original.clone(), &path).unwrap();
-        assert_eq!(read_component_file(&path, None).unwrap(), original);
+        let (reloaded, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
+        assert_eq!(reloaded, original);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
     }
@@ -398,7 +449,7 @@ fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
 }
 
 #[test]
-fn duplicate_port_ids_are_rejected_in_definitions_and_snapshots() {
+fn duplicate_port_ids_are_reported_on_read_and_rejected_on_write() {
     let directory = TestDirectory::new();
     let path = directory.path.join("duplicate-ports.json");
     for (root, pointer) in [
@@ -411,7 +462,7 @@ fn duplicate_port_ids_are_rejected_in_definitions_and_snapshots() {
         let port =
             json!({"id": "flow", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 0}}});
         target["ports"] = json!([port, port]);
-        assert_rejected_with(
+        assert_loaded_with_error(
             root,
             &path,
             &serde_json::to_string(&value).unwrap(),
@@ -481,22 +532,59 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
     }
 }
 
-/// Reads saved instances through either public file API.
+/// Reads saved instances through either public file API, failing if semantic errors exist.
 fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> {
-    if root == "model" {
-        read_model_file(path).map(|file| file.components().to_vec())
+    let (components, errors) = if root == "model" {
+        let (file, errors) = read_model_file(path)?;
+        (file.components().to_vec(), errors)
     } else {
-        read_component_file(path, None).map(|file| file.components().to_vec())
+        let (file, errors) = read_component_file(path, None)?;
+        (file.components().to_vec(), errors)
+    };
+    if let Some(error) = errors.into_iter().next() {
+        return Err(error);
     }
+    Ok(components)
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
 fn write(root: &str, path: &Utf8Path) -> Result<(), Message> {
     if root == "model" {
-        write_model_file(read_model_file(path)?, path)
+        let (file, _) = read_model_file(path)?;
+        write_model_file(file, path)
     } else {
-        write_component_file(read_component_file(path, None)?, path)
+        let (file, _) = read_component_file(path, None)?;
+        write_component_file(file, path)
     }
+}
+
+/// Verifies semantic validation errors are returned alongside the loaded file and block writing.
+fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
+    fs::write(path, document).unwrap();
+    let (errors, write_error) = if root == "model" {
+        let (file, errors) = read_model_file(path).unwrap();
+        let write_error = write_model_file(file, path).unwrap_err();
+        (errors, write_error)
+    } else {
+        let (file, errors) = read_component_file(path, None).unwrap();
+        let write_error = write_component_file(file, path).unwrap_err();
+        (errors, write_error)
+    };
+    assert_eq!(errors.len(), 1, "{document}");
+    assert_eq!(
+        errors[0].level(),
+        hrafnix_message::message::MessageLevel::Error
+    );
+    assert_eq!(
+        errors[0].translate_data().message_key().as_str(),
+        message_key,
+        "{document}"
+    );
+    assert_eq!(
+        write_error.translate_data().message_key().as_str(),
+        message_key,
+        "{document}"
+    );
 }
 
 /// Verifies JSON-schema failures retain the repository's localized diagnostics.
@@ -696,7 +784,7 @@ fn instance_conversion_errors_propagate_from_both_readers() {
         );
         let mut duplicate_id = document.clone();
         duplicate_id[root]["components"][2]["id"] = json!("temperature_sensor");
-        assert_rejected_with(
+        assert_loaded_with_error(
             root,
             &path,
             &serde_json::to_string(&duplicate_id).unwrap(),

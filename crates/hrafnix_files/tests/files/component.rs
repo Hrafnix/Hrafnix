@@ -18,11 +18,13 @@ use std::fs;
 
 /// Returns the component stored in `tests/data/minimal.hxc`.
 fn minimal_component() -> ComponentFile {
-    read_component_file(
+    let (component, errors) = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         None,
     )
-    .unwrap()
+    .unwrap();
+    assert_eq!(errors, []);
+    component
 }
 
 /// Returns the fixture text with LF line endings and no final newline.
@@ -40,11 +42,12 @@ fn package_information_is_preserved_in_component_source() {
         project_key!("@hrafnix/components").into(),
         PackageVersion::from_parts(1, 2, 3),
     );
-    let component = read_component_file(
+    let (component, errors) = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         Some(package.clone()),
     )
     .unwrap();
+    assert_eq!(errors, []);
 
     assert_eq!(
         component.source(),
@@ -58,10 +61,9 @@ fn package_information_is_preserved_in_component_source() {
 #[test]
 fn version_one_document_variants_preserve_metadata() {
     common::assert_document_variants("component", |path| {
-        common::assert_component_content_eq_ref(
-            &minimal_component(),
-            &read_component_file(path, None)?,
-        );
+        let (component, errors) = read_component_file(path, None)?;
+        assert_eq!(errors, []);
+        common::assert_component_content_eq_ref(&minimal_component(), &component);
         Ok(())
     });
 }
@@ -145,14 +147,14 @@ fn component_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
     let source = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
     let destination = directory.path.join("round-trip.hxc");
-    let component = read_component_file(&source, None).unwrap();
+    let (component, errors) = read_component_file(&source, None).unwrap();
+    assert_eq!(errors, []);
     write_component_file(component.clone(), &destination).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
-    common::assert_component_content_eq_ref(
-        &component,
-        &read_component_file(&destination, None).unwrap(),
-    );
+    let (reloaded, errors) = read_component_file(&destination, None).unwrap();
+    assert_eq!(errors, []);
+    common::assert_component_content_eq_ref(&component, &reloaded);
 }
 
 #[test]
@@ -193,11 +195,14 @@ fn populated_component_sections_round_trip_through_disk() {
         {"key": "v_label", "type": "string", "description": "Output label", "default": ""}
     ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let original = read_component_file(&path, None).unwrap();
+    let (original, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
 
     write_component_file(original.clone(), &path).unwrap();
 
-    assert_eq!(read_component_file(&path, None).unwrap(), original);
+    let (reloaded, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, original);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(written, document);
     assert_eq!(directory.entries(), ["populated.hxc"]);
@@ -215,17 +220,17 @@ fn reading_caps_ports_to_the_icon_bounds() {
             "gui_metadata": {"location": {"x": x, "y": y}},
         }]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let component = read_component_file(&path, None).unwrap();
+        let (component, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
         let ports = component.ports();
         assert_eq!(ports.len(), 1);
         assert_eq!(ports[0].id().as_str(), "temperature");
         assert_eq!(ports[0].gui_metadata().location().x(), x.min(100));
         assert_eq!(ports[0].gui_metadata().location().y(), y.min(50));
         write_component_file(component.clone(), &path).unwrap();
-        common::assert_component_content_eq_ref(
-            &component,
-            &read_component_file(&path, None).unwrap(),
-        );
+        let (reloaded, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
+        common::assert_component_content_eq_ref(&component, &reloaded);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(
             written["component"]["ports"][0]["gui_metadata"]["location"],
@@ -248,10 +253,9 @@ fn writing_replaces_an_existing_component_file() {
     write_component_file(component, &path).unwrap();
 
     assert_eq!(fs::read_to_string(&path).unwrap(), minimal_text());
-    common::assert_component_content_eq_ref(
-        &minimal_component(),
-        &read_component_file(&path, None).unwrap(),
-    );
+    let (reloaded, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    common::assert_component_content_eq_ref(&minimal_component(), &reloaded);
     assert_eq!(directory.entries(), ["existing.hxc"]);
 }
 
@@ -395,8 +399,7 @@ fn invalid_path_reports_localized_io_error_without_os_text() {
 fn opening_existing_component_succeeds() {
     let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
 
-    common::assert_component_content_eq_ref(
-        &minimal_component(),
-        &read_component_file(&path, None).unwrap(),
-    );
+    let (component, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    common::assert_component_content_eq_ref(&minimal_component(), &component);
 }

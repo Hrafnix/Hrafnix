@@ -1,5 +1,5 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
-use crate::common::validate::validate_component_interfaces;
+use crate::common::validate::collect_component_errors;
 use crate::data::component::ComponentFile;
 use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::component_instance::{
@@ -65,7 +65,7 @@ impl ComponentReaderV1 {
     pub(crate) fn try_into_component_file(
         self,
         source: ComponentSource,
-    ) -> Result<ComponentFile, Message> {
+    ) -> Result<(ComponentFile, Vec<Message>), Message> {
         let gui_metadata: GuiMetadata = self.gui_metadata.into();
         let ports = convert_ports(self.ports, gui_metadata.dimensions())?;
         let components = convert_component_instances(self.components)?;
@@ -74,8 +74,8 @@ impl ComponentReaderV1 {
             .into_iter()
             .map(TryInto::try_into)
             .collect::<Result<Vec<_>, _>>()?;
-        validate_component_interfaces(&interface_components, &components, &ports)?;
-        Ok(ComponentFile::new(
+        let errors = collect_component_errors(&interface_components, &components, &ports);
+        let file = ComponentFile::new(
             self.metadata.into(),
             source,
             gui_metadata,
@@ -97,7 +97,8 @@ impl ComponentReaderV1 {
             self.translations.try_into()?,
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
-        ))
+        );
+        Ok((file, errors))
     }
 }
 
@@ -133,10 +134,11 @@ mod tests {
         let source = ComponentSource::File {
             path: "example.hxc".into(),
         };
-        let component = reader
+        let (component, errors) = reader
             .document
             .try_into_component_file(source.clone())
             .unwrap();
+        assert_eq!(errors, []);
         assert_eq!(component.source(), &source);
         assert_eq!(component.metadata().display_name(), "Example");
         assert_eq!(component.components(), &[]);

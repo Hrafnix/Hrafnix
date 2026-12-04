@@ -5,30 +5,51 @@ use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 
-/// Checks the shared instance namespace and locally declared interface ports.
+/// Checks the shared instance namespace and locally declared interface ports,
+/// returning the first error if any exist.
 pub(crate) fn validate_component_interfaces(
     interfaces: &[InterfaceComponent],
     components: &[ComponentInstance],
     ports: &[Port],
 ) -> Result<(), Message> {
-    ensure_unique_keys(ports.iter().map(Port::id), "files_duplicate_port_id")?;
+    collect_component_errors(interfaces, components, ports)
+        .into_iter()
+        .next()
+        .map_or(Ok(()), Err)
+}
+
+/// Collects all semantic validation errors for a component's ports, nested instances,
+/// and interface components.
+pub(crate) fn collect_component_errors(
+    interfaces: &[InterfaceComponent],
+    components: &[ComponentInstance],
+    ports: &[Port],
+) -> Vec<Message> {
+    let mut errors = Vec::new();
+    collect_duplicate_keys(
+        ports.iter().map(Port::id),
+        "files_duplicate_port_id",
+        &mut errors,
+    );
     for component in components {
-        ensure_unique_keys(
+        collect_duplicate_keys(
             component.ports().iter().map(Port::id),
             "files_duplicate_port_id",
-        )?;
+            &mut errors,
+        );
     }
-    ensure_unique_keys(
+    collect_duplicate_keys(
         components
             .iter()
             .map(ComponentInstance::id)
             .chain(interfaces.iter().map(InterfaceComponent::id)),
         "files_duplicate_component_id",
-    )?;
-    let ports: BTreeSet<_> = ports.iter().map(Port::id).collect();
+        &mut errors,
+    );
+    let declared_ports: BTreeSet<_> = ports.iter().map(Port::id).collect();
     for interface in interfaces {
-        if !ports.contains(interface.port()) {
-            return Err(Message::error_with_param(
+        if !declared_ports.contains(interface.port()) {
+            errors.push(Message::error_with_param(
                 MessageCategory::File,
                 "files_interface_component_unknown_port",
                 "key",
@@ -36,11 +57,45 @@ pub(crate) fn validate_component_interfaces(
             ));
         }
     }
-    ensure_unique_keys(
+    collect_duplicate_keys(
         interfaces.iter().map(InterfaceComponent::port),
         "files_duplicate_interface_component_port",
-    )?;
-    Ok(())
+        &mut errors,
+    );
+    errors
+}
+
+/// Collects all semantic validation errors for component instances: repeated
+/// component identifiers and repeated port identifiers within snapshots.
+pub(crate) fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
+    let mut errors = Vec::new();
+    collect_duplicate_keys(
+        components.iter().map(ComponentInstance::id),
+        "files_duplicate_component_id",
+        &mut errors,
+    );
+    for component in components {
+        collect_duplicate_keys(
+            component.ports().iter().map(Port::id),
+            "files_duplicate_port_id",
+            &mut errors,
+        );
+    }
+    errors
+}
+
+/// Appends a localized error for each key that repeats an earlier key, in iteration order.
+fn collect_duplicate_keys<'a, K: Ord + Display + 'a>(
+    keys: impl IntoIterator<Item = &'a K>,
+    message_key: &'static str,
+    errors: &mut Vec<Message>,
+) {
+    let mut seen = BTreeSet::new();
+    for key in keys {
+        if !seen.insert(key) {
+            errors.push(duplicate_key_error(message_key, key));
+        }
+    }
 }
 
 /// Rejects the first key that repeats an earlier key, in iteration order.
