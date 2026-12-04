@@ -1,7 +1,7 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
-use crate::common::validate::validate_component_interfaces;
+use crate::common::validate::validate_component_file;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
@@ -55,11 +55,7 @@ pub fn write_component_file(
     component_file: ComponentFile,
     path: &Utf8Path,
 ) -> Result<(), Vec<Message>> {
-    validate_component_interfaces(
-        component_file.interface_components(),
-        component_file.components(),
-        component_file.ports(),
-    )?;
+    validate_component_file(&component_file)?;
     let component_writer: ComponentWriter = component_file.into();
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)

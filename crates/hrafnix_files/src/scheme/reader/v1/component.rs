@@ -74,7 +74,6 @@ impl ComponentReaderV1 {
             .into_iter()
             .map(TryInto::try_into)
             .collect::<Result<Vec<_>, _>>()?;
-        let errors = collect_component_errors(&interface_components, &components, &ports);
         let file = ComponentFile::new(
             self.metadata.into(),
             source,
@@ -98,6 +97,7 @@ impl ComponentReaderV1 {
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
         );
+        let errors = collect_component_errors(&file);
         Ok((file, errors))
     }
 }

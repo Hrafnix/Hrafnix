@@ -1,18 +1,18 @@
+use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
+use crate::data::connection::Connection;
+use crate::data::decoration_foreground::ForegroundDecoration;
+use crate::data::graphics::{Dimension, Position, Rotation};
 use crate::data::interface_component::InterfaceComponent;
+use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 
-/// Checks the shared instance namespace and locally declared interface ports,
-/// returning all semantic validation errors if any exist.
-pub(crate) fn validate_component_interfaces(
-    interfaces: &[InterfaceComponent],
-    components: &[ComponentInstance],
-    ports: &[Port],
-) -> Result<(), Vec<Message>> {
-    let errors = collect_component_errors(interfaces, components, ports);
+/// Checks a component file's semantic and canvas invariants, returning all errors if any exist.
+pub(crate) fn validate_component_file(component: &ComponentFile) -> Result<(), Vec<Message>> {
+    let errors = collect_component_errors(component);
     if errors.is_empty() {
         Ok(())
     } else {
@@ -20,24 +20,66 @@ pub(crate) fn validate_component_interfaces(
     }
 }
 
-/// Collects all semantic validation errors for a component's ports, nested instances,
+/// Checks a model file's semantic and canvas invariants, returning all errors if any exist.
+pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>> {
+    let errors = collect_model_errors(model);
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+/// Collects all semantic and canvas validation errors for a component file.
+pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message> {
+    let mut errors = Vec::new();
+    collect_component_interface_errors(
+        component.interface_components(),
+        component.components(),
+        component.ports(),
+        &mut errors,
+    );
+    collect_canvas_overlap_errors(
+        component.foreground_decorations(),
+        component.components(),
+        component.interface_components(),
+        component.connections(),
+        &mut errors,
+    );
+    errors
+}
+
+/// Collects all semantic and canvas validation errors for a model file.
+pub(crate) fn collect_model_errors(model: &ModelFile) -> Vec<Message> {
+    let mut errors = collect_component_instance_errors(model.components());
+    collect_canvas_overlap_errors(
+        model.foreground_decorations(),
+        model.components(),
+        &[],
+        model.connections(),
+        &mut errors,
+    );
+    errors
+}
+
+/// Appends semantic validation errors for a component's ports, nested instances,
 /// and interface components.
-pub(crate) fn collect_component_errors(
+fn collect_component_interface_errors(
     interfaces: &[InterfaceComponent],
     components: &[ComponentInstance],
     ports: &[Port],
-) -> Vec<Message> {
-    let mut errors = Vec::new();
+    errors: &mut Vec<Message>,
+) {
     collect_duplicate_keys(
         ports.iter().map(Port::id),
         "files_duplicate_port_id",
-        &mut errors,
+        errors,
     );
     for component in components {
         collect_duplicate_keys(
             component.ports().iter().map(Port::id),
             "files_duplicate_port_id",
-            &mut errors,
+            errors,
         );
     }
     collect_duplicate_keys(
@@ -46,7 +88,7 @@ pub(crate) fn collect_component_errors(
             .map(ComponentInstance::id)
             .chain(interfaces.iter().map(InterfaceComponent::id)),
         "files_duplicate_component_id",
-        &mut errors,
+        errors,
     );
     let declared_ports: BTreeSet<_> = ports.iter().map(Port::id).collect();
     for interface in interfaces {
@@ -62,14 +104,13 @@ pub(crate) fn collect_component_errors(
     collect_duplicate_keys(
         interfaces.iter().map(InterfaceComponent::port),
         "files_duplicate_interface_component_port",
-        &mut errors,
+        errors,
     );
-    errors
 }
 
 /// Collects all semantic validation errors for component instances: repeated
 /// component identifiers and repeated port identifiers within snapshots.
-pub(crate) fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
+fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_duplicate_keys(
         components.iter().map(ComponentInstance::id),
@@ -84,6 +125,162 @@ pub(crate) fn collect_component_instance_errors(components: &[ComponentInstance]
         );
     }
     errors
+}
+
+/// Axis-aligned bounding box in doubled integer coordinates so half-unit
+/// centers from odd-dimension quarter-turn rotations remain exact.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct CanvasBounds {
+    /// Minimum X coordinate multiplied by 2.
+    min_x2: i64,
+    /// Maximum X coordinate multiplied by 2.
+    max_x2: i64,
+    /// Minimum Y coordinate multiplied by 2.
+    min_y2: i64,
+    /// Maximum Y coordinate multiplied by 2.
+    max_y2: i64,
+}
+
+impl CanvasBounds {
+    /// Creates a zero-area point bound.
+    fn point(position: Position) -> Self {
+        let left = i64::from(position.x()).saturating_mul(2);
+        let top = i64::from(position.y()).saturating_mul(2);
+        Self {
+            min_x2: left,
+            max_x2: left,
+            min_y2: top,
+            max_y2: top,
+        }
+    }
+
+    /// Creates a bounding box from a top-left position, unrotated dimensions,
+    /// and clockwise quarter-turn rotation about the center.
+    fn rect(position: Position, dimensions: Dimension, rotation: Rotation) -> Self {
+        let left = i64::from(position.x()).saturating_mul(2);
+        let top = i64::from(position.y()).saturating_mul(2);
+        let width = i64::from(dimensions.width());
+        let height = i64::from(dimensions.height());
+        match rotation {
+            Rotation::Degrees0 | Rotation::Degrees180 => Self {
+                min_x2: left,
+                max_x2: left.saturating_add(width.saturating_mul(2)),
+                min_y2: top,
+                max_y2: top.saturating_add(height.saturating_mul(2)),
+            },
+            Rotation::Degrees90 | Rotation::Degrees270 => {
+                let horizontal_center = left.saturating_add(width);
+                let vertical_center = top.saturating_add(height);
+                Self {
+                    min_x2: horizontal_center.saturating_sub(height),
+                    max_x2: horizontal_center.saturating_add(height),
+                    min_y2: vertical_center.saturating_sub(width),
+                    max_y2: vertical_center.saturating_add(width),
+                }
+            }
+        }
+    }
+
+    /// Returns whether two bounds overlap (touching edges are allowed;
+    /// points strictly inside a box or equal to another point overlap).
+    const fn overlaps(self, other: Self) -> bool {
+        axes_overlap(self.min_x2, self.max_x2, other.min_x2, other.max_x2)
+            && axes_overlap(self.min_y2, self.max_y2, other.min_y2, other.max_y2)
+    }
+}
+
+/// Checks 1D overlap where touching endpoints do not overlap, but two equal
+/// zero-length points do.
+const fn axes_overlap(a_min: i64, a_max: i64, b_min: i64, b_max: i64) -> bool {
+    if a_min == a_max && b_min == b_max {
+        a_min == b_min
+    } else {
+        a_min < b_max && b_min < a_max
+    }
+}
+
+/// A labeled canvas element with its axis-aligned bounds.
+struct CanvasItem {
+    /// Human-readable identifier used in overlap diagnostics.
+    label: String,
+    /// Axis-aligned bounds in doubled coordinates.
+    bounds: CanvasBounds,
+}
+
+/// Appends an error for each overlapping pair among foreground decorations,
+/// component instances, interface components, and connection midpoints.
+fn collect_canvas_overlap_errors(
+    foreground_decorations: &[ForegroundDecoration],
+    components: &[ComponentInstance],
+    interface_components: &[InterfaceComponent],
+    connections: &[Connection],
+    errors: &mut Vec<Message>,
+) {
+    let mut items = Vec::with_capacity(
+        foreground_decorations
+            .len()
+            .saturating_add(components.len())
+            .saturating_add(interface_components.len()),
+    );
+    for decoration in foreground_decorations {
+        items.push(CanvasItem {
+            label: format!("foreground_decoration:{}", decoration.id()),
+            bounds: CanvasBounds::rect(
+                decoration.position(),
+                decoration.dimensions(),
+                Rotation::Degrees0,
+            ),
+        });
+    }
+    for component in components {
+        items.push(CanvasItem {
+            label: format!("component:{}", component.id()),
+            bounds: CanvasBounds::rect(
+                component.position(),
+                component.gui_metadata().dimensions(),
+                component.gui_metadata().rotation(),
+            ),
+        });
+    }
+    for interface in interface_components {
+        items.push(CanvasItem {
+            label: format!("interface_component:{}", interface.id()),
+            bounds: CanvasBounds::point(interface.position()),
+        });
+    }
+    for connection in connections {
+        for (midpoint_index, midpoint) in connection.line().midpoints().iter().enumerate() {
+            items.push(CanvasItem {
+                label: format!(
+                    "connection:{}.{}-{}.{}[{midpoint_index}]",
+                    connection.from_component(),
+                    connection.from_port(),
+                    connection.to_component(),
+                    connection.to_port(),
+                ),
+                bounds: CanvasBounds::point(*midpoint),
+            });
+        }
+    }
+    for (index, first) in items.iter().enumerate() {
+        if let Some(rest) = items.get(index.saturating_add(1)..) {
+            for second in rest {
+                if first.bounds.overlaps(second.bounds) {
+                    errors.push(Message::new_with_params(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "files_canvas_overlap".into(),
+                        [
+                            ("first".into(), first.label.clone().into()),
+                            ("second".into(), second.label.clone().into()),
+                        ]
+                        .into(),
+                        None,
+                    ));
+                }
+            }
+        }
+    }
 }
 
 /// Appends a localized error for each key that repeats an earlier key, in iteration order.
@@ -309,11 +506,100 @@ mod tests {
             Position::new(0, 0),
             Rotation::Degrees0,
         )];
-        let errors = validate_component_interfaces(&interfaces, &[], &[]).unwrap_err();
+        let mut errors = Vec::new();
+        collect_component_interface_errors(&interfaces, &[], &[], &mut errors);
         assert_eq!(errors.len(), 1);
         assert_translates_everywhere(
             &errors[0],
             "Interface component references unknown port 'flow'",
+        );
+    }
+
+    #[test]
+    fn canvas_bounds_handles_touching_edges_points_rotations_and_extremes() {
+        let a = CanvasBounds::rect(
+            Position::new(0, 0),
+            Dimension::new(100, 50),
+            Rotation::Degrees0,
+        );
+        // Touching right and bottom edges do not overlap.
+        let right_touch = CanvasBounds::rect(
+            Position::new(100, 0),
+            Dimension::new(20, 50),
+            Rotation::Degrees0,
+        );
+        let bottom_touch = CanvasBounds::rect(
+            Position::new(0, 50),
+            Dimension::new(100, 20),
+            Rotation::Degrees0,
+        );
+        assert!(!a.overlaps(right_touch));
+        assert!(!a.overlaps(bottom_touch));
+        // Point on edge does not overlap; point strictly inside does.
+        assert!(!a.overlaps(CanvasBounds::point(Position::new(0, 0))));
+        assert!(!a.overlaps(CanvasBounds::point(Position::new(100, 25))));
+        assert!(a.overlaps(CanvasBounds::point(Position::new(50, 25))));
+        // Equal points overlap; distinct points do not.
+        assert!(
+            CanvasBounds::point(Position::new(10, 20))
+                .overlaps(CanvasBounds::point(Position::new(10, 20)))
+        );
+        assert!(
+            !CanvasBounds::point(Position::new(10, 20))
+                .overlaps(CanvasBounds::point(Position::new(11, 20)))
+        );
+        // 90-degree rotation of 100x50 at (0, 0) centers at (50, 25) -> x in [25, 75], y in [-25, 75].
+        let rotated = CanvasBounds::rect(
+            Position::new(0, 0),
+            Dimension::new(100, 50),
+            Rotation::Degrees90,
+        );
+        assert!(rotated.overlaps(CanvasBounds::point(Position::new(50, -10))));
+        assert!(!rotated.overlaps(CanvasBounds::point(Position::new(10, 25))));
+        assert!(!rotated.overlaps(CanvasBounds::point(Position::new(25, 0))));
+        // Extreme i32 coordinates do not overflow.
+        let max_box = CanvasBounds::rect(
+            Position::new(i32::MAX, i32::MAX),
+            Dimension::new(u16::MAX, u16::MAX),
+            Rotation::Degrees90,
+        );
+        let min_box = CanvasBounds::rect(
+            Position::new(i32::MIN, i32::MIN),
+            Dimension::new(u16::MAX, u16::MAX),
+            Rotation::Degrees270,
+        );
+        assert!(!max_box.overlaps(min_box));
+    }
+
+    #[test]
+    fn canvas_overlap_errors_have_localized_diagnostics() {
+        use crate::data::connection::ConnectionLine;
+        use crate::data::decoration_foreground::{ForegroundDecorationKind, TextDecoration};
+        use crate::data::graphics::FontSize;
+        use hrafnix_keys::{component_key, port_key};
+
+        let decorations = [ForegroundDecoration::new(
+            "label".into(),
+            Position::new(0, 0),
+            Dimension::new(100, 50),
+            ForegroundDecorationKind::Text(TextDecoration::new(
+                "Title".into(),
+                FontSize::new(1200),
+            )),
+        )];
+        let connections = [Connection::new(
+            component_key!("a").into(),
+            port_key!("out").into(),
+            component_key!("b").into(),
+            port_key!("in_port").into(),
+            ConnectionLine::new(vec![Position::new(50, 25)]),
+        )];
+        let mut errors = Vec::new();
+        collect_canvas_overlap_errors(&decorations, &[], &[], &connections, &mut errors);
+        assert_eq!(errors.len(), 1);
+        assert_translates_everywhere(
+            &errors[0],
+            "Canvas elements 'foreground_decoration:label' and 'connection:a.out-b.in_port[0]' overlap",
         );
     }
 }

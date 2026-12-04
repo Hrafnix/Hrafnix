@@ -38,7 +38,7 @@ fn document(root: &str) -> Value {
         {"id": "text", "position": {"x": 1, "y": 2},
          "dimensions": {"width": 30, "height": 40},
          "kind": {"Text": {"text": "Title", "font_size": 2000}}},
-        {"id": "image", "position": {"x": 3, "y": 4},
+        {"id": "image", "position": {"x": 100, "y": 2},
          "dimensions": {"width": 50, "height": 60},
          "kind": {"Image": {"path": "image.png", "fit": "Contain"}}}
     ]);
@@ -48,7 +48,7 @@ fn document(root: &str) -> Value {
     ]);
     data["components"] = json!([
         {"id": "first", "source": {"type": "builtin", "name": "clock", "version": 1},
-         "position": {"x": 7, "y": 8},
+         "position": {"x": 200, "y": 8},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
          "ports": [{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
@@ -60,14 +60,14 @@ fn document(root: &str) -> Value {
               "value": "4"}]},
         {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
-         "position": {"x": 9, "y": 10},
+         "position": {"x": 400, "y": 10},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
          "ports": [],
          "parameters": []}
     ]);
     data["connections"] = json!([
         {"from_component": "first", "from_port": "time", "to_component": "second", "to_port": "input",
-         "line": {"midpoints": [{"x": 11, "y": 12}, {"x": 13, "y": 14}]}}
+         "line": {"midpoints": [{"x": 310, "y": 12}, {"x": 350, "y": 14}]}}
     ]);
     data["translations"] = json!({"language": "en", "translations": {
         "Title": {"de": "Titel", "fr": "Titre"}, "Other": {"de": "Andere"}
@@ -367,8 +367,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/id", json!("other")),
             ("/components/0/source/name", json!("other")),
             ("/components/0/source/version", json!(2)),
-            ("/components/0/position/x", json!(-7)),
-            ("/components/0/position/y", json!(-8)),
+            ("/components/0/position/x", json!(201)),
+            ("/components/0/position/y", json!(9)),
             ("/components/0/gui_metadata/rotation", json!(90)),
             ("/components/0/gui_metadata/rotation", json!(180)),
             ("/components/0/gui_metadata/rotation", json!(270)),
@@ -395,8 +395,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/connections/0/from_port", json!("other")),
             ("/connections/0/to_component", json!("other")),
             ("/connections/0/to_port", json!("other")),
-            ("/connections/0/line/midpoints/0/x", json!(-11)),
-            ("/connections/0/line/midpoints/0/y", json!(-12)),
+            ("/connections/0/line/midpoints/0/x", json!(311)),
+            ("/connections/0/line/midpoints/0/y", json!(13)),
             ("/translations/language", json!("de")),
             ("/translations/translations/Title/de", json!("Changed")),
             ("/variable_definition/0/description", json!("Changed")),

@@ -97,7 +97,15 @@ mod tests {
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
             );
-            let instances = vec![instance.clone(), instance];
+            let duplicate = ComponentInstance::new(
+                component_key!("temperature_sensor").into(),
+                source.clone(),
+                Position::new(10, 0),
+                gui_metadata.clone(),
+                Vec::new(),
+                ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+            );
+            let instances = vec![instance, duplicate];
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if root == "model" {
                 write_model_file(
@@ -262,7 +270,7 @@ mod tests {
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
             source.clone(),
-            Position::new(0, 0),
+            Position::new(100, 0),
             gui_metadata.clone(),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),

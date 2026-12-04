@@ -4,6 +4,33 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_canvas_overlap",
+        HashMap::from([
+            ("en", "Canvas elements '%{first}' and '%{second}' overlap"),
+            ("zh", "画布元素“%{first}”与“%{second}”重叠"),
+            (
+                "de",
+                "Leinwandelemente '%{first}' und '%{second}' überlappen sich",
+            ),
+            (
+                "es",
+                "Los elementos del lienzo '%{first}' y '%{second}' se superponen",
+            ),
+            (
+                "fr",
+                "Les éléments du canevas '%{first}' et '%{second}' se chevauchent",
+            ),
+            (
+                "ja",
+                "キャンバス要素 '%{first}' と '%{second}' が重なっています",
+            ),
+            (
+                "ko",
+                "캔버스 요소 '%{first}'와(과) '%{second}'이(가) 겹칩니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_duplicate_port_id",
         HashMap::from([
             ("en", "Duplicate port ID '%{key}'"),

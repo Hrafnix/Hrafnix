@@ -1,9 +1,9 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
+use crate::common::validate::validate_model_file;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
-use crate::scheme::writer::component_instance::validate_component_instances;
 use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_message::message::Message;
@@ -35,7 +35,7 @@ pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Mes
 /// Returns localized errors if component or port identifiers are duplicated,
 /// serialization fails, or atomic file replacement fails.
 pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Vec<Message>> {
-    validate_component_instances(model_file.components())?;
+    validate_model_file(&model_file)?;
     let model_writer: ModelWriter = model_file.into();
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)

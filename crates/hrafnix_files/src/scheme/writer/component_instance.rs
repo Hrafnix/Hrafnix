@@ -1,5 +1,4 @@
 use crate::common::serialize::serialize_component_key;
-use crate::common::validate::collect_component_instance_errors;
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::writer::frozen_parameter::ParameterFrozenWriter;
 use crate::scheme::writer::graphics::PositionWriter;
@@ -7,7 +6,6 @@ use crate::scheme::writer::metadata_gui::GuiMetadataWriter;
 use crate::scheme::writer::port::PortWriter;
 use crate::scheme::writer::source::ComponentSourceWriter;
 use hrafnix_keys::ComponentKey;
-use hrafnix_message::message::Message;
 use serde::Serialize;
 
 /// Current JSON representation of a saved component instance.
@@ -46,22 +44,9 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
     }
 }
 
-/// Rejects repeated component identifiers and repeated port identifiers within snapshots,
-/// returning all semantic validation errors if any exist.
-pub(crate) fn validate_component_instances(
-    instances: &[ComponentInstance],
-) -> Result<(), Vec<Message>> {
-    let errors = collect_component_instance_errors(instances);
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors)
-    }
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ComponentInstanceWriter, validate_component_instances};
+    use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
     use crate::data::graphics::{Dimension, Position, Rotation};
     use crate::data::metadata_gui::GuiMetadata;
@@ -106,20 +91,6 @@ mod tests {
                 "ports": [],
                 "parameters": []
             }),
-        );
-    }
-
-    #[test]
-    fn validates_component_ids_before_saving() {
-        assert!(validate_component_instances(&[]).is_ok());
-        let first = instance(component_key!("example").into());
-        let other = instance(component_key!("another").into());
-        assert!(validate_component_instances(&[first.clone(), other]).is_ok());
-        let errors = validate_component_instances(&[first.clone(), first]).unwrap_err();
-        assert_eq!(errors.len(), 1);
-        assert_eq!(
-            errors[0].translate_data().message_key().as_str(),
-            "files_duplicate_component_id"
         );
     }
 }

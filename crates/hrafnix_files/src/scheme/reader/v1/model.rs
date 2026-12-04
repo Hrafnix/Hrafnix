@@ -1,5 +1,5 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
-use crate::common::validate::collect_component_instance_errors;
+use crate::common::validate::collect_model_errors;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::v1::component_instance::{
     ComponentInstanceReaderV1, convert_component_instances,
@@ -57,7 +57,6 @@ impl ModelReaderV1 {
     /// Returns a localized error if any contained data is invalid.
     pub(crate) fn try_into_model_file(self) -> Result<(ModelFile, Vec<Message>), Message> {
         let components = convert_component_instances(self.components)?;
-        let errors = collect_component_instance_errors(&components);
         let file = ModelFile::new(
             self.metadata.into(),
             self.foreground_decorations
@@ -78,6 +77,7 @@ impl ModelReaderV1 {
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
         );
+        let errors = collect_model_errors(&file);
         Ok((file, errors))
     }
 }

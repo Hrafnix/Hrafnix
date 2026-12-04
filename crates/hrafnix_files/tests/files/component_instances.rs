@@ -264,6 +264,84 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
 }
 
 #[test]
+fn canvas_overlaps_are_reported_on_read_and_rejected_on_write() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("canvas-overlaps.json");
+    for root in ["model", "component"] {
+        // Overlapping component instances (heater overlaps temperature_sensor).
+        let mut overlapping_components = document(root, instances_json());
+        overlapping_components[root]["components"][1]["position"] = json!({"x": 200, "y": 10});
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&overlapping_components).unwrap(),
+            "files_canvas_overlap",
+        );
+
+        // Foreground decoration overlapping a component; background decoration at the same
+        // coordinates does not cause an error.
+        let mut foreground_overlap = document(root, instances_json());
+        foreground_overlap[root]["background_decorations"] = json!([{
+            "id": "backdrop", "position": {"x": 0, "y": 0},
+            "dimensions": {"width": 500, "height": 200}, "kind": "Frame"
+        }]);
+        fs::write(&path, serde_json::to_string(&foreground_overlap).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        foreground_overlap[root]["foreground_decorations"] = json!([{
+            "id": "title", "position": {"x": 160, "y": 10},
+            "dimensions": {"width": 40, "height": 20},
+            "kind": {"Text": {"text": "Hi", "font_size": 1200}}
+        }]);
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&foreground_overlap).unwrap(),
+            "files_canvas_overlap",
+        );
+
+        // Connection midpoint strictly inside a component fails; on its edge succeeds.
+        let mut midpoint_edge = document(root, instances_json());
+        midpoint_edge[root]["connections"] = json!([{
+            "from_component": "simulation_clock", "from_port": "time",
+            "to_component": "heater", "to_port": "temperature_input",
+            "line": {"midpoints": [{"x": 100, "y": 25}]}
+        }]);
+        fs::write(&path, serde_json::to_string(&midpoint_edge).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        midpoint_edge[root]["connections"][0]["line"]["midpoints"] = json!([{"x": 50, "y": 25}]);
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&midpoint_edge).unwrap(),
+            "files_canvas_overlap",
+        );
+    }
+
+    // Interface component overlapping a component or connection midpoint.
+    let mut interface_overlap = interface_document();
+    interface_overlap["component"]["interface_components"][0]["position"] =
+        json!({"x": 50, "y": 25});
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&interface_overlap).unwrap(),
+        "files_canvas_overlap",
+    );
+
+    let mut interface_midpoint = interface_document();
+    interface_midpoint["component"]["connections"][0]["line"]["midpoints"] =
+        json!([{"x": -100, "y": 25}]);
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&interface_midpoint).unwrap(),
+        "files_canvas_overlap",
+    );
+}
+
+#[test]
 fn interface_components_require_explicit_object_fields_and_are_component_only() {
     let directory = TestDirectory::new();
     let path = directory.path.join("interface-schema.json");
@@ -478,7 +556,7 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
     let path = directory.path.join("snapshot-port-bounds.json");
     for root in ["model", "component"] {
         for (width, height) in [(0, 0), (100, 50), (u16::MAX, 0), (0, u16::MAX)] {
-            let mut value = document(root, instances_json());
+            let mut value = document(root, json!([instances_json()[0]]));
             let instance = &mut value[root]["components"][0];
             instance["gui_metadata"]["dimensions"] = json!({"width": width, "height": height});
             instance["ports"][0]["gui_metadata"]["location"] =
