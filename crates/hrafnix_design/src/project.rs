@@ -161,6 +161,65 @@ pub struct Project {
 }
 
 impl Project {
+    /// Creates an empty in-memory model at `path`.
+    ///
+    /// Relative document paths are anchored to the project root (for example
+    /// `models/example.hxm`), not the current directory or the models directory.
+    /// Absolute paths are accepted. No file or parent directory is created until
+    /// the document is saved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid, already exists, or cannot be checked.
+    pub fn create_model(&self, path: &Utf8Path) -> Result<crate::model::Model, Message> {
+        crate::model::Model::create(self.clone(), path)
+    }
+
+    /// Opens a model and returns semantic diagnostics alongside the editable draft.
+    ///
+    /// Relative paths are anchored to the project root. References to component
+    /// sources are retained without resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for invalid paths, I/O, or malformed file data.
+    pub fn open_model(
+        &self,
+        path: &Utf8Path,
+    ) -> Result<(crate::model::Model, Vec<Message>), Message> {
+        crate::model::Model::open(self.clone(), path)
+    }
+
+    /// Creates an empty in-memory local component at `path`.
+    ///
+    /// Relative paths are anchored to the project root, such as
+    /// `components/example.hxc`. Nothing is written until the document is saved.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the path is invalid, already exists, or cannot be checked.
+    pub fn create_component(
+        &self,
+        path: &Utf8Path,
+    ) -> Result<crate::user_component::UserComponent, Message> {
+        crate::user_component::UserComponent::create(self.clone(), path)
+    }
+
+    /// Opens a local component and returns semantic diagnostics for repair.
+    ///
+    /// Relative paths are anchored to the project root. Nested component sources
+    /// are retained without resolution.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for invalid paths, I/O, or malformed file data.
+    pub fn open_component(
+        &self,
+        path: &Utf8Path,
+    ) -> Result<(crate::user_component::UserComponent, Vec<Message>), Message> {
+        crate::user_component::UserComponent::open(self.clone(), path)
+    }
+
     /// Opens a project using package metadata and dependencies from
     /// `<working_directory>/hrafnix.toml`.
     ///

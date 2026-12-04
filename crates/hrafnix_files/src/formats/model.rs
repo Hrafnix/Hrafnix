@@ -1,7 +1,7 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
-use crate::common::validate::validate_model_file;
+pub use crate::common::validate::validate_model_file;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
 use crate::scheme::writer::model::ModelWriter;

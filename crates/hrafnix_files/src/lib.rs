@@ -122,8 +122,9 @@
 //! (`1234` means `12.34`); decimal and exponent values are rejected.
 //!
 //! File-data constructors are crate-private except for [`data::project::ProjectFile::new`],
-//! which supports creating project manifests. Callers otherwise obtain data through
-//! the readers and inspect it through public getter accessors.
+//! which supports creating project manifests. Authoring tools use [`builder`] to
+//! produce fresh immutable snapshots. Callers can also obtain data through the
+//! readers and inspect it through public getter accessors.
 //! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
 //! Package metadata for component reader input can be cloned from
 //! [`data::project::ProjectFile::package`].
@@ -167,6 +168,8 @@
     )
 )]
 
+/// Snapshot builders for authoring tools.
+pub mod builder;
 /// Shared file I/O and localized diagnostics.
 mod common;
 /// In-memory project, model, component, and nested file-data types.

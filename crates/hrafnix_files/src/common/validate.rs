@@ -12,7 +12,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Display;
 
 /// Checks a component file's semantic and canvas invariants, returning all errors if any exist.
-pub(crate) fn validate_component_file(component: &ComponentFile) -> Result<(), Vec<Message>> {
+///
+/// # Errors
+///
+/// Returns all duplicate identifier, invalid endpoint, and canvas overlap errors.
+pub fn validate_component_file(component: &ComponentFile) -> Result<(), Vec<Message>> {
     let errors = collect_component_errors(component);
     if errors.is_empty() {
         Ok(())
@@ -22,7 +26,11 @@ pub(crate) fn validate_component_file(component: &ComponentFile) -> Result<(), V
 }
 
 /// Checks a model file's semantic and canvas invariants, returning all errors if any exist.
-pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>> {
+///
+/// # Errors
+///
+/// Returns all duplicate identifier, invalid endpoint, and canvas overlap errors.
+pub fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>> {
     let errors = collect_model_errors(model);
     if errors.is_empty() {
         Ok(())
