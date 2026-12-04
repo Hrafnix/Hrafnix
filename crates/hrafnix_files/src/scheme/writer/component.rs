@@ -5,8 +5,10 @@ use crate::scheme::writer::decoration_background::BackgroundDecorationWriter;
 use crate::scheme::writer::decoration_foreground::ForegroundDecorationWriter;
 use crate::scheme::writer::definition_parameter::ParameterDefinitionWriter;
 use crate::scheme::writer::definition_variable::VariableDefinitionWriter;
+use crate::scheme::writer::interface_component::InterfaceComponentWriter;
 use crate::scheme::writer::metadata_general::MetadataWriter;
 use crate::scheme::writer::metadata_gui::GuiMetadataWriter;
+use crate::scheme::writer::port::PortWriter;
 use crate::scheme::writer::translations::TranslationsWriter;
 use serde::Serialize;
 
@@ -25,8 +27,10 @@ pub(crate) struct ComponentWriter {
 struct ComponentDataWriter {
     /// Descriptive information about the component.
     metadata: MetadataWriter,
-    /// Drawing dimensions, rotation, icon, and port locations associated with the component.
+    /// Drawing dimensions, rotation, and icon associated with the component.
     gui_metadata: GuiMetadataWriter,
+    /// Ordered functional ports and their drawing metadata.
+    ports: Vec<PortWriter>,
     /// Parameter definitions in datastore iteration order.
     parameter_definition: ParameterDefinitionWriter,
     /// Variable definitions in datastore iteration order.
@@ -37,6 +41,8 @@ struct ComponentDataWriter {
     background_decorations: Vec<BackgroundDecorationWriter>,
     /// Ordered saved nested instances with unique identifiers.
     components: Vec<ComponentInstanceWriter>,
+    /// Internal connection points for ports exposed by this component.
+    interface_components: Vec<InterfaceComponentWriter>,
     /// Connections between component ports within the component.
     connections: Vec<ConnectionWriter>,
     /// Source language and translated text used by the component.
@@ -50,6 +56,11 @@ impl From<ComponentFile> for ComponentWriter {
             component: ComponentDataWriter {
                 metadata: MetadataWriter::from(component.metadata()),
                 gui_metadata: GuiMetadataWriter::from(component.gui_metadata()),
+                ports: component
+                    .ports()
+                    .iter()
+                    .map(|port| PortWriter::new(port, component.gui_metadata().dimensions()))
+                    .collect(),
                 parameter_definition: ParameterDefinitionWriter::from(
                     component.parameter_definition(),
                 ),
@@ -68,6 +79,11 @@ impl From<ComponentFile> for ComponentWriter {
                     .collect(),
                 translations: TranslationsWriter::from(component.translations()),
                 components: component.components().iter().map(Into::into).collect(),
+                interface_components: component
+                    .interface_components()
+                    .iter()
+                    .map(Into::into)
+                    .collect(),
                 connections: component.connections().iter().map(Into::into).collect(),
             },
         }
@@ -104,8 +120,9 @@ mod tests {
                 Dimension::new(10, 20),
                 Rotation::Degrees90,
                 "icon.svg".into(),
-                Vec::new(),
             ),
+            Vec::new(),
+            Vec::new(),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -125,11 +142,12 @@ mod tests {
                     },
                     "gui_metadata": {
                         "dimensions": {"width": 10, "height": 20},
-                        "rotation": 90, "icon": "icon.svg", "ports": []
+                        "rotation": 90, "icon": "icon.svg"
                     },
+                    "ports": [],
                     "parameter_definition": [], "variable_definition": [],
                     "foreground_decorations": [], "background_decorations": [],
-                    "components": [], "connections": [],
+                    "components": [], "interface_components": [], "connections": [],
                     "translations": {"language": "en", "translations": {}}
                 }
             }),

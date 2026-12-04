@@ -83,9 +83,11 @@ pub struct ConnectionLine {
 }
 
 impl ConnectionLine {
-    /// Creates a new connection line with the given ordered midpoints.
+    /// Creates a new connection line with the given ordered midpoints, removing
+    /// consecutive repeats of the same point.
     #[must_use]
-    pub(crate) const fn new(midpoints: Vec<Position>) -> Self {
+    pub(crate) fn new(mut midpoints: Vec<Position>) -> Self {
+        midpoints.dedup();
         Self { midpoints }
     }
 

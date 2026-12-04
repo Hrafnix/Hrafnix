@@ -22,6 +22,8 @@ pub(crate) mod frozen_global;
 pub(crate) mod frozen_parameter;
 /// Geometry and styling values.
 pub(crate) mod graphics;
+/// Internal connection points for exposed component ports.
+pub(crate) mod interface_component;
 /// General metadata.
 pub(crate) mod metadata_general;
 /// Component drawing metadata.
@@ -30,6 +32,8 @@ pub(crate) mod metadata_gui;
 pub(crate) mod model;
 /// Project TOML envelope and package contents.
 pub(crate) mod package;
+/// Functional component ports and their drawing metadata.
+pub(crate) mod port;
 /// Component source references.
 pub(crate) mod source;
 /// Source languages and translated text.

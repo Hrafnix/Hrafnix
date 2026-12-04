@@ -60,6 +60,9 @@ impl fmt::Display for MessageCategory {
 }
 
 /// A message with detailed information, including its path, level, category, and content.
+///
+/// Messages represent one occurrence by default. Callers that aggregate diagnostics
+/// can explicitly override the occurrence count while retaining a representative message.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     /// The path of the object associated with this message.
@@ -70,6 +73,8 @@ pub struct Message {
     level: MessageLevel,
     /// The category of this message.
     category: MessageCategory,
+    /// The number of diagnostic occurrences represented by this message.
+    occurrence_count: u64,
     /// The key/params for the message.
     translate_data: Box<TranslateMessage>,
     /// The translated message, if available.
@@ -119,6 +124,7 @@ impl Message {
             item_path: None,
             level,
             category,
+            occurrence_count: 1,
             translate_data: Box::new(translate_data),
             extra_detail,
         }
@@ -135,6 +141,13 @@ impl Message {
     ) -> Self {
         let translate_data = TranslateMessage::new(message_key, message_params);
         Self::new(level, category, translate_data, extra_detail)
+    }
+
+    /// Overrides the number of diagnostic occurrences represented by this message.
+    ///
+    /// Does not merge messages or change their translation data.
+    pub const fn override_occurrence_count(&mut self, occurrence_count: u64) {
+        self.occurrence_count = occurrence_count;
     }
 
     /// Overrides the object path of the message with a new path.
@@ -177,7 +190,15 @@ impl Message {
         self.category
     }
 
+    /// Returns the number of diagnostic occurrences represented by this message.
+    #[must_use]
+    pub const fn occurrence_count(&self) -> u64 {
+        self.occurrence_count
+    }
+
     /// Translates the message using the provided translation map and language.
+    ///
+    /// The occurrence count is separate metadata and is not included in the translated text.
     #[must_use]
     pub fn translated_message(
         &self,
@@ -242,6 +263,56 @@ mod tests {
     use hrafnix_shareable_string::SharedStringStore;
 
     #[test]
+    fn all_constructors_default_to_one_occurrence() {
+        let messages = [
+            Message::new(
+                MessageLevel::Warning,
+                MessageCategory::File,
+                TranslateMessage::new("message".into(), HashMap::new()),
+                None,
+            ),
+            Message::new_with_params(
+                MessageLevel::Info,
+                MessageCategory::File,
+                "message".into(),
+                HashMap::new(),
+                None,
+            ),
+            Message::error(MessageCategory::File, "message"),
+            Message::error_with_param(MessageCategory::File, "message", "key", "value"),
+        ];
+        for message in messages {
+            assert_eq!(message.occurrence_count(), 1);
+        }
+    }
+
+    #[test]
+    fn occurrence_count_is_explicit_metadata_and_part_of_equality() {
+        let map = SharedStringTranslationMap::new();
+        map.set_translation("message", "en", "Example '%{key}'");
+        let mut message =
+            Message::error_with_param(MessageCategory::File, "message", "key", "value");
+        let original = message.clone();
+        for count in [2, u64::MAX] {
+            message.override_occurrence_count(count);
+            assert_eq!(message.occurrence_count(), count);
+            assert_ne!(message, original);
+            assert_eq!(message.clone(), message);
+            assert_eq!(message.translate_data(), original.translate_data());
+            assert_eq!(
+                message.translated_message(&map, "en"),
+                original.translated_message(&map, "en")
+            );
+            assert_eq!(
+                message.translated_message(&map, "en").unwrap().as_str(),
+                "Example 'value'"
+            );
+        }
+        message.override_occurrence_count(1);
+        assert_eq!(message, original);
+    }
+
+    #[test]
     fn laundering_interns_message_paths_parameters_and_detail_in_place() {
         let store = SharedStringStore::new();
         for text in [
@@ -265,11 +336,13 @@ mod tests {
             )]),
             Some(ShareableString::new("detail")),
         );
+        message.override_occurrence_count(37);
         message.override_object_path(Some(Path::new("object").with_segment("segment")));
         message.override_item_path(Some(Path::new("item").with_segment("segment")));
         let original = message.clone();
         message.launder(&store);
         assert_eq!(message, original);
+        assert_eq!(message.occurrence_count(), 37);
         assert!(
             message
                 .translate_data()

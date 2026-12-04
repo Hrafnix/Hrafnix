@@ -36,12 +36,15 @@
 //! when empty. Each connection has plain-string `from_component`, `from_port`,
 //! `to_component`, and `to_port` identifiers validated as component and port
 //! keys, and a `line` object with a required `midpoints` array. Midpoints use
-//! signed 32-bit integer `x` and `y` drawing coordinates and retain their order.
-//! Connections have no style field. Endpoint references are stored without
-//! resolving the referenced components or ports.
+//! signed 32-bit integer `x` and `y` drawing coordinates and retain their order;
+//! consecutive repeats of the same midpoint are collapsed into one.
+//! Connections have no style field. Each endpoint must name a component instance
+//! (or, in component files, an interface component) and one of its ports: an
+//! instance's saved snapshot `ports`, or an interface component's `port`. Unknown
+//! endpoints are reported as validation errors.
 //! Model and component contents require a `components` array, including when
 //! empty. Each instance has a unique plain-string component `id`, a `position`
-//! in signed 32-bit drawing coordinates, `gui_metadata`, and an ordered
+//! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
 //! Its `source` is tagged with `"type": "file"` (string `path`),
 //! `"type": "external_file"` (string `path` and required `package` object with
@@ -51,6 +54,29 @@
 //! and paths are stored unchanged without resolution; package names are validated
 //! as project keys. GUI metadata and parameters are saved snapshots, not loaded
 //! from the referenced source.
+//! Component contents additionally require an `interface_components` array,
+//! including when empty. Each entry has a plain-string component `id`, a `port`
+//! referencing a port in the containing component's `ports`, a
+//! signed 32-bit `position` object (`x` and `y`), and an unsigned 16-bit `rotation`
+//! rounded and written like GUI rotations. IDs must be unique across both
+//! `components` and `interface_components`, and each exposed port may be
+//! referenced by at most one interface component. Reading a component or model
+//! file returns both the loaded data and any semantic or canvas validation errors
+//! (duplicate component or port IDs, unknown or duplicate interface port
+//! references, connections to unknown components or ports, or overlapping
+//! foreground decorations, components, interface components, and connection
+//! midpoints) so callers can surface them for repair.
+//! Overlaps are aggregated into one error per file with the total overlapping-pair
+//! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
+//! in canvas iteration order as translation parameters. Counting indexes both
+//! drawing axes without enumerating every overlapping pair. Writing rejects files
+//! while those errors remain. An interface component exposes one
+//! internal connection point using its `port` identifier. Its connection role
+//! comes from the referenced port definition; no separate type is saved.
+//! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`
+//! can be connected with `from_component: "inlet"` and `from_port: "flow"`
+//! (or the corresponding `to_` fields). Interface placement and wiring affect
+//! the file hash but not the external interface hash. Models have no interface components.
 //! Component contents also require a `gui_metadata` object with `dimensions`
 //! (`width` and `height` as unsigned 16-bit integers) and an `icon` path string.
 //! Icon paths are stored unchanged, without opening or resolving them.
@@ -60,11 +86,17 @@
 //! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
 //! unrotated; rotation applies to the icon and ports together and contributes
 //! to GUI interface hashes.
-//! GUI metadata also requires a `ports` array, including when empty. Each port
-//! has a plain-string `id` validated as a [`hrafnix_keys::PortKey`], a plain-string
-//! `type`, and a `location` object with unsigned
+//! Component definitions and saved instances require a `ports` array alongside
+//! `gui_metadata`, including when empty. Port IDs must be unique within each
+//! definition or snapshot. Each port has a plain-string `id` validated as a
+//! [`hrafnix_keys::PortKey`], a plain-string `type`, and a required `gui_metadata`
+//! object containing a `location` object with unsigned
 //! 16-bit `x` and `y` drawing coordinates. Readers and writers cap `x` to the
-//! declared icon width and `y` to its height.
+//! containing component's declared icon width and `y` to its height.
+//! For example, `{"id":"flow","type":"input","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! Port definitions live in [`data::port`], independently of component drawing
+//! metadata. Port identities, types, and drawing metadata contribute to interface hashes.
+//! The previous `gui_metadata.ports` and direct port `location` fields are rejected.
 //! Model and component contents require a `translations` object with a source
 //! `language` string and a `translations` object mapping original text to target
 //! language codes and translated strings. Both fields are required, even for an

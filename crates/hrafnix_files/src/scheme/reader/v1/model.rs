@@ -1,4 +1,5 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
+use crate::common::validate::collect_model_errors;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::v1::component_instance::{
     ComponentInstanceReaderV1, convert_component_instances,
@@ -54,8 +55,9 @@ impl ModelReaderV1 {
     /// # Errors
     ///
     /// Returns a localized error if any contained data is invalid.
-    pub(crate) fn try_into_model_file(self) -> Result<ModelFile, Message> {
-        Ok(ModelFile::new(
+    pub(crate) fn try_into_model_file(self) -> Result<(ModelFile, Vec<Message>), Message> {
+        let components = convert_component_instances(self.components)?;
+        let file = ModelFile::new(
             self.metadata.into(),
             self.foreground_decorations
                 .into_iter()
@@ -66,7 +68,7 @@ impl ModelReaderV1 {
                 .map(Into::into)
                 .collect(),
             self.global_settings.try_into()?,
-            convert_component_instances(self.components)?,
+            components,
             self.connections
                 .into_iter()
                 .map(TryInto::try_into)
@@ -74,7 +76,9 @@ impl ModelReaderV1 {
             self.translations.try_into()?,
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
-        ))
+        );
+        let errors = collect_model_errors(&file);
+        Ok((file, errors))
     }
 }
 
@@ -101,7 +105,8 @@ mod tests {
     #[test]
     fn converts_minimal_model() {
         let reader: RootObject<ModelReaderV1> = serde_json::from_value(contents()).unwrap();
-        let model = reader.document.try_into_model_file().unwrap();
+        let (model, errors) = reader.document.try_into_model_file().unwrap();
+        assert_eq!(errors, []);
         assert_eq!(model.metadata().display_name(), "Example");
         assert_eq!(model.components(), &[]);
         assert_eq!(model.connections(), &[]);

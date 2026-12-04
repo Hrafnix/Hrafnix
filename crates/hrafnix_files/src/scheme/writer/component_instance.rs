@@ -1,12 +1,11 @@
 use crate::common::serialize::serialize_component_key;
-use crate::common::validate::ensure_unique_keys;
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::writer::frozen_parameter::ParameterFrozenWriter;
 use crate::scheme::writer::graphics::PositionWriter;
 use crate::scheme::writer::metadata_gui::GuiMetadataWriter;
+use crate::scheme::writer::port::PortWriter;
 use crate::scheme::writer::source::ComponentSourceWriter;
 use hrafnix_keys::ComponentKey;
-use hrafnix_message::message::Message;
 use serde::Serialize;
 
 /// Current JSON representation of a saved component instance.
@@ -19,8 +18,10 @@ pub(crate) struct ComponentInstanceWriter {
     source: ComponentSourceWriter,
     /// Position in the containing drawing.
     position: PositionWriter,
-    /// Saved dimensions, rotation, icon, and bounded port locations.
+    /// Saved dimensions, rotation, and icon.
     gui_metadata: GuiMetadataWriter,
+    /// Saved functional ports and their drawing metadata.
+    ports: Vec<PortWriter>,
     /// Ordered parameter definitions and expressions.
     parameters: ParameterFrozenWriter,
 }
@@ -33,22 +34,19 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
             source: ComponentSourceWriter::from(instance.source()),
             position: PositionWriter::from(&position),
             gui_metadata: GuiMetadataWriter::from(instance.gui_metadata()),
+            ports: instance
+                .ports()
+                .iter()
+                .map(|port| PortWriter::new(port, instance.gui_metadata().dimensions()))
+                .collect(),
             parameters: ParameterFrozenWriter::from(instance.parameters()),
         }
     }
 }
 
-/// Rejects instances that would be saved with repeated component identifiers.
-pub(crate) fn ensure_unique_component_ids(instances: &[ComponentInstance]) -> Result<(), Message> {
-    ensure_unique_keys(
-        instances.iter().map(ComponentInstance::id),
-        "files_duplicate_component_id",
-    )
-}
-
 #[cfg(test)]
 mod tests {
-    use super::{ComponentInstanceWriter, ensure_unique_component_ids};
+    use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
     use crate::data::graphics::{Dimension, Position, Rotation};
     use crate::data::metadata_gui::GuiMetadata;
@@ -71,8 +69,8 @@ mod tests {
                 Dimension::new(10, 20),
                 Rotation::Degrees90,
                 "icon.svg".into(),
-                Vec::new(),
             ),
+            Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
         )
     }
@@ -88,23 +86,11 @@ mod tests {
                 "position": {"x": -10, "y": 20},
                 "gui_metadata": {
                     "dimensions": {"width": 10, "height": 20},
-                    "rotation": 90, "icon": "icon.svg", "ports": []
+                    "rotation": 90, "icon": "icon.svg"
                 },
+                "ports": [],
                 "parameters": []
             }),
-        );
-    }
-
-    #[test]
-    fn validates_component_ids_before_saving() {
-        assert!(ensure_unique_component_ids(&[]).is_ok());
-        let first = instance(component_key!("example").into());
-        let other = instance(component_key!("another").into());
-        assert!(ensure_unique_component_ids(&[first.clone(), other]).is_ok());
-        let error = ensure_unique_component_ids(&[first.clone(), first]).unwrap_err();
-        assert_eq!(
-            error.translate_data().message_key().as_str(),
-            "files_duplicate_component_id"
         );
     }
 }

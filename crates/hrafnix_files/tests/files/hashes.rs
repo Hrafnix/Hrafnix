@@ -9,17 +9,34 @@ use hrafnix_datastore::definition::ItemDefinitionType;
 use hrafnix_datastore::frozen::ItemFrozen;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_message::message::Message;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use serde_json::{Value, json};
 use std::fs;
 
-/// Reads a semantic file hash and, for components, the interface hash.
-fn read_hashes(root: &str, path: &Utf8Path) -> ([u8; 32], Option<[u8; 32]>) {
+/// A semantic file hash and, for components, the interface hash.
+type Hashes = ([u8; 32], Option<[u8; 32]>);
+
+/// Reads a semantic file hash and, for components, the interface hash, requiring
+/// the file to have no validation errors.
+fn read_hashes(root: &str, path: &Utf8Path) -> Hashes {
+    let (hashes, errors) = read_hashes_with_errors(root, path);
+    assert_eq!(errors, []);
+    hashes
+}
+
+/// Reads hashes for a file whose mutation may leave references unresolved; hashes
+/// are still computed for files with validation errors.
+fn read_hashes_with_errors(root: &str, path: &Utf8Path) -> (Hashes, Vec<Message>) {
     if root == "model" {
-        (read_model_file(path).unwrap().file_hash(), None)
+        let (model, errors) = read_model_file(path).unwrap();
+        ((model.file_hash(), None), errors)
     } else {
-        let component = read_component_file(path, None).unwrap();
-        (component.file_hash(), Some(component.interface_hash()))
+        let (component, errors) = read_component_file(path, None).unwrap();
+        (
+            (component.file_hash(), Some(component.interface_hash())),
+            errors,
+        )
     }
 }
 
@@ -35,7 +52,7 @@ fn document(root: &str) -> Value {
         {"id": "text", "position": {"x": 1, "y": 2},
          "dimensions": {"width": 30, "height": 40},
          "kind": {"Text": {"text": "Title", "font_size": 2000}}},
-        {"id": "image", "position": {"x": 3, "y": 4},
+        {"id": "image", "position": {"x": 100, "y": 2},
          "dimensions": {"width": 50, "height": 60},
          "kind": {"Image": {"path": "image.png", "fit": "Contain"}}}
     ]);
@@ -45,9 +62,9 @@ fn document(root: &str) -> Value {
     ]);
     data["components"] = json!([
         {"id": "first", "source": {"type": "builtin", "name": "clock", "version": 1},
-         "position": {"x": 7, "y": 8},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg",
-             "ports": [{"id": "time", "type": "output", "location": {"x": 10, "y": 20}}]},
+         "position": {"x": 200, "y": 8},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
+         "ports": [{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
               "definition": {"description": "First", "default": "1", "constraint": {"type": "none"}},
@@ -57,13 +74,14 @@ fn document(root: &str) -> Value {
               "value": "4"}]},
         {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
-         "position": {"x": 9, "y": 10},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": "", "ports": []},
+         "position": {"x": 400, "y": 10},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
+         "ports": [{"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
     data["connections"] = json!([
         {"from_component": "first", "from_port": "time", "to_component": "second", "to_port": "input",
-         "line": {"midpoints": [{"x": 11, "y": 12}, {"x": 13, "y": 14}]}}
+         "line": {"midpoints": [{"x": 310, "y": 12}, {"x": 350, "y": 14}]}}
     ]);
     data["translations"] = json!({"language": "en", "translations": {
         "Title": {"de": "Titel", "fr": "Titre"}, "Other": {"de": "Andere"}
@@ -84,6 +102,11 @@ fn document(root: &str) -> Value {
             {"key": "g_second", "type": "number",
              "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
              "value": "4"}
+        ]);
+    } else {
+        data["ports"] = json!([
+            {"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}},
+            {"id": "input", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}}
         ]);
     }
     document
@@ -124,7 +147,7 @@ fn assert_interned_sections(
             }
             ComponentSource::File { .. } => {}
         }
-        for port in component.gui_metadata().ports() {
+        for port in component.ports() {
             assert_interned(port.id().as_shareable_string(), store);
         }
         for (key, value) in component.parameters().iter() {
@@ -173,7 +196,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
         }
 
         let (metadata, parameter_definition, variable_definition) = if root == "model" {
-            let original = read_model_file(&path).unwrap();
+            let (original, errors) = read_model_file(&path).unwrap();
+            assert_eq!(errors, []);
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -208,7 +232,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 hrafnix_keys::project_key!("sensors").into(),
                 hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
-            let original = read_component_file(&path, Some(package)).unwrap();
+            let (original, errors) = read_component_file(&path, Some(package)).unwrap();
+            assert_eq!(errors, []);
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -216,6 +241,9 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
             assert_eq!(file, original);
             assert_eq!(file.file_hash(), original.file_hash());
             assert_eq!(file.interface_hash(), original.interface_hash());
+            for port in file.ports() {
+                assert_interned(port.id().as_shareable_string(), &store);
+            }
             assert_interned_sections(
                 file.foreground_decorations(),
                 file.background_decorations(),
@@ -281,9 +309,13 @@ fn formatting_and_round_trips_preserve_file_hashes() {
             assert_eq!(read_hashes(root, &path), expected);
         }
         if root == "model" {
-            write_model_file(read_model_file(&path).unwrap(), &path).unwrap();
+            let (model, errors) = read_model_file(&path).unwrap();
+            assert_eq!(errors, []);
+            write_model_file(model, &path).unwrap();
         } else {
-            write_component_file(read_component_file(&path, None).unwrap(), &path).unwrap();
+            let (component, errors) = read_component_file(&path, None).unwrap();
+            assert_eq!(errors, []);
+            write_component_file(component, &path).unwrap();
         }
         assert_eq!(read_hashes(root, &path), expected);
     }
@@ -349,18 +381,19 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/id", json!("other")),
             ("/components/0/source/name", json!("other")),
             ("/components/0/source/version", json!(2)),
-            ("/components/0/position/x", json!(-7)),
-            ("/components/0/position/y", json!(-8)),
+            ("/components/0/position/x", json!(201)),
+            ("/components/0/position/y", json!(9)),
             ("/components/0/gui_metadata/rotation", json!(90)),
             ("/components/0/gui_metadata/rotation", json!(180)),
             ("/components/0/gui_metadata/rotation", json!(270)),
             ("/components/0/gui_metadata/icon", json!("other.svg")),
             ("/components/0/gui_metadata/dimensions/width", json!(101)),
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
-            ("/components/0/gui_metadata/ports/0/id", json!("other")),
-            ("/components/0/gui_metadata/ports/0/type", json!("input")),
-            ("/components/0/gui_metadata/ports/0/location/x", json!(11)),
-            ("/components/0/gui_metadata/ports/0/location/y", json!(21)),
+            ("/components/0/ports/0/id", json!("other")),
+            ("/components/0/ports/0/type", json!("input")),
+            ("/components/0/ports/0/gui_metadata/location/x", json!(11)),
+            ("/components/0/ports/0/gui_metadata/location/y", json!(21)),
+            ("/components/0/ports", json!([])),
             ("/components/0/parameters/0/value", json!("5")),
             (
                 "/components/0/parameters/0/definition/description",
@@ -376,8 +409,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/connections/0/from_port", json!("other")),
             ("/connections/0/to_component", json!("other")),
             ("/connections/0/to_port", json!("other")),
-            ("/connections/0/line/midpoints/0/x", json!(-11)),
-            ("/connections/0/line/midpoints/0/y", json!(-12)),
+            ("/connections/0/line/midpoints/0/x", json!(311)),
+            ("/connections/0/line/midpoints/0/y", json!(13)),
             ("/translations/language", json!("de")),
             ("/translations/translations/Title/de", json!("Changed")),
             ("/variable_definition/0/description", json!("Changed")),
@@ -397,7 +430,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes_with_errors(root, &path).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }
@@ -450,9 +483,13 @@ fn file_hashes_cover_interface_fields() {
                 ("/gui_metadata/rotation", json!(270)),
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
+                ("/ports/0/id", json!("renamed")),
+                ("/ports/0/type", json!("power")),
+                ("/ports/0/gui_metadata/location/x", json!(11)),
+                ("/ports/0/gui_metadata/location/y", json!(21)),
                 (
-                    "/gui_metadata/ports",
-                    json!([{"id": "time", "type": "output", "location": {"x": 10, "y": 20}}]),
+                    "/ports",
+                    json!([{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
                 ),
             ]);
         }
@@ -460,11 +497,19 @@ fn file_hashes_cover_interface_fields() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes_with_errors(root, &path).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             if root == "component" {
                 assert_ne!(actual.1, expected.1, "{root}{pointer}");
             }
+        }
+        if root == "component" {
+            let mut changed = original.clone();
+            changed[root]["ports"].as_array_mut().unwrap().reverse();
+            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+            let actual = read_hashes(root, &path);
+            assert_ne!(actual.0, expected.0);
+            assert_ne!(actual.1, expected.1);
         }
         let mut changed = original;
         changed[root]["parameter_definition"]
@@ -488,8 +533,9 @@ fn component_file_hash_includes_loaded_provenance() {
         read_hashes("component", &first),
         read_hashes("component", &second)
     );
-    let without_package = read_component_file(&first, None).unwrap();
-    let with_package = read_component_file(
+    let (without_package, errors) = read_component_file(&first, None).unwrap();
+    assert_eq!(errors, []);
+    let (with_package, errors) = read_component_file(
         &first,
         Some(hrafnix_common::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
@@ -497,6 +543,7 @@ fn component_file_hash_includes_loaded_provenance() {
         )),
     )
     .unwrap();
+    assert_eq!(errors, []);
     assert_ne!(without_package.file_hash(), with_package.file_hash());
 }
 

@@ -15,6 +15,7 @@ const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: &ComponentFile) {
     assert_eq!(actual.metadata(), expected.metadata());
     assert_eq!(actual.gui_metadata(), expected.gui_metadata());
+    assert_eq!(actual.ports(), expected.ports());
     assert_eq!(
         actual.foreground_decorations(),
         expected.foreground_decorations()
@@ -24,6 +25,10 @@ pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: 
         expected.background_decorations()
     );
     assert_eq!(actual.components(), expected.components());
+    assert_eq!(
+        actual.interface_components(),
+        expected.interface_components()
+    );
     assert_eq!(actual.connections(), expected.connections());
     assert_eq!(actual.translations(), expected.translations());
     assert_eq!(
@@ -42,7 +47,7 @@ pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": 
 /// Required entries specific to components or models.
 fn root_specific_entries(root: &str) -> &'static str {
     if root == "component" {
-        ", \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"rotation\": 0, \"icon\": \"../icons/component.svg\", \"ports\": []}"
+        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"rotation\": 0, \"icon\": \"../icons/component.svg\"}, \"ports\": []"
     } else {
         ", \"global_settings\": []"
     }
@@ -56,6 +61,89 @@ pub(super) fn contents(root: &str) -> String {
     )
 }
 
+/// Example file-backed sensor and heater followed by a built-in clock, providing
+/// every endpoint referenced by [`connections_json`].
+pub(super) fn instances_json() -> Value {
+    json!([
+        {
+            "id": "temperature_sensor",
+            "source": {
+                "type": "external_file",
+                "package": {
+                    "name": "@hrafnix/sensors",
+                    "version": {"major": 1, "minor": 2, "patch": 3}
+                },
+                "path": "temperature_sensor.hxc"
+            },
+            "position": {"x": 150, "y": 0},
+            "gui_metadata": {
+                "dimensions": {"width": 120, "height": 60},
+                "rotation": 0,
+                "icon": "temperature-sensor.svg"
+            },
+            "ports": [{
+                "id": "temperature",
+                "type": "output",
+                "gui_metadata": {"location": {"x": 120, "y": 30}}
+            }],
+            "parameters": [{
+                "key": "p_unit",
+                "type": "unit",
+                "definition": {
+                    "description": "Unit",
+                    "unit_family": "temperature",
+                    "default": "u_temperature_celsius"
+                },
+                "value": "u_temperature_celsius"
+            }]
+        },
+        {
+            "id": "heater",
+            "source": {
+                "type": "file",
+                "path": "heater.hxc"
+            },
+            "position": {"x": 320, "y": 0},
+            "gui_metadata": {
+                "dimensions": {"width": 120, "height": 60},
+                "rotation": 90,
+                "icon": "heater.svg"
+            },
+            "ports": [{
+                "id": "temperature_input",
+                "type": "input",
+                "gui_metadata": {"location": {"x": 0, "y": 30}}
+            }],
+            "parameters": [{
+                "key": "p_maximum_power",
+                "type": "number",
+                "definition": {
+                    "description": "Maximum power",
+                    "default": "2000",
+                    "constraint": {"type": "none"}
+                },
+                "value": "2000"
+            }]
+        },
+        {
+            "id": "simulation_clock",
+            "source": {"type": "builtin", "name": "builtin.clock", "version": 1},
+            "position": {"x": 0, "y": 0},
+            "gui_metadata": {
+                "dimensions": {"width": 100, "height": 50},
+                "rotation": 180,
+                "icon": ""
+            },
+            "ports": [{
+                "id": "time",
+                "type": "output",
+                "gui_metadata": {"location": {"x": 100, "y": 25}}
+            }],
+            "parameters": []
+        }
+    ])
+}
+
 /// Returns the expected JSON representation of the example connections.
 pub(super) fn connections_json() -> Value {
     json!([
@@ -64,7 +152,7 @@ pub(super) fn connections_json() -> Value {
             "from_port": "time",
             "to_component": "heater",
             "to_port": "temperature_input",
-            "line": {"midpoints": [{"x": 210, "y": 25}]},
+            "line": {"midpoints": [{"x": 125, "y": 25}]},
         },
         {
             "from_component": "temperature_sensor",

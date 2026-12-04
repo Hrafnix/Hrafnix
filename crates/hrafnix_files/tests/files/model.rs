@@ -15,8 +15,12 @@ use std::fs;
 
 /// Returns the model stored in `tests/data/minimal.hxm`.
 fn minimal_model() -> ModelFile {
-    read_model_file(&Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxm"))
-        .unwrap()
+    let (model, errors) = read_model_file(
+        &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxm"),
+    )
+    .unwrap();
+    assert_eq!(errors, []);
+    model
 }
 
 /// Returns the fixture text with LF line endings and no final newline.
@@ -31,7 +35,8 @@ fn minimal_text() -> String {
 #[test]
 fn reading_populates_file_hash() {
     let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxm");
-    let model = read_model_file(&path).unwrap();
+    let (model, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
 
     assert_ne!(model.file_hash(), [0; 32]);
     assert_ne!(
@@ -43,7 +48,9 @@ fn reading_populates_file_hash() {
 #[test]
 fn version_one_document_variants_preserve_metadata() {
     common::assert_document_variants("model", |path| {
-        assert_eq!(read_model_file(path)?, minimal_model());
+        let (model, errors) = read_model_file(path)?;
+        assert_eq!(errors, []);
+        assert_eq!(model, minimal_model());
         Ok(())
     });
 }
@@ -77,18 +84,24 @@ fn opening_fifo_does_not_block() {
 #[cfg(unix)]
 #[test]
 fn saving_below_fifo_does_not_block() {
-    common::assert_fifo_parent_rejected(|path| write_model_file(minimal_model(), path));
+    common::assert_fifo_parent_rejected(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[cfg(unix)]
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
-    common::assert_save_error_preserves_file(|path| write_model_file(minimal_model(), path));
+    common::assert_save_error_preserves_file(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[test]
 fn read_only_model_file_is_not_replaced() {
-    common::assert_read_only_file_preserved(|path| write_model_file(minimal_model(), path));
+    common::assert_read_only_file_preserved(|path| {
+        write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0))
+    });
 }
 
 #[test]
@@ -121,11 +134,14 @@ fn model_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
     let source = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxm");
     let destination = directory.path.join("round-trip.hxm");
-    let model = read_model_file(&source).unwrap();
+    let (model, errors) = read_model_file(&source).unwrap();
+    assert_eq!(errors, []);
     write_model_file(model.clone(), &destination).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
-    assert_eq!(read_model_file(&destination).unwrap(), model);
+    let (reloaded, errors) = read_model_file(&destination).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, model);
 }
 
 #[test]
@@ -135,7 +151,7 @@ fn populated_model_sections_round_trip_through_disk() {
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
     let model = &mut document["model"];
     model["foreground_decorations"] = json!([{
-        "id": "label", "position": {"x": -10, "y": 20},
+        "id": "label", "position": {"x": -10, "y": 60},
         "dimensions": {"width": 100, "height": 50},
         "kind": {"Text": {"text": "Title", "font_size": 2050}}
     }]);
@@ -143,6 +159,7 @@ fn populated_model_sections_round_trip_through_disk() {
         "id": "shape", "position": {"x": -20, "y": -30},
         "dimensions": {"width": 120, "height": 80}, "kind": "Frame"
     }]);
+    model["components"] = common::instances_json();
     model["connections"] = common::connections_json();
     model["translations"] = json!({
         "language": "en",
@@ -170,11 +187,14 @@ fn populated_model_sections_round_trip_through_disk() {
         }
     ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let original = read_model_file(&path).unwrap();
+    let (original, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
 
     write_model_file(original.clone(), &path).unwrap();
 
-    assert_eq!(read_model_file(&path).unwrap(), original);
+    let (reloaded, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, original);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(written, document);
     assert_eq!(directory.entries(), ["populated.hxm"]);
@@ -198,13 +218,16 @@ fn global_map_settings_round_trip_and_propagate_value_schema_errors() {
         "value": {"first": ["sample"]}
     }]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let model = read_model_file(&path).unwrap();
+    let (model, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
 
     write_model_file(model.clone(), &path).unwrap();
 
     let restored: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(restored, document);
-    assert_eq!(read_model_file(&path).unwrap(), model);
+    let (reloaded, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, model);
 
     for value in [
         json!({"first": []}),
@@ -238,7 +261,9 @@ fn writing_replaces_an_existing_model_file() {
     write_model_file(model, &path).unwrap();
 
     assert_eq!(fs::read_to_string(&path).unwrap(), minimal_text());
-    assert_eq!(read_model_file(&path).unwrap(), minimal_model());
+    let (reloaded, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, minimal_model());
     assert_eq!(directory.entries(), ["existing.hxm"]);
 }
 
@@ -247,7 +272,7 @@ fn writing_replaces_an_existing_model_file() {
 fn writing_long_filenames_succeeds() {
     common::assert_long_filenames(
         "hxm",
-        |path| write_model_file(minimal_model(), path),
+        |path| write_model_file(minimal_model(), path).map_err(|mut errors| errors.remove(0)),
         |path| read_model_file(path).map(|_| ()),
     );
 }
@@ -258,7 +283,9 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     fs::write(directory.path.join("keep.txt"), "kept").unwrap();
     let model = minimal_model();
 
-    let error = write_model_file(model, &directory.path).unwrap_err();
+    let errors = write_model_file(model, &directory.path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
 
     assert_eq!(
         error.category(),
@@ -280,7 +307,9 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let directory = TestDirectory::new();
     let path = directory.path.join("missing").join("model.hxm");
     let model = minimal_model();
-    let error = write_model_file(model, &path).unwrap_err();
+    let errors = write_model_file(model, &path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -302,7 +331,9 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
 fn writing_to_an_invalid_path_reports_localized_io_error() {
     let path = Utf8PathBuf::from("invalid\0.hxm");
     let model = minimal_model();
-    let error = write_model_file(model, &path).unwrap_err();
+    let errors = write_model_file(model, &path).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
 
     assert_eq!(
         error.translate_data().message_key().as_str(),
@@ -381,5 +412,7 @@ fn invalid_path_reports_localized_io_error_without_os_text() {
 fn opening_existing_model_succeeds() {
     let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxm");
 
-    assert_eq!(read_model_file(&path).unwrap(), minimal_model());
+    let (model, errors) = read_model_file(&path).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(model, minimal_model());
 }

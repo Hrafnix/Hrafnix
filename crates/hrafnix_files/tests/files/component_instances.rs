@@ -1,8 +1,9 @@
 //! Saved component instances in model and component documents.
 
-use super::common::{self, TestDirectory};
+use super::common::{self, TestDirectory, instances_json};
 
 use camino::Utf8Path;
+use hrafnix_common::port::PortType;
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{NumberDefinition, ParameterObjectDefinition, UnitDefinition};
@@ -17,88 +18,6 @@ use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
 use std::{collections::BTreeMap, fs};
 
-/// Example file-backed sensor and heater followed by a built-in clock.
-fn instances_json() -> Value {
-    json!([
-        {
-            "id": "temperature_sensor",
-            "source": {
-                "type": "external_file",
-                "package": {
-                    "name": "@hrafnix/sensors",
-                    "version": {"major": 1, "minor": 2, "patch": 3}
-                },
-                "path": "temperature_sensor.hxc"
-            },
-            "position": {"x": 150, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 120, "height": 60},
-                "rotation": 0,
-                "icon": "temperature-sensor.svg",
-                "ports": [{
-                    "id": "temperature",
-                    "type": "output",
-                    "location": {"x": 120, "y": 30}
-                }]
-            },
-            "parameters": [{
-                "key": "p_unit",
-                "type": "unit",
-                "definition": {
-                    "description": "Unit",
-                    "unit_family": "temperature",
-                    "default": "u_temperature_celsius"
-                },
-                "value": "u_temperature_celsius"
-            }]
-        },
-        {
-            "id": "heater",
-            "source": {
-                "type": "file",
-                "path": "heater.hxc"
-            },
-            "position": {"x": 320, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 120, "height": 60},
-                "rotation": 90,
-                "icon": "heater.svg",
-                "ports": [{
-                    "id": "temperature_input",
-                    "type": "input",
-                    "location": {"x": 0, "y": 30}
-                }]
-            },
-            "parameters": [{
-                "key": "p_maximum_power",
-                "type": "number",
-                "definition": {
-                    "description": "Maximum power",
-                    "default": "2000",
-                    "constraint": {"type": "none"}
-                },
-                "value": "2000"
-            }]
-        },
-        {
-            "id": "simulation_clock",
-            "source": {"type": "builtin", "name": "builtin.clock", "version": 1},
-            "position": {"x": 0, "y": 0},
-            "gui_metadata": {
-                "dimensions": {"width": 100, "height": 50},
-                "rotation": 180,
-                "icon": "",
-                "ports": [{
-                    "id": "time",
-                    "type": "output",
-                    "location": {"x": 100, "y": 25}
-                }]
-            },
-            "parameters": []
-        }
-    ])
-}
-
 /// Creates an otherwise minimal model or component document.
 fn document(root: &str, instances: Value) -> Value {
     let mut document: Value = serde_json::from_str(&format!(
@@ -110,22 +29,713 @@ fn document(root: &str, instances: Value) -> Value {
     document
 }
 
-/// Reads saved instances through either public file API.
-fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> {
-    if root == "model" {
-        read_model_file(path).map(|file| file.components().to_vec())
-    } else {
-        read_component_file(path, None).map(|file| file.components().to_vec())
+/// A component with exposed ports wired to its nested heater and sensor.
+fn interface_document() -> Value {
+    let mut document = document("component", instances_json());
+    let component = &mut document["component"];
+    component["ports"] = json!([
+        {"id": "setpoint", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 25}}},
+        {"id": "temperature", "type": "output", "gui_metadata": {"location": {"x": 100, "y": 25}}}
+    ]);
+    component["interface_components"] = json!([
+        {"id": "inlet", "port": "setpoint", "position": {"x": -100, "y": 25}, "rotation": 0},
+        {"id": "outlet", "port": "temperature", "position": {"x": 500, "y": -25}, "rotation": 180}
+    ]);
+    component["connections"] = json!([
+        {"from_component": "inlet", "from_port": "setpoint",
+         "to_component": "heater", "to_port": "temperature_input", "line": {"midpoints": []}},
+        {"from_component": "temperature_sensor", "from_port": "temperature",
+         "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
+    ]);
+    document
+}
+
+#[test]
+fn interface_components_connect_exposed_ports_to_nested_components_and_round_trip() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("interfaces.hxc");
+    let mut document = interface_document();
+    document["component"]["interface_components"][0]["rotation"] = json!(45);
+    fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+    let (original, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    let interfaces = original.interface_components();
+    assert_eq!(interfaces.len(), 2);
+    assert_eq!(interfaces[0].id().as_str(), "inlet");
+    assert_eq!(interfaces[0].port().as_str(), "setpoint");
+    assert_eq!(interfaces[0].position().x(), -100);
+    assert_eq!(interfaces[0].position().y(), 25);
+    assert_eq!(interfaces[0].rotation(), Rotation::Degrees90);
+    assert_eq!(interfaces[1].id().as_str(), "outlet");
+    assert_eq!(interfaces[1].port().as_str(), "temperature");
+    assert_eq!(
+        original.connections()[0].from_component(),
+        interfaces[0].id()
+    );
+    assert_eq!(original.connections()[0].from_port(), interfaces[0].port());
+    assert_eq!(original.connections()[1].to_component(), interfaces[1].id());
+    assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
+
+    write_component_file(original.clone(), &path).unwrap();
+    let (reloaded, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    assert_eq!(reloaded, original);
+    document["component"]["interface_components"][0]["rotation"] = json!(90);
+    let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+    assert_eq!(written, document);
+}
+
+#[test]
+fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("invalid-interfaces.hxc");
+    for (pointer, value, diagnostic) in [
+        (
+            "/interface_components/0/id",
+            json!(""),
+            "datastore_key_empty",
+        ),
+        (
+            "/interface_components/0/port",
+            json!(""),
+            "datastore_key_empty",
+        ),
+        (
+            "/interface_components/0/port",
+            json!("Unknown"),
+            "datastore_key_invalid_character",
+        ),
+    ] {
+        let mut document = interface_document();
+        *document["component"].pointer_mut(pointer).unwrap() = value;
+        assert_rejected_with(
+            "component",
+            &path,
+            &serde_json::to_string(&document).unwrap(),
+            diagnostic,
+        );
+    }
+    // Each change also breaks the connection wired to the original interface endpoint.
+    for (pointer, value, diagnostics) in [
+        (
+            "/interface_components/0/port",
+            json!("missing"),
+            [
+                "files_interface_component_unknown_port",
+                "files_connection_unknown_port",
+            ],
+        ),
+        (
+            "/interface_components/1/port",
+            json!("setpoint"),
+            [
+                "files_duplicate_interface_component_port",
+                "files_connection_unknown_port",
+            ],
+        ),
+        (
+            "/interface_components/1/id",
+            json!("inlet"),
+            [
+                "files_duplicate_component_id",
+                "files_connection_unknown_component",
+            ],
+        ),
+        (
+            "/interface_components/0/id",
+            json!("heater"),
+            [
+                "files_duplicate_component_id",
+                "files_connection_unknown_component",
+            ],
+        ),
+    ] {
+        let mut document = interface_document();
+        *document["component"].pointer_mut(pointer).unwrap() = value;
+        assert_loaded_with_errors(
+            "component",
+            &path,
+            &serde_json::to_string(&document).unwrap(),
+            &diagnostics,
+        );
+    }
+
+    // Multiple semantic errors in one file are all returned alongside the loaded content.
+    let mut multi = interface_document();
+    multi["component"]["interface_components"][0]["id"] = json!("heater");
+    multi["component"]["interface_components"][0]["port"] = json!("missing");
+    let duplicate_port = multi["component"]["ports"][0].clone();
+    multi["component"]["ports"]
+        .as_array_mut()
+        .unwrap()
+        .push(duplicate_port);
+    fs::write(&path, serde_json::to_string(&multi).unwrap()).unwrap();
+    let (file, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(file.interface_components().len(), 2);
+    assert_eq!(file.ports().len(), 3);
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.level() == hrafnix_message::message::MessageLevel::Error)
+    );
+    let keys: Vec<&str> = errors
+        .iter()
+        .map(|error| error.translate_data().message_key().as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        [
+            "files_duplicate_port_id",
+            "files_duplicate_component_id",
+            "files_interface_component_unknown_port",
+            "files_connection_unknown_component",
+        ]
+    );
+    let write_errors = write_component_file(file, &path).unwrap_err();
+    assert_eq!(write_errors, errors);
+}
+
+#[test]
+fn canvas_overlaps_are_reported_on_read_and_rejected_on_write() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("canvas-overlaps.json");
+    for root in ["model", "component"] {
+        // Overlapping component instances (heater overlaps temperature_sensor).
+        let mut overlapping_components = document(root, instances_json());
+        overlapping_components[root]["components"][1]["position"] = json!({"x": 200, "y": 10});
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&overlapping_components).unwrap(),
+            "files_canvas_overlap",
+        );
+
+        // Foreground decoration overlapping a component; background decoration at the same
+        // coordinates does not cause an error.
+        let mut foreground_overlap = document(root, instances_json());
+        foreground_overlap[root]["background_decorations"] = json!([{
+            "id": "backdrop", "position": {"x": 0, "y": 0},
+            "dimensions": {"width": 500, "height": 200}, "kind": "Frame"
+        }]);
+        fs::write(&path, serde_json::to_string(&foreground_overlap).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        foreground_overlap[root]["foreground_decorations"] = json!([{
+            "id": "title", "position": {"x": 160, "y": 10},
+            "dimensions": {"width": 40, "height": 20},
+            "kind": {"Text": {"text": "Hi", "font_size": 1200}}
+        }]);
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&foreground_overlap).unwrap(),
+            "files_canvas_overlap",
+        );
+
+        // Connection midpoint strictly inside a component fails; on its edge succeeds.
+        let mut midpoint_edge = document(root, instances_json());
+        midpoint_edge[root]["connections"] = json!([{
+            "from_component": "simulation_clock", "from_port": "time",
+            "to_component": "heater", "to_port": "temperature_input",
+            "line": {"midpoints": [{"x": 100, "y": 25}]}
+        }]);
+        fs::write(&path, serde_json::to_string(&midpoint_edge).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        midpoint_edge[root]["connections"][0]["line"]["midpoints"] = json!([{"x": 50, "y": 25}]);
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&midpoint_edge).unwrap(),
+            "files_canvas_overlap",
+        );
+    }
+
+    // Interface component overlapping a component or connection midpoint.
+    let mut interface_overlap = interface_document();
+    interface_overlap["component"]["interface_components"][0]["position"] =
+        json!({"x": 50, "y": 25});
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&interface_overlap).unwrap(),
+        "files_canvas_overlap",
+    );
+
+    let mut interface_midpoint = interface_document();
+    interface_midpoint["component"]["connections"][0]["line"]["midpoints"] =
+        json!([{"x": -100, "y": 25}]);
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&interface_midpoint).unwrap(),
+        "files_canvas_overlap",
+    );
+}
+
+#[test]
+fn connections_must_reference_existing_components_and_ports() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("connection-endpoints.json");
+    for root in ["model", "component"] {
+        let mut valid = document(root, instances_json());
+        valid[root]["connections"] = common::connections_json();
+        fs::write(&path, serde_json::to_string(&valid).unwrap()).unwrap();
+        assert!(read(root, &path).is_ok());
+
+        for (pointer, value, expected) in [
+            (
+                "/connections/0/from_component",
+                json!("missing"),
+                ("files_connection_unknown_component", "missing", None),
+            ),
+            (
+                "/connections/1/to_component",
+                json!("missing"),
+                ("files_connection_unknown_component", "missing", None),
+            ),
+            (
+                "/connections/0/from_port",
+                json!("missing"),
+                (
+                    "files_connection_unknown_port",
+                    "simulation_clock",
+                    Some("missing"),
+                ),
+            ),
+            // A port that exists, but on a different component.
+            (
+                "/connections/1/to_port",
+                json!("time"),
+                ("files_connection_unknown_port", "heater", Some("time")),
+            ),
+        ] {
+            let mut invalid = valid.clone();
+            *invalid[root].pointer_mut(pointer).unwrap() = value;
+            let text = serde_json::to_string(&invalid).unwrap();
+            assert_loaded_with_error(root, &path, &text, expected.0);
+            let errors = if root == "model" {
+                read_model_file(&path).unwrap().1
+            } else {
+                read_component_file(&path, None).unwrap().1
+            };
+            let params = errors[0].translate_data().message_params();
+            assert_eq!(params["component"], expected.1, "{root}{pointer}");
+            match expected.2 {
+                Some(port) => assert_eq!(params["port"], port, "{root}{pointer}"),
+                None => assert_eq!(params.len(), 1, "{root}{pointer}"),
+            }
+        }
+
+        // Both endpoints of one connection are reported independently.
+        let mut both = valid.clone();
+        both[root]["connections"][0]["from_component"] = json!("missing");
+        both[root]["connections"][0]["to_port"] = json!("missing");
+        assert_loaded_with_errors(
+            root,
+            &path,
+            &serde_json::to_string(&both).unwrap(),
+            &[
+                "files_connection_unknown_component",
+                "files_connection_unknown_port",
+            ],
+        );
+    }
+
+    // Interface components expose only their own port, and only in component files.
+    let mut wrong_interface_port = interface_document();
+    wrong_interface_port["component"]["connections"][0]["from_port"] = json!("temperature");
+    assert_loaded_with_error(
+        "component",
+        &path,
+        &serde_json::to_string(&wrong_interface_port).unwrap(),
+        "files_connection_unknown_port",
+    );
+}
+
+#[test]
+fn dense_canvas_overlaps_return_one_summary_on_read_and_write() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("dense-canvas-overlaps.json");
+    for root in ["model", "component"] {
+        let mut document = document(root, instances_json());
+        document[root]["connections"] = json!([{
+            "from_component": "simulation_clock", "from_port": "time",
+            "to_component": "heater", "to_port": "temperature_input",
+            // Alternating repeats survive consecutive-duplicate filtering.
+            "line": {"midpoints": (0..500)
+                .map(|index| json!({"x": -100, "y": if index % 2 == 0 { -100 } else { -90 }}))
+                .collect::<Vec<_>>()}
+        }]);
+        let original = serde_json::to_string(&document).unwrap();
+        fs::write(&path, &original).unwrap();
+        let (errors, write_errors) = if root == "model" {
+            let (file, errors) = read_model_file(&path).unwrap();
+            (errors, write_model_file(file, &path).unwrap_err())
+        } else {
+            let (file, errors) = read_component_file(&path, None).unwrap();
+            (errors, write_component_file(file, &path).unwrap_err())
+        };
+        assert_eq!(errors.len(), 1);
+        let error = &errors[0];
+        assert_eq!(error.level(), hrafnix_message::message::MessageLevel::Error);
+        assert_eq!(
+            error.category(),
+            hrafnix_message::message::MessageCategory::File
+        );
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_canvas_overlap"
+        );
+        assert_eq!(error.occurrence_count(), 2 * (250 * 249 / 2));
+        let params = error.translate_data().message_params();
+        assert_eq!(params.len(), 2);
+        assert_eq!(
+            params["first"],
+            "connection:simulation_clock.time-heater.temperature_input[0]"
+        );
+        assert_eq!(
+            params["second"],
+            "connection:simulation_clock.time-heater.temperature_input[2]"
+        );
+        assert_eq!(write_errors, errors);
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 }
 
-/// Saves a seeded document unchanged through its public reader and writer.
-fn write(root: &str, path: &Utf8Path) -> Result<(), Message> {
-    if root == "model" {
-        write_model_file(read_model_file(path)?, path)
-    } else {
-        write_component_file(read_component_file(path, None)?, path)
+#[test]
+fn interface_components_require_explicit_object_fields_and_are_component_only() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("interface-schema.json");
+    let original = interface_document();
+    let mut invalid_documents = Vec::new();
+    for field in ["id", "port", "position", "rotation"] {
+        let mut invalid = original.clone();
+        invalid["component"]["interface_components"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove(field);
+        invalid_documents.push(invalid);
     }
+    let mut missing = original.clone();
+    missing["component"]
+        .as_object_mut()
+        .unwrap()
+        .remove("interface_components");
+    invalid_documents.push(missing);
+    for (pointer, value) in [
+        ("/interface_components", Value::Null),
+        ("/interface_components", json!({})),
+        (
+            "/interface_components",
+            json!([["inlet", "setpoint", {"x": 0, "y": 0}, 0]]),
+        ),
+        ("/interface_components/0/id", json!(1)),
+        ("/interface_components/0/port", json!({"port": "setpoint"})),
+        ("/interface_components/0/position", json!([-100, 25])),
+        ("/interface_components/0/position/x", json!(2147483648_u64)),
+        ("/interface_components/0/rotation", json!(-1)),
+        ("/interface_components/0/rotation", json!(90.0)),
+    ] {
+        let mut invalid = original.clone();
+        *invalid["component"].pointer_mut(pointer).unwrap() = value;
+        invalid_documents.push(invalid);
+    }
+    for (field, value) in [
+        ("source", json!({"type": "builtin"})),
+        ("type", json!("input")),
+    ] {
+        let mut extra = original.clone();
+        extra["component"]["interface_components"][0][field] = value;
+        invalid_documents.push(extra);
+    }
+    for invalid in invalid_documents {
+        assert_rejected(
+            "component",
+            &path,
+            &serde_json::to_string(&invalid).unwrap(),
+        );
+    }
+    let mut model = document("model", json!([]));
+    model["model"]["interface_components"] = json!([]);
+    assert_rejected("model", &path, &serde_json::to_string(&model).unwrap());
+}
+
+#[test]
+fn interface_components_affect_only_file_hash_and_launder_their_keys() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("interface-hashes.hxc");
+    let mut original = interface_document();
+    original["component"]["ports"].as_array_mut().unwrap().push(
+        json!({"id": "aux", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
+    );
+    fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
+    let (file, errors) = read_component_file(&path, None).unwrap();
+    assert_eq!(errors, []);
+    for (pointer, value) in [
+        ("/interface_components/0/id", json!("other")),
+        ("/interface_components/0/port", json!("aux")),
+        ("/interface_components/0/position/x", json!(-101)),
+        ("/interface_components/0/position/y", json!(26)),
+        ("/interface_components/0/rotation", json!(270)),
+        ("/interface_components", json!([])),
+        (
+            "/interface_components",
+            json!([
+                original["component"]["interface_components"][1],
+                original["component"]["interface_components"][0]
+            ]),
+        ),
+    ] {
+        let mut changed = original.clone();
+        *changed["component"].pointer_mut(pointer).unwrap() = value;
+        fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+        let (changed, errors) = read_component_file(&path, None).unwrap();
+        // Renaming, re-pointing, or removing interfaces can strand their connections;
+        // hashes are still computed for files with validation errors.
+        assert!(
+            errors.iter().all(|error| error
+                .translate_data()
+                .message_key()
+                .as_str()
+                .starts_with("files_connection_unknown_")),
+            "{pointer}: {errors:?}"
+        );
+        assert_ne!(changed.file_hash(), file.file_hash(), "{pointer}");
+        assert_eq!(changed.interface_hash(), file.interface_hash(), "{pointer}");
+    }
+
+    let store = hrafnix_shareable_string::SharedStringStore::new();
+    for interface in file.interface_components() {
+        store.get(interface.id().as_str());
+        store.get(interface.port().as_str());
+    }
+    let mut laundered = file.clone();
+    laundered.launder(&store);
+    assert_eq!(laundered, file);
+    for interface in laundered.interface_components() {
+        assert!(
+            interface
+                .id()
+                .as_shareable_string()
+                .ptr_eq(&store.get(interface.id().as_str()))
+        );
+        assert!(
+            interface
+                .port()
+                .as_shareable_string()
+                .ptr_eq(&store.get(interface.port().as_str()))
+        );
+    }
+}
+
+#[test]
+fn exposed_port_types_round_trip_without_duplicate_interface_types() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("interface-port-types.hxc");
+    for (port_type, name) in [
+        (PortType::Input, "input"),
+        (PortType::Output, "output"),
+        (PortType::Power, "power"),
+        (PortType::BidirectionalSignal, "bidirectional-signal"),
+        (PortType::System, "system"),
+        (PortType::PowerMulti, "power-multi"),
+        (PortType::InputMulti, "input-multi"),
+    ] {
+        let mut document = interface_document();
+        document["component"]["ports"][0]["type"] = json!(name);
+        fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+        let (original, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
+        let interface = &original.interface_components()[0];
+        let port = original
+            .ports()
+            .iter()
+            .find(|port| port.id() == interface.port())
+            .unwrap();
+        assert_eq!(port.port_type(), port_type);
+        write_component_file(original.clone(), &path).unwrap();
+        let (reloaded, errors) = read_component_file(&path, None).unwrap();
+        assert_eq!(errors, []);
+        assert_eq!(reloaded, original);
+        let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(written, document);
+    }
+}
+
+#[test]
+fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("port-schema.json");
+    for (root, pointer) in [
+        ("component", ""),
+        ("component", "/components/0"),
+        ("model", "/components/0"),
+    ] {
+        let original = document(root, instances_json());
+        let mut missing = original.clone();
+        missing[root]
+            .pointer_mut(pointer)
+            .unwrap()
+            .as_object_mut()
+            .unwrap()
+            .remove("ports");
+        assert_rejected(root, &path, &serde_json::to_string(&missing).unwrap());
+        for invalid in [
+            Value::Null,
+            json!({}),
+            json!([null]),
+            json!([["port", "input", {"location": {"x": 0, "y": 0}}]]),
+        ] {
+            let mut value = original.clone();
+            value[root].pointer_mut(pointer).unwrap()["ports"] = invalid;
+            assert_rejected(root, &path, &serde_json::to_string(&value).unwrap());
+        }
+        let mut legacy = original;
+        let target = legacy[root].pointer_mut(pointer).unwrap();
+        target["gui_metadata"]["ports"] = target.as_object_mut().unwrap().remove("ports").unwrap();
+        assert_rejected(root, &path, &serde_json::to_string(&legacy).unwrap());
+    }
+}
+
+#[test]
+fn duplicate_port_ids_are_reported_on_read_and_rejected_on_write() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("duplicate-ports.json");
+    for (root, pointer) in [
+        ("component", ""),
+        ("component", "/components/0"),
+        ("model", "/components/0"),
+    ] {
+        let mut value = document(root, instances_json());
+        let target = value[root].pointer_mut(pointer).unwrap();
+        let port =
+            json!({"id": "flow", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 0}}});
+        target["ports"] = json!([port, port]);
+        assert_loaded_with_error(
+            root,
+            &path,
+            &serde_json::to_string(&value).unwrap(),
+            "files_duplicate_port_id",
+        );
+    }
+}
+
+#[test]
+fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("snapshot-port-bounds.json");
+    for root in ["model", "component"] {
+        for (width, height) in [(0, 0), (100, 50), (u16::MAX, 0), (0, u16::MAX)] {
+            let mut value = document(root, json!([instances_json()[0]]));
+            let instance = &mut value[root]["components"][0];
+            instance["gui_metadata"]["dimensions"] = json!({"width": width, "height": height});
+            instance["ports"][0]["gui_metadata"]["location"] =
+                json!({"x": u16::MAX, "y": u16::MAX});
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+            let instances = read(root, &path).unwrap();
+            let location = instances[0].ports()[0].gui_metadata().location();
+            assert_eq!((location.x(), location.y()), (width, height));
+            write(root, &path).unwrap();
+            assert_eq!(read(root, &path).unwrap(), instances);
+            value[root]["components"][0]["ports"][0]["gui_metadata"]["location"] =
+                json!({"x": width, "y": height});
+            let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert_eq!(written, value);
+        }
+    }
+}
+
+#[test]
+fn snapshot_ports_contribute_to_instance_interface_hashes() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("snapshot-port-hashes.json");
+    for root in ["model", "component"] {
+        let mut value = document(root, instances_json());
+        let first = value[root]["components"][0]["ports"][0].clone();
+        let mut second = first.clone();
+        second["id"] = json!("other");
+        value[root]["components"][0]["ports"] = json!([first, second]);
+        fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+        let original = read(root, &path).unwrap().remove(0);
+        for (pointer, replacement) in [
+            ("/ports/0/id", json!("renamed")),
+            ("/ports/0/type", json!("input")),
+            ("/ports/0/gui_metadata/location/x", json!(119)),
+            ("/ports/0/gui_metadata/location/y", json!(29)),
+            ("/ports", json!([])),
+            ("/ports", json!([second, first])),
+        ] {
+            let mut changed = value.clone();
+            *changed[root]["components"][0].pointer_mut(pointer).unwrap() = replacement;
+            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+            let instance = read(root, &path).unwrap().remove(0);
+            assert_ne!(
+                instance.interface_hash(),
+                original.interface_hash(),
+                "{root}{pointer}"
+            );
+            assert_ne!(instance, original);
+            assert_eq!(instance.gui_metadata(), original.gui_metadata());
+            assert_eq!(instance.parameters(), original.parameters());
+        }
+    }
+}
+
+/// Reads saved instances through either public file API, failing if semantic errors exist.
+fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> {
+    let (components, errors) = if root == "model" {
+        let (file, errors) = read_model_file(path)?;
+        (file.components().to_vec(), errors)
+    } else {
+        let (file, errors) = read_component_file(path, None)?;
+        (file.components().to_vec(), errors)
+    };
+    if let Some(error) = errors.into_iter().next() {
+        return Err(error);
+    }
+    Ok(components)
+}
+
+/// Saves a seeded document unchanged through its public reader and writer.
+fn write(root: &str, path: &Utf8Path) -> Result<(), Vec<Message>> {
+    if root == "model" {
+        let (file, _) = read_model_file(path).map_err(|error| vec![error])?;
+        write_model_file(file, path)
+    } else {
+        let (file, _) = read_component_file(path, None).map_err(|error| vec![error])?;
+        write_component_file(file, path)
+    }
+}
+
+/// Verifies a single semantic validation error is returned alongside the loaded file and blocks writing.
+fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
+    assert_loaded_with_errors(root, path, document, &[message_key]);
+}
+
+/// Verifies semantic validation errors are returned in order alongside the loaded file and block writing.
+fn assert_loaded_with_errors(root: &str, path: &Utf8Path, document: &str, message_keys: &[&str]) {
+    fs::write(path, document).unwrap();
+    let (errors, write_errors) = if root == "model" {
+        let (file, errors) = read_model_file(path).unwrap();
+        let write_errors = write_model_file(file, path).unwrap_err();
+        (errors, write_errors)
+    } else {
+        let (file, errors) = read_component_file(path, None).unwrap();
+        let write_errors = write_component_file(file, path).unwrap_err();
+        (errors, write_errors)
+    };
+    assert!(
+        errors
+            .iter()
+            .all(|error| error.level() == hrafnix_message::message::MessageLevel::Error)
+    );
+    let keys: Vec<&str> = errors
+        .iter()
+        .map(|error| error.translate_data().message_key().as_str())
+        .collect();
+    assert_eq!(keys, message_keys, "{document}");
+    assert_eq!(write_errors, errors, "{document}");
 }
 
 /// Verifies JSON-schema failures retain the repository's localized diagnostics.
@@ -278,10 +888,7 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
                 instance.gui_metadata().icon(),
                 original.gui_metadata().icon()
             );
-            assert_eq!(
-                instance.gui_metadata().ports(),
-                original.gui_metadata().ports()
-            );
+            assert_eq!(instance.ports(), original.ports());
             assert_eq!(
                 instance.interface_hash() == original.interface_hash(),
                 rotation == original.gui_metadata().rotation(),
@@ -328,7 +935,7 @@ fn instance_conversion_errors_propagate_from_both_readers() {
         );
         let mut duplicate_id = document.clone();
         duplicate_id[root]["components"][2]["id"] = json!("temperature_sensor");
-        assert_rejected_with(
+        assert_loaded_with_error(
             root,
             &path,
             &serde_json::to_string(&duplicate_id).unwrap(),
@@ -358,6 +965,7 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
         for (pointer, field) in [
             (format!("/{root}"), "components"),
             (format!("/{root}/components/0"), "id"),
+            (format!("/{root}/components/0"), "ports"),
         ] {
             let object = value.pointer(&pointer).unwrap();
             let original = serde_json::to_string(object).unwrap();
