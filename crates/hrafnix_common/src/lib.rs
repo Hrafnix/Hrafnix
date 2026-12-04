@@ -8,5 +8,7 @@ pub mod paths;
 pub mod port;
 /// Shared project package metadata and versions.
 pub mod project;
+/// Quarter-turn rotation values.
+pub mod rotation;
 /// Shared component source types.
 pub mod source;
