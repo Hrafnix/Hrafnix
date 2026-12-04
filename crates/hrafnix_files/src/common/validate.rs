@@ -199,16 +199,45 @@ const fn axes_overlap(a_min: i64, a_max: i64, b_min: i64, b_max: i64) -> bool {
     }
 }
 
-/// A labeled canvas element with its axis-aligned bounds.
-struct CanvasItem {
-    /// Human-readable identifier used in overlap diagnostics.
-    label: String,
-    /// Axis-aligned bounds in doubled coordinates.
-    bounds: CanvasBounds,
+/// A canvas element whose diagnostic label is built only when it is reported.
+#[derive(Clone, Copy)]
+enum CanvasElement<'a> {
+    /// A foreground decoration.
+    ForegroundDecoration(&'a ForegroundDecoration),
+    /// A nested component instance.
+    Component(&'a ComponentInstance),
+    /// An internal connection point for an exposed port.
+    InterfaceComponent(&'a InterfaceComponent),
+    /// A bend point of a connection, identified by its index in the midpoint list.
+    ConnectionMidpoint(&'a Connection, usize),
 }
 
-/// Appends an error for each overlapping pair among foreground decorations,
-/// component instances, interface components, and connection midpoints.
+impl CanvasElement<'_> {
+    /// Returns the human-readable identifier used in overlap diagnostics.
+    fn label(self) -> String {
+        match self {
+            Self::ForegroundDecoration(decoration) => {
+                format!("foreground_decoration:{}", decoration.id())
+            }
+            Self::Component(component) => format!("component:{}", component.id()),
+            Self::InterfaceComponent(interface) => {
+                format!("interface_component:{}", interface.id())
+            }
+            Self::ConnectionMidpoint(connection, index) => format!(
+                "connection:{}.{}-{}.{}[{index}]",
+                connection.from_component(),
+                connection.from_port(),
+                connection.to_component(),
+                connection.to_port(),
+            ),
+        }
+    }
+}
+
+/// Appends one overlap summary with the total pair count and first example among
+/// foreground decorations, component instances, interface components, and connection midpoints.
+///
+/// The reported example is the overlapping pair that comes first in canvas iteration order.
 fn collect_canvas_overlap_errors(
     foreground_decorations: &[ForegroundDecoration],
     components: &[ComponentInstance],
@@ -216,70 +245,218 @@ fn collect_canvas_overlap_errors(
     connections: &[Connection],
     errors: &mut Vec<Message>,
 ) {
-    let mut items = Vec::with_capacity(
-        foreground_decorations
-            .len()
-            .saturating_add(components.len())
-            .saturating_add(interface_components.len()),
-    );
+    let mut items: Vec<(CanvasElement<'_>, CanvasBounds)> = Vec::new();
     for decoration in foreground_decorations {
-        items.push(CanvasItem {
-            label: format!("foreground_decoration:{}", decoration.id()),
-            bounds: CanvasBounds::rect(
+        items.push((
+            CanvasElement::ForegroundDecoration(decoration),
+            CanvasBounds::rect(
                 decoration.position(),
                 decoration.dimensions(),
                 Rotation::Degrees0,
             ),
-        });
+        ));
     }
     for component in components {
-        items.push(CanvasItem {
-            label: format!("component:{}", component.id()),
-            bounds: CanvasBounds::rect(
+        items.push((
+            CanvasElement::Component(component),
+            CanvasBounds::rect(
                 component.position(),
                 component.gui_metadata().dimensions(),
                 component.gui_metadata().rotation(),
             ),
-        });
+        ));
     }
     for interface in interface_components {
-        items.push(CanvasItem {
-            label: format!("interface_component:{}", interface.id()),
-            bounds: CanvasBounds::point(interface.position()),
-        });
+        items.push((
+            CanvasElement::InterfaceComponent(interface),
+            CanvasBounds::point(interface.position()),
+        ));
     }
     for connection in connections {
-        for (midpoint_index, midpoint) in connection.line().midpoints().iter().enumerate() {
-            items.push(CanvasItem {
-                label: format!(
-                    "connection:{}.{}-{}.{}[{midpoint_index}]",
-                    connection.from_component(),
-                    connection.from_port(),
-                    connection.to_component(),
-                    connection.to_port(),
-                ),
-                bounds: CanvasBounds::point(*midpoint),
+        for (index, midpoint) in connection.line().midpoints().iter().enumerate() {
+            items.push((
+                CanvasElement::ConnectionMidpoint(connection, index),
+                CanvasBounds::point(*midpoint),
+            ));
+        }
+    }
+    let Some((count, (first, second))) = count_overlaps(items.iter().map(|(_, bounds)| *bounds))
+    else {
+        return;
+    };
+    let (Some((first, _)), Some((second, _))) = (items.get(first), items.get(second)) else {
+        return;
+    };
+    let mut error = Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_canvas_overlap".into(),
+        [
+            ("first".into(), first.label().into()),
+            ("second".into(), second.label().into()),
+        ]
+        .into(),
+        None,
+    );
+    error.override_occurrence_count(count);
+    errors.push(error);
+}
+
+/// Counts overlapping pairs and returns the count with the pair of indices that comes
+/// first in iteration order, or `None` when nothing overlaps.
+///
+/// A sweep counts active Y intervals using endpoint indexes, without enumerating
+/// overlapping pairs. Binary-searching the first non-isolated prefix preserves
+/// the diagnostic example in O(n log^2 n) time, including on dense canvases.
+fn count_overlaps(bounds: impl IntoIterator<Item = CanvasBounds>) -> Option<(u64, (usize, usize))> {
+    let bounds: Vec<_> = bounds.into_iter().collect();
+    if bounds.len() < 2 {
+        return None;
+    }
+    let mut y_coordinates: Vec<_> = bounds
+        .iter()
+        .flat_map(|bounds| {
+            let (start, end) = closed_overlap_range(bounds.min_y2, bounds.max_y2);
+            [start, end]
+        })
+        .collect();
+    y_coordinates.sort_unstable();
+    y_coordinates.dedup();
+    let mut events = Vec::with_capacity(bounds.len().saturating_mul(2));
+    for (index, bounds) in bounds.iter().enumerate() {
+        let (start_x, end_x) = closed_overlap_range(bounds.min_x2, bounds.max_x2);
+        let (start_y, end_y) = closed_overlap_range(bounds.min_y2, bounds.max_y2);
+        let start_y = y_coordinates.partition_point(|coordinate| *coordinate < start_y);
+        let end_y = y_coordinates.partition_point(|coordinate| *coordinate < end_y);
+        for (x, ending) in [(start_x, false), (end_x, true)] {
+            events.push(CanvasSweepEvent {
+                x,
+                ending,
+                index,
+                start_y,
+                end_y,
             });
         }
     }
-    for (index, first) in items.iter().enumerate() {
-        if let Some(rest) = items.get(index.saturating_add(1)..) {
-            for second in rest {
-                if first.bounds.overlaps(second.bounds) {
-                    errors.push(Message::new_with_params(
-                        MessageLevel::Error,
-                        MessageCategory::File,
-                        "files_canvas_overlap".into(),
-                        [
-                            ("first".into(), first.label.clone().into()),
-                            ("second".into(), second.label.clone().into()),
-                        ]
-                        .into(),
-                        None,
-                    ));
-                }
-            }
+    // Closed ranges include equal points, so starts precede ends at the same X.
+    events.sort_unstable_by_key(|event| (event.x, event.ending));
+    let count = count_swept_overlaps(&events, y_coordinates.len(), 0);
+    if count == 0 {
+        return None;
+    }
+
+    // Removing isolated elements at the front leaves the total unchanged.
+    let mut first = 0;
+    let mut last = bounds.len().saturating_sub(2);
+    while first < last {
+        let middle = first.saturating_add(last.saturating_sub(first) / 2);
+        if count_swept_overlaps(&events, y_coordinates.len(), middle.saturating_add(1)) < count {
+            last = middle;
+        } else {
+            first = middle.saturating_add(1);
         }
+    }
+    let mut remaining = bounds.iter().enumerate().skip(first);
+    let (_, first_bounds) = remaining.next()?;
+    let (second, _) = remaining.find(|(_, bounds)| first_bounds.overlaps(**bounds))?;
+    Some((u64::try_from(count).unwrap_or(u64::MAX), (first, second)))
+}
+
+/// Encodes open rectangle interiors and zero-length points as closed integer ranges.
+///
+/// The extra coordinate between endpoints preserves overlap between interiors,
+/// while excluding points on an edge. Canvas coordinates fit comfortably in i64.
+const fn closed_overlap_range(min: i64, max: i64) -> (i64, i64) {
+    let start = min.saturating_mul(2);
+    let end = max.saturating_mul(2);
+    if min == max {
+        (start, end)
+    } else {
+        (start.saturating_add(1), end.saturating_sub(1))
+    }
+}
+
+/// Insertion or removal of one canvas bound during the X sweep.
+#[derive(Debug)]
+struct CanvasSweepEvent {
+    /// Encoded horizontal coordinate.
+    x: i64,
+    /// Whether this event removes rather than inserts the bound.
+    ending: bool,
+    /// Original canvas iteration index.
+    index: usize,
+    /// Compressed inclusive lower Y endpoint.
+    start_y: usize,
+    /// Compressed inclusive upper Y endpoint.
+    end_y: usize,
+}
+
+/// Counts overlaps among bounds at or after `first_index` in canvas order.
+///
+/// `u128` keeps the comparison between suffix counts exact even if the public
+/// occurrence count would saturate.
+fn count_swept_overlaps(
+    events: &[CanvasSweepEvent],
+    coordinate_count: usize,
+    first_index: usize,
+) -> u128 {
+    let mut starts = CanvasEndpointCounts::new(coordinate_count);
+    let mut ends = CanvasEndpointCounts::new(coordinate_count);
+    let mut count = 0_u128;
+    for event in events.iter().filter(|event| event.index >= first_index) {
+        let inserting = !event.ending;
+        if inserting {
+            let overlapping = starts
+                .prefix_sum(event.end_y.saturating_add(1))
+                .saturating_sub(ends.prefix_sum(event.start_y));
+            count = count.saturating_add(u128::from(overlapping));
+        }
+        starts.update(event.start_y, inserting);
+        ends.update(event.end_y, inserting);
+    }
+    count
+}
+
+/// Fenwick tree counting active endpoints in compressed coordinate order.
+#[derive(Debug)]
+struct CanvasEndpointCounts {
+    /// One-based partial sums; entry zero is unused.
+    tree: Vec<u64>,
+}
+
+impl CanvasEndpointCounts {
+    /// Creates an empty endpoint index.
+    fn new(coordinate_count: usize) -> Self {
+        Self {
+            tree: vec![0; coordinate_count.saturating_add(1)],
+        }
+    }
+
+    /// Inserts or removes one endpoint.
+    fn update(&mut self, coordinate: usize, inserting: bool) {
+        let mut index = coordinate.saturating_add(1);
+        while let Some(count) = self.tree.get_mut(index) {
+            *count = if inserting {
+                count.saturating_add(1)
+            } else {
+                count.saturating_sub(1)
+            };
+            index = index.saturating_add(index & index.wrapping_neg());
+        }
+    }
+
+    /// Counts endpoints strictly before the given compressed coordinate.
+    #[allow(
+        clippy::indexing_slicing,
+        reason = "The sweep only queries compressed endpoint indices within the tree."
+    )]
+    fn prefix_sum(&self, mut end: usize) -> u64 {
+        let mut sum = 0_u64;
+        while end != 0 {
+            sum = sum.saturating_add(self.tree[end]);
+            end &= end.saturating_sub(1);
+        }
+        sum
     }
 }
 
@@ -597,9 +774,228 @@ mod tests {
         let mut errors = Vec::new();
         collect_canvas_overlap_errors(&decorations, &[], &[], &connections, &mut errors);
         assert_eq!(errors.len(), 1);
+        assert_eq!(errors[0].occurrence_count(), 1);
         assert_translates_everywhere(
             &errors[0],
             "Canvas elements 'foreground_decoration:label' and 'connection:a.out-b.in_port[0]' overlap",
+        );
+    }
+
+    #[test]
+    fn canvas_overlap_summary_counts_repeated_bend_points_and_preserves_other_errors() {
+        use crate::data::connection::ConnectionLine;
+        use hrafnix_keys::{component_key, port_key};
+
+        let connections = [
+            Connection::new(
+                component_key!("a").into(),
+                port_key!("out").into(),
+                component_key!("b").into(),
+                port_key!("in_port").into(),
+                // The consecutive repeat collapses; the later return to (0, 0) does not.
+                ConnectionLine::new(vec![
+                    Position::new(-10, -10),
+                    Position::new(0, 0),
+                    Position::new(0, 0),
+                    Position::new(10, 10),
+                    Position::new(0, 0),
+                ]),
+            ),
+            Connection::new(
+                component_key!("c").into(),
+                port_key!("out").into(),
+                component_key!("d").into(),
+                port_key!("in_port").into(),
+                ConnectionLine::new(vec![Position::new(10, 10), Position::new(10, 10)]),
+            ),
+        ];
+        assert_eq!(connections[0].line().midpoints().len(), 4);
+        assert_eq!(connections[1].line().midpoints(), &[Position::new(10, 10)]);
+        let semantic_error = duplicate_key_error("files_duplicate_component_id", &"a");
+        let mut errors = vec![semantic_error.clone()];
+        collect_canvas_overlap_errors(&[], &[], &[], &connections, &mut errors);
+        assert_eq!(errors.len(), 2);
+        assert_eq!(errors[0], semantic_error);
+        assert_eq!(errors[0].occurrence_count(), 1);
+        assert_eq!(errors[1].occurrence_count(), 2);
+        assert_translates_everywhere(
+            &errors[1],
+            "Canvas elements 'connection:a.out-b.in_port[1]' and 'connection:a.out-b.in_port[3]' overlap",
+        );
+    }
+
+    #[test]
+    fn swept_overlaps_match_all_pairs_comparison() {
+        let mut state: u64 = 0x2545_f491_4f6c_dd1d;
+        let mut next = |modulus: u64| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            i32::try_from((state >> 33) % modulus).unwrap()
+        };
+        for _ in 0..50 {
+            let bounds: Vec<CanvasBounds> = (0..60)
+                .map(|_| {
+                    let position = Position::new(next(200) - 100, next(200) - 100);
+                    match next(3) {
+                        0 => CanvasBounds::point(position),
+                        kind => CanvasBounds::rect(
+                            position,
+                            Dimension::new(
+                                u16::try_from(next(40)).unwrap(),
+                                u16::try_from(next(40)).unwrap(),
+                            ),
+                            if kind == 1 {
+                                Rotation::Degrees0
+                            } else {
+                                Rotation::Degrees90
+                            },
+                        ),
+                    }
+                })
+                .collect();
+            assert_eq!(
+                count_overlaps(bounds.iter().copied()),
+                all_pairs_overlap_summary(&bounds),
+            );
+        }
+        assert_eq!(count_overlaps([]), None);
+    }
+
+    /// Reference implementation independent of the indexed sweep.
+    fn all_pairs_overlap_summary(bounds: &[CanvasBounds]) -> Option<(u64, (usize, usize))> {
+        let mut count = 0_u64;
+        let mut first_pair = None;
+        for (first_index, first) in bounds.iter().enumerate() {
+            for (second_index, second) in bounds.iter().enumerate().skip(first_index + 1) {
+                if first.overlaps(*second) {
+                    count += 1;
+                    first_pair.get_or_insert((first_index, second_index));
+                }
+            }
+        }
+        first_pair.map(|pair| (count, pair))
+    }
+
+    #[test]
+    fn swept_overlaps_preserve_edges_degenerate_bounds_and_canvas_order() {
+        let bounds: Vec<_> = (-2..=2)
+            .flat_map(|x| {
+                (-2..=2).flat_map(move |y| {
+                    (0..=2).flat_map(move |width| {
+                        (0..=2).map(move |height| {
+                            CanvasBounds::rect(
+                                Position::new(x, y),
+                                Dimension::new(width, height),
+                                Rotation::Degrees0,
+                            )
+                        })
+                    })
+                })
+            })
+            .collect();
+        for offset in 0..bounds.len() {
+            let reordered: Vec<_> = bounds
+                .iter()
+                .cycle()
+                .skip(offset)
+                .take(bounds.len())
+                .copied()
+                .collect();
+            assert_eq!(
+                count_overlaps(reordered.iter().copied()),
+                all_pairs_overlap_summary(&reordered),
+                "offset {offset}",
+            );
+        }
+
+        let points = [
+            Position::new(100, 100),
+            Position::new(50, 50),
+            Position::new(-100, -100),
+            Position::new(-100, -100),
+            Position::new(100, 100),
+        ];
+        assert_eq!(
+            count_overlaps(points.into_iter().map(CanvasBounds::point)),
+            Some((2, (0, 4))),
+        );
+        assert_eq!(
+            count_overlaps(points[1..4].iter().copied().map(CanvasBounds::point)),
+            Some((1, (1, 2))),
+        );
+
+        let extremes = [
+            CanvasBounds::point(Position::new(i32::MIN, i32::MIN)),
+            CanvasBounds::point(Position::new(i32::MAX, i32::MAX)),
+            CanvasBounds::rect(
+                Position::new(i32::MIN, i32::MIN),
+                Dimension::new(u16::MAX, u16::MAX),
+                Rotation::Degrees0,
+            ),
+            CanvasBounds::rect(
+                Position::new(i32::MAX, i32::MAX),
+                Dimension::new(u16::MAX, 1),
+                Rotation::Degrees90,
+            ),
+        ];
+        assert_eq!(
+            count_overlaps(extremes),
+            all_pairs_overlap_summary(&extremes),
+        );
+    }
+
+    #[test]
+    fn large_aligned_canvases_have_no_overlaps() {
+        for vertical in [true, false] {
+            let bounds = (0..100_000).map(|index| {
+                let (x, y) = if vertical { (0, index) } else { (index, 0) };
+                CanvasBounds::point(Position::new(x, y))
+            });
+            assert_eq!(count_overlaps(bounds), None);
+        }
+        let rectangles = (0..100_000).map(|index| {
+            CanvasBounds::rect(
+                Position::new(0, index * 2),
+                Dimension::new(10, 1),
+                Rotation::Degrees0,
+            )
+        });
+        assert_eq!(count_overlaps(rectangles), None);
+
+        let isolated_prefix = (0..100_000)
+            .chain(std::iter::once(99_999))
+            .map(|y| CanvasBounds::point(Position::new(0, y)));
+        assert_eq!(
+            count_overlaps(isolated_prefix),
+            Some((1, (99_999, 100_000))),
+        );
+    }
+
+    #[test]
+    fn large_dense_canvases_count_pairs_without_enumerating_them() {
+        let count = 100_000_u64;
+        let point = CanvasBounds::point(Position::new(0, 0));
+        assert_eq!(
+            count_overlaps(std::iter::repeat_n(point, usize::try_from(count).unwrap())),
+            Some((count * (count - 1) / 2, (0, 1))),
+        );
+        let alternating = (0..count)
+            .map(|index| CanvasBounds::point(Position::new(0, i32::try_from(index % 2).unwrap())));
+        assert_eq!(
+            count_overlaps(alternating),
+            Some((count / 2 * (count / 2 - 1), (0, 2))),
+        );
+        let rectangles = (0..count).map(|index| {
+            CanvasBounds::rect(
+                Position::new(i32::try_from(index % 100).unwrap(), 0),
+                Dimension::new(100, 100),
+                Rotation::Degrees0,
+            )
+        });
+        assert_eq!(
+            count_overlaps(rectangles),
+            Some((count * (count - 1) / 2, (0, 1))),
         );
     }
 }

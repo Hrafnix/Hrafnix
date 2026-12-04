@@ -36,7 +36,8 @@
 //! when empty. Each connection has plain-string `from_component`, `from_port`,
 //! `to_component`, and `to_port` identifiers validated as component and port
 //! keys, and a `line` object with a required `midpoints` array. Midpoints use
-//! signed 32-bit integer `x` and `y` drawing coordinates and retain their order.
+//! signed 32-bit integer `x` and `y` drawing coordinates and retain their order;
+//! consecutive repeats of the same midpoint are collapsed into one.
 //! Connections have no style field. Endpoint references are stored without
 //! resolving the referenced components or ports.
 //! Model and component contents require a `components` array, including when
@@ -61,8 +62,12 @@
 //! file returns both the loaded data and any semantic or canvas validation errors
 //! (duplicate component or port IDs, unknown or duplicate interface port
 //! references, or overlapping foreground decorations, components, interface
-//! components, and connection midpoints) so callers can surface them for repair;
-//! writing rejects files while those errors remain. An interface component exposes one
+//! components, and connection midpoints) so callers can surface them for repair.
+//! Overlaps are aggregated into one error per file with the total overlapping-pair
+//! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
+//! in canvas iteration order as translation parameters. Counting indexes both
+//! drawing axes without enumerating every overlapping pair. Writing rejects files
+//! while those errors remain. An interface component exposes one
 //! internal connection point using its `port` identifier. Its connection role
 //! comes from the referenced port definition; no separate type is saved.
 //! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`

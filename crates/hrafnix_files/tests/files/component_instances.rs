@@ -342,6 +342,56 @@ fn canvas_overlaps_are_reported_on_read_and_rejected_on_write() {
 }
 
 #[test]
+fn dense_canvas_overlaps_return_one_summary_on_read_and_write() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("dense-canvas-overlaps.json");
+    for root in ["model", "component"] {
+        let mut document = document(root, instances_json());
+        document[root]["connections"] = json!([{
+            "from_component": "simulation_clock", "from_port": "time",
+            "to_component": "heater", "to_port": "temperature_input",
+            // Alternating repeats survive consecutive-duplicate filtering.
+            "line": {"midpoints": (0..500)
+                .map(|index| json!({"x": -100, "y": if index % 2 == 0 { -100 } else { -90 }}))
+                .collect::<Vec<_>>()}
+        }]);
+        let original = serde_json::to_string(&document).unwrap();
+        fs::write(&path, &original).unwrap();
+        let (errors, write_errors) = if root == "model" {
+            let (file, errors) = read_model_file(&path).unwrap();
+            (errors, write_model_file(file, &path).unwrap_err())
+        } else {
+            let (file, errors) = read_component_file(&path, None).unwrap();
+            (errors, write_component_file(file, &path).unwrap_err())
+        };
+        assert_eq!(errors.len(), 1);
+        let error = &errors[0];
+        assert_eq!(error.level(), hrafnix_message::message::MessageLevel::Error);
+        assert_eq!(
+            error.category(),
+            hrafnix_message::message::MessageCategory::File
+        );
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_canvas_overlap"
+        );
+        assert_eq!(error.occurrence_count(), 2 * (250 * 249 / 2));
+        let params = error.translate_data().message_params();
+        assert_eq!(params.len(), 2);
+        assert_eq!(
+            params["first"],
+            "connection:simulation_clock.time-heater.temperature_input[0]"
+        );
+        assert_eq!(
+            params["second"],
+            "connection:simulation_clock.time-heater.temperature_input[2]"
+        );
+        assert_eq!(write_errors, errors);
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+}
+
+#[test]
 fn interface_components_require_explicit_object_fields_and_are_component_only() {
     let directory = TestDirectory::new();
     let path = directory.path.join("interface-schema.json");

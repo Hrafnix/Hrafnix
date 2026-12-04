@@ -16,6 +16,8 @@ use hrafnix_message::message::Message;
 /// (such as duplicate component or port identifiers, unknown interface port
 /// references, or duplicate interface components for the same port) so callers can
 /// display and repair them. Files with such errors cannot be written back until fixed.
+/// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
+/// and the first overlapping pair as translation parameters.
 ///
 /// # Errors
 ///
@@ -50,7 +52,9 @@ pub fn read_component_file(
 /// # Errors
 ///
 /// Returns localized errors if component or port identifiers or interface port references
-/// are invalid, serialization fails, or atomic file replacement fails.
+/// are invalid, canvas elements overlap, serialization fails, or atomic file replacement fails.
+/// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
+/// and the first overlapping pair as translation parameters.
 pub fn write_component_file(
     component_file: ComponentFile,
     path: &Utf8Path,
