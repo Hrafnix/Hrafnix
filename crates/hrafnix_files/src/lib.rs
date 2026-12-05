@@ -9,6 +9,8 @@
 //! Writers validate models and components before atomically replacing the destination.
 //!
 //! Reads and writes are limited to 256 MiB.
+//!
+//! Use [`cache::FileCache`] for shared snapshots with explicit invalidation.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -32,6 +34,8 @@
     )
 )]
 
+/// Shared file snapshots with explicit invalidation.
+pub mod cache;
 /// Shared file I/O and localized diagnostics.
 mod common;
 /// In-memory project, model, component, and nested file-data types.

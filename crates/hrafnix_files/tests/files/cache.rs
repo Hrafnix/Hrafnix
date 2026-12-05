@@ -1,0 +1,559 @@
+//! Tests for shared file snapshots, explicit validation, and invalidation.
+
+use super::common::{self, TestDirectory};
+use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_common::project::{PackageVersion, ProjectPackage};
+use hrafnix_common::source::ComponentSource;
+use hrafnix_files::cache::FileCache;
+use hrafnix_files::formats::{component, model, project};
+use hrafnix_keys::{ProjectKey, project_key};
+use hrafnix_message::message::MessageLevel;
+use serde_json::{Value, json};
+use std::fs;
+use std::sync::{Arc, Barrier};
+use std::thread;
+
+/// Copies a minimal model or component into the test directory.
+fn copy_fixture(directory: &TestDirectory, name: &str) -> Utf8PathBuf {
+    let path = directory.path.join(name);
+    let fixture = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/data")
+        .join(name);
+    fs::copy(fixture, &path).unwrap();
+    path
+}
+
+/// Writes a minimal project manifest.
+fn write_project(path: &Utf8Path, version: &str) {
+    fs::write(
+        path,
+        format!("file-version = \"1\"\n[package]\nname = \"example\"\nversion = \"{version}\"\n"),
+    )
+    .unwrap();
+}
+
+/// Creates package provenance for component cache keys.
+fn package(name: &str, patch: u16) -> ProjectPackage {
+    ProjectPackage::new(
+        ProjectKey::new(name.into()).unwrap(),
+        PackageVersion::from_parts(1, 2, patch),
+    )
+}
+
+#[test]
+fn cache_hits_share_snapshots_without_accessing_disk() {
+    let directory = TestDirectory::new();
+    let project_path = directory.path.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let model_path = copy_fixture(&directory, "minimal.hxm");
+    let component_path = copy_fixture(&directory, "minimal.hxc");
+    let cache = FileCache::new();
+    let shared = cache.clone();
+
+    let project = cache.read_project_file(&project_path).unwrap();
+    let model = cache.read_model_file(&model_path).unwrap();
+    let component = cache.read_component_file(&component_path, None).unwrap();
+    assert_eq!(
+        project.file(),
+        &project::read_project_file(&project_path).unwrap()
+    );
+    assert_eq!(model.file(), &model::read_model_file(&model_path).unwrap());
+    assert_eq!(
+        component.file(),
+        &component::read_component_file(&component_path, None).unwrap()
+    );
+    assert!(model.file().validate().is_ok());
+    assert!(component.file().validate().is_ok());
+    assert!(project.is_valid());
+    assert!(model.is_valid());
+    assert!(component.is_valid());
+
+    fs::remove_file(&project_path).unwrap();
+    fs::remove_file(&model_path).unwrap();
+    fs::remove_file(&component_path).unwrap();
+    assert!(project.is_valid());
+    assert!(model.is_valid());
+    assert!(component.is_valid());
+    assert!(Arc::ptr_eq(
+        &project,
+        &shared.read_project_file(&project_path).unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &model,
+        &shared.read_model_file(&model_path).unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &component,
+        &shared.read_component_file(&component_path, None).unwrap()
+    ));
+}
+
+#[test]
+fn changes_remain_cached_until_path_invalidation() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    let other_path = directory.path.join("other.toml");
+    write_project(&path, "1.2.3");
+    write_project(&other_path, "1.2.3");
+    let cache = FileCache::default();
+    let shared = cache.clone();
+    let original = cache.read_project_file(&path).unwrap();
+    let original_clone = Arc::clone(&original);
+    let other = cache.read_project_file(&other_path).unwrap();
+
+    write_project(&path, "1.2.4");
+    assert!(original.is_valid());
+    assert!(Arc::ptr_eq(
+        &original,
+        &cache.read_project_file(&path).unwrap()
+    ));
+    shared.invalidate(&path);
+    assert!(!original.is_valid());
+    assert!(!original_clone.is_valid());
+    assert!(other.is_valid());
+    let updated = cache.read_project_file(&path).unwrap();
+    assert!(!Arc::ptr_eq(&original, &updated));
+    assert!(updated.is_valid());
+    assert!(!original.is_valid());
+    assert_eq!(original.file().package().version().patch(), 3);
+    assert_eq!(updated.file().package().version().patch(), 4);
+    assert!(Arc::ptr_eq(
+        &other,
+        &shared.read_project_file(&other_path).unwrap()
+    ));
+    shared.invalidate(&directory.path.join("not-cached"));
+    assert!(other.is_valid());
+    assert!(updated.is_valid());
+    shared.invalidate(&path);
+    assert!(!updated.is_valid());
+    let reloaded = cache.read_project_file(&path).unwrap();
+    assert!(!Arc::ptr_eq(&updated, &reloaded));
+    assert!(reloaded.is_valid());
+    assert!(!original.is_valid());
+    assert!(!updated.is_valid());
+}
+
+#[test]
+fn component_keys_preserve_package_names_and_versions() {
+    let directory = TestDirectory::new();
+    let path = copy_fixture(&directory, "minimal.hxc");
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let local = cache.read_component_file(&path, None).unwrap();
+    assert_eq!(
+        local.file().source(),
+        &ComponentSource::File { path: path.clone() }
+    );
+
+    let mut snapshots = Vec::new();
+    for package in [
+        package("@example/components", 3),
+        package("@example/components", 4),
+        package("@another/components", 3),
+    ] {
+        let external = cache
+            .read_component_file(&path, Some(package.clone()))
+            .unwrap();
+        assert_eq!(
+            external.file().source(),
+            &ComponentSource::ExternalFile {
+                path: path.clone(),
+                package: package.clone(),
+            }
+        );
+        assert!(Arc::ptr_eq(
+            &external,
+            &cache
+                .read_component_file(&path, Some(package.clone()))
+                .unwrap()
+        ));
+        assert!(external.is_valid());
+        assert_ne!(local.file().file_hash(), external.file().file_hash());
+        assert_ne!(
+            local.file().interface_hash(),
+            external.file().interface_hash()
+        );
+        for (_, previous) in &snapshots {
+            assert!(!Arc::ptr_eq(previous, &external));
+        }
+        snapshots.push((package, external));
+    }
+
+    fs::remove_file(&path).unwrap();
+    assert!(cache.read_component_file(&path, None).is_ok());
+    for (package, _) in &snapshots {
+        assert!(
+            cache
+                .read_component_file(&path, Some(package.clone()))
+                .is_ok()
+        );
+    }
+    shared.invalidate(&path);
+    assert!(!local.is_valid());
+    assert!(cache.read_component_file(&path, None).is_err());
+    for (package, snapshot) in snapshots {
+        assert!(!snapshot.is_valid());
+        assert_eq!(
+            snapshot.file().source(),
+            &ComponentSource::ExternalFile {
+                path: path.clone(),
+                package: package.clone(),
+            }
+        );
+        assert!(cache.read_component_file(&path, Some(package)).is_err());
+    }
+}
+
+#[test]
+fn component_path_invalidation_preserves_other_paths_and_reloads_all_variants() {
+    let directory = TestDirectory::new();
+    let path = copy_fixture(&directory, "minimal.hxc");
+    let other_path = directory.path.join("other.hxc");
+    fs::copy(&path, &other_path).unwrap();
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let mut snapshots = Vec::new();
+    for provenance in [
+        None,
+        Some(package("@example/components", 3)),
+        Some(package("@example/components", 4)),
+        Some(package("@another/components", 3)),
+    ] {
+        let original = cache
+            .read_component_file(&path, provenance.clone())
+            .unwrap();
+        let other = cache
+            .read_component_file(&other_path, provenance.clone())
+            .unwrap();
+        snapshots.push((provenance, original, other));
+    }
+    fs::remove_file(&other_path).unwrap();
+
+    shared.invalidate(&path);
+    for (provenance, original, other) in snapshots {
+        assert!(!original.is_valid());
+        assert!(other.is_valid());
+        assert!(Arc::ptr_eq(
+            &other,
+            &shared
+                .read_component_file(&other_path, provenance.clone())
+                .unwrap()
+        ));
+        let reloaded = cache
+            .read_component_file(&path, provenance.clone())
+            .unwrap();
+        assert!(!Arc::ptr_eq(&original, &reloaded));
+        assert!(reloaded.is_valid());
+        assert!(!original.is_valid());
+        assert_eq!(original.file(), reloaded.file());
+        assert!(Arc::ptr_eq(
+            &reloaded,
+            &shared.read_component_file(&path, provenance).unwrap()
+        ));
+    }
+}
+
+#[test]
+fn invalidation_removes_every_format_at_the_path() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("changing-format");
+    let cache = FileCache::new();
+    write_project(&path, "1.2.3");
+    let project = cache.read_project_file(&path).unwrap();
+    fs::write(
+        &path,
+        format!(
+            "{{\"file-version\":\"1\",\"model\":{}}}",
+            common::contents("model")
+        ),
+    )
+    .unwrap();
+    let model = cache.read_model_file(&path).unwrap();
+    fs::write(
+        &path,
+        format!(
+            "{{\"file-version\":\"1\",\"component\":{}}}",
+            common::contents("component")
+        ),
+    )
+    .unwrap();
+    let component = cache.read_component_file(&path, None).unwrap();
+    fs::remove_file(&path).unwrap();
+    cache.invalidate(&path);
+    assert!(!project.is_valid());
+    assert!(!model.is_valid());
+    assert!(!component.is_valid());
+    assert_eq!(project.file().package().version().patch(), 3);
+    assert!(model.file().validate().is_ok());
+    assert!(component.file().validate().is_ok());
+    assert!(cache.read_project_file(&path).is_err());
+    assert!(cache.read_model_file(&path).is_err());
+    assert!(cache.read_component_file(&path, None).is_err());
+}
+
+#[test]
+fn clear_removes_all_formats_and_paths_from_shared_handles() {
+    let directory = TestDirectory::new();
+    let project_path = directory.path.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let model_path = copy_fixture(&directory, "minimal.hxm");
+    let component_path = copy_fixture(&directory, "minimal.hxc");
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let project = cache.read_project_file(&project_path).unwrap();
+    let model = cache.read_model_file(&model_path).unwrap();
+    let component = cache.read_component_file(&component_path, None).unwrap();
+    let provenance = package("@example/components", 3);
+    let external = cache
+        .read_component_file(&component_path, Some(provenance.clone()))
+        .unwrap();
+
+    shared.clear();
+    assert!(!project.is_valid());
+    assert!(!model.is_valid());
+    assert!(!component.is_valid());
+    assert!(!external.is_valid());
+    let new_project = cache.read_project_file(&project_path).unwrap();
+    let new_model = cache.read_model_file(&model_path).unwrap();
+    let new_component = cache.read_component_file(&component_path, None).unwrap();
+    let new_external = cache
+        .read_component_file(&component_path, Some(provenance))
+        .unwrap();
+    assert!(!Arc::ptr_eq(&project, &new_project));
+    assert!(!Arc::ptr_eq(&model, &new_model));
+    assert!(!Arc::ptr_eq(&component, &new_component));
+    assert!(!Arc::ptr_eq(&external, &new_external));
+    assert!(new_project.is_valid());
+    assert!(new_model.is_valid());
+    assert!(new_component.is_valid());
+    assert!(new_external.is_valid());
+    assert_eq!(project.file(), new_project.file());
+    assert_eq!(model.file(), new_model.file());
+    assert_eq!(component.file(), new_component.file());
+    assert_eq!(external.file(), new_external.file());
+    assert!(!project.is_valid());
+    assert!(!model.is_valid());
+    assert!(!component.is_valid());
+    assert!(!external.is_valid());
+
+    shared.clear();
+    shared.clear();
+    assert!(!new_project.is_valid());
+    assert!(!new_model.is_valid());
+    assert!(!new_component.is_valid());
+    assert!(!new_external.is_valid());
+}
+
+#[test]
+fn failed_reads_are_not_cached() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("repaired-file");
+    let cache = FileCache::new();
+    assert!(cache.read_project_file(&path).is_err());
+    assert!(cache.read_model_file(&path).is_err());
+    assert!(cache.read_component_file(&path, None).is_err());
+
+    fs::write(&path, "invalid file content").unwrap();
+    assert_eq!(
+        cache.read_project_file(&path).unwrap_err(),
+        project::read_project_file(&path).unwrap_err()
+    );
+    assert_eq!(
+        cache.read_model_file(&path).unwrap_err(),
+        model::read_model_file(&path).unwrap_err()
+    );
+    assert_eq!(
+        cache.read_component_file(&path, None).unwrap_err(),
+        component::read_component_file(&path, None).unwrap_err()
+    );
+
+    write_project(&path, "1.2.3");
+    cache.read_project_file(&path).unwrap();
+    for root in ["model", "component"] {
+        fs::write(
+            &path,
+            format!(
+                "{{\"file-version\":\"1\",\"{root}\":{}}}",
+                common::contents(root)
+            ),
+        )
+        .unwrap();
+        if root == "model" {
+            cache.read_model_file(&path).unwrap();
+        } else {
+            cache.read_component_file(&path, None).unwrap();
+        }
+    }
+}
+
+#[test]
+fn invalid_snapshots_are_cached_for_explicit_validation() {
+    let directory = TestDirectory::new();
+    let cache = FileCache::new();
+    for root in ["model", "component"] {
+        let path = directory.path.join(format!("invalid-{root}.json"));
+        let mut contents: Value = serde_json::from_str(&common::contents(root)).unwrap();
+        contents["connections"] = json!([{
+            "from_component": "missing", "from_port": "output",
+            "to_component": "missing", "to_port": "input",
+            "line": {"midpoints": [{"x": -10, "y": -10}, {"x": -20, "y": -20}, {"x": -10, "y": -10}]}
+        }]);
+        fs::write(
+            &path,
+            format!("{{\"file-version\":\"1\",\"{root}\":{contents}}}"),
+        )
+        .unwrap();
+
+        let mut diagnostics = if root == "model" {
+            cache
+                .read_model_file(&path)
+                .unwrap()
+                .file()
+                .validate()
+                .unwrap_err()
+        } else {
+            cache
+                .read_component_file(&path, None)
+                .unwrap()
+                .file()
+                .validate()
+                .unwrap_err()
+        };
+        let expected = if root == "model" {
+            model::read_model_file(&path)
+                .unwrap()
+                .validate()
+                .unwrap_err()
+        } else {
+            component::read_component_file(&path, None)
+                .unwrap()
+                .validate()
+                .unwrap_err()
+        };
+        assert_eq!(diagnostics, expected);
+        assert_ne!(diagnostics, []);
+        assert!(
+            diagnostics
+                .iter()
+                .all(|error| error.level() == MessageLevel::Error)
+        );
+        diagnostics[0].override_occurrence_count(99);
+        diagnostics.clear();
+        fs::remove_file(&path).unwrap();
+        let cached = if root == "model" {
+            cache
+                .read_model_file(&path)
+                .unwrap()
+                .file()
+                .validate()
+                .unwrap_err()
+        } else {
+            cache
+                .read_component_file(&path, None)
+                .unwrap()
+                .file()
+                .validate()
+                .unwrap_err()
+        };
+        assert_eq!(cached, expected);
+    }
+}
+
+#[test]
+fn concurrent_misses_share_one_snapshot_for_each_format() {
+    let directory = TestDirectory::new();
+    let project_path = directory.path.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let model_path = copy_fixture(&directory, "minimal.hxm");
+    let component_path = copy_fixture(&directory, "minimal.hxc");
+    let cache = FileCache::new();
+    let barrier = Arc::new(Barrier::new(8));
+    let provenance = ProjectPackage::new(
+        project_key!("@example/components").into(),
+        PackageVersion::new(),
+    );
+
+    thread::scope(|scope| {
+        let handles: Vec<_> = (0..8)
+            .map(|_| {
+                let cache = cache.clone();
+                let barrier = Arc::clone(&barrier);
+                let project_path = &project_path;
+                let model_path = &model_path;
+                let component_path = &component_path;
+                let provenance = provenance.clone();
+                scope.spawn(move || {
+                    barrier.wait();
+                    let project = cache.read_project_file(project_path).unwrap();
+                    barrier.wait();
+                    let model = cache.read_model_file(model_path).unwrap();
+                    barrier.wait();
+                    let component = cache
+                        .read_component_file(component_path, Some(provenance))
+                        .unwrap();
+                    (project, model, component)
+                })
+            })
+            .collect();
+        let snapshots: Vec<_> = handles
+            .into_iter()
+            .map(|handle| handle.join().unwrap())
+            .collect();
+        for (project, model, component) in &snapshots {
+            assert!(Arc::ptr_eq(project, &snapshots[0].0));
+            assert!(Arc::ptr_eq(model, &snapshots[0].1));
+            assert!(Arc::ptr_eq(component, &snapshots[0].2));
+            assert!(project.is_valid());
+            assert!(model.is_valid());
+            assert!(component.is_valid());
+        }
+    });
+}
+
+#[test]
+fn invalidation_is_visible_across_threads() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    write_project(&path, "1.2.3");
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let snapshot = cache.read_project_file(&path).unwrap();
+    let barrier = Barrier::new(2);
+
+    thread::scope(|scope| {
+        scope.spawn(|| {
+            let handle = shared.read_project_file(&path).unwrap();
+            assert!(Arc::ptr_eq(&snapshot, &handle));
+            assert!(handle.is_valid());
+            barrier.wait();
+            barrier.wait();
+            assert!(!handle.is_valid());
+            assert_eq!(handle.file().package().version().patch(), 3);
+        });
+        barrier.wait();
+        cache.invalidate(&path);
+        barrier.wait();
+    });
+    assert!(!snapshot.is_valid());
+}
+
+#[test]
+fn invalidation_does_not_affect_independent_caches() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    write_project(&path, "1.2.3");
+    let cache = FileCache::new();
+    let other_cache = FileCache::new();
+    let snapshot = cache.read_project_file(&path).unwrap();
+    let other_snapshot = other_cache.read_project_file(&path).unwrap();
+
+    cache.invalidate(&path);
+    assert!(!snapshot.is_valid());
+    assert!(other_snapshot.is_valid());
+    cache.clear();
+    assert!(other_snapshot.is_valid());
+    assert!(Arc::ptr_eq(
+        &other_snapshot,
+        &other_cache.read_project_file(&path).unwrap()
+    ));
+}
