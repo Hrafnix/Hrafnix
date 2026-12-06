@@ -23,7 +23,7 @@ use hrafnix_message::message::Message;
 /// that do not match their embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
-    package_information: Option<ProjectPackage>,
+    package_information: Option<&ProjectPackage>,
 ) -> Result<ComponentFile, Message> {
     let component_string = read_file_to_string(path)?;
 
@@ -31,7 +31,7 @@ pub fn read_component_file(
         serde_json::from_str(&component_string).map_err(|error| json_error(path, error))?;
     let source = match package_information {
         Some(package) => ComponentSource::ExternalFile {
-            package,
+            package: package.clone(),
             path: path.to_owned(),
         },
         None => ComponentSource::File {

@@ -199,7 +199,7 @@ impl FileCache {
         }
         let file = Arc::new(CachedFile::new(component::read_component_file(
             path,
-            package_information.cloned(),
+            package_information,
         )?));
         if let Some(previous) = cache.components.insert(path.to_owned(), Arc::clone(&file)) {
             previous.invalidate();

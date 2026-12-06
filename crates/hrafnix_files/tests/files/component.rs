@@ -53,7 +53,7 @@ fn package_information_is_preserved_in_component_source() {
     );
     let component = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
-        Some(package.clone()),
+        Some(&package),
     )
     .unwrap();
     assert_eq!(component.validate(), Ok(()));
