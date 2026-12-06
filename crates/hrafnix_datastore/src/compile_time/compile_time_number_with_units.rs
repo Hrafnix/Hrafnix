@@ -144,13 +144,13 @@ impl NumberWithUnitsCompileTime {
     }
 }
 
-/// Creates a [`NumberWithUnitsCompileTime`], the compile-time metadata for an `f64`-valued
-/// parameter that is displayed and stored using a preferred unit, optionally bounded by a
-/// [`NumberConstraint`].
+/// Creates a [`NumberWithUnitsCompileTime`] parameter with a preferred [`UnitId`].
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `preferred_units` determines display and default input units.
+/// The optional [`NumberConstraint`] uses the parameter's base unit.
+/// `default_value` is a decimal string.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -164,18 +164,6 @@ impl NumberWithUnitsCompileTime {
 ///     default = default_value,
 /// )
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `preferred_units`: [`UnitId`] (from the `hrafnix_units` crate) the unit the value is displayed
-///   and, by default, entered in.
-/// - `constraint` (optional): [`NumberConstraint`] bound on the accepted value, expressed in
-///   the parameter's base unit, built with `NumberConstraint::none()`,
-///   `NumberConstraint::min(min, inclusive)`, `NumberConstraint::max(max, inclusive)`, or
-///   `NumberConstraint::range(a, b, a_inclusive, b_inclusive)`. When omitted, the value is
-///   unconstrained.
-/// - `default_value` (optional): `&'static str` decimal string default. When omitted, the
-///   parameter has no default.
 ///
 /// # Examples
 /// ```rust

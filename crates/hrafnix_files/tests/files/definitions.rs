@@ -274,18 +274,18 @@ fn document(root: &str) -> Value {
 /// Reads and writes through the public file API and compares the entire file data.
 fn round_trip(root: &str, path: &Utf8Path) {
     if root == "model" {
-        let (model, errors) = read_model_file(path).unwrap();
-        assert_eq!(errors, []);
+        let model = read_model_file(path).unwrap();
+        assert_eq!(model.validate(), Ok(()));
         write_model_file(model.clone(), path).unwrap();
-        let (reloaded, errors) = read_model_file(path).unwrap();
-        assert_eq!(errors, []);
+        let reloaded = read_model_file(path).unwrap();
+        assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, model);
     } else {
-        let (component, errors) = read_component_file(path, None).unwrap();
-        assert_eq!(errors, []);
+        let component = read_component_file(path, None).unwrap();
+        assert_eq!(component.validate(), Ok(()));
         write_component_file(component.clone(), path).unwrap();
-        let (reloaded, errors) = read_component_file(path, None).unwrap();
-        assert_eq!(errors, []);
+        let reloaded = read_component_file(path, None).unwrap();
+        assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);
     }
 }
@@ -317,13 +317,13 @@ fn assert_definitions_round_trip(path: &Utf8Path, definitions: &[(ItemDefinition
         fs::write(path, serde_json::to_string(&document).unwrap()).unwrap();
 
         if root == "model" {
-            let (model, errors) = read_model_file(path).unwrap();
-            assert_eq!(errors, []);
+            let model = read_model_file(path).unwrap();
+            assert_eq!(model.validate(), Ok(()));
             assert_eq!(model.parameter_definition(), &parameters);
             assert_eq!(model.variable_definition(), &variables);
         } else {
-            let (component, errors) = read_component_file(path, None).unwrap();
-            assert_eq!(errors, []);
+            let component = read_component_file(path, None).unwrap();
+            assert_eq!(component.validate(), Ok(()));
             assert_eq!(component.parameter_definition(), &parameters);
             assert_eq!(component.variable_definition(), &variables);
         }
@@ -362,13 +362,13 @@ fn all_definition_types_round_trip_in_file_order() {
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
 
         if root == "model" {
-            let (model, errors) = read_model_file(&path).unwrap();
-            assert_eq!(errors, []);
+            let model = read_model_file(&path).unwrap();
+            assert_eq!(model.validate(), Ok(()));
             assert_eq!(model.parameter_definition(), &parameters);
             assert_eq!(model.variable_definition(), &variables);
         } else {
-            let (component, errors) = read_component_file(&path, None).unwrap();
-            assert_eq!(errors, []);
+            let component = read_component_file(&path, None).unwrap();
+            assert_eq!(component.validate(), Ok(()));
             assert_eq!(component.parameter_definition(), &parameters);
             assert_eq!(component.variable_definition(), &variables);
         }

@@ -1,5 +1,4 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
-use crate::common::validate::collect_component_errors;
 use crate::data::component::ComponentFile;
 use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::component_instance::{
@@ -57,15 +56,16 @@ pub(crate) struct ComponentReaderV1 {
 }
 
 impl ComponentReaderV1 {
-    /// Converts a version 1 component reader into a component file.
+    /// Converts a version 1 component reader into a component file without
+    /// running semantic or canvas validation.
     ///
     /// # Errors
     ///
-    /// Returns a localized error if any of the contained data is invalid.
+    /// Returns a localized error if the contained data cannot be converted.
     pub(crate) fn try_into_component_file(
         self,
         source: ComponentSource,
-    ) -> Result<(ComponentFile, Vec<Message>), Message> {
+    ) -> Result<ComponentFile, Message> {
         let gui_metadata: GuiMetadata = self.gui_metadata.into();
         let ports = convert_ports(self.ports, gui_metadata.dimensions())?;
         let components = convert_component_instances(self.components)?;
@@ -74,7 +74,7 @@ impl ComponentReaderV1 {
             .into_iter()
             .map(TryInto::try_into)
             .collect::<Result<Vec<_>, _>>()?;
-        let file = ComponentFile::new(
+        Ok(ComponentFile::new(
             self.metadata.into(),
             source,
             gui_metadata,
@@ -96,9 +96,7 @@ impl ComponentReaderV1 {
             self.translations.try_into()?,
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
-        );
-        let errors = collect_component_errors(&file);
-        Ok((file, errors))
+        ))
     }
 }
 
@@ -134,11 +132,11 @@ mod tests {
         let source = ComponentSource::File {
             path: "example.hxc".into(),
         };
-        let (component, errors) = reader
+        let component = reader
             .document
             .try_into_component_file(source.clone())
             .unwrap();
-        assert_eq!(errors, []);
+        assert_eq!(component.validate(), Ok(()));
         assert_eq!(component.source(), &source);
         assert_eq!(component.metadata().display_name(), "Example");
         assert_eq!(component.components(), &[]);

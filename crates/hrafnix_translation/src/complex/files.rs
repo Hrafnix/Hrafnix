@@ -481,6 +481,18 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_io_path_not_absolute",
+        HashMap::from([
+            ("en", "Path must be absolute: '%{path}'"),
+            ("zh", "路径必须是绝对路径：“%{path}”"),
+            ("de", "Pfad muss absolut sein: '%{path}'"),
+            ("es", "La ruta debe ser absoluta: '%{path}'"),
+            ("fr", "Le chemin doit être absolu : '%{path}'"),
+            ("ja", "パスは絶対パスである必要があります: '%{path}'"),
+            ("ko", "경로는 절대 경로여야 합니다: '%{path}'"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_io_invalid_input",
         HashMap::from([
             ("en", "Invalid path or file operation argument: '%{path}'"),

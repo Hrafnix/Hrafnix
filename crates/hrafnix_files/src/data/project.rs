@@ -1,4 +1,5 @@
 use hrafnix_keys::ProjectKey;
+use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
@@ -25,6 +26,21 @@ impl ProjectFile {
             package,
             dependencies,
         }
+    }
+
+    /// Validates this snapshot without modifying it or accessing disk.
+    ///
+    /// # Errors
+    ///
+    /// No errors are currently possible. The result type matches component and
+    /// model validation for a consistent file-data API.
+    #[allow(
+        clippy::unused_self,
+        clippy::unnecessary_wraps,
+        reason = "Projects are valid by construction; keep the same validation API as other files."
+    )]
+    pub const fn validate(&self) -> Result<(), Vec<Message>> {
+        Ok(())
     }
 
     /// Returns the project's package metadata.

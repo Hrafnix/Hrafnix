@@ -72,16 +72,12 @@ impl VariableObjectCompileTime {
     }
 }
 
-/// Creates a [`VariableObjectCompileTime`], the compile-time metadata for a top-level
-/// object of variable-scoped items, keyed by [`ConstVariableKey`].
+/// Creates a [`VariableObjectCompileTime`] keyed by [`ConstVariableKey`].
 ///
-/// Declaration order of `items` is preserved by [`VariableObjectCompileTime::keys`],
-/// [`VariableObjectCompileTime::iter`], and
-/// [`VariableObjectCompileTime::into_definition`].
+/// Accepts literal key/item pairs or a static slice of [`ConstVariableKey`]/[`ItemCompileTime`]
+/// pairs. Keys must be unique; declaration order is preserved.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -89,20 +85,13 @@ impl VariableObjectCompileTime {
 /// const_variable_object!([("key", item), ...])
 /// ```
 ///
-/// # Arguments
-/// - `items`: `&'static [(ConstVariableKey, ItemCompileTime)]` ordered slice of key/item
-///   pairs, typically built with `variable_key!` and `const_item!`.
-///
 /// # Examples
 /// ```rust
 /// use hrafnix_datastore::prelude::*;
 ///
-/// const RESULTS: VariableObjectCompileTime = const_variable_object!(
-///     [(
-///         "v_result",
-///         const_item!(number = const_number!("Result")),
-///     )],
-/// );
+/// const RESULTS: VariableObjectCompileTime = const_variable_object!([
+///     ("v_result", const_item!(number = const_number!("Result"))),
+/// ]);
 /// assert_eq!(RESULTS.count(), 1);
 ///
 /// let _definition = RESULTS.into_definition();
@@ -112,18 +101,10 @@ impl VariableObjectCompileTime {
 /// ```compile_fail
 /// use hrafnix_datastore::prelude::*;
 ///
-/// const SETTINGS: VariableObjectCompileTime = const_variable_object!(
-///     [
-///         (
-///             "v_project_name",
-///             const_item!(string = const_string!("Project name")),
-///         ),
-///         (
-///             "v_project_name",
-///             const_item!(string = const_string!("Duplicate")),
-///         ),
-///     ],
-/// );
+/// const SETTINGS: VariableObjectCompileTime = const_variable_object!([
+///     ("v_project_name", const_item!(string = const_string!("Project name"))),
+///     ("v_project_name", const_item!(string = const_string!("Duplicate"))),
+/// ]);
 /// ```
 #[macro_export]
 macro_rules! const_variable_object {

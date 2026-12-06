@@ -1,7 +1,20 @@
 //! In-memory file data, independent of versioned JSON and TOML representations.
 //!
-//! Constructors are crate-private except for package provenance supplied to
-//! component readers. Public getters expose validated file contents.
+//! File-data constructors are crate-private except for [`crate::data::project::ProjectFile::new`],
+//! which supports creating project manifests. Callers otherwise obtain data through
+//! the readers and inspect it through public getter accessors.
+//! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
+//! Package metadata for component reader input can be cloned from
+//! [`crate::data::project::ProjectFile::package`].
+//!
+//! String-bearing file-data types expose `launder(&mut self, store)` to intern
+//! their strings recursively in place, preserving values, ordering, paths, and hashes.
+//!
+//! Model and component readers compute `file_hash` from all loaded data using
+//! field-by-field BLAKE3 encoding, not from JSON bytes. Whitespace, object key order, and a
+//! leading BOM do not affect these hashes; ordered arrays retain their order.
+//! Component hashes include the loaded source provenance, like `interface_hash`.
+//! Hashes are read-time snapshots and are not serialized.
 
 /// Component definitions and their data hashes.
 pub mod component;

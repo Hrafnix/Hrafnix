@@ -1,4 +1,5 @@
 use crate::common::hash::{component_file_hash, component_interface_hash};
+use crate::common::validate::validate_component_file;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
 use crate::data::decoration_background::BackgroundDecoration;
@@ -10,6 +11,7 @@ use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 
 /// Represents User component data from a Hrafnix component file.
@@ -88,6 +90,20 @@ impl ComponentFile {
         };
         component.file_hash = component_file_hash(&component);
         component
+    }
+
+    /// Checks semantic and canvas invariants without modifying this snapshot or accessing disk.
+    ///
+    /// Uses the same validation as component file writes. Reads do not run these checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns all localized errors for duplicate component or port identifiers,
+    /// unknown or duplicate interface port references, unknown connection endpoints,
+    /// and overlapping canvas elements. Overlaps are aggregated into one error with
+    /// the total pair count in [`Message::occurrence_count`].
+    pub fn validate(&self) -> Result<(), Vec<Message>> {
+        validate_component_file(self)
     }
 
     /// Returns descriptive information about the component.

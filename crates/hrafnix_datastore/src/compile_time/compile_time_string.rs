@@ -64,23 +64,15 @@ impl StringCompileTime {
     }
 }
 
-/// Creates a [`StringCompileTime`], the compile-time metadata for a free-form text
-/// parameter.
+/// Creates a free-form [`StringCompileTime`] parameter with an optional text default.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_string!(description)
 /// const_string!(description, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `default_value` (optional): `&'static str` default text value. When omitted, the
-///   parameter has no default.
 ///
 /// # Examples
 /// ```rust

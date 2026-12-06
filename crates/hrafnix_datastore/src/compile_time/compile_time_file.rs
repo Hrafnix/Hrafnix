@@ -98,26 +98,19 @@ impl FileCompileTime {
     }
 }
 
-/// Creates a [`FileCompileTime`], the compile-time metadata for a file-picking parameter.
+/// Creates a file-picking [`FileCompileTime`] parameter.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `extension_filter` supplies the dialog filter (for example, `"*.csv"`).
+/// When `is_input` is true, the file is bundled when archived and uses picker dialogs.
+/// `default_value` is a path string.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_file!(description, extension_filter, is_input)
 /// const_file!(description, extension_filter, is_input, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `extension_filter`: `&'static str` file-extension filter (e.g. `"*.csv"`) presented in
-///   open-file dialogs.
-/// - `is_input`: `bool` whether the file is bundled when the project is archived and
-///   whether file-picker dialogs are used to select it.
-/// - `default_value` (optional): `&'static str` default file path. When omitted, the
-///   parameter has no default.
 ///
 /// # Examples
 /// ```rust

@@ -1,36 +1,13 @@
-//! # Datastore
+//! Structured, hashable storage for unevaluated values and their definitions.
 //!
-//! Structured, hashable storage for *unevaluated values* and the definitions that describe them.
+//! [`definition`] describes data schemas; [`compile_time`] provides static construction
+//! macros. [`frozen`] holds immutable, hashed snapshots, while [`editable`] supports
+//! changes through `thaw()` and `freeze()`.
 //!
-//! ## Layers
+//! Values remain expression strings, including malformed or out-of-range values.
+//! Evaluation, type checking, and constraint enforcement belong to the expression engine.
 //!
-//! - **`definition`** – The shape of the data: objects (global / parameter / variable), maps,
-//!   tables, and leaf items (boolean, integer, number, string, choice, file, folder, unit, …)
-//!   together with descriptions, defaults, and constraints.
-//! - **`compile_time`** – `const`-constructible mirrors of the definitions, built with the
-//!   `const_*` macros, so a schema can be declared statically and converted to definitions at
-//!   runtime.
-//! - **`frozen`** – Immutable snapshot of definitions plus their current unevaluated values,
-//!   with a pre-computed BLAKE3 hash per node for cheap diffing.
-//! - **`editable`** – Mutable counterpart to `frozen`. `thaw()` a frozen tree, edit it, then
-//!   `freeze()` it back.
-//!
-//! ## Values are unevaluated
-//!
-//! Every leaf stores its value as a [`ShareableString`](hrafnix_shareable_string::ShareableString)
-//! holding an unevaluated expression, not a typed result. The datastore deliberately
-//! knows nothing about `i64`/`f64`/`bool` and never checks constraints:
-//!
-//! - Definitions and frozen data are intended to be read from and written to a file and may
-//!   contain malformed or out-of-range values. The datastore must load them without failing.
-//! - Interpretation, type checking, and constraint enforcement happen exclusively in the
-//!   expression engine, which consumes `frozen` data as input.
-//!
-//! ## Shareable strings
-//!
-//! All text is stored as interned `ShareableString`s. `launder(&SharedStringStore)` re-interns a
-//! tree into a given store so independently loaded data can share storage and compare quickly.
-//!
+//! String-bearing types support `launder(&SharedStringStore)` to intern their text.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons

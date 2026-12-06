@@ -173,32 +173,20 @@ impl TableWithUnitsCompileTime {
     }
 }
 
-/// Creates a [`TableWithUnitsCompileTime`], the compile-time metadata for a table
-/// parameter made of numeric columns that each carry their own preferred unit, keyed by
-/// [`ConstStoreKey`].
+/// Creates a [`TableWithUnitsCompileTime`] with a preferred unit per numeric column.
 ///
-/// Declaration order of `columns` is preserved by [`TableWithUnitsCompileTime::keys`],
-/// [`TableWithUnitsCompileTime::iter`], and [`TableWithUnitsCompileTime::into_definition`],
-/// and matches the indices used by [`TableWithUnitsCompileTime::get_by_index`].
+/// `columns` is a static slice of unique [`ConstStoreKey`]/[`NumberWithUnitsCompileTime`]
+/// pairs. Declaration order determines column indices and is preserved in definitions.
+/// Optional [`TableColumnRequirement`] pairs must have unique keys naming existing
+/// columns; omitted columns have no requirement.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_table_with_units!(description, columns)
 /// const_table_with_units!(description, columns, column_requirements)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the table.
-/// - `columns`: `&'static [(ConstStoreKey, NumberWithUnitsCompileTime)]` ordered slice of
-///   column key/definition pairs, typically built with the `store_key!` macro and
-///   `const_number_with_units!`.
-/// - `column_requirements` (optional): `&'static [(ConstStoreKey, TableColumnRequirement)]`
-///   adjacent-row requirements keyed by column. Keys must be unique and name a column in
-///   `columns`; omitted columns have no requirement.
 ///
 /// # Examples
 /// ```rust
@@ -207,14 +195,8 @@ impl TableWithUnitsCompileTime {
 /// use hrafnix_units::UnitId;
 ///
 /// const COLUMNS: &[(ConstStoreKey, NumberWithUnitsCompileTime)] = &[
-///     (
-///         store_key!("length"),
-///         const_number_with_units!("Length", UnitId::Length_Meter),
-///     ),
-///     (
-///         store_key!("area"),
-///         const_number_with_units!("Area", UnitId::Area_SquareMeter),
-///     ),
+///     (store_key!("length"), const_number_with_units!("Length", UnitId::Length_Meter)),
+///     (store_key!("area"), const_number_with_units!("Area", UnitId::Area_SquareMeter)),
 /// ];
 /// const MEASUREMENTS: TableWithUnitsCompileTime =
 ///     const_table_with_units!("Measurements", COLUMNS);

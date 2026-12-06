@@ -25,14 +25,21 @@ fn read_hashes(root: &str, path: &Utf8Path) -> Hashes {
     hashes
 }
 
-/// Reads hashes for a file whose mutation may leave references unresolved; hashes
-/// are still computed for files with validation errors.
+/// Reads hashes and explicitly validates a file whose mutation may leave references unresolved.
 fn read_hashes_with_errors(root: &str, path: &Utf8Path) -> (Hashes, Vec<Message>) {
     if root == "model" {
-        let (model, errors) = read_model_file(path).unwrap();
+        let model = read_model_file(path).unwrap();
+        let errors = match model.validate() {
+            Ok(()) => Vec::new(),
+            Err(errors) => errors,
+        };
         ((model.file_hash(), None), errors)
     } else {
-        let (component, errors) = read_component_file(path, None).unwrap();
+        let component = read_component_file(path, None).unwrap();
+        let errors = match component.validate() {
+            Ok(()) => Vec::new(),
+            Err(errors) => errors,
+        };
         (
             (component.file_hash(), Some(component.interface_hash())),
             errors,
@@ -196,8 +203,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
         }
 
         let (metadata, parameter_definition, variable_definition) = if root == "model" {
-            let (original, errors) = read_model_file(&path).unwrap();
-            assert_eq!(errors, []);
+            let original = read_model_file(&path).unwrap();
+            assert_eq!(original.validate(), Ok(()));
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -232,8 +239,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 hrafnix_keys::project_key!("sensors").into(),
                 hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
-            let (original, errors) = read_component_file(&path, Some(package)).unwrap();
-            assert_eq!(errors, []);
+            let original = read_component_file(&path, Some(package)).unwrap();
+            assert_eq!(original.validate(), Ok(()));
             let mut file = original.clone();
             file.launder(&store);
             assert_eq!(file, original);
@@ -309,12 +316,12 @@ fn formatting_and_round_trips_preserve_file_hashes() {
             assert_eq!(read_hashes(root, &path), expected);
         }
         if root == "model" {
-            let (model, errors) = read_model_file(&path).unwrap();
-            assert_eq!(errors, []);
+            let model = read_model_file(&path).unwrap();
+            assert_eq!(model.validate(), Ok(()));
             write_model_file(model, &path).unwrap();
         } else {
-            let (component, errors) = read_component_file(&path, None).unwrap();
-            assert_eq!(errors, []);
+            let component = read_component_file(&path, None).unwrap();
+            assert_eq!(component.validate(), Ok(()));
             write_component_file(component, &path).unwrap();
         }
         assert_eq!(read_hashes(root, &path), expected);
@@ -533,9 +540,9 @@ fn component_file_hash_includes_loaded_provenance() {
         read_hashes("component", &first),
         read_hashes("component", &second)
     );
-    let (without_package, errors) = read_component_file(&first, None).unwrap();
-    assert_eq!(errors, []);
-    let (with_package, errors) = read_component_file(
+    let without_package = read_component_file(&first, None).unwrap();
+    assert_eq!(without_package.validate(), Ok(()));
+    let with_package = read_component_file(
         &first,
         Some(hrafnix_common::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
@@ -543,7 +550,7 @@ fn component_file_hash_includes_loaded_provenance() {
         )),
     )
     .unwrap();
-    assert_eq!(errors, []);
+    assert_eq!(with_package.validate(), Ok(()));
     assert_ne!(without_package.file_hash(), with_package.file_hash());
 }
 

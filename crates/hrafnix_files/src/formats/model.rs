@@ -1,29 +1,25 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
-use crate::common::validate::validate_model_file;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
 use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_message::message::Message;
 
-/// Reads a model file from disk.
+/// Reads a model file from disk using an absolute path.
 ///
-/// Returns the loaded model file together with any semantic validation errors
-/// (such as duplicate component or snapshot port identifiers, or connections to
-/// unknown components or ports) so callers can
-/// display and repair them. Files with such errors cannot be written back until fixed.
-/// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
-/// and the first overlapping pair as translation parameters.
+/// Returns the loaded model without running semantic or canvas validation.
+/// Call [`ModelFile::validate`] explicitly to collect those diagnostics.
+/// Writing still rejects files with validation errors.
 ///
 /// # Errors
 ///
-/// Returns a localized error if the file cannot be read, exceeds the size limit,
-/// contains invalid UTF-8, does not match a supported model JSON format, or has
-/// invalid identifiers or global or instance parameter values that do not match
-/// their embedded definitions.
-pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Message> {
+/// Returns a localized error if the path is relative, the file cannot be read,
+/// exceeds the size limit, contains invalid UTF-8, does not match a supported
+/// model JSON format, or has invalid identifiers or global or instance parameter
+/// values that do not match their embedded definitions.
+pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
     let model_string = read_file_to_string(path)?;
 
     let model_deserialized: RootObject<ModelReader> =
@@ -41,7 +37,7 @@ pub fn read_model_file(path: &Utf8Path) -> Result<(ModelFile, Vec<Message>), Mes
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Vec<Message>> {
-    validate_model_file(&model_file)?;
+    model_file.validate()?;
     let model_writer: ModelWriter = model_file.into();
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)

@@ -16,6 +16,8 @@
     clippy::arithmetic_side_effects
 )]
 
+#[path = "files/cache.rs"]
+mod cache;
 #[path = "files/common/mod.rs"]
 mod common;
 #[path = "files/component.rs"]

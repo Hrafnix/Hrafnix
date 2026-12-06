@@ -18,12 +18,12 @@ use std::fs;
 
 /// Returns the component stored in `tests/data/minimal.hxc`.
 fn minimal_component() -> ComponentFile {
-    let (component, errors) = read_component_file(
+    let component = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         None,
     )
     .unwrap();
-    assert_eq!(errors, []);
+    assert_eq!(component.validate(), Ok(()));
     component
 }
 
@@ -37,17 +37,26 @@ fn minimal_text() -> String {
 }
 
 #[test]
+fn validate_accepts_valid_component_without_changing_file_data() {
+    let component = minimal_component();
+    let original = component.clone();
+
+    assert_eq!(component.validate(), Ok(()));
+    assert_eq!(component, original);
+}
+
+#[test]
 fn package_information_is_preserved_in_component_source() {
     let package = ProjectPackage::new(
         project_key!("@hrafnix/components").into(),
         PackageVersion::from_parts(1, 2, 3),
     );
-    let (component, errors) = read_component_file(
+    let component = read_component_file(
         &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
         Some(package.clone()),
     )
     .unwrap();
-    assert_eq!(errors, []);
+    assert_eq!(component.validate(), Ok(()));
 
     assert_eq!(
         component.source(),
@@ -61,8 +70,8 @@ fn package_information_is_preserved_in_component_source() {
 #[test]
 fn version_one_document_variants_preserve_metadata() {
     common::assert_document_variants("component", |path| {
-        let (component, errors) = read_component_file(path, None)?;
-        assert_eq!(errors, []);
+        let component = read_component_file(path, None)?;
+        assert_eq!(component.validate(), Ok(()));
         common::assert_component_content_eq_ref(&minimal_component(), &component);
         Ok(())
     });
@@ -151,13 +160,13 @@ fn component_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
     let source = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
     let destination = directory.path.join("round-trip.hxc");
-    let (component, errors) = read_component_file(&source, None).unwrap();
-    assert_eq!(errors, []);
+    let component = read_component_file(&source, None).unwrap();
+    assert_eq!(component.validate(), Ok(()));
     write_component_file(component.clone(), &destination).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
-    let (reloaded, errors) = read_component_file(&destination, None).unwrap();
-    assert_eq!(errors, []);
+    let reloaded = read_component_file(&destination, None).unwrap();
+    assert_eq!(reloaded.validate(), Ok(()));
     common::assert_component_content_eq_ref(&component, &reloaded);
 }
 
@@ -200,13 +209,13 @@ fn populated_component_sections_round_trip_through_disk() {
         {"key": "v_label", "type": "string", "description": "Output label", "default": ""}
     ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let (original, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let original = read_component_file(&path, None).unwrap();
+    assert_eq!(original.validate(), Ok(()));
 
     write_component_file(original.clone(), &path).unwrap();
 
-    let (reloaded, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let reloaded = read_component_file(&path, None).unwrap();
+    assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(written, document);
@@ -225,16 +234,16 @@ fn reading_caps_ports_to_the_icon_bounds() {
             "gui_metadata": {"location": {"x": x, "y": y}},
         }]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let (component, errors) = read_component_file(&path, None).unwrap();
-        assert_eq!(errors, []);
+        let component = read_component_file(&path, None).unwrap();
+        assert_eq!(component.validate(), Ok(()));
         let ports = component.ports();
         assert_eq!(ports.len(), 1);
         assert_eq!(ports[0].id().as_str(), "temperature");
         assert_eq!(ports[0].gui_metadata().location().x(), x.min(100));
         assert_eq!(ports[0].gui_metadata().location().y(), y.min(50));
         write_component_file(component.clone(), &path).unwrap();
-        let (reloaded, errors) = read_component_file(&path, None).unwrap();
-        assert_eq!(errors, []);
+        let reloaded = read_component_file(&path, None).unwrap();
+        assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(
@@ -258,8 +267,8 @@ fn writing_replaces_an_existing_component_file() {
     write_component_file(component, &path).unwrap();
 
     assert_eq!(fs::read_to_string(&path).unwrap(), minimal_text());
-    let (reloaded, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let reloaded = read_component_file(&path, None).unwrap();
+    assert_eq!(reloaded.validate(), Ok(()));
     common::assert_component_content_eq_ref(&minimal_component(), &reloaded);
     assert_eq!(directory.entries(), ["existing.hxc"]);
 }
@@ -390,7 +399,7 @@ fn opening_directory_reports_not_a_file() {
 
 #[test]
 fn invalid_path_reports_localized_io_error_without_os_text() {
-    let path = Utf8PathBuf::from("invalid\0.hxc");
+    let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("invalid\0.hxc");
     let error = read_component_file(&path, None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
@@ -412,7 +421,7 @@ fn invalid_path_reports_localized_io_error_without_os_text() {
 fn opening_existing_component_succeeds() {
     let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
 
-    let (component, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let component = read_component_file(&path, None).unwrap();
+    assert_eq!(component.validate(), Ok(()));
     common::assert_component_content_eq_ref(&minimal_component(), &component);
 }

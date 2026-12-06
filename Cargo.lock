@@ -402,6 +402,7 @@ dependencies = [
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "hrafnix_units",
+ "parking_lot",
  "serde",
  "serde_json",
  "toml",

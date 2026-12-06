@@ -1,7 +1,6 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};
-use crate::common::validate::validate_component_file;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
@@ -10,25 +9,22 @@ use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
 
-/// Reads a component file from disk with optional package provenance.
+/// Reads a component file from an absolute path with optional package provenance.
 ///
-/// Returns the loaded component file together with any semantic validation errors
-/// (such as duplicate component or port identifiers, unknown interface port
-/// references, duplicate interface components for the same port, or connections to
-/// unknown components or ports) so callers can display and repair them. Files with such errors cannot be written back until fixed.
-/// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
-/// and the first overlapping pair as translation parameters.
+/// Returns the loaded component without running semantic or canvas validation.
+/// Call [`ComponentFile::validate`] explicitly to collect those diagnostics.
+/// Writing still rejects files with validation errors.
 ///
 /// # Errors
 ///
-/// Returns a localized error if the file cannot be read, exceeds the size limit,
-/// contains invalid UTF-8, does not match a supported component JSON format, or
-/// has invalid identifiers or instance parameter values that do not match their
-/// embedded definitions.
+/// Returns a localized error if the path is relative, the file cannot be read,
+/// exceeds the size limit, contains invalid UTF-8, does not match a supported
+/// component JSON format, or has invalid identifiers or instance parameter values
+/// that do not match their embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
     package_information: Option<ProjectPackage>,
-) -> Result<(ComponentFile, Vec<Message>), Message> {
+) -> Result<ComponentFile, Message> {
     let component_string = read_file_to_string(path)?;
 
     let component_deserialized: RootObject<ComponentReader> =
@@ -60,7 +56,7 @@ pub fn write_component_file(
     component_file: ComponentFile,
     path: &Utf8Path,
 ) -> Result<(), Vec<Message>> {
-    validate_component_file(&component_file)?;
+    component_file.validate()?;
     let component_writer: ComponentWriter = component_file.into();
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)
