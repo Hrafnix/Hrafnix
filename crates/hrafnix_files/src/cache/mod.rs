@@ -21,7 +21,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 /// An immutable file snapshot with a shared currency flag.
 ///
 /// [`FileCache::invalidate_project`], [`FileCache::invalidate_model`],
-/// [`FileCache::invalidate_component`], [`FileCache::invalidate_prefix`],
+/// [`FileCache::invalidate_component`], [`FileCache::invalidate_models`],
+/// [`FileCache::invalidate_components`], [`FileCache::invalidate_root`],
 /// [`FileCache::drain`], and [`FileCache::clear`] mark existing handles stale
 /// without removing access to their data. The flag does not track filesystem
 /// changes automatically.
@@ -74,10 +75,15 @@ fn matches_package_information(
     }
 }
 
-/// Removes and marks stale every entry at or under `prefix`.
-fn remove_prefixed<T>(files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>, prefix: &Utf8Path) {
+/// Removes and marks stale every entry directly within `directory`.
+///
+/// Nested directories, such as dependency packages below a project root, are untouched.
+fn remove_in_directory<T>(
+    files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>,
+    directory: &Utf8Path,
+) {
     files.retain(|path, file| {
-        let matches = path.starts_with(prefix);
+        let matches = path.parent() == Some(directory);
         if matches {
             file.invalidate();
         }
@@ -132,7 +138,8 @@ fn finish_write<T, E>(
 /// Successful reads and write-through writes are laundered into the cache's
 /// [`SharedStringStore`] and cached until [`Self::invalidate_project`],
 /// [`Self::invalidate_model`], [`Self::invalidate_component`],
-/// [`Self::invalidate_prefix`], [`Self::drain`], or [`Self::clear`]. Failed reads
+/// [`Self::invalidate_models`], [`Self::invalidate_components`],
+/// [`Self::invalidate_root`], [`Self::drain`], or [`Self::clear`]. Failed reads
 /// and writes before replacement do not modify cached entries. Every replacement
 /// invalidates the destination's previous snapshot before caching a new one.
 /// A write that replaces the file but fails to sync its parent directory invalidates
@@ -437,22 +444,56 @@ impl FileCache {
         );
     }
 
-    /// Removes every cached file at or under `prefix`.
+    /// Removes every cached model at `<root>/models/<file_name>`.
     ///
-    /// Uses path-component prefix matching ([`Utf8Path::starts_with`]), so `/a/b`
-    /// matches `/a/b` and `/a/b/c` but not `/a/bc`. Does nothing if `prefix` is
-    /// not absolute, including an empty path. Marks previously returned handles
-    /// stale across all cache clones; their snapshot data remains readable.
-    /// Does not access the filesystem or invalidate files outside `prefix` that
-    /// reference removed paths.
-    pub fn invalidate_prefix(&self, prefix: &Utf8Path) {
-        if !prefix.is_absolute() {
+    /// Does nothing if `root` is not absolute; debug builds panic instead to
+    /// surface caller bugs. Roots are matched exactly as supplied, so nested
+    /// roots (such as dependency packages) are untouched. Otherwise behaves like
+    /// [`Self::invalidate_project`].
+    pub fn invalidate_models(&self, root: &Utf8Path) {
+        let valid = ensure_absolute_path(root).is_ok();
+        debug_assert!(valid, "invalid model cache root '{root}'");
+        if !valid {
+            return;
+        }
+        remove_in_directory(&mut self.cache.write().models, &get_models_dir(root));
+    }
+
+    /// Removes every cached component at `<root>/components/<file_name>`, for all
+    /// package provenances.
+    ///
+    /// Does nothing if `root` is not absolute; debug builds panic instead to
+    /// surface caller bugs. Roots are matched exactly as supplied, so nested
+    /// roots (such as dependency packages) are untouched. Otherwise behaves like
+    /// [`Self::invalidate_project`].
+    pub fn invalidate_components(&self, root: &Utf8Path) {
+        let valid = ensure_absolute_path(root).is_ok();
+        debug_assert!(valid, "invalid component cache root '{root}'");
+        if !valid {
+            return;
+        }
+        remove_in_directory(
+            &mut self.cache.write().components,
+            &get_components_dir(root),
+        );
+    }
+
+    /// Removes the cached project manifest, models, and components for `root`.
+    ///
+    /// Equivalent to [`Self::invalidate_project`], [`Self::invalidate_models`], and
+    /// [`Self::invalidate_components`] applied atomically. Does nothing if `root`
+    /// is not absolute; debug builds panic instead to surface caller bugs. Nested
+    /// roots (such as dependency packages) are untouched.
+    pub fn invalidate_root(&self, root: &Utf8Path) {
+        let valid = ensure_absolute_path(root).is_ok();
+        debug_assert!(valid, "invalid cache root '{root}'");
+        if !valid {
             return;
         }
         let mut cache = self.cache.write();
-        remove_prefixed(&mut cache.projects, prefix);
-        remove_prefixed(&mut cache.models, prefix);
-        remove_prefixed(&mut cache.components, prefix);
+        remove_entry(&mut cache.projects, &get_manifest_file(root));
+        remove_in_directory(&mut cache.models, &get_models_dir(root));
+        remove_in_directory(&mut cache.components, &get_components_dir(root));
     }
 
     /// Removes all cached files across cloned handles while retaining allocated capacity.
