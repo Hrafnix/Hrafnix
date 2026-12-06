@@ -1,7 +1,7 @@
 //! Tests for shared file snapshots, explicit validation, and invalidation.
 
 use super::common::{self, TestDirectory};
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_common::source::ComponentSource;
 use hrafnix_files::cache::FileCache;
@@ -32,7 +32,7 @@ fn write_project(path: &Utf8Path, version: &str) {
     .unwrap();
 }
 
-/// Creates package provenance for component cache keys.
+/// Creates package provenance for external component reads.
 fn package(name: &str, patch: u16) -> ProjectPackage {
     ProjectPackage::new(
         ProjectKey::new(name.into()).unwrap(),
@@ -63,7 +63,7 @@ fn relative_paths_are_rejected_by_direct_and_cached_reads() {
             shared.read_project_file(path).unwrap_err(),
             shared.read_model_file(path).unwrap_err(),
             shared
-                .read_component_file(path, Some(package("@example/components", 3)))
+                .read_component_file(path, Some(&package("@example/components", 3)))
                 .unwrap_err(),
         ];
         for error in errors {
@@ -317,7 +317,7 @@ fn parent_segments_do_not_alias_cached_files() {
 }
 
 #[test]
-fn component_keys_preserve_package_names_and_versions() {
+fn component_provenance_mismatch_replaces_cached_snapshot() {
     let directory = TestDirectory::new();
     let path = copy_fixture(&directory, "minimal.hxc");
     let cache = FileCache::new();
@@ -327,16 +327,16 @@ fn component_keys_preserve_package_names_and_versions() {
         local.file().source(),
         &ComponentSource::File { path: path.clone() }
     );
+    assert!(local.is_current());
 
-    let mut snapshots = Vec::new();
-    for package in [
+    let mut previous = local;
+    let packages = [
         package("@example/components", 3),
         package("@example/components", 4),
         package("@another/components", 3),
-    ] {
-        let external = cache
-            .read_component_file(&path, Some(package.clone()))
-            .unwrap();
+    ];
+    for package in &packages {
+        let external = cache.read_component_file(&path, Some(package)).unwrap();
         assert_eq!(
             external.file().source(),
             &ComponentSource::ExternalFile {
@@ -346,94 +346,73 @@ fn component_keys_preserve_package_names_and_versions() {
         );
         assert!(Arc::ptr_eq(
             &external,
-            &cache
-                .read_component_file(&path, Some(package.clone()))
-                .unwrap()
+            &cache.read_component_file(&path, Some(package)).unwrap()
         ));
         assert!(external.is_current());
-        assert_ne!(local.file().file_hash(), external.file().file_hash());
+        assert!(!previous.is_current());
+        assert_ne!(previous.file().file_hash(), external.file().file_hash());
         assert_ne!(
-            local.file().interface_hash(),
+            previous.file().interface_hash(),
             external.file().interface_hash()
         );
-        for (_, previous) in &snapshots {
-            assert!(!Arc::ptr_eq(previous, &external));
-        }
-        snapshots.push((package, external));
+        previous = external;
     }
 
+    let last_package = &packages[2];
     fs::remove_file(&path).unwrap();
-    assert!(cache.read_component_file(&path, None).is_ok());
-    for (package, _) in &snapshots {
-        assert!(
-            cache
-                .read_component_file(&path, Some(package.clone()))
-                .is_ok()
-        );
-    }
-    shared.invalidate(&path);
-    assert!(!local.is_current());
+    assert!(Arc::ptr_eq(
+        &previous,
+        &cache
+            .read_component_file(&path, Some(last_package))
+            .unwrap()
+    ));
     assert!(cache.read_component_file(&path, None).is_err());
-    for (package, snapshot) in snapshots {
-        assert!(!snapshot.is_current());
-        assert_eq!(
-            snapshot.file().source(),
-            &ComponentSource::ExternalFile {
-                path: path.clone(),
-                package: package.clone(),
-            }
-        );
-        assert!(cache.read_component_file(&path, Some(package)).is_err());
-    }
+    assert!(previous.is_current());
+
+    shared.invalidate(&path);
+    assert!(!previous.is_current());
+    assert!(
+        cache
+            .read_component_file(&path, Some(last_package))
+            .is_err()
+    );
 }
 
 #[test]
-fn component_path_invalidation_preserves_other_paths_and_reloads_all_variants() {
+fn component_path_invalidation_preserves_other_paths() {
     let directory = TestDirectory::new();
     let path = copy_fixture(&directory, "minimal.hxc");
     let other_path = directory.path.join("other.hxc");
     fs::copy(&path, &other_path).unwrap();
     let cache = FileCache::new();
     let shared = cache.clone();
-    let mut snapshots = Vec::new();
-    for provenance in [
-        None,
-        Some(package("@example/components", 3)),
-        Some(package("@example/components", 4)),
-        Some(package("@another/components", 3)),
-    ] {
-        let original = cache
-            .read_component_file(&path, provenance.clone())
-            .unwrap();
-        let other = cache
-            .read_component_file(&other_path, provenance.clone())
-            .unwrap();
-        snapshots.push((provenance, original, other));
-    }
+    let provenance = package("@example/components", 3);
+    let original = cache.read_component_file(&path, Some(&provenance)).unwrap();
+    let other = cache
+        .read_component_file(&other_path, Some(&provenance))
+        .unwrap();
     fs::remove_file(&other_path).unwrap();
 
     shared.invalidate(&path);
-    for (provenance, original, other) in snapshots {
-        assert!(!original.is_current());
-        assert!(other.is_current());
-        assert!(Arc::ptr_eq(
-            &other,
-            &shared
-                .read_component_file(&other_path, provenance.clone())
-                .unwrap()
-        ));
-        let reloaded = cache
-            .read_component_file(&path, provenance.clone())
-            .unwrap();
-        assert!(!Arc::ptr_eq(&original, &reloaded));
-        assert!(reloaded.is_current());
-        assert!(!original.is_current());
-        assert_eq!(original.file(), reloaded.file());
-        assert!(Arc::ptr_eq(
-            &reloaded,
-            &shared.read_component_file(&path, provenance).unwrap()
-        ));
-    }
+    assert!(!original.is_current());
+    assert!(other.is_current());
+    assert!(Arc::ptr_eq(
+        &other,
+        &shared
+            .read_component_file(&other_path, Some(&provenance))
+            .unwrap()
+    ));
+    let reloaded = cache.read_component_file(&path, Some(&provenance)).unwrap();
+    assert!(!Arc::ptr_eq(&original, &reloaded));
+    assert!(reloaded.is_current());
+    assert!(!original.is_current());
+    assert_eq!(original.file(), reloaded.file());
+    assert!(Arc::ptr_eq(
+        &reloaded,
+        &shared
+            .read_component_file(&path, Some(&provenance))
+            .unwrap()
+    ));
 }
 
 #[test]
@@ -481,6 +460,8 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
     write_project(&project_path, "1.2.3");
     let model_path = copy_fixture(&directory, "minimal.hxm");
     let component_path = copy_fixture(&directory, "minimal.hxc");
+    let external_component_path = directory.path.join("external.hxc");
+    fs::copy(&component_path, &external_component_path).unwrap();
     let cache = FileCache::new();
     let shared = cache.clone();
     let project = cache.read_project_file(&project_path).unwrap();
@@ -488,7 +469,7 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
     let component = cache.read_component_file(&component_path, None).unwrap();
     let provenance = package("@example/components", 3);
     let external = cache
-        .read_component_file(&component_path, Some(provenance.clone()))
+        .read_component_file(&external_component_path, Some(&provenance))
         .unwrap();
 
     shared.clear();
@@ -500,7 +481,7 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
     let new_model = cache.read_model_file(&model_path).unwrap();
     let new_component = cache.read_component_file(&component_path, None).unwrap();
     let new_external = cache
-        .read_component_file(&component_path, Some(provenance))
+        .read_component_file(&external_component_path, Some(&provenance))
         .unwrap();
     assert!(!Arc::ptr_eq(&project, &new_project));
     assert!(!Arc::ptr_eq(&model, &new_model));
@@ -521,6 +502,57 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
 
     shared.clear();
     shared.clear();
+    assert!(!new_project.is_current());
+    assert!(!new_model.is_current());
+    assert!(!new_component.is_current());
+    assert!(!new_external.is_current());
+}
+
+#[test]
+fn drain_removes_all_formats_and_paths_from_shared_handles() {
+    let directory = TestDirectory::new();
+    let project_path = directory.path.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let model_path = copy_fixture(&directory, "minimal.hxm");
+    let component_path = copy_fixture(&directory, "minimal.hxc");
+    let external_component_path = directory.path.join("external.hxc");
+    fs::copy(&component_path, &external_component_path).unwrap();
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let project = cache.read_project_file(&project_path).unwrap();
+    let model = cache.read_model_file(&model_path).unwrap();
+    let component = cache.read_component_file(&component_path, None).unwrap();
+    let provenance = package("@example/components", 3);
+    let external = cache
+        .read_component_file(&external_component_path, Some(&provenance))
+        .unwrap();
+
+    shared.drain();
+    assert!(!project.is_current());
+    assert!(!model.is_current());
+    assert!(!component.is_current());
+    assert!(!external.is_current());
+    let new_project = cache.read_project_file(&project_path).unwrap();
+    let new_model = cache.read_model_file(&model_path).unwrap();
+    let new_component = cache.read_component_file(&component_path, None).unwrap();
+    let new_external = cache
+        .read_component_file(&external_component_path, Some(&provenance))
+        .unwrap();
+    assert!(!Arc::ptr_eq(&project, &new_project));
+    assert!(!Arc::ptr_eq(&model, &new_model));
+    assert!(!Arc::ptr_eq(&component, &new_component));
+    assert!(!Arc::ptr_eq(&external, &new_external));
+    assert!(new_project.is_current());
+    assert!(new_model.is_current());
+    assert!(new_component.is_current());
+    assert!(new_external.is_current());
+    assert_eq!(project.file(), new_project.file());
+    assert_eq!(model.file(), new_model.file());
+    assert_eq!(component.file(), new_component.file());
+    assert_eq!(external.file(), new_external.file());
+
+    shared.drain();
+    shared.drain();
     assert!(!new_project.is_current());
     assert!(!new_model.is_current());
     assert!(!new_component.is_current());
@@ -664,7 +696,7 @@ fn concurrent_misses_share_one_snapshot_for_each_format() {
                 let project_path = &project_path;
                 let model_path = &model_path;
                 let component_path = &component_path;
-                let provenance = provenance.clone();
+                let provenance = &provenance;
                 scope.spawn(move || {
                     barrier.wait();
                     let project = cache.read_project_file(project_path).unwrap();
@@ -738,5 +770,163 @@ fn invalidation_does_not_affect_independent_caches() {
     assert!(Arc::ptr_eq(
         &other_snapshot,
         &other_cache.read_project_file(&path).unwrap()
+    ));
+}
+
+#[test]
+fn invalidate_prefix_removes_matching_subtree_without_touching_siblings() {
+    let directory = TestDirectory::new();
+    let target_dir = directory.path.join("pkg");
+    let nested_dir = target_dir.join("sub");
+    let sibling_dir = directory.path.join("pkg-other");
+    fs::create_dir_all(&nested_dir).unwrap();
+    fs::create_dir_all(&sibling_dir).unwrap();
+
+    let fixture_dir = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
+    let target_project_path = target_dir.join("hrafnix.toml");
+    write_project(&target_project_path, "1.0.0");
+    let target_model_path = nested_dir.join("minimal.hxm");
+    fs::copy(fixture_dir.join("minimal.hxm"), &target_model_path).unwrap();
+    let target_component_path = nested_dir.join("minimal.hxc");
+    fs::copy(fixture_dir.join("minimal.hxc"), &target_component_path).unwrap();
+    let target_external_path = nested_dir.join("external.hxc");
+    fs::copy(fixture_dir.join("minimal.hxc"), &target_external_path).unwrap();
+
+    let sibling_project_path = sibling_dir.join("hrafnix.toml");
+    write_project(&sibling_project_path, "2.0.0");
+    let sibling_model_path = sibling_dir.join("minimal.hxm");
+    fs::copy(fixture_dir.join("minimal.hxm"), &sibling_model_path).unwrap();
+    let sibling_component_path = sibling_dir.join("minimal.hxc");
+    fs::copy(fixture_dir.join("minimal.hxc"), &sibling_component_path).unwrap();
+    let sibling_external_path = sibling_dir.join("external.hxc");
+    fs::copy(fixture_dir.join("minimal.hxc"), &sibling_external_path).unwrap();
+
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let provenance = package("@example/components", 1);
+
+    let target_project = cache.read_project_file(&target_project_path).unwrap();
+    let target_model = cache.read_model_file(&target_model_path).unwrap();
+    let target_local = cache
+        .read_component_file(&target_component_path, None)
+        .unwrap();
+    let target_external = cache
+        .read_component_file(&target_external_path, Some(&provenance))
+        .unwrap();
+
+    let sibling_project = cache.read_project_file(&sibling_project_path).unwrap();
+    let sibling_model = cache.read_model_file(&sibling_model_path).unwrap();
+    let sibling_local = cache
+        .read_component_file(&sibling_component_path, None)
+        .unwrap();
+    let sibling_external = cache
+        .read_component_file(&sibling_external_path, Some(&provenance))
+        .unwrap();
+
+    fs::remove_dir_all(&target_dir).unwrap();
+    fs::remove_dir_all(&sibling_dir).unwrap();
+
+    shared.invalidate_prefix(&target_dir);
+
+    assert!(!target_project.is_current());
+    assert!(!target_model.is_current());
+    assert!(!target_local.is_current());
+    assert!(!target_external.is_current());
+    assert!(cache.read_project_file(&target_project_path).is_err());
+    assert!(cache.read_model_file(&target_model_path).is_err());
+    assert!(
+        cache
+            .read_component_file(&target_component_path, None)
+            .is_err()
+    );
+    assert!(
+        cache
+            .read_component_file(&target_external_path, Some(&provenance))
+            .is_err()
+    );
+
+    assert!(sibling_project.is_current());
+    assert!(sibling_model.is_current());
+    assert!(sibling_local.is_current());
+    assert!(sibling_external.is_current());
+    assert!(Arc::ptr_eq(
+        &sibling_project,
+        &cache.read_project_file(&sibling_project_path).unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &sibling_model,
+        &cache.read_model_file(&sibling_model_path).unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &sibling_local,
+        &cache
+            .read_component_file(&sibling_component_path, None)
+            .unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &sibling_external,
+        &cache
+            .read_component_file(&sibling_external_path, Some(&provenance))
+            .unwrap()
+    ));
+}
+
+#[test]
+fn invalidate_prefix_ignores_non_absolute_prefixes() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    write_project(&path, "1.2.3");
+    let cache = FileCache::new();
+    let snapshot = cache.read_project_file(&path).unwrap();
+    let relative: Utf8PathBuf = path
+        .components()
+        .filter(|component| matches!(component, Utf8Component::Normal(_)))
+        .collect();
+
+    for prefix in [Utf8Path::new(""), Utf8Path::new("."), &relative] {
+        cache.invalidate_prefix(prefix);
+        assert!(snapshot.is_current());
+        assert!(Arc::ptr_eq(
+            &snapshot,
+            &cache.read_project_file(&path).unwrap()
+        ));
+    }
+}
+
+#[test]
+fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
+    let directory = TestDirectory::new();
+    let target_path = copy_fixture(&directory, "minimal.hxc");
+    let sibling_prefix_path = directory.path.join("minimal.hxc.other");
+    fs::copy(&target_path, &sibling_prefix_path).unwrap();
+    let other_path = copy_fixture(&directory, "minimal.hxm");
+
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let target = cache.read_component_file(&target_path, None).unwrap();
+    let sibling = cache
+        .read_component_file(&sibling_prefix_path, None)
+        .unwrap();
+    let other = cache.read_model_file(&other_path).unwrap();
+
+    fs::remove_file(&target_path).unwrap();
+    fs::remove_file(&sibling_prefix_path).unwrap();
+    fs::remove_file(&other_path).unwrap();
+
+    shared.invalidate_prefix(&target_path);
+
+    assert!(!target.is_current());
+    assert!(cache.read_component_file(&target_path, None).is_err());
+    assert!(sibling.is_current());
+    assert!(other.is_current());
+    assert!(Arc::ptr_eq(
+        &sibling,
+        &cache
+            .read_component_file(&sibling_prefix_path, None)
+            .unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &other,
+        &cache.read_model_file(&other_path).unwrap()
     ));
 }
