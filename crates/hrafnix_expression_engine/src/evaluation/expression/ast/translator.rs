@@ -227,6 +227,11 @@ impl Translator {
         operator: Operators,
         source: &ShareableString,
     ) -> Result<Expression, Message> {
+        debug_assert_eq!(
+            operands.len(),
+            2,
+            "binary translation requires two operands"
+        );
         let left = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
                 create_error_message(
@@ -272,6 +277,7 @@ impl Translator {
         operator: Operators,
         source: &ShareableString,
     ) -> Result<Expression, Message> {
+        debug_assert_eq!(operands.len(), 1, "unary translation requires one operand");
         let operand = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
                 create_error_message(
@@ -303,6 +309,11 @@ impl Translator {
         operands: &[ParserToken],
         source: &ShareableString,
     ) -> Result<Expression, Message> {
+        debug_assert_eq!(
+            operands.len(),
+            2,
+            "index translation requires a target and an index"
+        );
         let target = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
                 create_error_message(

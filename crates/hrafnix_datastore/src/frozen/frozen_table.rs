@@ -88,6 +88,12 @@ impl TableFrozen {
     /// Recomputes and stores the BLAKE3 hash of all rows and the parameter reference.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert!(
+            self.rows
+                .iter()
+                .all(|row| row.len() == self.definition.count()),
+            "frozen rows must be normalized to the column count",
+        );
         let mut h = blake3::Hasher::new();
 
         // Domain separation for this node/type.

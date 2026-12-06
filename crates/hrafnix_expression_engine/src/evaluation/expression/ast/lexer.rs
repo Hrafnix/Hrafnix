@@ -75,6 +75,10 @@ impl Lexer {
     /// Returns an error if an invalid character or unterminated string literal is found.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn tokenize(&mut self, input: &str) -> Result<(), Message> {
+        debug_assert!(
+            self.tokens.is_empty(),
+            "tokenization must start with an empty stream"
+        );
         let mut chars = input.chars().enumerate().peekable();
 
         while let Some((index, c)) = chars.next() {
@@ -123,6 +127,12 @@ impl Lexer {
         }
 
         self.validate_tokens(input)?;
+        debug_assert!(
+            self.tokens
+                .iter()
+                .all(|token| !matches!(token, LexerToken::EndOfInput)),
+            "end-of-input tokens must only be synthesized when reading an empty stream",
+        );
         self.tokens.reverse();
 
         Ok(())
@@ -241,6 +251,10 @@ impl Lexer {
         start: usize,
         c: char,
     ) {
+        debug_assert!(
+            c.is_ascii_digit(),
+            "number tokenization requires an initial digit"
+        );
         let mut s = String::new();
         s.push(c);
         while let Some(&(_, c)) = chars.peek() {
@@ -278,6 +292,10 @@ impl Lexer {
         start: usize,
         c: char,
     ) {
+        debug_assert!(
+            c.is_ascii_lowercase() || c == '_',
+            "identifier tokenization requires an initial lowercase letter or underscore",
+        );
         let mut s = String::new();
         s.push(c);
         while let Some(&(_, c)) = chars.peek() {
@@ -302,6 +320,10 @@ impl Lexer {
         start: usize,
         c: char,
     ) {
+        debug_assert!(
+            SYMBOL_CHARACTERS.contains(c) && !matches!(c, '_' | '.' | '"'),
+            "operator tokenization requires an operator or punctuation character",
+        );
         let mut s = String::new();
         s.push(c);
         if let Some(&(_, next_c)) = chars.peek() {

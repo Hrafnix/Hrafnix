@@ -88,6 +88,12 @@ impl ConnectionLine {
     #[must_use]
     pub(crate) fn new(mut midpoints: Vec<Position>) -> Self {
         midpoints.dedup();
+        debug_assert!(
+            midpoints
+                .windows(2)
+                .all(|pair| matches!(pair, [first, second] if first != second)),
+            "normalized connection lines must not contain consecutive duplicate midpoints",
+        );
         Self { midpoints }
     }
 

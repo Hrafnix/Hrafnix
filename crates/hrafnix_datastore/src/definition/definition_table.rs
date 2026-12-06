@@ -2,7 +2,7 @@ use crate::definition::{NumberDefinition, TableColumnRequirement};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Definition for a table, which is a collection of named number columns.
@@ -127,6 +127,28 @@ impl TableDefinition {
     /// Computes and stores the BLAKE3 hash of this definition.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert_eq!(self.ordered_keys.len(), self.columns.len());
+        debug_assert!(
+            self.ordered_keys
+                .iter()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .eq(self.columns.keys()),
+            "ordered table keys must contain every column key exactly once",
+        );
+        debug_assert!(
+            self.column_requirements.iter().all(|(key, requirement)| {
+                self.columns.contains_key(key) && *requirement != TableColumnRequirement::None
+            }),
+            "stored requirements must refer to existing columns and be nontrivial",
+        );
+        debug_assert!(
+            self.default_table
+                .iter()
+                .flatten()
+                .all(|row| row.len() == self.columns.len()),
+            "default rows must be normalized to the column count",
+        );
         let mut h = blake3::Hasher::new();
 
         h.update(&[0x01]);
@@ -387,5 +409,57 @@ impl TreePrint for TableDefinition {
         }
 
         Ok(())
+    }
+}
+
+#[cfg(all(test, debug_assertions))]
+mod tests {
+    use super::*;
+    use hrafnix_keys::store_key;
+
+    #[test]
+    #[should_panic(expected = "ordered table keys must contain every column key exactly once")]
+    fn hashing_rejects_duplicate_ordered_keys() {
+        let mut definition = TableDefinition::new(
+            "",
+            vec![
+                (store_key!("first"), NumberDefinition::new("")),
+                (store_key!("second"), NumberDefinition::new("")),
+            ],
+        );
+        definition.ordered_keys = vec![store_key!("first").into(), store_key!("first").into()];
+        definition.update_hash();
+    }
+
+    #[test]
+    #[should_panic(expected = "ordered table keys must contain every column key exactly once")]
+    fn hashing_rejects_ordered_keys_missing_from_columns() {
+        let mut definition =
+            TableDefinition::new("", vec![(store_key!("first"), NumberDefinition::new(""))]);
+        definition.ordered_keys = vec![store_key!("second").into()];
+        definition.update_hash();
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "stored requirements must refer to existing columns and be nontrivial"
+    )]
+    fn hashing_rejects_requirements_for_missing_columns() {
+        let mut definition =
+            TableDefinition::new("", vec![(store_key!("first"), NumberDefinition::new(""))]);
+        Arc::make_mut(&mut definition.column_requirements).insert(
+            store_key!("second").into(),
+            TableColumnRequirement::Increasing,
+        );
+        definition.update_hash();
+    }
+
+    #[test]
+    #[should_panic(expected = "default rows must be normalized to the column count")]
+    fn hashing_rejects_unnormalized_default_rows() {
+        let mut definition =
+            TableDefinition::new("", vec![(store_key!("first"), NumberDefinition::new(""))]);
+        definition.default_table = Some(vec![vec![]]);
+        definition.update_hash();
     }
 }

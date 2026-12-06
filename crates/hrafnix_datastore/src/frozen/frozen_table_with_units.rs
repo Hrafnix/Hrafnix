@@ -110,6 +110,12 @@ impl TableWithUnitsFrozen {
     /// Recomputes and stores the BLAKE3 hash of the parameter reference, column units, and row cells.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert!(
+            self.rows
+                .iter()
+                .all(|row| row.len() == self.definition.count()),
+            "frozen rows must be normalized to the column count",
+        );
         let mut hasher = blake3::Hasher::new();
         hasher.update(&[0x01]);
         hasher.update(b"TableWithUnits");

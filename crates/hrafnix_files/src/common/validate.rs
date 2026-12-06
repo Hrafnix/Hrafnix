@@ -295,6 +295,8 @@ impl CanvasBounds {
 /// Checks 1D overlap where touching endpoints do not overlap, but two equal
 /// zero-length points do.
 const fn axes_overlap(a_min: i64, a_max: i64, b_min: i64, b_max: i64) -> bool {
+    debug_assert!(a_min <= a_max, "canvas bounds must be ordered");
+    debug_assert!(b_min <= b_max, "canvas bounds must be ordered");
     if a_min == a_max && b_min == b_max {
         a_min == b_min
     } else {
@@ -387,6 +389,8 @@ fn collect_canvas_overlap_errors(
     else {
         return;
     };
+    debug_assert!(count > 0);
+    debug_assert!(first < second && second < items.len());
     let (Some((first, _)), Some((second, _))) = (items.get(first), items.get(second)) else {
         return;
     };
@@ -470,6 +474,7 @@ fn count_overlaps(bounds: impl IntoIterator<Item = CanvasBounds>) -> Option<(u64
 /// The extra coordinate between endpoints preserves overlap between interiors,
 /// while excluding points on an edge. Canvas coordinates fit comfortably in i64.
 const fn closed_overlap_range(min: i64, max: i64) -> (i64, i64) {
+    debug_assert!(min <= max, "canvas bounds must be ordered before encoding");
     let start = min.saturating_mul(2);
     let end = max.saturating_mul(2);
     if min == max {
@@ -507,16 +512,31 @@ fn count_swept_overlaps(
     let mut ends = CanvasEndpointCounts::new(coordinate_count);
     let mut count = 0_u128;
     for event in events.iter().filter(|event| event.index >= first_index) {
+        debug_assert!(event.start_y <= event.end_y && event.end_y < coordinate_count);
         let inserting = !event.ending;
         if inserting {
-            let overlapping = starts
-                .prefix_sum(event.end_y.saturating_add(1))
-                .saturating_sub(ends.prefix_sum(event.start_y));
+            let started = starts.prefix_sum(event.end_y.saturating_add(1));
+            let ended = ends.prefix_sum(event.start_y);
+            debug_assert!(
+                ended <= started,
+                "ended intervals must be a subset of started intervals"
+            );
+            let overlapping = started.saturating_sub(ended);
             count = count.saturating_add(u128::from(overlapping));
         }
         starts.update(event.start_y, inserting);
         ends.update(event.end_y, inserting);
     }
+    debug_assert_eq!(
+        starts.prefix_sum(coordinate_count),
+        0,
+        "all sweep intervals must be removed"
+    );
+    debug_assert_eq!(
+        ends.prefix_sum(coordinate_count),
+        0,
+        "all sweep intervals must be removed"
+    );
     count
 }
 
@@ -537,11 +557,16 @@ impl CanvasEndpointCounts {
 
     /// Inserts or removes one endpoint.
     fn update(&mut self, coordinate: usize, inserting: bool) {
+        debug_assert!(
+            coordinate < self.tree.len().saturating_sub(1),
+            "endpoint updates must stay within the endpoint index",
+        );
         let mut index = coordinate.saturating_add(1);
         while let Some(count) = self.tree.get_mut(index) {
             *count = if inserting {
                 count.saturating_add(1)
             } else {
+                debug_assert!(*count > 0, "cannot remove an endpoint from an empty count");
                 count.saturating_sub(1)
             };
             index = index.saturating_add(index & index.wrapping_neg());
@@ -554,6 +579,10 @@ impl CanvasEndpointCounts {
         reason = "The sweep only queries compressed endpoint indices within the tree."
     )]
     fn prefix_sum(&self, mut end: usize) -> u64 {
+        debug_assert!(
+            end < self.tree.len(),
+            "prefix queries must stay within the endpoint index"
+        );
         let mut sum = 0_u64;
         while end != 0 {
             sum = sum.saturating_add(self.tree[end]);
@@ -925,6 +954,41 @@ mod tests {
             &errors[1],
             "Canvas elements 'connection:a.out-b.in_port[1]' and 'connection:a.out-b.in_port[3]' overlap",
         );
+    }
+
+    #[test]
+    fn endpoint_counts_support_boundary_queries_and_balanced_removals() {
+        let mut counts = CanvasEndpointCounts::new(3);
+        counts.update(0, true);
+        counts.update(2, true);
+        assert_eq!(counts.prefix_sum(0), 0);
+        assert_eq!(counts.prefix_sum(1), 1);
+        assert_eq!(counts.prefix_sum(3), 2);
+        counts.update(0, false);
+        counts.update(2, false);
+        assert_eq!(counts.prefix_sum(3), 0);
+        assert_eq!(CanvasEndpointCounts::new(0).prefix_sum(0), 0);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "cannot remove an endpoint from an empty count")]
+    fn endpoint_counts_reject_unbalanced_removals() {
+        CanvasEndpointCounts::new(1).update(0, false);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "endpoint updates must stay within the endpoint index")]
+    fn endpoint_counts_reject_updates_outside_the_index() {
+        CanvasEndpointCounts::new(1).update(1, true);
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    #[should_panic(expected = "canvas bounds must be ordered before encoding")]
+    fn overlap_encoding_rejects_reversed_bounds() {
+        closed_overlap_range(1, 0);
     }
 
     #[test]

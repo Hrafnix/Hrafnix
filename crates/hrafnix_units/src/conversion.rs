@@ -451,6 +451,14 @@ pub fn convert(value: f64, from_unit: UnitId, to_unit: UnitId) -> Result<f64, St
 
     let from_base = convert_to_base(from_unit);
     let to_base = convert_to_base(to_unit);
+    debug_assert!(
+        from_base.is_finite() && from_base > 0.0,
+        "proportional unit scales must be positive and finite"
+    );
+    debug_assert!(
+        to_base.is_finite() && to_base > 0.0,
+        "proportional unit scales must be positive and finite"
+    );
 
     let converted = canonicalize_f64(value.mul(from_base.div(to_base)));
     converted
