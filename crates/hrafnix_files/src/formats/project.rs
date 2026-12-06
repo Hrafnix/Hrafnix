@@ -29,7 +29,9 @@
 
 use crate::common::deserialize::RootObject;
 use crate::common::error::{toml_error, toml_serialization_error};
-use crate::common::file::{ensure_absolute_path, read_file_to_string, write_string_to_file};
+use crate::common::file::{
+    WriteFailure, ensure_absolute_path, read_file_to_string, write_string_to_file,
+};
 use crate::data::project::ProjectFile;
 use crate::scheme::reader::project::ProjectReader;
 use crate::scheme::writer::package::ProjectWriter;
@@ -62,7 +64,16 @@ pub fn read_project_file(root: &Utf8Path) -> Result<ProjectFile, Message> {
 ///
 /// Returns a localized error if `root` is relative, serialization fails, or
 /// atomic file replacement fails.
-pub fn write_project_file(project_file: ProjectFile, root: &Utf8Path) -> Result<(), Message> {
+pub fn write_project_file(project_file: &ProjectFile, root: &Utf8Path) -> Result<(), Message> {
+    write_project(project_file, root).map_err(|failure| failure.error)
+}
+
+/// Writes a borrowed project manifest as [`write_project_file`] does, reporting
+/// whether the destination was replaced on failure.
+pub(crate) fn write_project(
+    project_file: &ProjectFile,
+    root: &Utf8Path,
+) -> Result<(), WriteFailure<Message>> {
     ensure_absolute_path(root)?;
     let path = get_manifest_file(root);
     let writer = ProjectWriter::from(project_file);

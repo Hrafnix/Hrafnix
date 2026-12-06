@@ -128,7 +128,7 @@ fn component_reads_and_writes_require_direct_file_names() {
         .read_component_file(&directory.path, file_name, None)
         .unwrap();
     let provenance = package("@example/components", 1);
-    let mut invalid_names = vec![
+    let invalid_names = [
         "",
         ".",
         "..",
@@ -141,10 +141,11 @@ fn component_reads_and_writes_require_direct_file_names() {
         "minimal.hxc/",
         "minimal.hxc/.",
         "fifo/minimal.hxc",
+        r"sub\minimal.hxc",
+        r".\minimal.hxc",
+        r"C:\minimal.hxc",
+        "C:minimal.hxc",
     ];
-    if cfg!(windows) {
-        invalid_names.extend([r"sub\minimal.hxc", r".\minimal.hxc", r"C:\minimal.hxc"]);
-    }
     for name in invalid_names {
         let name = Utf8Path::new(name);
         let errors = [
@@ -156,7 +157,11 @@ fn component_reads_and_writes_require_direct_file_names() {
             shared
                 .read_component_file(&directory.path, name, Some(&provenance))
                 .unwrap_err(),
-            component::write_component_file(cached.file().clone(), &directory.path, name)
+            component::write_component_file(&cached.file().clone(), &directory.path, name)
+                .unwrap_err()
+                .remove(0),
+            shared
+                .write_component_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
                 .remove(0),
         ];
@@ -233,7 +238,7 @@ fn model_reads_and_writes_require_direct_file_names() {
     let shared = cache.clone();
     let file_name = Utf8Path::new("minimal.hxm");
     let cached = cache.read_model_file(&directory.path, file_name).unwrap();
-    let mut invalid_names = vec![
+    let invalid_names = [
         "",
         ".",
         "..",
@@ -246,16 +251,21 @@ fn model_reads_and_writes_require_direct_file_names() {
         "minimal.hxm/",
         "minimal.hxm/.",
         "fifo/minimal.hxm",
+        r"sub\minimal.hxm",
+        r".\minimal.hxm",
+        r"C:\minimal.hxm",
+        "C:minimal.hxm",
     ];
-    if cfg!(windows) {
-        invalid_names.extend([r"sub\minimal.hxm", r".\minimal.hxm", r"C:\minimal.hxm"]);
-    }
     for name in invalid_names {
         let name = Utf8Path::new(name);
         let errors = [
             model::read_model_file(&directory.path, name).unwrap_err(),
             shared.read_model_file(&directory.path, name).unwrap_err(),
-            model::write_model_file(cached.file().clone(), &directory.path, name)
+            model::write_model_file(&cached.file().clone(), &directory.path, name)
+                .unwrap_err()
+                .remove(0),
+            shared
+                .write_model_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
                 .remove(0),
         ];
@@ -352,7 +362,7 @@ fn changes_remain_cached_until_path_invalidation() {
     let other_path = other_root.join("hrafnix.toml");
     write_project(&path, "1.2.3");
     write_project(&other_path, "1.2.3");
-    let cache = FileCache::default();
+    let cache = FileCache::new();
     let shared = cache.clone();
     let original = cache.read_project_file(&root).unwrap();
     let original_clone = Arc::clone(&original);
@@ -1266,5 +1276,361 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
         &cache
             .read_model_file(root, Utf8Path::new("minimal.hxm"))
             .unwrap()
+    ));
+}
+
+#[test]
+fn write_through_caches_written_snapshots_and_invalidates_previous_handles() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    let project_path = root.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let model_path = copy_fixture(&directory, "models", "minimal.hxm");
+    let component_path = copy_fixture(&directory, "components", "minimal.hxc");
+    let model_name = Utf8Path::new("minimal.hxm");
+    let component_name = Utf8Path::new("minimal.hxc");
+
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let original_project = cache.read_project_file(root).unwrap();
+    let original_model = cache.read_model_file(root, model_name).unwrap();
+    let original_component = cache
+        .read_component_file(root, component_name, None)
+        .unwrap();
+
+    let updated_project_file = hrafnix_files::data::project::ProjectFile::new(
+        package("example", 4),
+        std::collections::BTreeMap::new(),
+    );
+    shared
+        .write_project_file(updated_project_file, root)
+        .unwrap();
+    shared
+        .write_model_file(original_model.file().clone(), root, model_name)
+        .unwrap();
+    shared
+        .write_component_file(original_component.file().clone(), root, component_name)
+        .unwrap();
+
+    assert!(!original_project.is_current());
+    assert!(!original_model.is_current());
+    assert!(!original_component.is_current());
+    let disk_project = project::read_project_file(root).unwrap();
+    let disk_model = model::read_model_file(root, model_name).unwrap();
+    let disk_component = component::read_component_file(root, component_name, None).unwrap();
+
+    fs::remove_file(&project_path).unwrap();
+    fs::remove_file(&model_path).unwrap();
+    fs::remove_file(&component_path).unwrap();
+    let cached_project = cache.read_project_file(root).unwrap();
+    let cached_model = cache.read_model_file(root, model_name).unwrap();
+    let cached_component = cache
+        .read_component_file(root, component_name, None)
+        .unwrap();
+    assert!(cached_project.is_current());
+    assert!(cached_model.is_current());
+    assert!(cached_component.is_current());
+    assert_eq!(cached_project.file(), &disk_project);
+    assert_eq!(cached_model.file(), &disk_model);
+    assert_eq!(cached_component.file(), &disk_component);
+}
+
+#[test]
+fn project_replacements_invalidate_model_and_component_snapshots() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    let model_path = copy_fixture(&directory, "models", "minimal.hxm");
+    let component_path = copy_fixture(&directory, "components", "minimal.hxc");
+    write_project(&root.join("hrafnix.toml"), "1.0.0");
+    let model_root = root.join("models");
+    let component_root = root.join("components");
+    let file_name = Utf8Path::new("hrafnix.toml");
+    fs::copy(&model_path, model_root.join(file_name)).unwrap();
+    fs::copy(&component_path, component_root.join(file_name)).unwrap();
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let sibling_project = cache.read_project_file(root).unwrap();
+    let sibling_model = cache
+        .read_model_file(root, Utf8Path::new("minimal.hxm"))
+        .unwrap();
+    let sibling_component = cache
+        .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
+        .unwrap();
+    let previous_model = cache.read_model_file(root, file_name).unwrap();
+    let previous_component = cache.read_component_file(root, file_name, None).unwrap();
+    let replacement = hrafnix_files::data::project::ProjectFile::new(
+        package("example", 4),
+        std::collections::BTreeMap::new(),
+    );
+
+    shared
+        .write_project_file(replacement.clone(), &model_root)
+        .unwrap();
+    assert!(!previous_model.is_current());
+    assert!(previous_component.is_current());
+    assert_eq!(
+        cache.read_model_file(root, file_name).unwrap_err(),
+        model::read_model_file(root, file_name).unwrap_err()
+    );
+    shared
+        .write_project_file(replacement.clone(), &component_root)
+        .unwrap();
+    assert!(!previous_component.is_current());
+    assert_eq!(
+        cache
+            .read_component_file(root, file_name, None)
+            .unwrap_err(),
+        component::read_component_file(root, file_name, None).unwrap_err()
+    );
+    assert!(sibling_project.is_current());
+    assert!(sibling_model.is_current());
+    assert!(sibling_component.is_current());
+
+    fs::remove_file(model_root.join(file_name)).unwrap();
+    fs::remove_file(component_root.join(file_name)).unwrap();
+    for project_root in [&model_root, &component_root] {
+        let cached = cache.read_project_file(project_root).unwrap();
+        assert!(cached.is_current());
+        assert_eq!(cached.file(), &replacement);
+    }
+}
+
+#[test]
+fn model_and_component_replacements_invalidate_project_snapshots() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    copy_fixture(&directory, "models", "minimal.hxm");
+    let component_path = copy_fixture(&directory, "components", "minimal.hxc");
+    let model_root = root.join("models");
+    let component_root = root.join("components");
+    let file_name = Utf8Path::new("hrafnix.toml");
+    write_project(&model_root.join(file_name), "1.0.0");
+    write_project(&component_root.join(file_name), "1.0.0");
+    let replacement_components = directory.create_subdir("replacement/components");
+    fs::copy(component_path, replacement_components.join(file_name)).unwrap();
+    let replacement_root = root.join("replacement");
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let previous_model_project = cache.read_project_file(&model_root).unwrap();
+    let previous_component_project = cache.read_project_file(&component_root).unwrap();
+    let source_model = cache
+        .read_model_file(root, Utf8Path::new("minimal.hxm"))
+        .unwrap();
+    let source_component = cache
+        .read_component_file(&replacement_root, file_name, None)
+        .unwrap();
+
+    shared
+        .write_model_file(source_model.file().clone(), root, file_name)
+        .unwrap();
+    assert!(!previous_model_project.is_current());
+    assert!(previous_component_project.is_current());
+    assert_eq!(
+        cache.read_project_file(&model_root).unwrap_err(),
+        project::read_project_file(&model_root).unwrap_err()
+    );
+    shared
+        .write_component_file(source_component.file().clone(), root, file_name)
+        .unwrap();
+    assert!(!previous_component_project.is_current());
+    assert_eq!(
+        cache.read_project_file(&component_root).unwrap_err(),
+        project::read_project_file(&component_root).unwrap_err()
+    );
+    assert!(source_model.is_current());
+    assert!(source_component.is_current());
+
+    fs::remove_file(model_root.join(file_name)).unwrap();
+    fs::remove_file(component_root.join(file_name)).unwrap();
+    let cached_model = cache.read_model_file(root, file_name).unwrap();
+    let cached_component = cache.read_component_file(root, file_name, None).unwrap();
+    assert!(cached_model.is_current());
+    assert!(cached_component.is_current());
+    assert_eq!(cached_model.file(), source_model.file());
+    assert_eq!(cached_component.file(), source_component.file());
+}
+
+#[test]
+fn write_component_file_rejects_mismatched_sources_without_touching_disk_or_cache() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    let source_path = copy_fixture(&directory, "components", "minimal.hxc");
+    let file_name = Utf8Path::new("saved.hxc");
+    let destination_path = root.join("components").join(file_name);
+    fs::write(&destination_path, "original contents").unwrap();
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    let source = cache
+        .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
+        .unwrap();
+    fs::copy(&source_path, &destination_path).unwrap();
+    let previous_destination = cache.read_component_file(root, file_name, None).unwrap();
+    fs::write(&destination_path, "original contents").unwrap();
+
+    let errors = shared
+        .write_component_file(source.file().clone(), root, file_name)
+        .unwrap_err();
+    assert_eq!(
+        errors,
+        component::write_component_file(source.file(), root, file_name).unwrap_err()
+    );
+    assert_eq!(errors.len(), 1);
+    let error = &errors[0];
+    assert_eq!(error.level(), MessageLevel::Error);
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "files_component_source_mismatch"
+    );
+    let params = error.translate_data().message_params();
+    assert_eq!(params["path"], destination_path.as_str());
+    assert_eq!(params["expected"], "saved.hxc");
+
+    assert_eq!(
+        fs::read_to_string(&destination_path).unwrap(),
+        "original contents"
+    );
+    assert_eq!(
+        common::entries_in(&root.join("components")),
+        ["minimal.hxc", "saved.hxc"]
+    );
+    assert!(source.is_current());
+    assert!(previous_destination.is_current());
+    assert!(Arc::ptr_eq(
+        &previous_destination,
+        &cache.read_component_file(root, file_name, None).unwrap()
+    ));
+}
+
+#[test]
+fn write_through_rejects_relative_roots_invalid_file_names_and_preserves_cache_on_failure() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    let project_path = root.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    copy_fixture(&directory, "models", "minimal.hxm");
+    copy_fixture(&directory, "components", "minimal.hxc");
+    let model_name = Utf8Path::new("minimal.hxm");
+    let component_name = Utf8Path::new("minimal.hxc");
+
+    let cache = FileCache::new();
+    let project = cache.read_project_file(root).unwrap();
+    let model = cache.read_model_file(root, model_name).unwrap();
+    let component = cache
+        .read_component_file(root, component_name, None)
+        .unwrap();
+
+    let relative_root = Utf8Path::new("relative-root");
+    let project_error = cache
+        .write_project_file(project.file().clone(), relative_root)
+        .unwrap_err();
+    let model_errors = cache
+        .write_model_file(model.file().clone(), relative_root, model_name)
+        .unwrap_err();
+    let component_errors = cache
+        .write_component_file(component.file().clone(), relative_root, component_name)
+        .unwrap_err();
+    for error in [
+        project_error,
+        model_errors.into_iter().next().unwrap(),
+        component_errors.into_iter().next().unwrap(),
+    ] {
+        assert_eq!(error.level(), MessageLevel::Error);
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_io_path_not_absolute"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["path"].as_str(),
+            relative_root.as_str()
+        );
+    }
+
+    for invalid_name in ["", ".", "../escape.hxc", "/abs.hxc"] {
+        let invalid_name = Utf8Path::new(invalid_name);
+        let model_error = cache
+            .write_model_file(model.file().clone(), root, invalid_name)
+            .unwrap_err()
+            .into_iter()
+            .next()
+            .unwrap();
+        let component_error = cache
+            .write_component_file(component.file().clone(), root, invalid_name)
+            .unwrap_err()
+            .into_iter()
+            .next()
+            .unwrap();
+        for error in [model_error, component_error] {
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_invalid_filename"
+            );
+            assert_eq!(
+                error.translate_data().message_params()["path"].as_str(),
+                invalid_name.as_str()
+            );
+        }
+    }
+
+    // Invalid model/component snapshots fail validation and leave existing cached entries intact.
+    let invalid_model_name = Utf8Path::new("invalid.hxm");
+    let invalid_component_name = Utf8Path::new("invalid.hxc");
+    let invalid_model_path = root.join("models").join(invalid_model_name);
+    let invalid_component_path = root.join("components").join(invalid_component_name);
+    for (kind, path) in [
+        ("model", &invalid_model_path),
+        ("component", &invalid_component_path),
+    ] {
+        let mut contents: Value = serde_json::from_str(&common::contents(kind)).unwrap();
+        contents["connections"] = json!([{
+            "from_component": "missing", "from_port": "output",
+            "to_component": "missing", "to_port": "input",
+            "line": {"midpoints": []}
+        }]);
+        fs::write(
+            path,
+            format!("{{\"file-version\":\"1\",\"{kind}\":{contents}}}"),
+        )
+        .unwrap();
+    }
+    let invalid_model = model::read_model_file(root, invalid_model_name).unwrap();
+    let invalid_component =
+        component::read_component_file(root, invalid_component_name, None).unwrap();
+
+    assert!(
+        cache
+            .write_model_file(invalid_model, root, model_name)
+            .is_err()
+    );
+    assert!(
+        cache
+            .write_component_file(invalid_component, root, component_name)
+            .is_err()
+    );
+    assert!(model.is_current());
+    assert!(component.is_current());
+    assert!(Arc::ptr_eq(
+        &model,
+        &cache.read_model_file(root, model_name).unwrap()
+    ));
+    assert!(Arc::ptr_eq(
+        &component,
+        &cache
+            .read_component_file(root, component_name, None)
+            .unwrap()
+    ));
+
+    // Write I/O failure also leaves existing cached entries intact.
+    fs::remove_file(&project_path).unwrap();
+    fs::create_dir(&project_path).unwrap();
+    assert!(
+        cache
+            .write_project_file(project.file().clone(), root)
+            .is_err()
+    );
+    assert!(project.is_current());
+    assert!(Arc::ptr_eq(
+        &project,
+        &cache.read_project_file(root).unwrap()
     ));
 }

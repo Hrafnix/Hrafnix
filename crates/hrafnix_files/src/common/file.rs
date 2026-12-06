@@ -10,6 +10,35 @@ use std::{fs, io};
 /// Maximum file size for reads and writes, in bytes (256 MiB).
 const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 
+/// A failed write, recording whether the destination had already been replaced.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct WriteFailure<E> {
+    /// Error describing the failure.
+    pub(crate) error: E,
+    /// Whether the destination was replaced before the failure occurred.
+    pub(crate) replaced: bool,
+}
+
+impl<E> WriteFailure<E> {
+    /// Converts the error while preserving whether replacement occurred.
+    pub(crate) fn map<F>(self, convert: impl FnOnce(E) -> F) -> WriteFailure<F> {
+        WriteFailure {
+            error: convert(self.error),
+            replaced: self.replaced,
+        }
+    }
+}
+
+/// Wraps an error that occurred before the destination was replaced.
+impl<E> From<E> for WriteFailure<E> {
+    fn from(error: E) -> Self {
+        Self {
+            error,
+            replaced: false,
+        }
+    }
+}
+
 /// Rejects relative paths before filesystem access.
 pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
     if !path.is_absolute() {
@@ -194,15 +223,21 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
 /// File systems that cannot sync are treated as best-effort. All errors report
 /// the destination path. Parent-directory checks precede opening, but concurrent
 /// replacement with a special file can still block the open.
-pub(crate) fn write_string_to_file(contents: &str, path: &Utf8Path) -> Result<(), Message> {
+///
+/// [`WriteFailure::replaced`] reports whether the destination was replaced before
+/// the error occurred.
+pub(crate) fn write_string_to_file(
+    contents: &str,
+    path: &Utf8Path,
+) -> Result<(), WriteFailure<Message>> {
     if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
-        return Err(Message::new_with_params(
+        return Err(WriteFailure::from(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_file_too_large".into(),
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
+        )));
     }
 
     reject_read_only_destination(path)?;
@@ -217,19 +252,22 @@ pub(crate) fn write_string_to_file(contents: &str, path: &Utf8Path) -> Result<()
     if let Err(error) = write_and_replace(file, &temporary_path, path, contents) {
         // The file handle has been closed, including when writing or syncing failed.
         if let Err(cleanup_error) = fs::remove_file(&temporary_path) {
-            return Err(file_io_error(
+            return Err(WriteFailure::from(file_io_error(
                 path,
                 &io::Error::new(
                     error.kind(),
                     format!("{error}; temporary file cleanup failed: {cleanup_error}"),
                 ),
-            ));
+            )));
         }
-        return Err(file_io_error(path, &error));
+        return Err(WriteFailure::from(file_io_error(path, &error)));
     }
 
     #[cfg(unix)]
-    sync_parent_directory(path, &parent_directory)?;
+    sync_parent_directory(path, &parent_directory).map_err(|error| WriteFailure {
+        error,
+        replaced: true,
+    })?;
 
     Ok(())
 }
@@ -469,6 +507,13 @@ mod tests {
         }
     }
 
+    /// Returns the error from a write that failed before replacing its destination.
+    fn unreplaced_error(result: Result<(), WriteFailure<Message>>) -> Message {
+        let failure = result.unwrap_err();
+        assert!(!failure.replaced);
+        failure.error
+    }
+
     #[derive(Debug)]
     struct TestDirectory {
         path: Utf8PathBuf,
@@ -685,7 +730,7 @@ mod tests {
             permissions.set_readonly(false);
             fs::set_permissions(&path, permissions).unwrap();
         }
-        let error = result.unwrap_err();
+        let error = unreplaced_error(result);
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_permission_denied"
@@ -703,7 +748,7 @@ mod tests {
         fs::create_dir(&path).unwrap();
         fs::write(path.join("original.txt"), "original").unwrap();
 
-        let error = write_string_to_file("replacement", &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("replacement", &path));
         assert_error_path(&error, &path);
         assert_eq!(
             fs::read_to_string(path.join("original.txt")).unwrap(),
@@ -716,7 +761,7 @@ mod tests {
     fn reports_destination_path_for_invalid_parents() {
         let directory = TestDirectory::new();
         let missing = directory.path.join("missing/document.txt");
-        let error = write_string_to_file("contents", &missing).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("contents", &missing));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_not_found"
@@ -726,7 +771,7 @@ mod tests {
         let parent = directory.path.join("regular-file");
         fs::write(&parent, "original").unwrap();
         let path = parent.join("document.txt");
-        let error = write_string_to_file("contents", &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("contents", &path));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_not_a_directory"
@@ -745,7 +790,7 @@ mod tests {
         contents.replace_range(..2, "\u{e9}");
         assert_eq!(contents.chars().count(), limit);
 
-        let error = write_string_to_file(&contents, &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file(&contents, &path));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_file_too_large"
@@ -754,7 +799,7 @@ mod tests {
         assert_eq!(directory.entries(), Vec::<String>::new());
 
         fs::write(&path, "original").unwrap();
-        let error = write_string_to_file(&contents, &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file(&contents, &path));
         assert_error_path(&error, &path);
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         assert_eq!(directory.entries(), ["document.txt"]);

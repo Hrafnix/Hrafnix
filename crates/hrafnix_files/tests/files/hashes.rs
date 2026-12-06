@@ -328,11 +328,11 @@ fn formatting_and_round_trips_preserve_file_hashes() {
         if root == "model" {
             let model = read_model_file(&directory.path, file_name).unwrap();
             assert_eq!(model.validate(), Ok(()));
-            write_model_file(model, &directory.path, file_name).unwrap();
+            write_model_file(&model, &directory.path, file_name).unwrap();
         } else {
             let component = read_component_file(&directory.path, file_name, None).unwrap();
             assert_eq!(component.validate(), Ok(()));
-            write_component_file(component, &directory.path, file_name).unwrap();
+            write_component_file(&component, &directory.path, file_name).unwrap();
         }
         assert_eq!(read_hashes(root, &directory.path, file_name), expected);
     }

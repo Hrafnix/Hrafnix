@@ -108,7 +108,7 @@ fn writing_emits_the_current_schema_and_round_trips_names() {
                 .as_shareable_string()
                 .ptr_eq(&interned)
         );
-        write_project_file(project, &directory.path).unwrap();
+        write_project_file(&project, &directory.path).unwrap();
 
         let output = fs::read_to_string(&path).unwrap();
         assert!(output.starts_with("file-version = \"1\"\n"));
@@ -135,7 +135,7 @@ fn omitted_and_empty_dependencies_are_equivalent() {
         let project = read_project_file(&directory.path).unwrap();
         assert!(project.dependencies().is_empty());
         assert_eq!(project, original);
-        write_project_file(project, &directory.path).unwrap();
+        write_project_file(&project, &directory.path).unwrap();
         let written: toml::Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, toml::from_str::<toml::Value>(MANIFEST).unwrap());
     }
@@ -194,7 +194,7 @@ fn exact_dependencies_round_trip_and_launder_in_key_order() {
                 original_name.current_blake3_hash()
             );
         }
-        write_project_file(project, &directory.path).unwrap();
+        write_project_file(&project, &directory.path).unwrap();
         let output = fs::read_to_string(&path).unwrap();
         assert!(output.contains("\n[dependencies]\n"));
         assert!(output.find("\"@ne-test-org/hello-world\"").unwrap() < output.find("a =").unwrap());
@@ -262,7 +262,7 @@ fn dependency_names_use_project_key_validation() {
                     project.dependencies().get(&key),
                     Some(&PackageVersion::from_parts(1, 2, 3))
                 );
-                write_project_file(project, &directory.path).unwrap();
+                write_project_file(&project, &directory.path).unwrap();
                 let written: toml::Value =
                     toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
                 assert_eq!(written, document);
@@ -415,7 +415,7 @@ fn constructing_and_writing_project_file_drops_self_dependencies() {
             let project = ProjectFile::new(package, dependencies);
             assert_eq!(project.dependencies(), &expected_dependencies);
 
-            write_project_file(project, &directory.path).unwrap();
+            write_project_file(&project, &directory.path).unwrap();
             let written = fs::read_to_string(&path).unwrap();
             let document: toml::Value = toml::from_str(&written).unwrap();
             if include_other {
@@ -541,7 +541,7 @@ fn package_versions_are_parsed_and_written_as_strings() {
         assert_eq!(project.package().version().minor(), minor);
         assert_eq!(project.package().version().patch(), patch);
         let original = project.clone();
-        write_project_file(project, &directory.path).unwrap();
+        write_project_file(&project, &directory.path).unwrap();
         let written: toml::Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
         assert_eq!(read_project_file(&directory.path).unwrap(), original);
@@ -699,7 +699,7 @@ fn project_file_io_errors_are_localized() {
     );
     fs::write(&path, MANIFEST).unwrap();
     let project = read_project_file(&directory.path).unwrap();
-    let error = write_project_file(project, &directory.path.join("missing")).unwrap_err();
+    let error = write_project_file(&project, &directory.path.join("missing")).unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
         "files_io_not_found"
@@ -713,6 +713,6 @@ fn read_only_project_file_is_not_replaced() {
     fs::write(&path, MANIFEST).unwrap();
     let project = read_project_file(&directory.path).unwrap();
     common::assert_read_only_file_preserved("hrafnix.toml", |root| {
-        write_project_file(project.clone(), root)
+        write_project_file(&project.clone(), root)
     });
 }

@@ -77,7 +77,7 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(original.connections()[1].to_component(), interfaces[1].id());
     assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
 
-    write_component_file(original.clone(), &directory.path, file_name).unwrap();
+    write_component_file(&original.clone(), &directory.path, file_name).unwrap();
     let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
@@ -197,7 +197,7 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         ]
     );
     assert_eq!(file.validate(), Err(errors.clone()));
-    let write_errors = write_component_file(file, &directory.path, file_name).unwrap_err();
+    let write_errors = write_component_file(&file, &directory.path, file_name).unwrap_err();
     assert_eq!(write_errors, errors);
 }
 
@@ -402,14 +402,14 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
             let errors = file.validate().unwrap_err();
             (
                 errors,
-                write_model_file(file, &directory.path, file_name).unwrap_err(),
+                write_model_file(&file, &directory.path, file_name).unwrap_err(),
             )
         } else {
             let file = read_component_file(&directory.path, file_name, None).unwrap();
             let errors = file.validate().unwrap_err();
             (
                 errors,
-                write_component_file(file, &directory.path, file_name).unwrap_err(),
+                write_component_file(&file, &directory.path, file_name).unwrap_err(),
             )
         };
         assert_eq!(errors.len(), 1);
@@ -600,7 +600,7 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             .find(|port| port.id() == interface.port())
             .unwrap();
         assert_eq!(port.port_type(), port_type);
-        write_component_file(original.clone(), &directory.path, file_name).unwrap();
+        write_component_file(&original.clone(), &directory.path, file_name).unwrap();
         let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, original);
@@ -776,11 +776,11 @@ fn read(
 fn write(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Result<(), Vec<Message>> {
     if root == "model" {
         let file = read_model_file(project_root, file_name).map_err(|error| vec![error])?;
-        write_model_file(file, project_root, file_name)
+        write_model_file(&file, project_root, file_name)
     } else {
         let file =
             read_component_file(project_root, file_name, None).map_err(|error| vec![error])?;
-        write_component_file(file, project_root, file_name)
+        write_component_file(&file, project_root, file_name)
     }
 }
 
@@ -810,12 +810,12 @@ fn assert_loaded_with_errors(
     let (errors, write_errors) = if root == "model" {
         let file = read_model_file(&directory.path, file_name).unwrap();
         let errors = file.validate().unwrap_err();
-        let write_errors = write_model_file(file, &directory.path, file_name).unwrap_err();
+        let write_errors = write_model_file(&file, &directory.path, file_name).unwrap_err();
         (errors, write_errors)
     } else {
         let file = read_component_file(&directory.path, file_name, None).unwrap();
         let errors = file.validate().unwrap_err();
-        let write_errors = write_component_file(file, &directory.path, file_name).unwrap_err();
+        let write_errors = write_component_file(&file, &directory.path, file_name).unwrap_err();
         (errors, write_errors)
     };
     assert!(

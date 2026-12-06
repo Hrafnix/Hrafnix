@@ -263,7 +263,7 @@ mod tests {
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if root == "model" {
                 write_model_file(
-                    ModelFile::new(
+                    &ModelFile::new(
                         metadata,
                         Vec::new(),
                         Vec::new(),
@@ -279,7 +279,7 @@ mod tests {
                 )
             } else {
                 write_component_file(
-                    ComponentFile::new(
+                    &ComponentFile::new(
                         metadata,
                         directory.component_source(),
                         gui_metadata,
@@ -362,7 +362,7 @@ mod tests {
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if target == "model-snapshot" {
                 write_model_file(
-                    ModelFile::new(
+                    &ModelFile::new(
                         metadata,
                         Vec::new(),
                         Vec::new(),
@@ -378,7 +378,7 @@ mod tests {
                 )
             } else {
                 write_component_file(
-                    ComponentFile::new(
+                    &ComponentFile::new(
                         metadata,
                         directory.component_source(),
                         gui_metadata,
@@ -484,7 +484,7 @@ mod tests {
         for (interfaces, expected_key, expected_param) in cases {
             fs::write(&path, original).unwrap();
             let errors = write_component_file(
-                ComponentFile::new(
+                &ComponentFile::new(
                     MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
                     directory.component_source(),
                     gui_metadata.clone(),
@@ -572,7 +572,7 @@ mod tests {
         for source in sources {
             fs::write(&path, original).unwrap();
             let errors = write_component_file(
-                empty_component(source),
+                &empty_component(source),
                 &directory.path,
                 camino::Utf8Path::new(directory.file_name),
             )
@@ -598,7 +598,7 @@ mod tests {
         }
 
         write_component_file(
-            empty_component(directory.component_source()),
+            &empty_component(directory.component_source()),
             &directory.path,
             camino::Utf8Path::new(directory.file_name),
         )
@@ -610,7 +610,7 @@ mod tests {
     fn writing_a_component_to_an_invalid_file_name_reports_localized_io_error() {
         let directory = PreflightDirectory::new("invalid\0.hxc");
         let errors = write_component_file(
-            empty_component(directory.component_source()),
+            &empty_component(directory.component_source()),
             &directory.path,
             camino::Utf8Path::new(directory.file_name),
         )

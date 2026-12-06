@@ -1,7 +1,7 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    ensure_absolute_path, ensure_file_name, read_file_to_string, write_string_to_file,
+    WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string, write_string_to_file,
 };
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
@@ -49,18 +49,28 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 pub fn write_model_file(
-    model_file: ModelFile,
+    model_file: &ModelFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
 ) -> Result<(), Vec<Message>> {
+    write_model(model_file, root, file_name).map_err(|failure| failure.error)
+}
+
+/// Writes a borrowed model file as [`write_model_file`] does, reporting whether
+/// the destination was replaced on failure.
+pub(crate) fn write_model(
+    model_file: &ModelFile,
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(), WriteFailure<Vec<Message>>> {
     ensure_absolute_path(root).map_err(|error| vec![error])?;
     ensure_file_name(file_name).map_err(|error| vec![error])?;
     let path = get_models_dir(root).join(file_name);
     model_file.validate()?;
-    let model_writer: ModelWriter = model_file.into();
+    let model_writer = ModelWriter::from(model_file);
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)
         .map_err(|error| vec![json_serialization_error(&path, error)])?;
-    write_string_to_file(model_serialized.as_str(), &path).map_err(|error| vec![error])?;
-    Ok(())
+    write_string_to_file(model_serialized.as_str(), &path)
+        .map_err(|failure| failure.map(|error| vec![error]))
 }

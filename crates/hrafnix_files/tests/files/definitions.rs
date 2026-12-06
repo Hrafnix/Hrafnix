@@ -276,14 +276,14 @@ fn round_trip(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) {
     if root == "model" {
         let model = read_model_file(project_root, file_name).unwrap();
         assert_eq!(model.validate(), Ok(()));
-        write_model_file(model.clone(), project_root, file_name).unwrap();
+        write_model_file(&model, project_root, file_name).unwrap();
         let reloaded = read_model_file(project_root, file_name).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, model);
     } else {
         let component = read_component_file(project_root, file_name, None).unwrap();
         assert_eq!(component.validate(), Ok(()));
-        write_component_file(component.clone(), project_root, file_name).unwrap();
+        write_component_file(&component, project_root, file_name).unwrap();
         let reloaded = read_component_file(project_root, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);

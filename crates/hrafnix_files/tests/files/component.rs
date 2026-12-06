@@ -136,7 +136,7 @@ fn opening_fifo_does_not_block() {
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("components", |root, file_name| {
-        write_component_file(minimal_component_at(file_name.as_str()), root, file_name)
+        write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
             .map_err(|mut errors| errors.remove(0))
     });
 }
@@ -145,7 +145,7 @@ fn directory_access_failure_does_not_replace_existing_file() {
 fn read_only_component_file_is_not_replaced() {
     common::assert_read_only_file_preserved("components/read-only.json", |root| {
         write_component_file(
-            minimal_component_at("read-only.json"),
+            &minimal_component_at("read-only.json"),
             root,
             Utf8Path::new("read-only.json"),
         )
@@ -185,7 +185,7 @@ fn component_round_trips_through_the_writer_and_disk() {
     let file_name = Utf8Path::new("round-trip.hxc");
     let destination = components_dir.join(file_name);
     let component = minimal_component_at("round-trip.hxc");
-    write_component_file(component.clone(), &directory.path, file_name).unwrap();
+    write_component_file(&component, &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
     let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
@@ -237,7 +237,7 @@ fn populated_component_sections_round_trip_through_disk() {
     let original = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(original.validate(), Ok(()));
 
-    write_component_file(original.clone(), &directory.path, file_name).unwrap();
+    write_component_file(&original, &directory.path, file_name).unwrap();
 
     let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
@@ -268,7 +268,7 @@ fn reading_caps_ports_to_the_icon_bounds() {
         assert_eq!(ports[0].id().as_str(), "temperature");
         assert_eq!(ports[0].gui_metadata().location().x(), x.min(100));
         assert_eq!(ports[0].gui_metadata().location().y(), y.min(50));
-        write_component_file(component.clone(), &directory.path, file_name).unwrap();
+        write_component_file(&component.clone(), &directory.path, file_name).unwrap();
         let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);
@@ -293,7 +293,7 @@ fn writing_replaces_an_existing_component_file() {
     .unwrap();
     let component = minimal_component_at("existing.hxc");
 
-    write_component_file(component, &directory.path, file_name).unwrap();
+    write_component_file(&component, &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&path).unwrap(), minimal_text());
     let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
@@ -309,7 +309,7 @@ fn writing_long_filenames_succeeds() {
         "components",
         "hxc",
         |root, file_name| {
-            write_component_file(minimal_component_at(file_name.as_str()), root, file_name)
+            write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
                 .map_err(|mut errors| errors.remove(0))
         },
         |root, file_name| read_component_file(root, file_name, None).map(|_| ()),
@@ -324,7 +324,7 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     let component = minimal_component_at("subdir");
 
     let errors =
-        write_component_file(component, &directory.path, Utf8Path::new("subdir")).unwrap_err();
+        write_component_file(&component, &directory.path, Utf8Path::new("subdir")).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
 
@@ -352,7 +352,7 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let file_name = Utf8Path::new("component.hxc");
     let path = directory.path.join("components").join(file_name);
     let component = minimal_component_at("component.hxc");
-    let errors = write_component_file(component, &directory.path, file_name).unwrap_err();
+    let errors = write_component_file(&component, &directory.path, file_name).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
     let map = generate_translation_map(&SharedStringStore::new());

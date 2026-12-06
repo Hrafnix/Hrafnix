@@ -261,7 +261,7 @@ impl Project {
             let metadata = self.data.metadata.read();
             ProjectFile::new(metadata.clone(), (*self.data.dependencies).clone())
         };
-        write_project_file(project_file, self.working_directory())
+        write_project_file(&project_file, self.working_directory())
     }
 
     /// Returns the project's absolute root working directory.
