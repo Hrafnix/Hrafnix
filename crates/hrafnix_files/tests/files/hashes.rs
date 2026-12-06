@@ -239,7 +239,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 hrafnix_keys::project_key!("sensors").into(),
                 hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
-            let original = read_component_file(&path, Some(package)).unwrap();
+            let original = read_component_file(&path, Some(&package)).unwrap();
             assert_eq!(original.validate(), Ok(()));
             let mut file = original.clone();
             file.launder(&store);
@@ -544,7 +544,7 @@ fn component_file_hash_includes_loaded_provenance() {
     assert_eq!(without_package.validate(), Ok(()));
     let with_package = read_component_file(
         &first,
-        Some(hrafnix_common::project::ProjectPackage::new(
+        Some(&hrafnix_common::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
             hrafnix_common::project::PackageVersion::from_parts(1, 0, 0),
         )),
