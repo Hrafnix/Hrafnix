@@ -10,6 +10,7 @@ use hrafnix_common::paths::{get_components_dir, get_manifest_file, get_models_di
 use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
+use hrafnix_shareable_string::SharedStringStore;
 use parking_lot::RwLock;
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -131,10 +132,10 @@ impl FileCacheData {
 
 /// Thread-safe project, model, and component snapshots shared by cloned handles.
 ///
-/// Successful reads and write-through writes are cached until
-/// [`Self::invalidate_project`], [`Self::invalidate_model`],
-/// [`Self::invalidate_component`], [`Self::invalidate_prefix`],
-/// [`Self::drain`], or [`Self::clear`]. Failed reads
+/// Successful reads and write-through writes are laundered into the cache's
+/// [`SharedStringStore`] and cached until [`Self::invalidate_project`],
+/// [`Self::invalidate_model`], [`Self::invalidate_component`],
+/// [`Self::invalidate_prefix`], [`Self::drain`], or [`Self::clear`]. Failed reads
 /// and writes before replacement do not modify cached entries. Every replacement
 /// invalidates the destination across all format maps before caching a new snapshot.
 /// A write that replaces the file but fails to sync its parent directory invalidates
@@ -160,17 +161,22 @@ impl FileCacheData {
 /// Cache misses, writes, and invalidation are serialized so in-flight operations
 /// cannot restore invalidated entries. The write lock is held during disk I/O and
 /// parsing/serialization, blocking other reads, including hits on unrelated paths.
-#[derive(Debug, Clone, Default)]
+#[derive(Debug, Clone)]
 pub struct FileCache {
     /// Shared snapshots.
     cache: Arc<RwLock<FileCacheData>>,
+    /// Shared string store used to intern cached snapshots on updates.
+    shared_string_store: SharedStringStore,
 }
 
 impl FileCache {
-    /// Creates an empty file cache.
+    /// Creates an empty file cache that interns cached snapshots into `shared_string_store`.
     #[must_use]
-    pub fn new() -> Self {
-        Self::default()
+    pub fn new(shared_string_store: SharedStringStore) -> Self {
+        Self {
+            cache: Arc::new(RwLock::new(FileCacheData::default())),
+            shared_string_store,
+        }
     }
 
     /// Returns a shared project snapshot for `<root>/hrafnix.toml`, reading from
@@ -193,7 +199,9 @@ impl FileCache {
         if let Some(file) = cache.projects.get(&path) {
             return Ok(Arc::clone(file));
         }
-        let file = Arc::new(CachedFile::new(project::read_project_file(root)?));
+        let mut project_file = project::read_project_file(root)?;
+        project_file.launder(&self.shared_string_store);
+        let file = Arc::new(CachedFile::new(project_file));
         cache.projects.insert(path, Arc::clone(&file));
         Ok(file)
     }
@@ -222,7 +230,9 @@ impl FileCache {
         if let Some(file) = cache.models.get(&path) {
             return Ok(Arc::clone(file));
         }
-        let file = Arc::new(CachedFile::new(model::read_model_file(root, file_name)?));
+        let mut model_file = model::read_model_file(root, file_name)?;
+        model_file.launder(&self.shared_string_store);
+        let file = Arc::new(CachedFile::new(model_file));
         cache.models.insert(path, Arc::clone(&file));
         Ok(file)
     }
@@ -266,11 +276,10 @@ impl FileCache {
         {
             return Ok(Arc::clone(file));
         }
-        let file = Arc::new(CachedFile::new(component::read_component_file(
-            root,
-            file_name,
-            package_information,
-        )?));
+        let mut component_file =
+            component::read_component_file(root, file_name, package_information)?;
+        component_file.launder(&self.shared_string_store);
+        let file = Arc::new(CachedFile::new(component_file));
         if let Some(previous) = cache.components.insert(path, Arc::clone(&file)) {
             previous.invalidate();
         }
@@ -290,13 +299,14 @@ impl FileCache {
     /// from [`project::write_project_file`].
     pub fn write_project_file(
         &self,
-        project_file: ProjectFile,
+        mut project_file: ProjectFile,
         root: &Utf8Path,
     ) -> Result<(), Message> {
         ensure_absolute_path(root)?;
         let path = get_manifest_file(root);
         let mut cache = self.cache.write();
         cache.finish_write(&path, project::write_project(&project_file, root))?;
+        project_file.launder(&self.shared_string_store);
         cache
             .projects
             .insert(path, Arc::new(CachedFile::new(project_file)));
@@ -317,7 +327,7 @@ impl FileCache {
     /// or propagates validation and write errors from [`model::write_model_file`].
     pub fn write_model_file(
         &self,
-        model_file: ModelFile,
+        mut model_file: ModelFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), Vec<Message>> {
@@ -326,6 +336,7 @@ impl FileCache {
         let path = get_models_dir(root).join(file_name);
         let mut cache = self.cache.write();
         cache.finish_write(&path, model::write_model(&model_file, root, file_name))?;
+        model_file.launder(&self.shared_string_store);
         cache
             .models
             .insert(path, Arc::new(CachedFile::new(model_file)));
@@ -349,7 +360,7 @@ impl FileCache {
     /// write errors from [`component::write_component_file`].
     pub fn write_component_file(
         &self,
-        component_file: ComponentFile,
+        mut component_file: ComponentFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), Vec<Message>> {
@@ -361,6 +372,7 @@ impl FileCache {
             &path,
             component::write_component(&component_file, root, file_name),
         )?;
+        component_file.launder(&self.shared_string_store);
         cache
             .components
             .insert(path, Arc::new(CachedFile::new(component_file)));
@@ -612,7 +624,7 @@ mod tests {
         let model_name = Utf8Path::new("minimal.hxm");
         let component_name = Utf8Path::new("minimal.hxc");
 
-        let cache = FileCache::new();
+        let cache = FileCache::new(SharedStringStore::new());
         let first_project = cache.read_project_file(root).unwrap();
         let first_model = cache.read_model_file(root, model_name).unwrap();
         let first_component = cache

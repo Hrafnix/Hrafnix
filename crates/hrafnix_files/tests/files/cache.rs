@@ -8,6 +8,7 @@ use hrafnix_files::cache::FileCache;
 use hrafnix_files::formats::{component, model, project};
 use hrafnix_keys::{ProjectKey, project_key};
 use hrafnix_message::message::MessageLevel;
+use hrafnix_shareable_string::SharedStringStore;
 use serde_json::{Value, json};
 use std::fs;
 use std::sync::{Arc, Barrier};
@@ -43,7 +44,7 @@ fn package(name: &str, patch: u16) -> ProjectPackage {
 
 #[test]
 fn relative_paths_are_rejected_by_direct_and_cached_reads() {
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let model_name = Utf8Path::new("model.hxm");
     let component_name = Utf8Path::new("component.hxc");
@@ -121,7 +122,7 @@ fn relative_paths_are_rejected_by_direct_and_cached_reads() {
 fn component_reads_and_writes_require_direct_file_names() {
     let directory = TestDirectory::new();
     let path = copy_fixture(&directory, "components", "minimal.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let file_name = Utf8Path::new("minimal.hxc");
     let cached = cache
@@ -202,7 +203,7 @@ fn component_cache_cannot_alias_between_roots() {
         nested_root.join("components/minimal.hxc"),
     )
     .unwrap();
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let file_name = Utf8Path::new("minimal.hxc");
     let cached = cache
         .read_component_file(&nested_root, file_name, None)
@@ -234,7 +235,7 @@ fn model_reads_and_writes_require_direct_file_names() {
     let source = copy_fixture(&directory, "models", "minimal.hxm");
     let nested = directory.create_subdir("models/sub");
     fs::copy(&source, nested.join("minimal.hxm")).unwrap();
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let file_name = Utf8Path::new("minimal.hxm");
     let cached = cache.read_model_file(&directory.path, file_name).unwrap();
@@ -308,7 +309,7 @@ fn cache_hits_share_snapshots_without_accessing_disk() {
     let component_path = copy_fixture(&directory, "components", "minimal.hxc");
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
 
     let project = cache.read_project_file(root).unwrap();
@@ -362,7 +363,7 @@ fn changes_remain_cached_until_path_invalidation() {
     let other_path = other_root.join("hrafnix.toml");
     write_project(&path, "1.2.3");
     write_project(&other_path, "1.2.3");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let original = cache.read_project_file(&root).unwrap();
     let original_clone = Arc::clone(&original);
@@ -413,7 +414,7 @@ fn equivalent_path_spellings_share_entries_without_rewriting_read_paths() {
         Utf8PathBuf::from(format!("{root_string}//")),
         Utf8PathBuf::from(format!("{root_string}/")),
     ];
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let project = cache.read_project_file(root).unwrap();
     let model = cache
         .read_model_file(root, Utf8Path::new("minimal.hxm"))
@@ -468,7 +469,7 @@ fn parent_segments_do_not_alias_cached_files() {
     let directory_path = &directory.path;
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let project = cache.read_project_file(directory_path).unwrap();
     let model = cache.read_model_file(directory_path, model_name).unwrap();
     let component = cache
@@ -545,7 +546,7 @@ fn component_provenance_mismatch_replaces_cached_snapshot() {
     let path = copy_fixture(&directory, "components", "minimal.hxc");
     let file_name = Utf8Path::new("minimal.hxc");
     let source_path = Utf8PathBuf::from("minimal.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let local = cache.read_component_file(root, file_name, None).unwrap();
     assert_eq!(
@@ -618,7 +619,7 @@ fn component_path_invalidation_preserves_other_paths() {
     fs::copy(&path, &other_path).unwrap();
     let file_name = Utf8Path::new("minimal.hxc");
     let other_name = Utf8Path::new("other.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let provenance = package("@example/components", 3);
     let original = cache
@@ -662,7 +663,7 @@ fn invalidation_removes_project_model_and_component_paths() {
     let component_name = Utf8Path::new("component.hxc");
     let model_path = directory.create_subdir("models").join(model_name);
     let component_path = directory.create_subdir("components").join(component_name);
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     write_project(&project_path, "1.2.3");
     let project = cache.read_project_file(root).unwrap();
     fs::write(
@@ -719,7 +720,7 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
     let external_name = Utf8Path::new("external.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let project = cache.read_project_file(root).unwrap();
     let model = cache.read_model_file(root, model_name).unwrap();
@@ -782,7 +783,7 @@ fn drain_removes_all_formats_and_paths_from_shared_handles() {
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
     let external_name = Utf8Path::new("external.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let project = cache.read_project_file(root).unwrap();
     let model = cache.read_model_file(root, model_name).unwrap();
@@ -837,7 +838,7 @@ fn failed_reads_are_not_cached() {
     let component_name = Utf8Path::new("repaired.hxc");
     let model_path = directory.create_subdir("models").join(model_name);
     let component_path = directory.create_subdir("components").join(component_name);
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     assert!(cache.read_project_file(root).is_err());
     assert!(cache.read_model_file(root, model_name).is_err());
     assert!(
@@ -892,7 +893,7 @@ fn failed_reads_are_not_cached() {
 fn invalid_snapshots_are_cached_for_explicit_validation() {
     let directory = TestDirectory::new();
     let root = &directory.path;
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     for kind in ["model", "component"] {
         let file_name_string = format!("invalid-{kind}.json");
         let file_name = Utf8Path::new(&file_name_string);
@@ -975,7 +976,7 @@ fn concurrent_misses_share_one_snapshot_for_each_format() {
     copy_fixture(&directory, "components", "minimal.hxc");
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let barrier = Arc::new(Barrier::new(8));
     let provenance = ProjectPackage::new(
         project_key!("@example/components").into(),
@@ -1022,7 +1023,7 @@ fn invalidation_is_visible_across_threads() {
     let root = &directory.path;
     let path = root.join("hrafnix.toml");
     write_project(&path, "1.2.3");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let snapshot = cache.read_project_file(root).unwrap();
     let barrier = Barrier::new(2);
@@ -1050,8 +1051,8 @@ fn invalidation_does_not_affect_independent_caches() {
     let root = &directory.path;
     let path = root.join("hrafnix.toml");
     write_project(&path, "1.2.3");
-    let cache = FileCache::new();
-    let other_cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
+    let other_cache = FileCache::new(SharedStringStore::new());
     let snapshot = cache.read_project_file(root).unwrap();
     let other_snapshot = other_cache.read_project_file(root).unwrap();
 
@@ -1111,7 +1112,7 @@ fn invalidate_prefix_removes_matching_subtree_without_touching_siblings() {
     )
     .unwrap();
 
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let provenance = package("@example/components", 1);
 
@@ -1213,7 +1214,7 @@ fn invalidate_prefix_ignores_non_absolute_prefixes() {
     let root = &directory.path;
     let path = root.join("hrafnix.toml");
     write_project(&path, "1.2.3");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let snapshot = cache.read_project_file(root).unwrap();
     let relative: Utf8PathBuf = path
         .components()
@@ -1239,7 +1240,7 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
     fs::copy(&target_path, &sibling_prefix_path).unwrap();
     let other_path = copy_fixture(&directory, "models", "minimal.hxm");
 
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let target = cache
         .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
@@ -1290,7 +1291,7 @@ fn write_through_caches_written_snapshots_and_invalidates_previous_handles() {
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
 
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let original_project = cache.read_project_file(root).unwrap();
     let original_model = cache.read_model_file(root, model_name).unwrap();
@@ -1347,7 +1348,7 @@ fn project_replacements_invalidate_model_and_component_snapshots() {
     let file_name = Utf8Path::new("hrafnix.toml");
     fs::copy(&model_path, model_root.join(file_name)).unwrap();
     fs::copy(&component_path, component_root.join(file_name)).unwrap();
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let sibling_project = cache.read_project_file(root).unwrap();
     let sibling_model = cache
@@ -1409,7 +1410,7 @@ fn model_and_component_replacements_invalidate_project_snapshots() {
     let replacement_components = directory.create_subdir("replacement/components");
     fs::copy(component_path, replacement_components.join(file_name)).unwrap();
     let replacement_root = root.join("replacement");
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let previous_model_project = cache.read_project_file(&model_root).unwrap();
     let previous_component_project = cache.read_project_file(&component_root).unwrap();
@@ -1458,7 +1459,7 @@ fn write_component_file_rejects_mismatched_sources_without_touching_disk_or_cach
     let file_name = Utf8Path::new("saved.hxc");
     let destination_path = root.join("components").join(file_name);
     fs::write(&destination_path, "original contents").unwrap();
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let source = cache
         .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
@@ -1512,7 +1513,7 @@ fn write_through_rejects_relative_roots_invalid_file_names_and_preserves_cache_o
     let model_name = Utf8Path::new("minimal.hxm");
     let component_name = Utf8Path::new("minimal.hxc");
 
-    let cache = FileCache::new();
+    let cache = FileCache::new(SharedStringStore::new());
     let project = cache.read_project_file(root).unwrap();
     let model = cache.read_model_file(root, model_name).unwrap();
     let component = cache
@@ -1633,4 +1634,96 @@ fn write_through_rejects_relative_roots_invalid_file_names_and_preserves_cache_o
         &project,
         &cache.read_project_file(root).unwrap()
     ));
+}
+
+#[test]
+fn cache_updates_launder_snapshots_into_shared_string_store() {
+    let directory = TestDirectory::new();
+    let root = &directory.path;
+    let project_path = root.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    copy_fixture(&directory, "models", "minimal.hxm");
+    copy_fixture(&directory, "components", "minimal.hxc");
+    let model_name = Utf8Path::new("minimal.hxm");
+    let component_name = Utf8Path::new("minimal.hxc");
+
+    let store = SharedStringStore::new();
+    let cache = FileCache::new(store.clone());
+
+    let project_handle = cache.read_project_file(root).unwrap();
+    let model_handle = cache.read_model_file(root, model_name).unwrap();
+    let component_handle = cache
+        .read_component_file(root, component_name, None)
+        .unwrap();
+
+    assert!(
+        project_handle
+            .file()
+            .package()
+            .name()
+            .as_shareable_string()
+            .ptr_eq(&store.get("example"))
+    );
+    assert!(
+        model_handle
+            .file()
+            .metadata()
+            .display_name()
+            .ptr_eq(&store.get(model_handle.file().metadata().display_name().as_str()))
+    );
+    assert!(
+        component_handle
+            .file()
+            .metadata()
+            .display_name()
+            .ptr_eq(&store.get(component_handle.file().metadata().display_name().as_str()))
+    );
+
+    // Write-through updates also launder fresh uninterned snapshots into the cache's store.
+    let updated_project = hrafnix_files::data::project::ProjectFile::new(
+        ProjectPackage::new(
+            project_key!("@scope/updated-project").into(),
+            PackageVersion::from_parts(2, 0, 0),
+        ),
+        std::collections::BTreeMap::new(),
+    );
+    assert!(!store.contains("@scope/updated-project"));
+    cache.write_project_file(updated_project, root).unwrap();
+    let cached_project = cache.read_project_file(root).unwrap();
+    assert!(
+        cached_project
+            .file()
+            .package()
+            .name()
+            .as_shareable_string()
+            .ptr_eq(&store.get("@scope/updated-project"))
+    );
+
+    let fresh_model = model::read_model_file(root, model_name).unwrap();
+    cache
+        .write_model_file(fresh_model, root, model_name)
+        .unwrap();
+    let cached_model = cache.read_model_file(root, model_name).unwrap();
+    assert!(
+        cached_model
+            .file()
+            .metadata()
+            .display_name()
+            .ptr_eq(&store.get(cached_model.file().metadata().display_name().as_str()))
+    );
+
+    let fresh_component = component::read_component_file(root, component_name, None).unwrap();
+    cache
+        .write_component_file(fresh_component, root, component_name)
+        .unwrap();
+    let cached_component = cache
+        .read_component_file(root, component_name, None)
+        .unwrap();
+    assert!(
+        cached_component
+            .file()
+            .metadata()
+            .display_name()
+            .ptr_eq(&store.get(cached_component.file().metadata().display_name().as_str()))
+    );
 }
