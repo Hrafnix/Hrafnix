@@ -102,6 +102,7 @@ impl TableEditable {
         };
 
         if let Some(row_data) = self.rows.get_mut(row) {
+            debug_assert_eq!(row_data.len(), self.definition.count());
             if let Some(column_data) = row_data.get_mut(column_index) {
                 *column_data = value.into();
                 Ok(())
@@ -125,6 +126,7 @@ impl TableEditable {
         for (_, definition) in self.definition.iter() {
             full_row.push(definition.default_value());
         }
+        debug_assert_eq!(full_row.len(), self.definition.count());
         if row < self.rows.len() {
             self.rows.insert(row, full_row);
         } else {

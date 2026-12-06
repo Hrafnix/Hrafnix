@@ -3,7 +3,7 @@ use crate::traits::TreePrint;
 use hrafnix_keys::parameter_key::ParameterKey;
 use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Builder for creating a `ParameterObjectDefinition`.
@@ -337,6 +337,15 @@ impl ParameterObjectDefinition {
     /// Computes and stores the BLAKE3 hash of this definition.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert_eq!(self.ordered_keys.len(), self.items.len());
+        debug_assert!(
+            self.ordered_keys
+                .iter()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .eq(self.items.keys()),
+            "ordered parameter keys must contain every item key exactly once",
+        );
         let mut h = blake3::Hasher::new();
 
         h.update(&[0x01]);

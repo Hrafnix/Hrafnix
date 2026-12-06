@@ -2358,6 +2358,11 @@ pub(crate) fn evaluator(
         }
     }
 
+    debug_assert_eq!(
+        errors.is_empty(),
+        result.len() == input_data.len(),
+        "every input item must produce either a computed value or an error",
+    );
     (result, errors)
 }
 

@@ -180,7 +180,8 @@ impl Parser {
                 if l_bp < min_bp {
                     break;
                 }
-                lexer.next();
+                let token = lexer.next();
+                debug_assert_eq!(token, LexerToken::Operator(op_index, op.clone()));
 
                 lhs = if op == "[" {
                     let rhs = Self::expr_bp(lexer, 0)?;
@@ -229,7 +230,8 @@ impl Parser {
                 if l_bp < min_bp {
                     break;
                 }
-                lexer.next();
+                let token = lexer.next();
+                debug_assert_eq!(token, LexerToken::Operator(op_index, op.clone()));
 
                 let rhs = Self::expr_bp(lexer, r_bp)?;
                 lhs = ParserToken::Operator(op_index, op, vec![lhs, rhs]);

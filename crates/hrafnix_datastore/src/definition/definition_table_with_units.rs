@@ -2,7 +2,7 @@ use crate::definition::{NumberWithUnitsDefinition, TableColumnRequirement};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// Definition for a table whose named columns are numbers with units.
@@ -127,6 +127,28 @@ impl TableWithUnitsDefinition {
     /// Computes and stores the BLAKE3 hash of this definition.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert_eq!(self.ordered_keys.len(), self.columns.len());
+        debug_assert!(
+            self.ordered_keys
+                .iter()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .eq(self.columns.keys()),
+            "ordered table keys must contain every column key exactly once",
+        );
+        debug_assert!(
+            self.column_requirements.iter().all(|(key, requirement)| {
+                self.columns.contains_key(key) && *requirement != TableColumnRequirement::None
+            }),
+            "stored requirements must refer to existing columns and be nontrivial",
+        );
+        debug_assert!(
+            self.default_table
+                .iter()
+                .flatten()
+                .all(|row| row.len() == self.columns.len()),
+            "default rows must be normalized to the column count",
+        );
         let mut h = blake3::Hasher::new();
 
         h.update(&[0x01]);

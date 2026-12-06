@@ -196,11 +196,19 @@ impl FileCache {
         ensure_absolute_path(root)?;
         let path = get_manifest_file(root);
         if let Some(file) = self.cache.read().projects.get(&path) {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
 
         let mut cache = self.cache.write();
         if let Some(file) = cache.projects.get(&path) {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
         let mut project_file = project::read_project_file(root)?;
@@ -227,11 +235,19 @@ impl FileCache {
         ensure_file_name(file_name, MODEL_EXTENSION)?;
         let path = get_models_dir(root).join(file_name);
         if let Some(file) = self.cache.read().models.get(&path) {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
 
         let mut cache = self.cache.write();
         if let Some(file) = cache.models.get(&path) {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
         let mut model_file = model::read_model_file(root, file_name)?;
@@ -269,6 +285,10 @@ impl FileCache {
             .get(&path)
             .filter(|file| matches_package_information(file.file(), package_information))
         {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
 
@@ -278,10 +298,18 @@ impl FileCache {
             .get(&path)
             .filter(|file| matches_package_information(file.file(), package_information))
         {
+            debug_assert!(
+                file.is_current(),
+                "stale snapshots must not remain in the cache"
+            );
             return Ok(Arc::clone(file));
         }
         let mut component_file =
             component::read_component_file(root, file_name, package_information)?;
+        debug_assert!(matches_package_information(
+            &component_file,
+            package_information
+        ));
         component_file.launder(&self.shared_string_store);
         let file = Arc::new(CachedFile::new(component_file));
         if let Some(previous) = cache.components.insert(path, Arc::clone(&file)) {

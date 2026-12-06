@@ -6,7 +6,7 @@ use crate::definition::{
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// A default value for an item in a map entry.
@@ -378,6 +378,15 @@ impl MapDefinition {
     /// Computes and stores the BLAKE3 hash of this definition.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn update_hash(&mut self) {
+        debug_assert_eq!(self.ordered_keys.len(), self.item_type.len());
+        debug_assert!(
+            self.ordered_keys
+                .iter()
+                .collect::<BTreeSet<_>>()
+                .into_iter()
+                .eq(self.item_type.keys()),
+            "ordered map keys must contain every entry item key exactly once",
+        );
         let mut h = blake3::Hasher::new();
 
         h.update(&[0x01]);

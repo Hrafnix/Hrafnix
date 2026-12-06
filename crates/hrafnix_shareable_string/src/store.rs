@@ -115,7 +115,11 @@ impl SharedStringStore {
         }
 
         let key = key.into();
-        store.insert(key.clone());
+        let inserted = store.insert(key.clone());
+        debug_assert!(
+            inserted,
+            "the write-locked interning miss must insert a new string"
+        );
         key
     }
 }

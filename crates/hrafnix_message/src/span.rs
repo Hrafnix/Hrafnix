@@ -107,6 +107,13 @@ impl SpanSet {
             }
         }
         self.indices = merged_indices;
+        debug_assert!(
+            self.indices.windows(2).all(|pair| matches!(
+                pair,
+                [left, right] if left.start() <= right.start() && left.end() <= right.start()
+            )),
+            "merged spans must be sorted and non-overlapping",
+        );
     }
 
     /// Returns an iterator over the spans in this set, in sorted order.
@@ -229,6 +236,26 @@ mod tests {
         assert_eq!(index_set.indices[0].end(), 7);
         assert_eq!(index_set.indices[1].start(), 10);
         assert_eq!(index_set.indices[1].end(), 12);
+    }
+
+    #[test]
+    fn merging_preserves_adjacent_spans_and_saturated_endpoints() {
+        let spans = SpanSet::new_with_indices(vec![
+            Span::new(2, 2),
+            Span::new(0, 2),
+            Span::new(0, 1),
+            Span::new(usize::MAX - 1, 2),
+            Span::new(usize::MAX, 1),
+        ]);
+        assert_eq!(
+            spans.iter().copied().collect::<Vec<_>>(),
+            vec![
+                Span::new(0, 2),
+                Span::new(2, 2),
+                Span::new(usize::MAX - 1, 2),
+                Span::new(usize::MAX, 1),
+            ],
+        );
     }
 
     #[test]
