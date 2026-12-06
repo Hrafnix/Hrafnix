@@ -12,17 +12,17 @@ use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-/// An immutable file snapshot with a shared validity flag.
+/// An immutable file snapshot with a shared currency flag.
 ///
 /// [`FileCache::invalidate`] and [`FileCache::clear`] mark existing handles
-/// invalidated without removing access to their data. The flag does not track
+/// stale without removing access to their data. The flag does not track
 /// filesystem changes automatically.
 #[derive(Debug)]
 pub struct CachedFile<T> {
     /// Loaded file data.
     file: T,
     /// Whether this snapshot has not been explicitly invalidated.
-    valid: AtomicBool,
+    current: AtomicBool,
 }
 
 impl<T> CachedFile<T> {
@@ -30,7 +30,7 @@ impl<T> CachedFile<T> {
     const fn new(file: T) -> Self {
         Self {
             file,
-            valid: AtomicBool::new(true),
+            current: AtomicBool::new(true),
         }
     }
 
@@ -42,15 +42,15 @@ impl<T> CachedFile<T> {
 
     /// Returns whether this snapshot has not been explicitly invalidated.
     ///
-    /// This does not perform semantic file validation.
+    /// This is unrelated to semantic file validation.
     #[must_use]
-    pub fn is_valid(&self) -> bool {
-        self.valid.load(Ordering::Relaxed)
+    pub fn is_current(&self) -> bool {
+        self.current.load(Ordering::Relaxed)
     }
 
-    /// Permanently marks this snapshot invalidated.
+    /// Permanently marks this snapshot stale.
     fn invalidate(&self) {
-        self.valid.store(false, Ordering::Relaxed);
+        self.current.store(false, Ordering::Relaxed);
     }
 }
 
@@ -183,7 +183,7 @@ impl FileCache {
 
     /// Removes every cached file at `path`, including all component package variants.
     ///
-    /// Marks previously returned handles invalidated across all cache clones;
+    /// Marks previously returned handles stale across all cache clones;
     /// their snapshot data remains readable.
     /// Does not access the filesystem or invalidate files referencing this path.
     pub fn invalidate(&self, path: &Utf8Path) {
@@ -203,7 +203,7 @@ impl FileCache {
 
     /// Removes all cached files across cloned handles.
     ///
-    /// Marks all previously returned handles invalidated; their data remains readable.
+    /// Marks all previously returned handles stale; their data remains readable.
     pub fn clear(&self) {
         let mut cache = self.cache.write();
         for file in cache.projects.values() {

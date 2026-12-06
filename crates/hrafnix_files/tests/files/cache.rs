@@ -98,16 +98,16 @@ fn cache_hits_share_snapshots_without_accessing_disk() {
     );
     assert!(model.file().validate().is_ok());
     assert!(component.file().validate().is_ok());
-    assert!(project.is_valid());
-    assert!(model.is_valid());
-    assert!(component.is_valid());
+    assert!(project.is_current());
+    assert!(model.is_current());
+    assert!(component.is_current());
 
     fs::remove_file(&project_path).unwrap();
     fs::remove_file(&model_path).unwrap();
     fs::remove_file(&component_path).unwrap();
-    assert!(project.is_valid());
-    assert!(model.is_valid());
-    assert!(component.is_valid());
+    assert!(project.is_current());
+    assert!(model.is_current());
+    assert!(component.is_current());
     assert!(Arc::ptr_eq(
         &project,
         &shared.read_project_file(&project_path).unwrap()
@@ -136,19 +136,19 @@ fn changes_remain_cached_until_path_invalidation() {
     let other = cache.read_project_file(&other_path).unwrap();
 
     write_project(&path, "1.2.4");
-    assert!(original.is_valid());
+    assert!(original.is_current());
     assert!(Arc::ptr_eq(
         &original,
         &cache.read_project_file(&path).unwrap()
     ));
     shared.invalidate(&path);
-    assert!(!original.is_valid());
-    assert!(!original_clone.is_valid());
-    assert!(other.is_valid());
+    assert!(!original.is_current());
+    assert!(!original_clone.is_current());
+    assert!(other.is_current());
     let updated = cache.read_project_file(&path).unwrap();
     assert!(!Arc::ptr_eq(&original, &updated));
-    assert!(updated.is_valid());
-    assert!(!original.is_valid());
+    assert!(updated.is_current());
+    assert!(!original.is_current());
     assert_eq!(original.file().package().version().patch(), 3);
     assert_eq!(updated.file().package().version().patch(), 4);
     assert!(Arc::ptr_eq(
@@ -156,15 +156,15 @@ fn changes_remain_cached_until_path_invalidation() {
         &shared.read_project_file(&other_path).unwrap()
     ));
     shared.invalidate(&directory.path.join("not-cached"));
-    assert!(other.is_valid());
-    assert!(updated.is_valid());
+    assert!(other.is_current());
+    assert!(updated.is_current());
     shared.invalidate(&path);
-    assert!(!updated.is_valid());
+    assert!(!updated.is_current());
     let reloaded = cache.read_project_file(&path).unwrap();
     assert!(!Arc::ptr_eq(&updated, &reloaded));
-    assert!(reloaded.is_valid());
-    assert!(!original.is_valid());
-    assert!(!updated.is_valid());
+    assert!(reloaded.is_current());
+    assert!(!original.is_current());
+    assert!(!updated.is_current());
 }
 
 #[test]
@@ -201,7 +201,7 @@ fn component_keys_preserve_package_names_and_versions() {
                 .read_component_file(&path, Some(package.clone()))
                 .unwrap()
         ));
-        assert!(external.is_valid());
+        assert!(external.is_current());
         assert_ne!(local.file().file_hash(), external.file().file_hash());
         assert_ne!(
             local.file().interface_hash(),
@@ -223,10 +223,10 @@ fn component_keys_preserve_package_names_and_versions() {
         );
     }
     shared.invalidate(&path);
-    assert!(!local.is_valid());
+    assert!(!local.is_current());
     assert!(cache.read_component_file(&path, None).is_err());
     for (package, snapshot) in snapshots {
-        assert!(!snapshot.is_valid());
+        assert!(!snapshot.is_current());
         assert_eq!(
             snapshot.file().source(),
             &ComponentSource::ExternalFile {
@@ -265,8 +265,8 @@ fn component_path_invalidation_preserves_other_paths_and_reloads_all_variants() 
 
     shared.invalidate(&path);
     for (provenance, original, other) in snapshots {
-        assert!(!original.is_valid());
-        assert!(other.is_valid());
+        assert!(!original.is_current());
+        assert!(other.is_current());
         assert!(Arc::ptr_eq(
             &other,
             &shared
@@ -277,8 +277,8 @@ fn component_path_invalidation_preserves_other_paths_and_reloads_all_variants() 
             .read_component_file(&path, provenance.clone())
             .unwrap();
         assert!(!Arc::ptr_eq(&original, &reloaded));
-        assert!(reloaded.is_valid());
-        assert!(!original.is_valid());
+        assert!(reloaded.is_current());
+        assert!(!original.is_current());
         assert_eq!(original.file(), reloaded.file());
         assert!(Arc::ptr_eq(
             &reloaded,
@@ -314,9 +314,9 @@ fn invalidation_removes_every_format_at_the_path() {
     let component = cache.read_component_file(&path, None).unwrap();
     fs::remove_file(&path).unwrap();
     cache.invalidate(&path);
-    assert!(!project.is_valid());
-    assert!(!model.is_valid());
-    assert!(!component.is_valid());
+    assert!(!project.is_current());
+    assert!(!model.is_current());
+    assert!(!component.is_current());
     assert_eq!(project.file().package().version().patch(), 3);
     assert!(model.file().validate().is_ok());
     assert!(component.file().validate().is_ok());
@@ -343,10 +343,10 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
         .unwrap();
 
     shared.clear();
-    assert!(!project.is_valid());
-    assert!(!model.is_valid());
-    assert!(!component.is_valid());
-    assert!(!external.is_valid());
+    assert!(!project.is_current());
+    assert!(!model.is_current());
+    assert!(!component.is_current());
+    assert!(!external.is_current());
     let new_project = cache.read_project_file(&project_path).unwrap();
     let new_model = cache.read_model_file(&model_path).unwrap();
     let new_component = cache.read_component_file(&component_path, None).unwrap();
@@ -357,25 +357,25 @@ fn clear_removes_all_formats_and_paths_from_shared_handles() {
     assert!(!Arc::ptr_eq(&model, &new_model));
     assert!(!Arc::ptr_eq(&component, &new_component));
     assert!(!Arc::ptr_eq(&external, &new_external));
-    assert!(new_project.is_valid());
-    assert!(new_model.is_valid());
-    assert!(new_component.is_valid());
-    assert!(new_external.is_valid());
+    assert!(new_project.is_current());
+    assert!(new_model.is_current());
+    assert!(new_component.is_current());
+    assert!(new_external.is_current());
     assert_eq!(project.file(), new_project.file());
     assert_eq!(model.file(), new_model.file());
     assert_eq!(component.file(), new_component.file());
     assert_eq!(external.file(), new_external.file());
-    assert!(!project.is_valid());
-    assert!(!model.is_valid());
-    assert!(!component.is_valid());
-    assert!(!external.is_valid());
+    assert!(!project.is_current());
+    assert!(!model.is_current());
+    assert!(!component.is_current());
+    assert!(!external.is_current());
 
     shared.clear();
     shared.clear();
-    assert!(!new_project.is_valid());
-    assert!(!new_model.is_valid());
-    assert!(!new_component.is_valid());
-    assert!(!new_external.is_valid());
+    assert!(!new_project.is_current());
+    assert!(!new_model.is_current());
+    assert!(!new_component.is_current());
+    assert!(!new_external.is_current());
 }
 
 #[test]
@@ -537,9 +537,9 @@ fn concurrent_misses_share_one_snapshot_for_each_format() {
             assert!(Arc::ptr_eq(project, &snapshots[0].0));
             assert!(Arc::ptr_eq(model, &snapshots[0].1));
             assert!(Arc::ptr_eq(component, &snapshots[0].2));
-            assert!(project.is_valid());
-            assert!(model.is_valid());
-            assert!(component.is_valid());
+            assert!(project.is_current());
+            assert!(model.is_current());
+            assert!(component.is_current());
         }
     });
 }
@@ -558,17 +558,17 @@ fn invalidation_is_visible_across_threads() {
         scope.spawn(|| {
             let handle = shared.read_project_file(&path).unwrap();
             assert!(Arc::ptr_eq(&snapshot, &handle));
-            assert!(handle.is_valid());
+            assert!(handle.is_current());
             barrier.wait();
             barrier.wait();
-            assert!(!handle.is_valid());
+            assert!(!handle.is_current());
             assert_eq!(handle.file().package().version().patch(), 3);
         });
         barrier.wait();
         cache.invalidate(&path);
         barrier.wait();
     });
-    assert!(!snapshot.is_valid());
+    assert!(!snapshot.is_current());
 }
 
 #[test]
@@ -582,10 +582,10 @@ fn invalidation_does_not_affect_independent_caches() {
     let other_snapshot = other_cache.read_project_file(&path).unwrap();
 
     cache.invalidate(&path);
-    assert!(!snapshot.is_valid());
-    assert!(other_snapshot.is_valid());
+    assert!(!snapshot.is_current());
+    assert!(other_snapshot.is_current());
     cache.clear();
-    assert!(other_snapshot.is_valid());
+    assert!(other_snapshot.is_current());
     assert!(Arc::ptr_eq(
         &other_snapshot,
         &other_cache.read_project_file(&path).unwrap()
