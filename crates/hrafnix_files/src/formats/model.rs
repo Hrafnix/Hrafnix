@@ -43,8 +43,9 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 /// # Errors
 ///
 /// Returns localized errors if `root` is relative, `file_name` is invalid, component
-/// or port identifiers are duplicated, connection endpoints are unknown, canvas
-/// elements overlap, serialization fails, or atomic file replacement fails.
+/// or port identifiers are duplicated, component source paths or connection endpoints
+/// are invalid, canvas elements overlap, serialization fails, or atomic file replacement
+/// fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
 pub fn write_model_file(

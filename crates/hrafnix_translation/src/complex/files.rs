@@ -127,6 +127,36 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_invalid_component_source_path",
+        HashMap::from([
+            (
+                "en",
+                "Component '%{component}' has invalid relative source path '%{path}'",
+            ),
+            ("zh", "组件“%{component}”的相对源路径“%{path}”无效"),
+            (
+                "de",
+                "Komponente '%{component}' hat einen ungültigen relativen Quellpfad '%{path}'",
+            ),
+            (
+                "es",
+                "El componente '%{component}' tiene una ruta de origen relativa no válida '%{path}'",
+            ),
+            (
+                "fr",
+                "Le composant '%{component}' a un chemin source relatif invalide '%{path}'",
+            ),
+            (
+                "ja",
+                "コンポーネント '%{component}' の相対ソースパス '%{path}' は無効です",
+            ),
+            (
+                "ko",
+                "컴포넌트 '%{component}'의 상대 소스 경로 '%{path}'이(가) 잘못되었습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_interface_component_unknown_port",
         HashMap::from([
             ("en", "Interface component references unknown port '%{key}'"),

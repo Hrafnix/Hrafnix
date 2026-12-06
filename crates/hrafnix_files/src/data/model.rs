@@ -74,8 +74,9 @@ impl ModelFile {
     /// # Errors
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
-    /// unknown connection endpoints, and overlapping canvas elements. Overlaps are
-    /// aggregated into one error with the total pair count in [`Message::occurrence_count`].
+    /// invalid component source file names, unknown connection endpoints, and
+    /// overlapping canvas elements. Overlaps are aggregated into one error with the
+    /// total pair count in [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
         validate_model_file(self)
     }

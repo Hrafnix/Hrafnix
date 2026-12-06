@@ -1147,7 +1147,7 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
         document[root]["components"][0]["source"] = json!({
             "type": "external_file",
             "package": {"name": "@missing/component", "version": {"major": u16::MAX, "minor": 0, "patch": 1}},
-            "path": "../missing/component.hxc"
+            "path": "missing.hxc"
         });
         document[root]["components"][2]["source"] = json!({
             "type": "builtin", "name": "unknown.builtin", "version": u32::MAX
@@ -1188,5 +1188,86 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
         assert_eq!(common::entries_in(&sub), ["snapshot.json"]);
+    }
+}
+
+#[test]
+fn component_source_paths_must_be_direct_component_files() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("source-paths.json");
+
+    // Paths must be rejected identically on every platform.
+    let invalid_paths = [
+        "",
+        ".",
+        "./",
+        "..",
+        "./component.hxc",
+        "components/component.hxc",
+        "models/component.hxc",
+        "sub/component.hxc",
+        "sub/../component.hxc",
+        "component.hxc/",
+        "component.hxc/.",
+        "../missing.hxc",
+        "/component.hxc",
+        r"sub\component.hxc",
+        r"..\missing.hxc",
+        "C:component.hxc",
+        r"C:\abs\component.hxc",
+        r"\\server\share\component.hxc",
+    ];
+
+    for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+        for bad_path in &invalid_paths {
+            let mut document = document(root, instances_json());
+            document[root]["components"][0]["source"] = json!({
+                "type": "external_file",
+                "package": {"name": "@example/pkg", "version": {"major": 1, "minor": 0, "patch": 0}},
+                "path": bad_path
+            });
+            document[root]["components"][1]["source"] = json!({
+                "type": "file",
+                "path": bad_path
+            });
+            fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+
+            // Files remain readable for repair, while validate and write reject invalid paths.
+            let errors = write(root, &directory.path, file_name).unwrap_err();
+            assert_eq!(errors.len(), 2, "{root} {bad_path:?}: {errors:?}");
+            for error in errors {
+                assert_eq!(error.level(), hrafnix_message::message::MessageLevel::Error);
+                assert_eq!(
+                    error.translate_data().message_key().as_str(),
+                    "files_invalid_component_source_path"
+                );
+                assert_eq!(
+                    error.translate_data().message_params()["path"].as_str(),
+                    *bad_path
+                );
+            }
+        }
+
+        for good_path in ["component.hxc", "sensor.json"] {
+            let mut document = document(root, instances_json());
+            document[root]["components"][0]["source"] = json!({
+                "type": "external_file",
+                "package": {"name": "@example/pkg", "version": {"major": 1, "minor": 0, "patch": 0}},
+                "path": good_path
+            });
+            document[root]["components"][1]["source"] = json!({
+                "type": "file",
+                "path": good_path
+            });
+            fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+            assert_eq!(
+                write(root, &directory.path, file_name),
+                Ok(()),
+                "{root} {good_path:?}"
+            );
+        }
     }
 }

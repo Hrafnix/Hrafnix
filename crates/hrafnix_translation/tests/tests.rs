@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 204] = [
+const TRANSLATION_KEYS: [&str; 205] = [
     "files_canvas_overlap",
     "files_connection_unknown_component",
     "files_connection_unknown_port",
@@ -64,6 +64,7 @@ const TRANSLATION_KEYS: [&str; 204] = [
     "files_invalid_utf8",
     "files_incomplete_utf8",
     "files_duplicate_component_id",
+    "files_invalid_component_source_path",
     "files_duplicate_parameter_key",
     "files_duplicate_global_key",
     "files_duplicate_variable_key",

@@ -1,3 +1,4 @@
+use crate::common::file::ensure_file_name;
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
@@ -6,9 +7,10 @@ use crate::data::graphics::{Dimension, Position, Rotation};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
 
 /// Checks a component file's semantic and canvas invariants, returning all errors if any exist.
@@ -117,10 +119,12 @@ fn collect_component_interface_errors(
         "files_duplicate_interface_component_port",
         errors,
     );
+    collect_component_source_path_errors(components, errors);
 }
 
 /// Collects all semantic validation errors for component instances: repeated
-/// component identifiers and repeated port identifiers within snapshots.
+/// component identifiers, repeated port identifiers within snapshots, and
+/// structurally invalid component source paths.
 fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_duplicate_keys(
@@ -135,7 +139,34 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
             &mut errors,
         );
     }
+    collect_component_source_path_errors(components, &mut errors);
     errors
+}
+
+/// Appends validation errors for file-backed component instances whose source
+/// path is not a single file name directly within `components/`.
+fn collect_component_source_path_errors(
+    components: &[ComponentInstance],
+    errors: &mut Vec<Message>,
+) {
+    for component in components {
+        let path = match component.source() {
+            ComponentSource::File { path } | ComponentSource::ExternalFile { path, .. } => path,
+            ComponentSource::Builtin { .. } => continue,
+        };
+        if ensure_file_name(path).is_err() {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_invalid_component_source_path".into(),
+                HashMap::from([
+                    ("component".into(), component.id().as_str().into()),
+                    ("path".into(), path.as_str().into()),
+                ]),
+                None,
+            ));
+        }
+    }
 }
 
 /// Maps each connectable component identifier to the port identifiers it exposes.

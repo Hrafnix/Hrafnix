@@ -51,8 +51,11 @@
 //! `minor`, and `patch` integers), or `"type": "builtin"` (string `name` and
 //! unsigned 32-bit `version`). File sources have no standalone version. Source versions
 //! and paths are stored unchanged without resolution; package names are validated
-//! as project keys. GUI metadata and parameters are saved snapshots, not loaded
-//! from the referenced source.
+//! as project keys. File and external file source paths must be component file
+//! names directly within `components/`, following the same `.hxc` file name rules
+//! as component reads and writes; invalid paths are reported by validation rather
+//! than rejected on read. GUI metadata and parameters are saved snapshots, not
+//! loaded from the referenced source.
 //!
 //! ## Interface components
 //!
@@ -124,11 +127,11 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, unknown or duplicate interface port
-//! references, connections to unknown components or ports, or overlapping
-//! foreground decorations, components, interface components, and connection
-//! midpoints) so callers can surface them for repair. Writing rejects files
-//! while those errors remain.
+//! (duplicate component or port IDs, invalid component source file names, unknown
+//! or duplicate interface port references, connections to unknown components or
+//! ports, or overlapping foreground decorations, components, interface components,
+//! and connection midpoints) so callers can surface them for repair. Writing rejects
+//! files while those errors remain.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
 //! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
 //! in canvas iteration order as translation parameters. Counting indexes both
