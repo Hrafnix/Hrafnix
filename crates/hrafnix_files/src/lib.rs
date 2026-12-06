@@ -8,8 +8,13 @@
 //! [`data::model::ModelFile::validate`] explicitly to collect those diagnostics.
 //! Writers validate models and components before atomically replacing the destination.
 //!
-//! Reads require absolute paths; relative paths are rejected before filesystem
-//! access. Paths are not canonicalized. Reads and writes are limited to 256 MiB.
+//! Reads and writes require an absolute project or package root path. Models and
+//! components require file names directly within `models/` and `components/`,
+//! respectively, ending in `.hxm` and `.hxc`. Stems must be 1-64 characters,
+//! start with `a-z`, and continue with `a-z`, `0-9`, or `_`; Windows reserved
+//! device names are rejected on every platform.
+//! Invalid paths are rejected before filesystem access. Paths are not canonicalized.
+//! Reads and writes are limited to 256 MiB.
 //!
 //! Use [`cache::FileCache`] for shared snapshots with explicit invalidation.
 

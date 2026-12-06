@@ -43,8 +43,8 @@ struct ModelDataWriter {
     translations: TranslationsWriter,
 }
 
-impl From<ModelFile> for ModelWriter {
-    fn from(model: ModelFile) -> Self {
+impl From<&ModelFile> for ModelWriter {
+    fn from(model: &ModelFile) -> Self {
         Self {
             file_version: "1".to_owned(),
             model: ModelDataWriter {
@@ -103,7 +103,7 @@ mod tests {
             VariableObjectDefinition::builder().finish(),
         );
         assert_eq!(
-            serde_json::to_value(ModelWriter::from(model)).unwrap(),
+            serde_json::to_value(ModelWriter::from(&model)).unwrap(),
             json!({
                 "file-version": "1",
                 "model": {

@@ -3,8 +3,8 @@ use hrafnix_common::paths::{
     get_components_dir, get_data_dir, get_dependencies_dir, get_manifest_file, get_models_dir,
 };
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
+use hrafnix_files::cache::FileCache;
 use hrafnix_files::data::project::ProjectFile;
-use hrafnix_files::formats::project::{read_project_file, write_project_file};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
@@ -55,6 +55,8 @@ pub(crate) struct ProjectData {
     save_lock: Arc<Mutex<()>>,
     /// Unresolved dependencies preserved from the project manifest.
     dependencies: Arc<BTreeMap<ProjectKey, PackageVersion>>,
+    /// Shared file snapshot cache for the project.
+    file_cache: FileCache,
 }
 
 impl ProjectData {
@@ -104,6 +106,12 @@ impl ProjectData {
     #[must_use]
     pub(crate) const fn translation_map(&self) -> &SharedStringTranslationMap {
         &self.translation_map
+    }
+
+    /// Returns the shared file snapshot cache.
+    #[must_use]
+    pub(crate) const fn file_cache(&self) -> &FileCache {
+        &self.file_cache
     }
 
     /// Returns the project name.
@@ -172,9 +180,12 @@ impl Project {
     /// cannot be read, or the manifest contains invalid project data.
     pub fn open(working_directory: Utf8PathBuf) -> Result<Self, Message> {
         let working_directory = resolve_working_directory(working_directory)?;
-        let mut project_file = read_project_file(&get_manifest_file(&working_directory))?;
         let shared_string_store = SharedStringStore::new();
-        project_file.launder(&shared_string_store);
+        let file_cache = FileCache::new(shared_string_store.clone());
+        let project_file = file_cache
+            .read_project_file(&working_directory)?
+            .file()
+            .clone();
         let data = ProjectData {
             working_directory: Arc::new(working_directory),
             translation_map: generate_translation_map(&shared_string_store),
@@ -182,6 +193,7 @@ impl Project {
             metadata: Arc::new(RwLock::new(project_file.package().clone())),
             save_lock: Arc::new(Mutex::new(())),
             dependencies: Arc::new(project_file.dependencies().clone()),
+            file_cache,
         };
         Ok(Self { data })
     }
@@ -236,10 +248,11 @@ impl Project {
         let data = ProjectData {
             working_directory: Arc::new(working_directory),
             translation_map: generate_translation_map(&shared_string_store),
-            shared_string_store,
+            shared_string_store: shared_string_store.clone(),
             metadata: Arc::new(RwLock::new(metadata)),
             save_lock: Arc::new(Mutex::new(())),
             dependencies: Arc::new(BTreeMap::new()),
+            file_cache: FileCache::new(shared_string_store),
         };
         Ok(Self { data })
     }
@@ -261,7 +274,9 @@ impl Project {
             let metadata = self.data.metadata.read();
             ProjectFile::new(metadata.clone(), (*self.data.dependencies).clone())
         };
-        write_project_file(project_file, &self.data.manifest_path())
+        self.data
+            .file_cache()
+            .write_project_file(project_file, self.working_directory())
     }
 
     /// Returns the project's absolute root working directory.
@@ -350,6 +365,7 @@ mod tests {
     use super::{Project, ProjectData};
     use camino::Utf8PathBuf;
     use hrafnix_common::project::{PackageVersion, ProjectPackage};
+    use hrafnix_files::cache::FileCache;
     use hrafnix_files::formats::project::read_project_file;
     use hrafnix_keys::ProjectKey;
     use hrafnix_message::message::MessageCategory;
@@ -436,7 +452,7 @@ mod tests {
     fn opening_propagates_missing_manifest_errors() {
         let directory = TestDirectory::new();
         let path = directory.path.join("hrafnix.toml");
-        let expected = read_project_file(&path).unwrap_err();
+        let expected = read_project_file(&directory.path).unwrap_err();
         assert_eq!(Project::open(directory.path.clone()).unwrap_err(), expected);
         assert!(!path.exists());
     }
@@ -453,7 +469,7 @@ mod tests {
             format!("{MANIFEST}\n[dependencies]\nsensors = \"1.2\"\n"),
         ] {
             fs::write(&path, &contents).unwrap();
-            let expected = read_project_file(&path).unwrap_err();
+            let expected = read_project_file(&directory.path).unwrap_err();
             assert_eq!(Project::open(directory.path.clone()).unwrap_err(), expected);
             assert_eq!(fs::read_to_string(&path).unwrap(), contents);
         }
@@ -509,7 +525,7 @@ mod tests {
             project.set_version("2.3.4").unwrap();
             project.save().unwrap();
             assert_eq!(
-                read_project_file(&project.manifest_path())
+                read_project_file(project.working_directory())
                     .unwrap()
                     .package()
                     .version(),
@@ -567,7 +583,7 @@ mod tests {
             ),
         )
         .unwrap();
-        let original = read_project_file(&path).unwrap();
+        let original = read_project_file(&directory.path).unwrap();
         let project = Project::open(directory.path.clone()).unwrap();
         let shared = project.clone();
         assert!(Arc::ptr_eq(
@@ -582,12 +598,12 @@ mod tests {
         }
 
         project.save().unwrap();
-        assert_eq!(read_project_file(&path).unwrap(), original);
+        assert_eq!(read_project_file(&directory.path).unwrap(), original);
 
         shared.set_name("@scope/renamed").unwrap();
         shared.set_version("2.3.4").unwrap();
         project.save().unwrap();
-        let saved = read_project_file(&path).unwrap();
+        let saved = read_project_file(&directory.path).unwrap();
         assert_eq!(saved.package().name().as_str(), "@scope/renamed");
         assert_eq!(
             saved.package().version(),
@@ -601,17 +617,24 @@ mod tests {
         let directory = TestDirectory::new();
         let first = Project::create(directory.path.clone(), "first-project").unwrap();
         let second = Project::create(directory.path.clone(), "second-project").unwrap();
-        let path = first.manifest_path();
 
         first.save().unwrap();
         second.save().unwrap();
         assert_eq!(
-            read_project_file(&path).unwrap().package().name().as_str(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .name()
+                .as_str(),
             "second-project"
         );
         first.save().unwrap();
         assert_eq!(
-            read_project_file(&path).unwrap().package().name().as_str(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .name()
+                .as_str(),
             "first-project"
         );
     }
@@ -625,7 +648,11 @@ mod tests {
 
         project.save().unwrap();
         assert_eq!(
-            read_project_file(&path).unwrap().package().name().as_str(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .name()
+                .as_str(),
             "example"
         );
     }
@@ -635,14 +662,16 @@ mod tests {
         let directory = TestDirectory::new();
         let project = Project::create(directory.path.clone(), "example").unwrap();
         let shared = project.clone();
-        let path = project.manifest_path();
 
         project.save().unwrap();
         shared.set_version("2.3.4").unwrap();
         shared.save().unwrap();
 
         assert_eq!(
-            read_project_file(&path).unwrap().package().version(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .version(),
             PackageVersion::from_parts(2, 3, 4)
         );
     }
@@ -666,7 +695,11 @@ mod tests {
                 .is_symlink()
         );
         assert_eq!(
-            read_project_file(&path).unwrap().package().name().as_str(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .name()
+                .as_str(),
             "example"
         );
         assert!(!target.exists());
@@ -730,7 +763,7 @@ mod tests {
                 });
             }
         });
-        let saved = read_project_file(&project.manifest_path()).unwrap();
+        let saved = read_project_file(project.working_directory()).unwrap();
         assert_eq!(
             saved.package().version().to_string(),
             project.version().as_str()
@@ -753,7 +786,10 @@ mod tests {
         shared.save().unwrap();
         assert_eq!(project.version(), "2.3.4");
         assert_eq!(
-            read_project_file(&path).unwrap().package().version(),
+            read_project_file(&directory.path)
+                .unwrap()
+                .package()
+                .version(),
             PackageVersion::from_parts(2, 3, 4)
         );
     }
@@ -767,7 +803,7 @@ mod tests {
             format!("{MANIFEST}\n[dependencies]\n\"@scope/sensors\" = \"1.2.3\"\n"),
         )
         .unwrap();
-        let original = read_project_file(&path).unwrap();
+        let original = read_project_file(&directory.path).unwrap();
         let project = Project::open(directory.path.clone()).unwrap();
         let string_count = project.shared_string_store().len();
         let error = project.set_name("@scope/sensors").unwrap_err();
@@ -783,7 +819,7 @@ mod tests {
         assert_eq!(project.name(), original.package().name().as_str());
         assert_eq!(project.shared_string_store().len(), string_count);
         project.save().unwrap();
-        assert_eq!(read_project_file(&path).unwrap(), original);
+        assert_eq!(read_project_file(&directory.path).unwrap(), original);
     }
 
     #[test]
@@ -817,7 +853,7 @@ mod tests {
             );
 
             project.save().unwrap();
-            let saved = read_project_file(&project.manifest_path()).unwrap();
+            let saved = read_project_file(project.working_directory()).unwrap();
             assert!(saved.dependencies().is_empty());
             let reopened = Project::open(working_directory).unwrap();
             assert_eq!(reopened.name(), project.name());
@@ -933,8 +969,9 @@ mod tests {
             ))),
             save_lock: Arc::new(Mutex::new(())),
             translation_map: generate_translation_map(&store),
-            shared_string_store: store,
+            shared_string_store: store.clone(),
             dependencies: Arc::new(BTreeMap::new()),
+            file_cache: FileCache::new(store),
         }
     }
 
@@ -1001,5 +1038,69 @@ mod tests {
             assert_eq!(*project.metadata.read(), original);
             assert_eq!(project.shared_string_store().len(), original_string_count);
         }
+    }
+
+    #[test]
+    fn opening_seeds_the_file_cache_with_the_manifest() {
+        let directory = TestDirectory::new();
+        let path = directory.path.join("hrafnix.toml");
+        fs::write(&path, MANIFEST).unwrap();
+        let project = Project::open(directory.path.clone()).unwrap();
+
+        fs::remove_file(&path).unwrap();
+        let cached = project
+            .data
+            .file_cache()
+            .read_project_file(&directory.path)
+            .unwrap();
+        assert!(cached.is_current());
+        assert_eq!(cached.file().package().name().as_str(), project.name());
+        assert!(
+            cached
+                .file()
+                .package()
+                .name()
+                .as_shareable_string()
+                .ptr_eq(&project.shared_string_store().get(project.name().as_str()))
+        );
+    }
+
+    #[test]
+    fn file_cache_is_shared_across_cloned_handles_and_updated_on_save() {
+        let directory = TestDirectory::new();
+        let path = directory.path.join("hrafnix.toml");
+        fs::write(&path, MANIFEST).unwrap();
+        let project = Project::open(directory.path.clone()).unwrap();
+        let shared = project.clone();
+
+        let cached = project
+            .data
+            .file_cache()
+            .read_project_file(&directory.path)
+            .unwrap();
+        let shared_cached = shared
+            .data
+            .file_cache()
+            .read_project_file(&directory.path)
+            .unwrap();
+        assert!(Arc::ptr_eq(&cached, &shared_cached));
+        assert!(cached.is_current());
+
+        shared.set_version("2.3.4").unwrap();
+        project.save().unwrap();
+        assert!(!cached.is_current());
+
+        fs::remove_file(&path).unwrap();
+        let reloaded = shared
+            .data
+            .file_cache()
+            .read_project_file(&directory.path)
+            .unwrap();
+        assert!(!Arc::ptr_eq(&cached, &reloaded));
+        assert!(reloaded.is_current());
+        assert_eq!(
+            reloaded.file().package().version(),
+            PackageVersion::from_parts(2, 3, 4)
+        );
     }
 }

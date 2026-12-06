@@ -9,12 +9,12 @@ pub enum ComponentSource {
     ExternalFile {
         /// Package and version containing the component file.
         package: ProjectPackage,
-        /// Component path stored unchanged.
+        /// Component file name within the package's `components/` directory, stored unchanged.
         path: Utf8PathBuf,
     },
     /// A component definition stored in a file.
     File {
-        /// Component path stored unchanged.
+        /// Component file name within the project's `components/` directory, stored unchanged.
         path: Utf8PathBuf,
     },
     /// A component definition supplied by the application.

@@ -127,6 +127,105 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_invalid_file_name",
+        HashMap::from([
+            (
+                "en",
+                "File name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.%{extension}', and must not be a reserved device name",
+            ),
+            (
+                "zh",
+                "文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.%{extension}”，且不能是保留设备名",
+            ),
+            (
+                "de",
+                "Dateiname '%{path}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.%{extension}' enden und darf kein reservierter Gerätename sein",
+            ),
+            (
+                "es",
+                "El nombre de archivo '%{path}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.%{extension}' y no ser un nombre de dispositivo reservado",
+            ),
+            (
+                "fr",
+                "Le nom de fichier '%{path}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.%{extension}' et ne pas être un nom de périphérique réservé",
+            ),
+            (
+                "ja",
+                "ファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.%{extension}' を付けた形式で、予約済みデバイス名であってはなりません",
+            ),
+            (
+                "ko",
+                "파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.%{extension}'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_invalid_component_source_path",
+        HashMap::from([
+            (
+                "en",
+                "Component '%{component}' source file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.hxc', and must not be a reserved device name",
+            ),
+            (
+                "zh",
+                "组件“%{component}”的源文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.hxc”，且不能是保留设备名",
+            ),
+            (
+                "de",
+                "Der Quelldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.hxc' enden und darf kein reservierter Gerätename sein",
+            ),
+            (
+                "es",
+                "El nombre de archivo de origen '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.hxc' y no ser un nombre de dispositivo reservado",
+            ),
+            (
+                "fr",
+                "Le nom de fichier source '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.hxc' et ne pas être un nom de périphérique réservé",
+            ),
+            (
+                "ja",
+                "コンポーネント '%{component}' のソースファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.hxc' を付けた形式で、予約済みデバイス名であってはなりません",
+            ),
+            (
+                "ko",
+                "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_component_source_mismatch",
+        HashMap::from([
+            (
+                "en",
+                "Component source does not match destination '%{path}'; expected local file '%{expected}'",
+            ),
+            (
+                "zh",
+                "组件源与目标“%{path}”不匹配；应为本地文件“%{expected}”",
+            ),
+            (
+                "de",
+                "Komponentenquelle stimmt nicht mit dem Ziel '%{path}' überein; lokale Datei '%{expected}' erwartet",
+            ),
+            (
+                "es",
+                "El origen del componente no coincide con el destino '%{path}'; se esperaba el archivo local '%{expected}'",
+            ),
+            (
+                "fr",
+                "La source du composant ne correspond pas à la destination '%{path}' ; fichier local '%{expected}' attendu",
+            ),
+            (
+                "ja",
+                "コンポーネントのソースが保存先 '%{path}' と一致しません。ローカルファイル '%{expected}' が必要です",
+            ),
+            (
+                "ko",
+                "컴포넌트 소스가 대상 '%{path}'와(과) 일치하지 않습니다. 로컬 파일 '%{expected}'이(가) 필요합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_interface_component_unknown_port",
         HashMap::from([
             ("en", "Interface component references unknown port '%{key}'"),

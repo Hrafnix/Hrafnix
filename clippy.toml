@@ -215,4 +215,5 @@ disallowed-methods = [
     { path = "hrafnix_datastore::compile_time::compile_time_unit::UnitCompileTime::__new", reason = "construct via the `const_unit!` macro instead" },
     { path = "hrafnix_datastore::compile_time::compile_time_unit::UnitCompileTime::__new_with_default", reason = "construct via the `const_unit!` macro instead" },
 ]
+allow-panic-in-tests = true
 too-many-lines-threshold = 500

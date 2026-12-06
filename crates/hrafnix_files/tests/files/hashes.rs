@@ -19,23 +19,27 @@ type Hashes = ([u8; 32], Option<[u8; 32]>);
 
 /// Reads a semantic file hash and, for components, the interface hash, requiring
 /// the file to have no validation errors.
-fn read_hashes(root: &str, path: &Utf8Path) -> Hashes {
-    let (hashes, errors) = read_hashes_with_errors(root, path);
+fn read_hashes(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Hashes {
+    let (hashes, errors) = read_hashes_with_errors(root, project_root, file_name);
     assert_eq!(errors, []);
     hashes
 }
 
 /// Reads hashes and explicitly validates a file whose mutation may leave references unresolved.
-fn read_hashes_with_errors(root: &str, path: &Utf8Path) -> (Hashes, Vec<Message>) {
+fn read_hashes_with_errors(
+    root: &str,
+    project_root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> (Hashes, Vec<Message>) {
     if root == "model" {
-        let model = read_model_file(path).unwrap();
+        let model = read_model_file(project_root, file_name).unwrap();
         let errors = match model.validate() {
             Ok(()) => Vec::new(),
             Err(errors) => errors,
         };
         ((model.file_hash(), None), errors)
     } else {
-        let component = read_component_file(path, None).unwrap();
+        let component = read_component_file(project_root, file_name, None).unwrap();
         let errors = match component.validate() {
             Ok(()) => Vec::new(),
             Err(errors) => errors,
@@ -192,7 +196,11 @@ fn assert_interned_number(value: &ItemFrozen, store: &SharedStringStore) {
 fn laundering_recursively_interns_strings_and_preserves_file_data() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("launder.json");
+        let name = format!("launder.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let document = document(root);
         let text = serde_json::to_string(&document).unwrap();
         fs::write(&path, &text).unwrap();
@@ -203,7 +211,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
         }
 
         let (metadata, parameter_definition, variable_definition) = if root == "model" {
-            let original = read_model_file(&path).unwrap();
+            let original = read_model_file(&directory.path, file_name).unwrap();
             assert_eq!(original.validate(), Ok(()));
             let mut file = original.clone();
             file.launder(&store);
@@ -239,7 +247,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 hrafnix_keys::project_key!("sensors").into(),
                 hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
             );
-            let original = read_component_file(&path, Some(&package)).unwrap();
+            let original = read_component_file(&directory.path, file_name, Some(&package)).unwrap();
             assert_eq!(original.validate(), Ok(()));
             let mut file = original.clone();
             file.launder(&store);
@@ -297,11 +305,15 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
 fn formatting_and_round_trips_preserve_file_hashes() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let document = document(root);
         let compact = serde_json::to_string(&document).unwrap();
         fs::write(&path, &compact).unwrap();
-        let expected = read_hashes(root, &path);
+        let expected = read_hashes(root, &directory.path, file_name);
         let pretty = serde_json::to_string_pretty(&document).unwrap();
         for text in [
             pretty,
@@ -313,18 +325,18 @@ fn formatting_and_round_trips_preserve_file_hashes() {
             ),
         ] {
             fs::write(&path, text).unwrap();
-            assert_eq!(read_hashes(root, &path), expected);
+            assert_eq!(read_hashes(root, &directory.path, file_name), expected);
         }
         if root == "model" {
-            let model = read_model_file(&path).unwrap();
+            let model = read_model_file(&directory.path, file_name).unwrap();
             assert_eq!(model.validate(), Ok(()));
-            write_model_file(model, &path).unwrap();
+            write_model_file(&model, &directory.path, file_name).unwrap();
         } else {
-            let component = read_component_file(&path, None).unwrap();
+            let component = read_component_file(&directory.path, file_name, None).unwrap();
             assert_eq!(component.validate(), Ok(()));
-            write_component_file(component, &path).unwrap();
+            write_component_file(&component, &directory.path, file_name).unwrap();
         }
-        assert_eq!(read_hashes(root, &path), expected);
+        assert_eq!(read_hashes(root, &directory.path, file_name), expected);
     }
 }
 
@@ -332,7 +344,11 @@ fn formatting_and_round_trips_preserve_file_hashes() {
 fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("rotations.json");
+        let name = format!("rotations.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root);
         for (degrees, canonical) in [
             (44, 0),
@@ -347,13 +363,17 @@ fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
                 document[root]["gui_metadata"]["rotation"] = json!(degrees);
             }
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-            let rounded = read_hashes(root, &path);
+            let rounded = read_hashes(root, &directory.path, file_name);
             document[root]["components"][0]["gui_metadata"]["rotation"] = json!(canonical);
             if root == "component" {
                 document[root]["gui_metadata"]["rotation"] = json!(canonical);
             }
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-            assert_eq!(read_hashes(root, &path), rounded, "{root}: {degrees}");
+            assert_eq!(
+                read_hashes(root, &directory.path, file_name),
+                rounded,
+                "{root}: {degrees}"
+            );
         }
     }
 }
@@ -362,10 +382,14 @@ fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
 fn file_hashes_cover_data_beyond_the_interface() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let original = document(root);
         fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-        let expected = read_hashes(root, &path);
+        let expected = read_hashes(root, &directory.path, file_name);
         let mut mutations = vec![
             ("/foreground_decorations/0/id", json!("other")),
             ("/foreground_decorations/0/position/x", json!(-1)),
@@ -437,7 +461,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes_with_errors(root, &path).0;
+            let actual = read_hashes_with_errors(root, &directory.path, file_name).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }
@@ -460,7 +484,11 @@ fn file_hashes_cover_data_beyond_the_interface() {
                 .unwrap()
                 .reverse();
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            assert_ne!(read_hashes(root, &path).0, expected.0, "{root}{pointer}");
+            assert_ne!(
+                read_hashes(root, &directory.path, file_name).0,
+                expected.0,
+                "{root}{pointer}"
+            );
         }
     }
 }
@@ -469,10 +497,14 @@ fn file_hashes_cover_data_beyond_the_interface() {
 fn file_hashes_cover_interface_fields() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let original = document(root);
         fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-        let expected = read_hashes(root, &path);
+        let expected = read_hashes(root, &directory.path, file_name);
         let mut mutations = vec![
             ("/metadata/display-name", json!("Changed")),
             ("/metadata/description", json!("Changed")),
@@ -504,7 +536,7 @@ fn file_hashes_cover_interface_fields() {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes_with_errors(root, &path).0;
+            let actual = read_hashes_with_errors(root, &directory.path, file_name).0;
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             if root == "component" {
                 assert_ne!(actual.1, expected.1, "{root}{pointer}");
@@ -514,7 +546,7 @@ fn file_hashes_cover_interface_fields() {
             let mut changed = original.clone();
             changed[root]["ports"].as_array_mut().unwrap().reverse();
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes(root, &directory.path, file_name);
             assert_ne!(actual.0, expected.0);
             assert_ne!(actual.1, expected.1);
         }
@@ -524,26 +556,28 @@ fn file_hashes_cover_interface_fields() {
             .unwrap()
             .reverse();
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-        assert_ne!(read_hashes(root, &path).0, expected.0);
+        assert_ne!(read_hashes(root, &directory.path, file_name).0, expected.0);
     }
 }
 
 #[test]
 fn component_file_hash_includes_loaded_provenance() {
     let directory = TestDirectory::new();
-    let first = directory.path.join("first.hxc");
-    let second = directory.path.join("second.hxc");
+    let components_dir = directory.create_subdir("components");
+    let first = Utf8Path::new("first.hxc");
+    let second = Utf8Path::new("second.hxc");
     let text = serde_json::to_string(&document("component")).unwrap();
-    fs::write(&first, &text).unwrap();
-    fs::write(&second, &text).unwrap();
+    fs::write(components_dir.join(first), &text).unwrap();
+    fs::write(components_dir.join(second), &text).unwrap();
     assert_ne!(
-        read_hashes("component", &first),
-        read_hashes("component", &second)
+        read_hashes("component", &directory.path, first),
+        read_hashes("component", &directory.path, second)
     );
-    let without_package = read_component_file(&first, None).unwrap();
+    let without_package = read_component_file(&directory.path, first, None).unwrap();
     assert_eq!(without_package.validate(), Ok(()));
     let with_package = read_component_file(
-        &first,
+        &directory.path,
+        first,
         Some(&hrafnix_common::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
             hrafnix_common::project::PackageVersion::from_parts(1, 0, 0),
@@ -625,7 +659,11 @@ fn frozen_table_items(prefix: &str) -> Value {
 fn file_hashes_cover_table_parameter_references() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let path = directory.path.join("hash_table_refs.json");
+        let name = format!("hash_table_refs.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut original = document(root);
         original[root]["components"][0]["parameters"] = frozen_table_items("p");
         let mut mutations = vec![
@@ -657,13 +695,13 @@ fn file_hashes_cover_table_parameter_references() {
         }
 
         fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-        let expected = read_hashes(root, &path);
+        let expected = read_hashes(root, &directory.path, file_name);
 
         for (pointer, value) in mutations {
             let mut changed = original.clone();
             *changed[root].pointer_mut(pointer).unwrap() = value;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &path);
+            let actual = read_hashes(root, &directory.path, file_name);
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }

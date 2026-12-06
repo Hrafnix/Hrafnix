@@ -33,8 +33,8 @@ struct PackageDataWriter {
     version: String,
 }
 
-impl From<ProjectFile> for ProjectWriter {
-    fn from(project: ProjectFile) -> Self {
+impl From<&ProjectFile> for ProjectWriter {
+    fn from(project: &ProjectFile) -> Self {
         Self {
             file_version: "1".into(),
             package: project.package().into(),

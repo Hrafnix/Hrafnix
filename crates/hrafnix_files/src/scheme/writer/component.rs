@@ -49,8 +49,8 @@ struct ComponentDataWriter {
     translations: TranslationsWriter,
 }
 
-impl From<ComponentFile> for ComponentWriter {
-    fn from(component: ComponentFile) -> Self {
+impl From<&ComponentFile> for ComponentWriter {
+    fn from(component: &ComponentFile) -> Self {
         Self {
             file_version: "1".to_owned(),
             component: ComponentDataWriter {
@@ -132,7 +132,7 @@ mod tests {
             VariableObjectDefinition::builder().finish(),
         );
         assert_eq!(
-            serde_json::to_value(ComponentWriter::from(component)).unwrap(),
+            serde_json::to_value(ComponentWriter::from(&component)).unwrap(),
             json!({
                 "file-version": "1",
                 "component": {

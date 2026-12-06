@@ -191,25 +191,64 @@ impl TestDirectory {
 
     /// Returns the sorted names of every entry in this directory.
     pub(super) fn entries(&self) -> Vec<String> {
-        let mut names: Vec<String> = fs::read_dir(&self.path)
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        names.sort();
-        names
+        entries_in(&self.path)
     }
 
-    /// Returns the names of leftover temporary files written beside this directory.
-    pub(super) fn sibling_temporary_files(&self) -> Vec<String> {
-        let prefix = format!(".{}.", self.path.file_name().unwrap());
-        let mut names: Vec<String> = fs::read_dir(self.path.parent().unwrap())
-            .unwrap()
-            .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
-            .filter(|name| name.starts_with(&prefix))
-            .collect();
-        names.sort();
-        names
+    /// Creates and returns a subdirectory inside this test directory.
+    pub(super) fn create_subdir(&self, subdir: &str) -> Utf8PathBuf {
+        let dir = join_segments(&self.path, subdir);
+        fs::create_dir_all(&dir).unwrap();
+        dir
     }
+}
+
+/// Joins `/`-separated segments onto `base` using platform-native separators.
+fn join_segments(base: &Utf8Path, relative_path: &str) -> Utf8PathBuf {
+    relative_path
+        .split('/')
+        .fold(base.to_owned(), |path, segment| path.join(segment))
+}
+
+/// Returns the sorted names of every entry in `dir`.
+pub(super) fn entries_in(dir: &Utf8Path) -> Vec<String> {
+    let mut names: Vec<String> = fs::read_dir(dir)
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .collect();
+    names.sort();
+    names
+}
+
+/// Returns the names of leftover temporary files written beside `path`.
+pub(super) fn sibling_temporary_files_of(path: &Utf8Path) -> Vec<String> {
+    let prefix = format!(".{}.", path.file_name().unwrap());
+    let mut names: Vec<String> = fs::read_dir(path.parent().unwrap())
+        .unwrap()
+        .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with(&prefix))
+        .collect();
+    names.sort();
+    names
+}
+
+/// Returns the project subdirectory for a `"model"` or `"component"` document root.
+pub(super) fn format_subdir(root: &str) -> &'static str {
+    if root == "component" {
+        "components"
+    } else {
+        "models"
+    }
+}
+
+/// Returns the file extension for a `"model"` or `"component"` document root.
+pub(super) fn format_extension(root: &str) -> &'static str {
+    if root == "component" { "hxc" } else { "hxm" }
+}
+
+/// Returns the file extension for files in a `"models"` or `"components"` subdirectory.
+#[cfg(unix)]
+fn subdir_extension(subdir: &str) -> &'static str {
+    if subdir == "components" { "hxc" } else { "hxm" }
 }
 
 impl Drop for TestDirectory {
@@ -219,33 +258,69 @@ impl Drop for TestDirectory {
     }
 }
 
-/// Checks creation and replacement at the common 255-byte filename limit.
-#[cfg(unix)]
+/// Checks creation and replacement at the 64-character file stem limit, and rejection
+/// of longer stems.
 pub(super) fn assert_long_filenames(
+    subdir: &str,
     extension: &str,
-    write: fn(&Utf8Path) -> Result<(), Message>,
-    read: fn(&Utf8Path) -> Result<(), Message>,
+    write: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
 ) {
-    for stem in ["a".repeat(251), format!("{}ab", "界".repeat(83))] {
-        let directory = TestDirectory::new();
-        let name = format!("{stem}.{extension}");
-        assert_eq!(name.len(), 255);
-        let path = directory.path.join(&name);
+    let too_long = format!("{}.{extension}", "a".repeat(65));
+    let directory = TestDirectory::new();
+    directory.create_subdir(subdir);
+    let error = read(&directory.path, Utf8Path::new(&too_long)).unwrap_err();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "files_invalid_file_name"
+    );
+    assert_eq!(
+        error
+            .translate_data()
+            .message_params()
+            .get("path")
+            .unwrap()
+            .as_str(),
+        too_long
+    );
+    assert_eq!(
+        error
+            .translate_data()
+            .message_params()
+            .get("extension")
+            .unwrap()
+            .as_str(),
+        extension
+    );
 
-        write(&path).unwrap();
-        read(&path).unwrap();
+    for stem in ["a".repeat(64), format!("z{}", "9_".repeat(31)) + "0"] {
+        let directory = TestDirectory::new();
+        let sub = directory.create_subdir(subdir);
+        let name = format!("{stem}.{extension}");
+        assert_eq!(stem.len(), 64);
+        let file_name = Utf8Path::new(&name);
+        let path = sub.join(file_name);
+
+        write(&directory.path, file_name).unwrap();
+        read(&directory.path, file_name).unwrap();
         fs::write(&path, "original contents").unwrap();
-        write(&path).unwrap();
-        read(&path).unwrap();
-        assert_eq!(directory.entries(), [name]);
+        write(&directory.path, file_name).unwrap();
+        read(&directory.path, file_name).unwrap();
+        assert_eq!(entries_in(&sub), [name]);
     }
 }
 
 /// Checks supported formatting, field order, and escaped root names.
-pub(super) fn assert_document_variants(root: &str, read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_document_variants(
+    root: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     let root_entries = root_specific_entries(root);
     let directory = TestDirectory::new();
-    let path = directory.path.join("variants.json");
+    let sub = directory.create_subdir(format_subdir(root));
+    let name = format!("variants.{}", format_extension(root));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     let contents = format!(
         "{{\"metadata\":{{\"display-name\":\"Example\",\"description\":\"An example {root}.\",\"author\":\"Hrafnix\",\"minimum-version-major\":1,\"minimum-version-minor\":2}},\"translations\":{TRANSLATIONS}{root_entries},\"foreground_decorations\":[],\"background_decorations\":[],\"components\":[],\"connections\":[],\"parameter_definition\":[],\"variable_definition\":[]}}"
     );
@@ -259,15 +334,21 @@ pub(super) fn assert_document_variants(root: &str, read: fn(&Utf8Path) -> Result
         format!("{{\"file-version\":\"1\",\"{escaped_root}\":{contents}}}"),
     ] {
         fs::write(&path, &document).unwrap();
-        read(&path).unwrap_or_else(|error| panic!("{document}: {error:?}"));
+        read(&directory.path, file_name).unwrap_or_else(|error| panic!("{document}: {error:?}"));
     }
 }
 
 /// Checks JSON syntax and EOF diagnostics, including their exact parser positions.
-pub(super) fn assert_malformed_documents(root: &str, read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_malformed_documents(
+    root: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     let contents = contents(root);
     let directory = TestDirectory::new();
-    let path = directory.path.join("malformed.json");
+    let sub = directory.create_subdir(format_subdir(root));
+    let name = format!("malformed.{}", format_extension(root));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     for (document, key, line, column) in [
         (String::new(), "files_json_unexpected_eof", "1", "0"),
         (" \n".to_owned(), "files_json_unexpected_eof", "2", "0"),
@@ -323,7 +404,7 @@ pub(super) fn assert_malformed_documents(root: &str, read: fn(&Utf8Path) -> Resu
         ),
     ] {
         fs::write(&path, &document).unwrap();
-        let error = read(&path).unwrap_err();
+        let error = read(&directory.path, file_name).unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
             key,
@@ -351,10 +432,16 @@ pub(super) fn assert_malformed_documents(root: &str, read: fn(&Utf8Path) -> Resu
 }
 
 /// Checks that envelope and nested schema errors retain file diagnostic context.
-pub(super) fn assert_schema_error_context(root: &str, read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_schema_error_context(
+    root: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     let contents = contents(root);
     let directory = TestDirectory::new();
-    let path = directory.path.join("schema.json");
+    let sub = directory.create_subdir(format_subdir(root));
+    let name = format!("schema.{}", format_extension(root));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     let invalid_documents = [
         "[]".to_owned(),
         format!("{{\"{root}\":{contents}}}"),
@@ -368,7 +455,7 @@ pub(super) fn assert_schema_error_context(root: &str, read: fn(&Utf8Path) -> Res
     ];
     for document in invalid_documents {
         fs::write(&path, &document).unwrap();
-        let error = read(&path).unwrap_err();
+        let error = read(&directory.path, file_name).unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_json_data",
@@ -395,17 +482,23 @@ pub(super) fn assert_schema_error_context(root: &str, read: fn(&Utf8Path) -> Res
 }
 
 /// Checks rejection of anything after the top-level object while allowing JSON whitespace.
-pub(super) fn assert_json_trailing_content(root: &str, read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_json_trailing_content(
+    root: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     let contents = contents(root);
     let directory = TestDirectory::new();
-    let path = directory.path.join("trailing.json");
+    let sub = directory.create_subdir(format_subdir(root));
+    let name = format!("trailing.{}", format_extension(root));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     for document in [
         format!("{{\"file-version\": \"1\", \"{root}\": {contents}}}"),
         format!("{{\n  \"file-version\": \"1\",\n  \"{root}\": {contents}\n}}"),
     ] {
         for suffix in ["", " \t\r\n", "\n\n"] {
             fs::write(&path, format!("{document}{suffix}")).unwrap();
-            read(&path).unwrap();
+            read(&directory.path, file_name).unwrap();
         }
         for (suffix, key) in [
             ("{}", "files_json_syntax"),
@@ -420,7 +513,7 @@ pub(super) fn assert_json_trailing_content(root: &str, read: fn(&Utf8Path) -> Re
             ("{\"file-version\": \"1\"}", "files_json_syntax"),
         ] {
             fs::write(&path, format!("{document} \n{suffix}")).unwrap();
-            let error = read(&path).unwrap_err();
+            let error = read(&directory.path, file_name).unwrap_err();
             assert_eq!(
                 error.translate_data().message_key().as_str(),
                 key,
@@ -451,18 +544,24 @@ pub(super) fn assert_json_trailing_content(root: &str, read: fn(&Utf8Path) -> Re
 
 /// Checks that a UTF-8 BOM is accepted while invalid UTF-8 is rejected with its byte
 /// position before any JSON is parsed.
-pub(super) fn assert_utf8_handling(root: &str, read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_utf8_handling(
+    root: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use hrafnix_shareable_string::SharedStringStore;
     use hrafnix_translation::generate_translation_map;
 
     let directory = TestDirectory::new();
-    let path = directory.path.join("encoding.json");
+    let sub = directory.create_subdir(format_subdir(root));
+    let name = format!("encoding.{}", format_extension(root));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     let contents = contents(root);
     let document = format!("{{\"file-version\": \"1\", \"{root}\": {contents}}}");
 
     fs::write(&path, format!("\u{feff}{document}")).unwrap();
-    read(&path).unwrap();
+    read(&directory.path, file_name).unwrap();
 
     let invalid = [
         b"{\"\xF0\x90\x80\": 1,".as_slice(),
@@ -491,7 +590,7 @@ pub(super) fn assert_utf8_handling(root: &str, read: fn(&Utf8Path) -> Result<(),
             .utf8_error()
             .to_string();
         fs::write(&path, bytes).unwrap();
-        let error = read(&path).unwrap_err();
+        let error = read(&directory.path, file_name).unwrap_err();
         assert_eq!(error.level(), MessageLevel::Error);
         assert_eq!(error.category(), MessageCategory::File);
         assert_eq!(error.translate_data().message_key().as_str(), key);
@@ -543,32 +642,32 @@ pub(super) fn assert_utf8_handling(root: &str, read: fn(&Utf8Path) -> Result<(),
 
 /// Checks that a FIFO is rejected without waiting for its write end to be opened.
 #[cfg(unix)]
-pub(super) fn assert_fifo_rejected(read: fn(&Utf8Path) -> Result<(), Message>) {
-    assert_fifo_operation_rejected(read, None, "files_io_not_a_file");
-}
-
-/// Checks that saving below a FIFO reports a non-directory parent without blocking.
-#[cfg(unix)]
-pub(super) fn assert_fifo_parent_rejected(write: fn(&Utf8Path) -> Result<(), Message>) {
-    assert_fifo_operation_rejected(write, Some("document.json"), "files_io_not_a_directory");
+pub(super) fn assert_fifo_rejected(
+    subdir: &str,
+    read: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
+    let file_name = format!("fifo.{}", subdir_extension(subdir));
+    assert_fifo_operation_rejected(subdir, read, &file_name, "files_io_not_a_file");
 }
 
 /// Runs a FIFO operation in an isolated subprocess with a timeout.
 #[cfg(unix)]
 fn assert_fifo_operation_rejected(
-    operation: fn(&Utf8Path) -> Result<(), Message>,
-    file_name: Option<&str>,
+    subdir: &str,
+    operation: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+    file_name: &str,
     expected_key: &str,
 ) {
     use std::process::{Command, Stdio};
     use std::time::{Duration, Instant};
 
-    /// Passes the operation's path to the isolated subprocess.
-    const FIFO_PATH_ENV: &str = "HRAFNIX_FILES_TEST_FIFO_PATH";
+    /// Passes the operation's root directory to the isolated subprocess.
+    const FIFO_ROOT_ENV: &str = "HRAFNIX_FILES_TEST_FIFO_ROOT";
 
-    if let Some(path) = std::env::var_os(FIFO_PATH_ENV) {
-        let path = Utf8PathBuf::from_path_buf(path.into()).unwrap();
-        let error = operation(&path).unwrap_err();
+    if let Some(root) = std::env::var_os(FIFO_ROOT_ENV) {
+        let root = Utf8PathBuf::from_path_buf(root.into()).unwrap();
+        let expected_path = root.join(subdir).join(file_name);
+        let error = operation(&root, Utf8Path::new(file_name)).unwrap_err();
         assert_eq!(error.translate_data().message_key().as_str(), expected_key);
         assert_eq!(
             error
@@ -576,24 +675,21 @@ fn assert_fifo_operation_rejected(
                 .message_params()
                 .get("path")
                 .map(hrafnix_shareable_string::ShareableString::as_str),
-            Some(path.as_str())
+            Some(expected_path.as_str())
         );
         return;
     }
 
     let directory = TestDirectory::new();
-    let path = directory.path.join("fifo");
+    let sub = directory.create_subdir(subdir);
+    let fifo_path = sub.join(file_name);
     assert!(
         Command::new("mkfifo")
-            .arg(&path)
+            .arg(&fifo_path)
             .status()
             .unwrap()
             .success()
     );
-    let path = match file_name {
-        Some(name) => path.join(name),
-        None => path,
-    };
     // Isolate a potentially blocking regression without needing nonblocking OS flags.
     let mut child = Command::new(std::env::current_exe().unwrap())
         .args([
@@ -601,7 +697,7 @@ fn assert_fifo_operation_rejected(
             std::thread::current().name().unwrap(),
             "--nocapture",
         ])
-        .env(FIFO_PATH_ENV, &path)
+        .env(FIFO_ROOT_ENV, &directory.path)
         .stdout(Stdio::null())
         .spawn()
         .unwrap();
@@ -624,15 +720,20 @@ fn assert_fifo_operation_rejected(
 
 /// Checks that an existing read-only file is neither replaced nor accompanied by a
 /// leftover temporary file.
-pub(super) fn assert_read_only_file_preserved(write: impl Fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_read_only_file_preserved(
+    relative_path: &str,
+    write: impl Fn(&Utf8Path) -> Result<(), Message>,
+) {
     let directory = TestDirectory::new();
-    let path = directory.path.join("read-only.json");
+    let path = join_segments(&directory.path, relative_path);
+    let parent = path.parent().unwrap();
+    fs::create_dir_all(parent).unwrap();
     fs::write(&path, "original contents").unwrap();
     let mut permissions = fs::metadata(&path).unwrap().permissions();
     permissions.set_readonly(true);
     fs::set_permissions(&path, permissions).unwrap();
 
-    let error = write(&path).unwrap_err();
+    let error = write(&directory.path).unwrap_err();
     let still_read_only = fs::metadata(&path).unwrap().permissions().readonly();
     // Windows refuses to delete read-only files when the directory is cleaned up.
     #[cfg(windows)]
@@ -666,22 +767,26 @@ pub(super) fn assert_read_only_file_preserved(write: impl Fn(&Utf8Path) -> Resul
     );
     assert!(still_read_only);
     assert_eq!(fs::read_to_string(&path).unwrap(), "original contents");
-    assert_eq!(directory.entries(), ["read-only.json"]);
+    assert_eq!(entries_in(parent), [path.file_name().unwrap()]);
 }
 
 /// Checks that a file just over [`MAX_FILE_SIZE`] is rejected without being read.
 ///
 /// The file is extended with `set_len`, which is sparse on common file systems, so the
 /// test neither writes nor reads 256 MiB.
-pub(super) fn assert_oversized_file_rejected(read: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_oversized_file_rejected(
+    relative_path: &str,
+    read: fn(&Utf8Path) -> Result<(), Message>,
+) {
     let directory = TestDirectory::new();
-    let path = directory.path.join("oversized.json");
+    let path = join_segments(&directory.path, relative_path);
+    fs::create_dir_all(path.parent().unwrap()).unwrap();
     fs::File::create(&path)
         .unwrap()
         .set_len(MAX_FILE_SIZE.checked_add(1).unwrap())
         .unwrap();
 
-    let error = read(&path).unwrap_err();
+    let error = read(&directory.path).unwrap_err();
 
     assert_eq!(
         error.translate_data().message_key().as_str(),
@@ -705,17 +810,23 @@ pub(super) fn assert_oversized_file_rejected(read: fn(&Utf8Path) -> Result<(), M
 
 /// Checks that a directory-open failure occurs before replacing an existing file.
 #[cfg(unix)]
-pub(super) fn assert_save_error_preserves_file(write: fn(&Utf8Path) -> Result<(), Message>) {
+pub(super) fn assert_save_error_preserves_file(
+    subdir: &str,
+    write: fn(&Utf8Path, &Utf8Path) -> Result<(), Message>,
+) {
     use std::os::unix::fs::PermissionsExt;
 
     let directory = TestDirectory::new();
-    let path = directory.path.join("existing.json");
+    let sub = directory.create_subdir(subdir);
+    let name = format!("existing.{}", subdir_extension(subdir));
+    let file_name = Utf8Path::new(&name);
+    let path = sub.join(file_name);
     fs::write(&path, "original contents").unwrap();
-    let permissions = fs::metadata(&directory.path).unwrap().permissions();
-    fs::set_permissions(&directory.path, fs::Permissions::from_mode(0o300)).unwrap();
-    let can_read_directory = fs::File::open(&directory.path).is_ok();
-    let result = write(&path);
-    fs::set_permissions(&directory.path, permissions).unwrap();
+    let permissions = fs::metadata(&sub).unwrap().permissions();
+    fs::set_permissions(&sub, fs::Permissions::from_mode(0o300)).unwrap();
+    let can_read_directory = fs::File::open(&sub).is_ok();
+    let result = write(&directory.path, file_name);
+    fs::set_permissions(&sub, permissions).unwrap();
     if can_read_directory {
         eprintln!(
             "Skipping permission assertions: this process can read a directory with mode 0300"
@@ -728,6 +839,6 @@ pub(super) fn assert_save_error_preserves_file(write: fn(&Utf8Path) -> Result<()
         "files_io_permission_denied"
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), "original contents");
-    assert_eq!(directory.entries(), ["existing.json"]);
-    assert_eq!(directory.sibling_temporary_files(), Vec::<String>::new());
+    assert_eq!(entries_in(&sub), [name]);
+    assert_eq!(sibling_temporary_files_of(&sub), Vec::<String>::new());
 }

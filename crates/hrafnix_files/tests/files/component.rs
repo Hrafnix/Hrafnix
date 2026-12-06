@@ -5,7 +5,7 @@
 
 use super::common::{self, TestDirectory};
 
-use camino::Utf8PathBuf;
+use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_common::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
@@ -16,13 +16,29 @@ use hrafnix_translation::generate_translation_map;
 use serde_json::{Value, json};
 use std::fs;
 
-/// Returns the component stored in `tests/data/minimal.hxc`.
-fn minimal_component() -> ComponentFile {
-    let component = read_component_file(
-        &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
-        None,
+/// Copies `tests/data/minimal.hxc` into `directory`'s `components/` subdirectory and returns its path.
+fn seed_minimal_component(directory: &TestDirectory, file_name: &str) -> Utf8PathBuf {
+    let components_dir = directory.create_subdir("components");
+    let destination = components_dir.join(file_name);
+    fs::copy(
+        Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
+        &destination,
     )
     .unwrap();
+    destination
+}
+
+/// Returns the component stored in `tests/data/minimal.hxc`.
+fn minimal_component() -> ComponentFile {
+    minimal_component_at("minimal.hxc")
+}
+
+/// Returns the `tests/data/minimal.hxc` component as read from `components/<file_name>`,
+/// so its source matches that write destination.
+fn minimal_component_at(file_name: &str) -> ComponentFile {
+    let directory = TestDirectory::new();
+    seed_minimal_component(&directory, file_name);
+    let component = read_component_file(&directory.path, Utf8Path::new(file_name), None).unwrap();
     assert_eq!(component.validate(), Ok(()));
     component
 }
@@ -47,12 +63,15 @@ fn validate_accepts_valid_component_without_changing_file_data() {
 
 #[test]
 fn package_information_is_preserved_in_component_source() {
+    let directory = TestDirectory::new();
+    seed_minimal_component(&directory, "minimal.hxc");
     let package = ProjectPackage::new(
         project_key!("@hrafnix/components").into(),
         PackageVersion::from_parts(1, 2, 3),
     );
     let component = read_component_file(
-        &Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
+        &directory.path,
+        Utf8Path::new("minimal.hxc"),
         Some(&package),
     )
     .unwrap();
@@ -62,15 +81,15 @@ fn package_information_is_preserved_in_component_source() {
         component.source(),
         &ComponentSource::ExternalFile {
             package,
-            path: Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc"),
+            path: Utf8PathBuf::from("minimal.hxc"),
         }
     );
 }
 
 #[test]
 fn version_one_document_variants_preserve_metadata() {
-    common::assert_document_variants("component", |path| {
-        let component = read_component_file(path, None)?;
+    common::assert_document_variants("component", |root, file_name| {
+        let component = read_component_file(root, file_name, None)?;
         assert_eq!(component.validate(), Ok(()));
         common::assert_component_content_eq_ref(&minimal_component(), &component);
         Ok(())
@@ -79,75 +98,79 @@ fn version_one_document_variants_preserve_metadata() {
 
 #[test]
 fn malformed_documents_report_json_categories_and_positions() {
-    common::assert_malformed_documents("component", |path| {
-        read_component_file(path, None).map(|_| ())
+    common::assert_malformed_documents("component", |root, file_name| {
+        read_component_file(root, file_name, None).map(|_| ())
     });
 }
 
 #[test]
 fn schema_errors_include_file_diagnostic_context() {
-    common::assert_schema_error_context("component", |path| {
-        read_component_file(path, None).map(|_| ())
+    common::assert_schema_error_context("component", |root, file_name| {
+        read_component_file(root, file_name, None).map(|_| ())
     });
 }
 
 #[test]
 fn validates_the_entire_json_document() {
-    common::assert_json_trailing_content("component", |path| {
-        read_component_file(path, None).map(|_| ())
+    common::assert_json_trailing_content("component", |root, file_name| {
+        read_component_file(root, file_name, None).map(|_| ())
     });
 }
 
 #[test]
 fn validates_utf8_before_parsing() {
-    common::assert_utf8_handling("component", |path| {
-        read_component_file(path, None).map(|_| ())
+    common::assert_utf8_handling("component", |root, file_name| {
+        read_component_file(root, file_name, None).map(|_| ())
     });
 }
 
 #[cfg(unix)]
 #[test]
 fn opening_fifo_does_not_block() {
-    common::assert_fifo_rejected(|path| read_component_file(path, None).map(|_| ()));
-}
-
-#[cfg(unix)]
-#[test]
-fn saving_below_fifo_does_not_block() {
-    common::assert_fifo_parent_rejected(|path| {
-        write_component_file(minimal_component(), path).map_err(|mut errors| errors.remove(0))
+    common::assert_fifo_rejected("components", |root, file_name| {
+        read_component_file(root, file_name, None).map(|_| ())
     });
 }
 
 #[cfg(unix)]
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
-    common::assert_save_error_preserves_file(|path| {
-        write_component_file(minimal_component(), path).map_err(|mut errors| errors.remove(0))
+    common::assert_save_error_preserves_file("components", |root, file_name| {
+        write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
+            .map_err(|mut errors| errors.remove(0))
     });
 }
 
 #[test]
 fn read_only_component_file_is_not_replaced() {
-    common::assert_read_only_file_preserved(|path| {
-        write_component_file(minimal_component(), path).map_err(|mut errors| errors.remove(0))
+    common::assert_read_only_file_preserved("components/read_only.hxc", |root| {
+        write_component_file(
+            &minimal_component_at("read_only.hxc"),
+            root,
+            Utf8Path::new("read_only.hxc"),
+        )
+        .map_err(|mut errors| errors.remove(0))
     });
 }
 
 #[test]
 fn oversized_component_file_is_rejected() {
-    common::assert_oversized_file_rejected(|path| read_component_file(path, None).map(|_| ()));
+    common::assert_oversized_file_rejected("components/oversized.hxc", |root| {
+        read_component_file(root, Utf8Path::new("oversized.hxc"), None).map(|_| ())
+    });
 }
 
 #[test]
 fn unknown_content_is_rejected_instead_of_being_dropped() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("unknown.hxc");
+    let components_dir = directory.create_subdir("components");
+    let path = components_dir.join("unknown.hxc");
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
     document["component"]["unknown"] = json!({});
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
 
-    let error = read_component_file(&path, None).unwrap_err();
+    let error =
+        read_component_file(&directory.path, Utf8Path::new("unknown.hxc"), None).unwrap_err();
 
     assert_eq!(
         error.translate_data().message_key().as_str(),
@@ -158,14 +181,14 @@ fn unknown_content_is_rejected_instead_of_being_dropped() {
 #[test]
 fn component_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
-    let source = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
-    let destination = directory.path.join("round-trip.hxc");
-    let component = read_component_file(&source, None).unwrap();
-    assert_eq!(component.validate(), Ok(()));
-    write_component_file(component.clone(), &destination).unwrap();
+    let components_dir = directory.create_subdir("components");
+    let file_name = Utf8Path::new("round_trip.hxc");
+    let destination = components_dir.join(file_name);
+    let component = minimal_component_at("round_trip.hxc");
+    write_component_file(&component, &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
-    let reloaded = read_component_file(&destination, None).unwrap();
+    let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     common::assert_component_content_eq_ref(&component, &reloaded);
 }
@@ -173,7 +196,9 @@ fn component_round_trips_through_the_writer_and_disk() {
 #[test]
 fn populated_component_sections_round_trip_through_disk() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("populated.hxc");
+    let components_dir = directory.create_subdir("components");
+    let file_name = Utf8Path::new("populated.hxc");
+    let path = components_dir.join(file_name);
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
     let component = &mut document["component"];
     component["gui_metadata"] = json!({
@@ -209,23 +234,25 @@ fn populated_component_sections_round_trip_through_disk() {
         {"key": "v_label", "type": "string", "description": "Output label", "default": ""}
     ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let original = read_component_file(&path, None).unwrap();
+    let original = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(original.validate(), Ok(()));
 
-    write_component_file(original.clone(), &path).unwrap();
+    write_component_file(&original, &directory.path, file_name).unwrap();
 
-    let reloaded = read_component_file(&path, None).unwrap();
+    let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
     assert_eq!(written, document);
-    assert_eq!(directory.entries(), ["populated.hxc"]);
+    assert_eq!(common::entries_in(&components_dir), ["populated.hxc"]);
 }
 
 #[test]
 fn reading_caps_ports_to_the_icon_bounds() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("ports.hxc");
+    let components_dir = directory.create_subdir("components");
+    let file_name = Utf8Path::new("ports.hxc");
+    let path = components_dir.join(file_name);
     for (x, y) in [(101, 25), (100, 51), (u16::MAX, u16::MAX)] {
         let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
         document["component"]["ports"] = json!([{
@@ -234,15 +261,15 @@ fn reading_caps_ports_to_the_icon_bounds() {
             "gui_metadata": {"location": {"x": x, "y": y}},
         }]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let component = read_component_file(&path, None).unwrap();
+        let component = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(component.validate(), Ok(()));
         let ports = component.ports();
         assert_eq!(ports.len(), 1);
         assert_eq!(ports[0].id().as_str(), "temperature");
         assert_eq!(ports[0].gui_metadata().location().x(), x.min(100));
         assert_eq!(ports[0].gui_metadata().location().y(), y.min(50));
-        write_component_file(component.clone(), &path).unwrap();
-        let reloaded = read_component_file(&path, None).unwrap();
+        write_component_file(&component.clone(), &directory.path, file_name).unwrap();
+        let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -256,42 +283,47 @@ fn reading_caps_ports_to_the_icon_bounds() {
 #[test]
 fn writing_replaces_an_existing_component_file() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("existing.hxc");
+    let components_dir = directory.create_subdir("components");
+    let file_name = Utf8Path::new("existing.hxc");
+    let path = components_dir.join(file_name);
     fs::write(
         &path,
         "old content that must be completely replaced".repeat(10),
     )
     .unwrap();
-    let component = minimal_component();
+    let component = minimal_component_at("existing.hxc");
 
-    write_component_file(component, &path).unwrap();
+    write_component_file(&component, &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&path).unwrap(), minimal_text());
-    let reloaded = read_component_file(&path, None).unwrap();
+    let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     common::assert_component_content_eq_ref(&minimal_component(), &reloaded);
-    assert_eq!(directory.entries(), ["existing.hxc"]);
+    assert_eq!(common::entries_in(&components_dir), ["existing.hxc"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn writing_long_filenames_succeeds() {
     common::assert_long_filenames(
+        "components",
         "hxc",
-        |path| {
-            write_component_file(minimal_component(), path).map_err(|mut errors| errors.remove(0))
+        |root, file_name| {
+            write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
+                .map_err(|mut errors| errors.remove(0))
         },
-        |path| read_component_file(path, None).map(|_| ()),
+        |root, file_name| read_component_file(root, file_name, None).map(|_| ()),
     );
 }
 
 #[test]
 fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() {
     let directory = TestDirectory::new();
-    fs::write(directory.path.join("keep.txt"), "kept").unwrap();
-    let component = minimal_component();
+    let target_dir = directory.create_subdir("components/subdir.hxc");
+    fs::write(target_dir.join("keep.txt"), "kept").unwrap();
+    let component = minimal_component_at("subdir.hxc");
 
-    let errors = write_component_file(component, &directory.path).unwrap_err();
+    let errors =
+        write_component_file(&component, &directory.path, Utf8Path::new("subdir.hxc")).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
 
@@ -305,17 +337,21 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
         error.translate_data().message_key().as_str(),
         "files_io_not_a_file"
     );
-    assert!(directory.path.is_dir());
-    assert_eq!(directory.entries(), ["keep.txt"]);
-    assert_eq!(directory.sibling_temporary_files(), Vec::<String>::new());
+    assert!(target_dir.is_dir());
+    assert_eq!(common::entries_in(&target_dir), ["keep.txt"]);
+    assert_eq!(
+        common::sibling_temporary_files_of(&target_dir),
+        Vec::<String>::new()
+    );
 }
 
 #[test]
 fn writing_to_a_missing_parent_reports_localized_io_error() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("missing").join("component.hxc");
-    let component = minimal_component();
-    let errors = write_component_file(component, &path).unwrap_err();
+    let file_name = Utf8Path::new("component.hxc");
+    let path = directory.path.join("components").join(file_name);
+    let component = minimal_component_at("component.hxc");
+    let errors = write_component_file(&component, &directory.path, file_name).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
     let map = generate_translation_map(&SharedStringStore::new());
@@ -336,25 +372,11 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
 }
 
 #[test]
-fn writing_to_an_invalid_path_reports_localized_io_error() {
-    let path = Utf8PathBuf::from("invalid\0.hxc");
-    let component = minimal_component();
-    let errors = write_component_file(component, &path).unwrap_err();
-    assert_eq!(errors.len(), 1);
-    let error = &errors[0];
-
-    assert_eq!(
-        error.translate_data().message_key().as_str(),
-        "files_io_invalid_input"
-    );
-    assert!(error.extra_detail().is_some());
-}
-
-#[test]
 fn opening_missing_component_reports_localized_io_error() {
-    let path =
-        Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/missing component.hxc");
-    let error = read_component_file(&path, None).unwrap_err();
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("missing_component.hxc");
+    let path = directory.path.join("components").join(file_name);
+    let error = read_component_file(&directory.path, file_name, None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -380,8 +402,10 @@ fn opening_missing_component_reports_localized_io_error() {
 
 #[test]
 fn opening_directory_reports_not_a_file() {
-    let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-    let error = read_component_file(&path, None).unwrap_err();
+    let directory = TestDirectory::new();
+    let subdir = directory.create_subdir("components/subdir.hxc");
+    let error =
+        read_component_file(&directory.path, Utf8Path::new("subdir.hxc"), None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -393,14 +417,17 @@ fn opening_directory_reports_not_a_file() {
             .translated_message(&map, "en")
             .as_ref()
             .map(ShareableString::as_str),
-        Some(format!("Path is not a file: '{path}'").as_str())
+        Some(format!("Path is not a file: '{subdir}'").as_str())
     );
 }
 
 #[test]
 fn invalid_path_reports_localized_io_error_without_os_text() {
-    let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("invalid\0.hxc");
-    let error = read_component_file(&path, None).unwrap_err();
+    let directory = TestDirectory::new();
+    let root = directory.path.join("invalid\0root");
+    let file_name = Utf8Path::new("invalid.hxc");
+    let path = root.join("components").join(file_name);
+    let error = read_component_file(&root, file_name, None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -419,9 +446,11 @@ fn invalid_path_reports_localized_io_error_without_os_text() {
 
 #[test]
 fn opening_existing_component_succeeds() {
-    let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data/minimal.hxc");
+    let directory = TestDirectory::new();
+    seed_minimal_component(&directory, "minimal.hxc");
 
-    let component = read_component_file(&path, None).unwrap();
+    let component =
+        read_component_file(&directory.path, Utf8Path::new("minimal.hxc"), None).unwrap();
     assert_eq!(component.validate(), Ok(()));
     common::assert_component_content_eq_ref(&minimal_component(), &component);
 }

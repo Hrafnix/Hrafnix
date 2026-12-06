@@ -11,6 +11,15 @@
 //! positional arrays are rejected. Writers atomically replace the destination
 //! with pretty-printed JSON without a final newline.
 //!
+//! Model and component reads and writes accept only a file name directly within
+//! `<root>/models/` ending in `.hxm` and `<root>/components/` ending in `.hxc`,
+//! respectively. The stem must be 1-64 characters, start with `a-z`, and continue
+//! with `a-z`, `0-9`, or `_`, using the same character set as component keys.
+//! Unlike component keys, stems are limited to 64 characters and may start with
+//! a single letter followed by `_` or match a reserved key word. Lowercase-only
+//! names keep case-insensitive file systems from aliasing distinct names. Windows reserved
+//! device names (such as `con.hxm` or `com1.hxc`) are rejected on every platform.
+//!
 //! ## Decorations and text
 //!
 //! Model and component contents require `foreground_decorations` and
@@ -45,8 +54,11 @@
 //! `minor`, and `patch` integers), or `"type": "builtin"` (string `name` and
 //! unsigned 32-bit `version`). File sources have no standalone version. Source versions
 //! and paths are stored unchanged without resolution; package names are validated
-//! as project keys. GUI metadata and parameters are saved snapshots, not loaded
-//! from the referenced source.
+//! as project keys. File and external file source paths must be component file
+//! names directly within `components/`, following the same `.hxc` file name rules
+//! as component reads and writes; invalid paths are reported by validation rather
+//! than rejected on read. GUI metadata and parameters are saved snapshots, not
+//! loaded from the referenced source.
 //!
 //! ## Interface components
 //!
@@ -118,11 +130,11 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, unknown or duplicate interface port
-//! references, connections to unknown components or ports, or overlapping
-//! foreground decorations, components, interface components, and connection
-//! midpoints) so callers can surface them for repair. Writing rejects files
-//! while those errors remain.
+//! (duplicate component or port IDs, invalid component source file names, unknown
+//! or duplicate interface port references, connections to unknown components or
+//! ports, or overlapping foreground decorations, components, interface components,
+//! and connection midpoints) so callers can surface them for repair. Writing rejects
+//! files while those errors remain.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
 //! count in [`hrafnix_message::message::Message::occurrence_count`] and the first pair
 //! in canvas iteration order as translation parameters. Counting indexes both
@@ -150,12 +162,13 @@ mod tests {
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
     use hrafnix_common::port::PortType;
+    use hrafnix_common::project::{PackageVersion, ProjectPackage};
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
-    use hrafnix_keys::{component_key, port_key};
+    use hrafnix_keys::{component_key, port_key, project_key};
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use std::collections::BTreeMap;
     use std::fs;
@@ -165,49 +178,71 @@ mod tests {
     /// Owns only the directory and document created by the preflight test.
     #[derive(Debug)]
     struct PreflightDirectory {
-        /// Unique directory relative to the test's working directory.
+        /// Unique absolute directory in the system temporary directory.
         path: Utf8PathBuf,
-        /// File name created inside the directory.
-        file_name: &'static str,
+        /// File stem created inside the directory, with the extension of its subdirectory.
+        stem: &'static str,
     }
 
     impl PreflightDirectory {
-        /// Creates a unique local directory without replacing an existing path.
-        fn new(file_name: &'static str) -> Self {
+        /// Creates a unique absolute directory without replacing an existing path.
+        fn new(stem: &'static str) -> Self {
             static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let temp_dir = Utf8PathBuf::try_from(std::env::temp_dir()).unwrap();
             loop {
                 let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-                let path = Utf8PathBuf::from(format!(
-                    ".hrafnix-files-preflight-test-{}-{id}",
+                let path = temp_dir.join(format!(
+                    "hrafnix-files-preflight-test-{}-{id}",
                     std::process::id()
                 ));
                 match fs::create_dir(&path) {
-                    Ok(()) => return Self { path, file_name },
+                    Ok(()) => {
+                        fs::create_dir(path.join("models")).unwrap();
+                        fs::create_dir(path.join("components")).unwrap();
+                        return Self { path, stem };
+                    }
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                     Err(error) => panic!("Failed to create test directory '{path}': {error}"),
                 }
             }
         }
 
-        /// Returns the path to the document owned by this test directory.
-        fn file_path(&self) -> Utf8PathBuf {
-            self.path.join(self.file_name)
+        /// Returns the name of the document owned by this test directory inside `subdir`.
+        fn file_name(&self, subdir: &str) -> Utf8PathBuf {
+            let extension = if subdir == "models" { "hxm" } else { "hxc" };
+            Utf8PathBuf::from(format!("{}.{extension}", self.stem))
+        }
+
+        /// Returns the path to the document owned by this test directory inside `subdir`.
+        fn file_path(&self, subdir: &str) -> Utf8PathBuf {
+            self.path.join(subdir).join(self.file_name(subdir))
+        }
+
+        /// Returns a local source matching this directory's component destination.
+        fn component_source(&self) -> ComponentSource {
+            ComponentSource::File {
+                path: self.file_name("components"),
+            }
         }
     }
 
     impl Drop for PreflightDirectory {
         fn drop(&mut self) {
-            drop(fs::remove_file(self.file_path()));
-            drop(fs::remove_dir(&self.path));
+            drop(fs::remove_dir_all(&self.path));
         }
     }
 
     #[test]
     fn writing_duplicate_instance_ids_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("duplicate-ids.json");
-        let path = directory.file_path();
+        let directory = PreflightDirectory::new("duplicate_ids");
         let original = b"{\"existing\":\"document\"}\n";
         for root in ["model", "component"] {
+            let subdir = if root == "model" {
+                "models"
+            } else {
+                "components"
+            };
+            let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
             let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
             let source = ComponentSource::Builtin {
@@ -227,7 +262,7 @@ mod tests {
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
-                source.clone(),
+                source,
                 Position::new(10, 0),
                 gui_metadata.clone(),
                 Vec::new(),
@@ -237,7 +272,7 @@ mod tests {
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if root == "model" {
                 write_model_file(
-                    ModelFile::new(
+                    &ModelFile::new(
                         metadata,
                         Vec::new(),
                         Vec::new(),
@@ -248,13 +283,14 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    &directory.file_name(subdir),
                 )
             } else {
                 write_component_file(
-                    ComponentFile::new(
+                    &ComponentFile::new(
                         metadata,
-                        source,
+                        directory.component_source(),
                         gui_metadata,
                         Vec::new(),
                         Vec::new(),
@@ -266,7 +302,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    &directory.file_name(subdir),
                 )
             }
             .unwrap_err();
@@ -286,20 +323,25 @@ mod tests {
             );
             assert!(error.extra_detail().is_none());
             assert_eq!(fs::read(&path).unwrap(), original);
-            let entries: Vec<_> = fs::read_dir(&directory.path)
+            let entries: Vec<_> = fs::read_dir(directory.path.join(subdir))
                 .unwrap()
                 .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
                 .collect();
-            assert_eq!(entries, ["duplicate-ids.json"]);
+            assert_eq!(entries, [directory.file_name(subdir).as_str()]);
         }
     }
 
     #[test]
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("duplicate-ids.json");
-        let path = directory.file_path();
+        let directory = PreflightDirectory::new("duplicate_ids");
         let original = b"{\"existing\":\"document\"}\n";
         for target in ["component", "component-snapshot", "model-snapshot"] {
+            let subdir = if target == "model-snapshot" {
+                "models"
+            } else {
+                "components"
+            };
+            let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
             let port = Port::new(
                 port_key!("flow").into(),
@@ -316,7 +358,7 @@ mod tests {
                 GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
-                source.clone(),
+                source,
                 Position::new(0, 0),
                 gui_metadata.clone(),
                 if target == "component" {
@@ -329,7 +371,7 @@ mod tests {
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if target == "model-snapshot" {
                 write_model_file(
-                    ModelFile::new(
+                    &ModelFile::new(
                         metadata,
                         Vec::new(),
                         Vec::new(),
@@ -340,13 +382,14 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    &directory.file_name(subdir),
                 )
             } else {
                 write_component_file(
-                    ComponentFile::new(
+                    &ComponentFile::new(
                         metadata,
-                        source,
+                        directory.component_source(),
                         gui_metadata,
                         if target == "component" {
                             ports
@@ -362,7 +405,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    &directory.file_name(subdir),
                 )
             }
             .unwrap_err();
@@ -376,14 +420,17 @@ mod tests {
             );
             assert_eq!(error.translate_data().message_params()["key"], "flow");
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+            assert_eq!(
+                fs::read_dir(directory.path.join(subdir)).unwrap().count(),
+                1
+            );
         }
     }
 
     #[test]
     fn writing_invalid_interface_components_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("invalid-interfaces.hxc");
-        let path = directory.file_path();
+        let directory = PreflightDirectory::new("invalid_interfaces");
+        let path = directory.file_path("components");
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
             port_key!("flow").into(),
@@ -397,7 +444,7 @@ mod tests {
         let gui_metadata = GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
-            source.clone(),
+            source,
             Position::new(100, 0),
             gui_metadata.clone(),
             Vec::new(),
@@ -446,9 +493,9 @@ mod tests {
         for (interfaces, expected_key, expected_param) in cases {
             fs::write(&path, original).unwrap();
             let errors = write_component_file(
-                ComponentFile::new(
+                &ComponentFile::new(
                     MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
-                    source.clone(),
+                    directory.component_source(),
                     gui_metadata.clone(),
                     vec![port.clone()],
                     Vec::new(),
@@ -460,7 +507,8 @@ mod tests {
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
                 ),
-                &path,
+                &directory.path,
+                &directory.file_name("components"),
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
@@ -473,7 +521,115 @@ mod tests {
                 expected_param
             );
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+            assert_eq!(
+                fs::read_dir(directory.path.join("components"))
+                    .unwrap()
+                    .count(),
+                1
+            );
         }
+    }
+
+    /// Returns an empty, valid component with the given source.
+    fn empty_component(source: ComponentSource) -> ComponentFile {
+        ComponentFile::new(
+            MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
+            source,
+            GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into()),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+        )
+    }
+
+    #[test]
+    fn writing_mismatched_component_sources_preserves_the_existing_document() {
+        let directory = PreflightDirectory::new("saved");
+        let path = directory.file_path("components");
+        let original = b"{\"existing\":\"document\"}\n";
+        let package = ProjectPackage::new(
+            project_key!("@example/components").into(),
+            PackageVersion::from_parts(1, 2, 3),
+        );
+        let other_path = Utf8PathBuf::from("other.hxc");
+        let sources = [
+            ComponentSource::Builtin {
+                name: "builtin.example".into(),
+                version: 1,
+            },
+            ComponentSource::File {
+                path: other_path.clone(),
+            },
+            ComponentSource::File {
+                path: Utf8PathBuf::from("components/saved.hxc"),
+            },
+            ComponentSource::ExternalFile {
+                package: package.clone(),
+                path: other_path,
+            },
+            ComponentSource::ExternalFile {
+                package,
+                path: Utf8PathBuf::from("saved.hxc"),
+            },
+        ];
+        for source in sources {
+            fs::write(&path, original).unwrap();
+            let errors = write_component_file(
+                &empty_component(source),
+                &directory.path,
+                &directory.file_name("components"),
+            )
+            .unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let error = &errors[0];
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_component_source_mismatch"
+            );
+            let params = error.translate_data().message_params();
+            assert_eq!(params["path"], path.as_str());
+            assert_eq!(params["expected"], "saved.hxc");
+            assert_eq!(fs::read(&path).unwrap(), original);
+            assert_eq!(
+                fs::read_dir(directory.path.join("components"))
+                    .unwrap()
+                    .count(),
+                1
+            );
+        }
+
+        write_component_file(
+            &empty_component(directory.component_source()),
+            &directory.path,
+            &directory.file_name("components"),
+        )
+        .unwrap();
+        assert_ne!(fs::read(&path).unwrap(), original);
+    }
+
+    #[test]
+    fn writing_a_component_to_an_invalid_path_reports_localized_io_error() {
+        let directory = PreflightDirectory::new("invalid");
+        let errors = write_component_file(
+            &empty_component(directory.component_source()),
+            &directory.path.join("invalid\0root"),
+            &directory.file_name("components"),
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 1);
+        let error = &errors[0];
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_io_invalid_input"
+        );
+        assert!(error.extra_detail().is_some());
     }
 }

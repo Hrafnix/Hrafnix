@@ -10,6 +10,109 @@ use std::{fs, io};
 /// Maximum file size for reads and writes, in bytes (256 MiB).
 const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 
+/// A failed write, recording whether the destination had already been replaced.
+#[derive(Debug, PartialEq, Eq)]
+pub(crate) struct WriteFailure<E> {
+    /// Error describing the failure.
+    pub(crate) error: E,
+    /// Whether the destination was replaced before the failure occurred.
+    pub(crate) replaced: bool,
+}
+
+impl<E> WriteFailure<E> {
+    /// Converts the error while preserving whether replacement occurred.
+    pub(crate) fn map<F>(self, convert: impl FnOnce(E) -> F) -> WriteFailure<F> {
+        WriteFailure {
+            error: convert(self.error),
+            replaced: self.replaced,
+        }
+    }
+}
+
+/// Wraps an error that occurred before the destination was replaced.
+impl<E> From<E> for WriteFailure<E> {
+    fn from(error: E) -> Self {
+        Self {
+            error,
+            replaced: false,
+        }
+    }
+}
+
+/// Rejects relative paths before filesystem access.
+pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
+    if !path.is_absolute() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_path_not_absolute".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+    Ok(())
+}
+
+/// Required extension for model file names.
+pub(crate) const MODEL_EXTENSION: &str = "hxm";
+
+/// Required extension for component file names.
+pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
+
+/// Maximum length of a model or component file stem, in bytes.
+const MAX_FILE_STEM_LENGTH: usize = 64;
+
+/// Returns whether a lowercase `stem` is a Windows reserved device name.
+fn is_windows_reserved_stem(stem: &str) -> bool {
+    matches!(stem, "con" | "prn" | "aux" | "nul")
+        || stem
+            .strip_prefix("com")
+            .or_else(|| stem.strip_prefix("lpt"))
+            .is_some_and(|digit| matches!(digit.as_bytes(), [b'1'..=b'9']))
+}
+
+/// Returns whether `stem` is 1-64 characters, starts with `a-z`, continues with
+/// `a-z`, `0-9`, or `_`, and is not a Windows reserved device name.
+fn is_valid_file_stem(stem: &str) -> bool {
+    let bytes = stem.as_bytes();
+    bytes.len() <= MAX_FILE_STEM_LENGTH
+        && bytes.first().is_some_and(u8::is_ascii_lowercase)
+        && bytes
+            .iter()
+            .all(|&byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        && !is_windows_reserved_stem(stem)
+}
+
+/// Requires a `snake_case` file name with the given `extension`, directly within a
+/// project's `models/` or `components/` directory.
+///
+/// The stem must be 1-64 characters, start with `a-z`, and continue with `a-z`,
+/// `0-9`, or `_`, using the same character set as component keys (without their
+/// reserved word and `a_`-style prefix restrictions). Lowercase-only names prevent
+/// case-insensitive file systems from aliasing distinct names. Windows reserved
+/// device names (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`) are
+/// rejected on every platform.
+pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<(), Message> {
+    let raw = file_name.as_str();
+    let valid = raw
+        .strip_suffix(extension)
+        .and_then(|name| name.strip_suffix('.'))
+        .is_some_and(is_valid_file_stem);
+    if !valid {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_invalid_file_name".into(),
+            HashMap::from([
+                ("path".into(), raw.into()),
+                ("extension".into(), extension.into()),
+            ]),
+            None,
+        ));
+    }
+    Ok(())
+}
+
 /// Reads a regular file as UTF-8 from an absolute path.
 ///
 /// Rejects relative paths before filesystem access and files larger than
@@ -21,15 +124,7 @@ const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 /// Removes a single leading UTF-8 BOM after decoding. Reports invalid UTF-8 by
 /// its original byte position, separately from I/O errors.
 pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
-    if !path.is_absolute() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_path_not_absolute".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
+    ensure_absolute_path(path)?;
 
     let metadata = metadata(path).map_err(|error| file_io_error(path, &error))?;
     if !metadata.is_file() {
@@ -130,15 +225,21 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
 /// File systems that cannot sync are treated as best-effort. All errors report
 /// the destination path. Parent-directory checks precede opening, but concurrent
 /// replacement with a special file can still block the open.
-pub(crate) fn write_string_to_file(contents: &str, path: &Utf8Path) -> Result<(), Message> {
+///
+/// [`WriteFailure::replaced`] reports whether the destination was replaced before
+/// the error occurred.
+pub(crate) fn write_string_to_file(
+    contents: &str,
+    path: &Utf8Path,
+) -> Result<(), WriteFailure<Message>> {
     if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
-        return Err(Message::new_with_params(
+        return Err(WriteFailure::from(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_file_too_large".into(),
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
+        )));
     }
 
     reject_read_only_destination(path)?;
@@ -153,19 +254,22 @@ pub(crate) fn write_string_to_file(contents: &str, path: &Utf8Path) -> Result<()
     if let Err(error) = write_and_replace(file, &temporary_path, path, contents) {
         // The file handle has been closed, including when writing or syncing failed.
         if let Err(cleanup_error) = fs::remove_file(&temporary_path) {
-            return Err(file_io_error(
+            return Err(WriteFailure::from(file_io_error(
                 path,
                 &io::Error::new(
                     error.kind(),
                     format!("{error}; temporary file cleanup failed: {cleanup_error}"),
                 ),
-            ));
+            )));
         }
-        return Err(file_io_error(path, &error));
+        return Err(WriteFailure::from(file_io_error(path, &error)));
     }
 
     #[cfg(unix)]
-    sync_parent_directory(path, &parent_directory)?;
+    sync_parent_directory(path, &parent_directory).map_err(|error| WriteFailure {
+        error,
+        replaced: true,
+    })?;
 
     Ok(())
 }
@@ -350,6 +454,83 @@ fn sync_parent_directory(path: &Utf8Path, directory: &File) -> Result<(), Messag
 mod tests {
     use super::*;
     use camino::Utf8PathBuf;
+
+    #[test]
+    fn file_names_must_be_snake_case_with_the_required_extension() {
+        let max_stem = "a".repeat(MAX_FILE_STEM_LENGTH);
+        let too_long = format!("{}.hxm", "a".repeat(MAX_FILE_STEM_LENGTH + 1));
+        let max_length = format!("{max_stem}.hxm");
+        for name in [
+            "con.hxm",
+            "prn.hxm",
+            "aux.hxm",
+            "nul.hxm",
+            "com1.hxm",
+            "lpt9.hxm",
+            "Model.hxm",
+            "MODEL.hxm",
+            "model.HXM",
+            "model.hxc",
+            "model",
+            "model.",
+            "model.hxm.",
+            "model.hxm ",
+            ".hxm",
+            "_model.hxm",
+            "1model.hxm",
+            "my-model.hxm",
+            "my model.hxm",
+            "my.model.hxm",
+            "mod\u{e9}l.hxm",
+            "model\u{1}.hxm",
+            "model\0.hxm",
+            "a:b.hxm",
+            "a\\b.hxm",
+            "models/model.hxm",
+            "../model.hxm",
+            "/model.hxm",
+            ".",
+            "..",
+            "",
+            too_long.as_str(),
+        ] {
+            let error = ensure_file_name(Utf8Path::new(name), MODEL_EXTENSION).unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_invalid_file_name",
+                "{name:?}"
+            );
+            let params = error.translate_data().message_params();
+            assert_eq!(params["path"], name);
+            assert_eq!(params["extension"], MODEL_EXTENSION);
+        }
+        for name in [
+            "model.hxm",
+            "a.hxm",
+            "my_model_2.hxm",
+            "console.hxm",
+            "com0.hxm",
+            "com10.hxm",
+            "lpt.hxm",
+            "nul_sensor.hxm",
+            "connul.hxm",
+            max_length.as_str(),
+        ] {
+            assert!(
+                ensure_file_name(Utf8Path::new(name), MODEL_EXTENSION).is_ok(),
+                "{name:?}"
+            );
+        }
+        assert!(ensure_file_name(Utf8Path::new("sensor.hxc"), COMPONENT_EXTENSION).is_ok());
+        assert!(ensure_file_name(Utf8Path::new("sensor.hxm"), COMPONENT_EXTENSION).is_err());
+    }
+
+    /// Returns the error from a write that failed before replacing its destination.
+    fn unreplaced_error(result: Result<(), WriteFailure<Message>>) -> Message {
+        let failure = result.unwrap_err();
+        assert!(!failure.replaced);
+        failure.error
+    }
 
     #[derive(Debug)]
     struct TestDirectory {
@@ -567,7 +748,7 @@ mod tests {
             permissions.set_readonly(false);
             fs::set_permissions(&path, permissions).unwrap();
         }
-        let error = result.unwrap_err();
+        let error = unreplaced_error(result);
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_permission_denied"
@@ -585,7 +766,7 @@ mod tests {
         fs::create_dir(&path).unwrap();
         fs::write(path.join("original.txt"), "original").unwrap();
 
-        let error = write_string_to_file("replacement", &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("replacement", &path));
         assert_error_path(&error, &path);
         assert_eq!(
             fs::read_to_string(path.join("original.txt")).unwrap(),
@@ -598,7 +779,7 @@ mod tests {
     fn reports_destination_path_for_invalid_parents() {
         let directory = TestDirectory::new();
         let missing = directory.path.join("missing/document.txt");
-        let error = write_string_to_file("contents", &missing).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("contents", &missing));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_not_found"
@@ -608,7 +789,7 @@ mod tests {
         let parent = directory.path.join("regular-file");
         fs::write(&parent, "original").unwrap();
         let path = parent.join("document.txt");
-        let error = write_string_to_file("contents", &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file("contents", &path));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_not_a_directory"
@@ -627,7 +808,7 @@ mod tests {
         contents.replace_range(..2, "\u{e9}");
         assert_eq!(contents.chars().count(), limit);
 
-        let error = write_string_to_file(&contents, &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file(&contents, &path));
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_file_too_large"
@@ -636,7 +817,7 @@ mod tests {
         assert_eq!(directory.entries(), Vec::<String>::new());
 
         fs::write(&path, "original").unwrap();
-        let error = write_string_to_file(&contents, &path).unwrap_err();
+        let error = unreplaced_error(write_string_to_file(&contents, &path));
         assert_error_path(&error, &path);
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         assert_eq!(directory.entries(), ["document.txt"]);
