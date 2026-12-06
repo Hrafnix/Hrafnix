@@ -60,8 +60,10 @@
 //! signed 32-bit `position` object (`x` and `y`), and an unsigned 16-bit `rotation`
 //! rounded and written like GUI rotations. IDs must be unique across both
 //! `components` and `interface_components`, and each exposed port may be
-//! referenced by at most one interface component. Reading a component or model
-//! file returns both the loaded data and any semantic or canvas validation errors
+//! referenced by at most one interface component. Component and model readers
+//! return the loaded data without running semantic or canvas validation. Call
+//! [`data::component::ComponentFile::validate`] or [`data::model::ModelFile::validate`]
+//! explicitly to collect validation errors
 //! (duplicate component or port IDs, unknown or duplicate interface port
 //! references, connections to unknown components or ports, or overlapping
 //! foreground decorations, components, interface components, and connection

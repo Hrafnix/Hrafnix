@@ -19,12 +19,12 @@ pub(crate) enum ComponentReader {
 }
 
 impl ComponentReader {
-    /// Converts a versioned component reader, computes its data hashes, and collects
-    /// semantic validation errors.
+    /// Converts a versioned component reader and computes its data hashes without
+    /// running semantic or canvas validation.
     pub(crate) fn try_into_component_file(
         self,
         source: ComponentSource,
-    ) -> Result<(ComponentFile, Vec<Message>), Message> {
+    ) -> Result<ComponentFile, Message> {
         match self {
             Self::V1 { component } => component.try_into_component_file(source),
         }

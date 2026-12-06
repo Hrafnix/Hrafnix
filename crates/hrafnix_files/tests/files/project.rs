@@ -15,6 +15,43 @@ const MANIFEST: &str =
     "file-version = \"1\"\n\n[package]\nname = \"example\"\nversion = \"3.2.1\"\n";
 
 #[test]
+fn validate_accepts_constructed_projects_without_changing_file_data() {
+    for version in [
+        PackageVersion::from_parts(0, 0, 0),
+        PackageVersion::from_parts(u16::MAX, u16::MAX, u16::MAX),
+    ] {
+        for include_other in [false, true] {
+            let name = ProjectKey::new("@scope/example".into()).unwrap();
+            let mut dependencies = BTreeMap::from([(name.clone(), version)]);
+            if include_other {
+                dependencies.insert(ProjectKey::new("unresolved".into()).unwrap(), version);
+            }
+            let project =
+                ProjectFile::new(ProjectPackage::new(name.clone(), version), dependencies);
+            let original = project.clone();
+
+            assert_eq!(project.validate(), Ok(()));
+            assert_eq!(project, original);
+            assert!(!project.dependencies().contains_key(&name));
+            assert_eq!(project.dependencies().len(), usize::from(include_other));
+        }
+    }
+}
+
+#[test]
+fn validate_accepts_loaded_projects_without_accessing_disk() {
+    let directory = TestDirectory::new();
+    let path = directory.path.join("hrafnix.toml");
+    fs::write(&path, MANIFEST).unwrap();
+    let project = read_project_file(&path).unwrap();
+    let original = project.clone();
+    fs::remove_file(&path).unwrap();
+
+    assert_eq!(project.validate(), Ok(()));
+    assert_eq!(project, original);
+}
+
+#[test]
 fn reading_accepts_toml_layout_variants() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");

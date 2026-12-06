@@ -57,8 +57,8 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     let mut document = interface_document();
     document["component"]["interface_components"][0]["rotation"] = json!(45);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let (original, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let original = read_component_file(&path, None).unwrap();
+    assert_eq!(original.validate(), Ok(()));
     let interfaces = original.interface_components();
     assert_eq!(interfaces.len(), 2);
     assert_eq!(interfaces[0].id().as_str(), "inlet");
@@ -77,8 +77,8 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
 
     write_component_file(original.clone(), &path).unwrap();
-    let (reloaded, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let reloaded = read_component_file(&path, None).unwrap();
+    assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
     document["component"]["interface_components"][0]["rotation"] = json!(90);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -160,7 +160,7 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         );
     }
 
-    // Multiple semantic errors in one file are all returned alongside the loaded content.
+    // Reading preserves invalid content; explicit validation collects all semantic errors.
     let mut multi = interface_document();
     multi["component"]["interface_components"][0]["id"] = json!("heater");
     multi["component"]["interface_components"][0]["port"] = json!("missing");
@@ -170,7 +170,8 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         .unwrap()
         .push(duplicate_port);
     fs::write(&path, serde_json::to_string(&multi).unwrap()).unwrap();
-    let (file, errors) = read_component_file(&path, None).unwrap();
+    let file = read_component_file(&path, None).unwrap();
+    let errors = file.validate().unwrap_err();
     assert_eq!(file.interface_components().len(), 2);
     assert_eq!(file.ports().len(), 3);
     assert!(
@@ -191,12 +192,13 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
             "files_connection_unknown_component",
         ]
     );
+    assert_eq!(file.validate(), Err(errors.clone()));
     let write_errors = write_component_file(file, &path).unwrap_err();
     assert_eq!(write_errors, errors);
 }
 
 #[test]
-fn canvas_overlaps_are_reported_on_read_and_rejected_on_write() {
+fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
     let path = directory.path.join("canvas-overlaps.json");
     for root in ["model", "component"] {
@@ -315,9 +317,12 @@ fn connections_must_reference_existing_components_and_ports() {
             let text = serde_json::to_string(&invalid).unwrap();
             assert_loaded_with_error(root, &path, &text, expected.0);
             let errors = if root == "model" {
-                read_model_file(&path).unwrap().1
+                read_model_file(&path).unwrap().validate().unwrap_err()
             } else {
-                read_component_file(&path, None).unwrap().1
+                read_component_file(&path, None)
+                    .unwrap()
+                    .validate()
+                    .unwrap_err()
             };
             let params = errors[0].translate_data().message_params();
             assert_eq!(params["component"], expected.1, "{root}{pointer}");
@@ -354,7 +359,7 @@ fn connections_must_reference_existing_components_and_ports() {
 }
 
 #[test]
-fn dense_canvas_overlaps_return_one_summary_on_read_and_write() {
+fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
     let directory = TestDirectory::new();
     let path = directory.path.join("dense-canvas-overlaps.json");
     for root in ["model", "component"] {
@@ -370,10 +375,12 @@ fn dense_canvas_overlaps_return_one_summary_on_read_and_write() {
         let original = serde_json::to_string(&document).unwrap();
         fs::write(&path, &original).unwrap();
         let (errors, write_errors) = if root == "model" {
-            let (file, errors) = read_model_file(&path).unwrap();
+            let file = read_model_file(&path).unwrap();
+            let errors = file.validate().unwrap_err();
             (errors, write_model_file(file, &path).unwrap_err())
         } else {
-            let (file, errors) = read_component_file(&path, None).unwrap();
+            let file = read_component_file(&path, None).unwrap();
+            let errors = file.validate().unwrap_err();
             (errors, write_component_file(file, &path).unwrap_err())
         };
         assert_eq!(errors.len(), 1);
@@ -470,8 +477,8 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         json!({"id": "aux", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-    let (file, errors) = read_component_file(&path, None).unwrap();
-    assert_eq!(errors, []);
+    let file = read_component_file(&path, None).unwrap();
+    assert_eq!(file.validate(), Ok(()));
     for (pointer, value) in [
         ("/interface_components/0/id", json!("other")),
         ("/interface_components/0/port", json!("aux")),
@@ -490,17 +497,19 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         let mut changed = original.clone();
         *changed["component"].pointer_mut(pointer).unwrap() = value;
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-        let (changed, errors) = read_component_file(&path, None).unwrap();
+        let changed = read_component_file(&path, None).unwrap();
         // Renaming, re-pointing, or removing interfaces can strand their connections;
         // hashes are still computed for files with validation errors.
-        assert!(
-            errors.iter().all(|error| error
-                .translate_data()
-                .message_key()
-                .as_str()
-                .starts_with("files_connection_unknown_")),
-            "{pointer}: {errors:?}"
-        );
+        if let Err(errors) = changed.validate() {
+            assert!(
+                errors.iter().all(|error| error
+                    .translate_data()
+                    .message_key()
+                    .as_str()
+                    .starts_with("files_connection_unknown_")),
+                "{pointer}: {errors:?}"
+            );
+        }
         assert_ne!(changed.file_hash(), file.file_hash(), "{pointer}");
         assert_eq!(changed.interface_hash(), file.interface_hash(), "{pointer}");
     }
@@ -545,8 +554,8 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
         let mut document = interface_document();
         document["component"]["ports"][0]["type"] = json!(name);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let (original, errors) = read_component_file(&path, None).unwrap();
-        assert_eq!(errors, []);
+        let original = read_component_file(&path, None).unwrap();
+        assert_eq!(original.validate(), Ok(()));
         let interface = &original.interface_components()[0];
         let port = original
             .ports()
@@ -555,8 +564,8 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             .unwrap();
         assert_eq!(port.port_type(), port_type);
         write_component_file(original.clone(), &path).unwrap();
-        let (reloaded, errors) = read_component_file(&path, None).unwrap();
-        assert_eq!(errors, []);
+        let reloaded = read_component_file(&path, None).unwrap();
+        assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, original);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
@@ -599,7 +608,7 @@ fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
 }
 
 #[test]
-fn duplicate_port_ids_are_reported_on_read_and_rejected_on_write() {
+fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
     let path = directory.path.join("duplicate-ports.json");
     for (root, pointer) in [
@@ -682,46 +691,51 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
     }
 }
 
-/// Reads saved instances through either public file API, failing if semantic errors exist.
+/// Reads saved instances and explicitly validates the file before returning them.
 fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> {
-    let (components, errors) = if root == "model" {
-        let (file, errors) = read_model_file(path)?;
-        (file.components().to_vec(), errors)
+    let (components, validation) = if root == "model" {
+        let file = read_model_file(path)?;
+        (file.components().to_vec(), file.validate())
     } else {
-        let (file, errors) = read_component_file(path, None)?;
-        (file.components().to_vec(), errors)
+        let file = read_component_file(path, None)?;
+        (file.components().to_vec(), file.validate())
     };
-    if let Some(error) = errors.into_iter().next() {
-        return Err(error);
-    }
+    validation.map_err(|errors| {
+        errors
+            .into_iter()
+            .next()
+            .expect("validation failures must contain an error")
+    })?;
     Ok(components)
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
 fn write(root: &str, path: &Utf8Path) -> Result<(), Vec<Message>> {
     if root == "model" {
-        let (file, _) = read_model_file(path).map_err(|error| vec![error])?;
+        let file = read_model_file(path).map_err(|error| vec![error])?;
         write_model_file(file, path)
     } else {
-        let (file, _) = read_component_file(path, None).map_err(|error| vec![error])?;
+        let file = read_component_file(path, None).map_err(|error| vec![error])?;
         write_component_file(file, path)
     }
 }
 
-/// Verifies a single semantic validation error is returned alongside the loaded file and blocks writing.
+/// Verifies reading succeeds but a single explicit validation error blocks writing.
 fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
     assert_loaded_with_errors(root, path, document, &[message_key]);
 }
 
-/// Verifies semantic validation errors are returned in order alongside the loaded file and block writing.
+/// Verifies reading succeeds and explicit validation matches the ordered errors blocking writing.
 fn assert_loaded_with_errors(root: &str, path: &Utf8Path, document: &str, message_keys: &[&str]) {
     fs::write(path, document).unwrap();
     let (errors, write_errors) = if root == "model" {
-        let (file, errors) = read_model_file(path).unwrap();
+        let file = read_model_file(path).unwrap();
+        let errors = file.validate().unwrap_err();
         let write_errors = write_model_file(file, path).unwrap_err();
         (errors, write_errors)
     } else {
-        let (file, errors) = read_component_file(path, None).unwrap();
+        let file = read_component_file(path, None).unwrap();
+        let errors = file.validate().unwrap_err();
         let write_errors = write_component_file(file, path).unwrap_err();
         (errors, write_errors)
     };

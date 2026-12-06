@@ -1,4 +1,5 @@
 use crate::common::hash::model_file_hash;
+use crate::common::validate::validate_model_file;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
 use crate::data::decoration_background::BackgroundDecoration;
@@ -7,6 +8,7 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
+use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 
 /// Represents User Model data from a Hrafnix model file.
@@ -63,6 +65,19 @@ impl ModelFile {
         };
         model.file_hash = model_file_hash(&model);
         model
+    }
+
+    /// Checks semantic and canvas invariants without modifying this snapshot or accessing disk.
+    ///
+    /// Uses the same validation as model file writes. Reads do not run these checks.
+    ///
+    /// # Errors
+    ///
+    /// Returns all localized errors for duplicate component or port identifiers,
+    /// unknown connection endpoints, and overlapping canvas elements. Overlaps are
+    /// aggregated into one error with the total pair count in [`Message::occurrence_count`].
+    pub fn validate(&self) -> Result<(), Vec<Message>> {
+        validate_model_file(self)
     }
 
     /// Returns descriptive information about the model.
