@@ -1,3 +1,11 @@
+//! Compile-time datastore definitions and construction macros.
+//!
+//! The `const_*` macros validate construction in a `const` block, even in a plain
+//! `let` binding. Arguments must be const-compatible; referenced data must be `'static`.
+//! Descriptions and string defaults use `&'static str`.
+//! Where supported, omitting `default` leaves no default, and omitting `constraint`
+//! leaves values unconstrained.
+
 /// Compile-times for boolean-based data structures.
 pub mod compile_time_boolean;
 /// Compile-times for choice-based data structures.

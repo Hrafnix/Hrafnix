@@ -405,6 +405,7 @@ impl std::borrow::Borrow<ShareableString> for ProjectKey {
 }
 
 /// Creates a `ConstProjectKey` from a string literal, validated at compile-time.
+/// See [`is_valid_project_key`] for naming rules.
 ///
 /// ```
 /// use hrafnix_keys::{ConstProjectKey, ProjectKey, project_key};

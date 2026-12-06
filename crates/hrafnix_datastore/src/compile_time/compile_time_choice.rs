@@ -81,7 +81,7 @@ impl ChoiceCompileTime {
     /// This is an implementation detail; call `const_choice!` instead.
     /// `description` names the parameter, `choices` is the ordered slice of
     /// [`ChoiceItemCompileTime`] options, and `default_value` is the id of the choice
-    /// selected by default (must match one of the ids in `choices`).
+    /// selected by default (expected to match one of the ids in `choices`; not checked).
     #[doc(hidden)]
     #[must_use]
     pub const fn __new_with_default(
@@ -166,23 +166,17 @@ impl ChoiceCompileTime {
     }
 }
 
-/// Creates a [`ChoiceItemCompileTime`], the compile-time metadata for a single selectable
-/// option of a `const_choice!` parameter.
+/// Creates a [`ChoiceItemCompileTime`] option for `const_choice!`.
 ///
-/// Expansion is wrapped in a `const` block, so both arguments must be const-compatible
-/// (`'static`) expressions; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// The `"id"` literal is validated as a [`ConstStoreKey`] and identifies the
+/// selected value; `description` is the displayed label.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_choice_item!("id", description)
 /// ```
-///
-/// # Arguments
-/// - `"id"`: string literal uniquely identifying this option. The macro validates it as a
-///   [`ConstStoreKey`] at compile time, so callers do not need to invoke `store_key!`.
-///   The id is compared against the parameter's stored value to determine the active choice.
-/// - `description`: `&'static str` human-readable label shown for this option.
 ///
 /// # Examples
 /// ```rust
@@ -205,28 +199,18 @@ macro_rules! const_choice_item {
     };
 }
 
-/// Creates a [`ChoiceCompileTime`], the compile-time metadata for a single-select parameter
-/// backed by an ordered list of [`ChoiceItemCompileTime`] options.
+/// Creates a [`ChoiceCompileTime`] selector from [`ChoiceItemCompileTime`] options.
 ///
-/// The declaration order of `choices` is preserved by [`ChoiceCompileTime::ids`],
-/// [`ChoiceCompileTime::descriptions`], and [`ChoiceCompileTime::into_definition`].
+/// `choices` is a static slice with unique IDs and preserved declaration order.
+/// The optional `default_value` should match one of those IDs; this is not checked.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_choice!(description, choices)
 /// const_choice!(description, choices, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `choices`: `&'static [ChoiceItemCompileTime]` ordered slice of options, typically built
-///   with [`const_choice_item!`].
-/// - `default_value` (optional): `&'static str` id of the choice selected by default; must
-///   match one of the ids in `choices`. When omitted, the parameter has no default.
 ///
 /// # Examples
 /// ```rust

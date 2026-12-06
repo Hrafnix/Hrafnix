@@ -81,27 +81,18 @@ impl BooleanCompileTime {
     }
 }
 
-/// Creates a [`BooleanCompileTime`], the compile-time metadata for a two-state
-/// (`true`/`false`) parameter.
+/// Creates a two-state [`BooleanCompileTime`] parameter.
 ///
-/// The resulting value always exposes exactly two choice ids, `"true"` and `"false"`,
-/// labeled `"True"` and `"False"`. Call [`BooleanCompileTime::into_definition`] to convert
-/// it into a runtime `BooleanDefinition`.
+/// Choice IDs are `"true"` and `"false"`, labeled `"True"` and `"False"`.
+/// The optional default is a `bool`.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_boolean!(description)
 /// const_boolean!(description, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `default_value` (optional): `bool` value used as the default when the parameter is
-///   left unset. When omitted, the parameter has no default.
 ///
 /// # Examples
 /// ```rust

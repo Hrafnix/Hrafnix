@@ -31,20 +31,14 @@ impl SeparatorCompileTime {
     }
 }
 
-/// Creates a [`SeparatorCompileTime`], the compile-time metadata for a layout-only visual
-/// divider. It stores no value and exists purely to group related items in a UI.
+/// Creates a layout-only [`SeparatorCompileTime`] divider with no stored value.
 ///
-/// Expansion is wrapped in a `const` block, so `description` must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_separator!(description)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the separator.
 ///
 /// # Examples
 /// ```rust

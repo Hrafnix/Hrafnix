@@ -116,12 +116,11 @@ impl NumberCompileTime {
     }
 }
 
-/// Creates a [`NumberCompileTime`], the compile-time metadata for an `f64`-valued
-/// parameter, optionally bounded by a [`NumberConstraint`].
+/// Creates a [`NumberCompileTime`] parameter with an optional [`NumberConstraint`].
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `default_value` is a decimal string, for example `"1.5"`.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -130,16 +129,6 @@ impl NumberCompileTime {
 /// const_number!(description, constraint = constraint)
 /// const_number!(description, constraint = constraint, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `constraint` (optional): [`NumberConstraint`] bound on the accepted value, built with
-///   `NumberConstraint::none()`, `NumberConstraint::min(min, inclusive)`,
-///   `NumberConstraint::max(max, inclusive)`, or
-///   `NumberConstraint::range(a, b, a_inclusive, b_inclusive)`. When omitted, the value is
-///   unconstrained.
-/// - `default_value` (optional): `&'static str` decimal string default (e.g. `"1.5"`). When
-///   omitted, the parameter has no default.
 ///
 /// # Examples
 /// ```rust

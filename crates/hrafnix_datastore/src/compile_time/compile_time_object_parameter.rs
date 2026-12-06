@@ -72,16 +72,12 @@ impl ParameterObjectCompileTime {
     }
 }
 
-/// Creates a [`ParameterObjectCompileTime`], the compile-time metadata for a top-level
-/// object of parameter-scoped items, keyed by [`ConstParameterKey`].
+/// Creates a [`ParameterObjectCompileTime`] keyed by [`ConstParameterKey`].
 ///
-/// Declaration order of `items` is preserved by [`ParameterObjectCompileTime::keys`],
-/// [`ParameterObjectCompileTime::iter`], and
-/// [`ParameterObjectCompileTime::into_definition`].
+/// Accepts literal key/item pairs or a static slice of [`ConstParameterKey`]/[`ItemCompileTime`]
+/// pairs. Keys must be unique; declaration order is preserved.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -89,20 +85,13 @@ impl ParameterObjectCompileTime {
 /// const_parameter_object!([("key", item), ...])
 /// ```
 ///
-/// # Arguments
-/// - `items`: `&'static [(ConstParameterKey, ItemCompileTime)]` ordered slice of key/item
-///   pairs, typically built with `parameter_key!` and `const_item!`.
-///
 /// # Examples
 /// ```rust
 /// use hrafnix_datastore::prelude::*;
 ///
-/// const SETTINGS: ParameterObjectCompileTime = const_parameter_object!(
-///     [(
-///         "p_thickness",
-///         const_item!(number = const_number!("Thickness", default = "1")),
-///     )],
-/// );
+/// const SETTINGS: ParameterObjectCompileTime = const_parameter_object!([
+///     ("p_thickness", const_item!(number = const_number!("Thickness", default = "1"))),
+/// ]);
 /// assert_eq!(SETTINGS.count(), 1);
 ///
 /// let _definition = SETTINGS.into_definition();
@@ -112,18 +101,10 @@ impl ParameterObjectCompileTime {
 /// ```compile_fail
 /// use hrafnix_datastore::prelude::*;
 ///
-/// const SETTINGS: ParameterObjectCompileTime = const_parameter_object!(
-///     [
-///         (
-///             "p_project_name",
-///             const_item!(string = const_string!("Project name")),
-///         ),
-///         (
-///             "p_project_name",
-///             const_item!(string = const_string!("Duplicate")),
-///         ),
-///     ],
-/// );
+/// const SETTINGS: ParameterObjectCompileTime = const_parameter_object!([
+///     ("p_project_name", const_item!(string = const_string!("Project name"))),
+///     ("p_project_name", const_item!(string = const_string!("Duplicate"))),
+/// ]);
 /// ```
 #[macro_export]
 macro_rules! const_parameter_object {

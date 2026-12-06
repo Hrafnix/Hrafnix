@@ -250,12 +250,11 @@ impl IntegerCompileTime {
     }
 }
 
-/// Creates an [`IntegerCompileTime`], the compile-time metadata for an integer-valued
-/// parameter, optionally bounded by an [`IntegerConstraint`].
+/// Creates an [`IntegerCompileTime`] parameter with an optional [`IntegerConstraint`].
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `default_value` is a decimal string, for example `"10"`.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -264,16 +263,6 @@ impl IntegerCompileTime {
 /// const_integer!(description, constraint = constraint)
 /// const_integer!(description, constraint = constraint, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `constraint` (optional): [`IntegerConstraint`] bound on the accepted value, built with
-///   `IntegerConstraint::none()`, `IntegerConstraint::min(min, inclusive)`,
-///   `IntegerConstraint::max(max, inclusive)`, or
-///   `IntegerConstraint::range(a, b, a_inclusive, b_inclusive)`. When omitted, the value is
-///   unconstrained.
-/// - `default_value` (optional): `&'static str` decimal string default (e.g. `"10"`). When
-///   omitted, the parameter has no default.
 ///
 /// # Examples
 /// ```rust

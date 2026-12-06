@@ -170,16 +170,14 @@ impl TableCompileTime {
     }
 }
 
-/// Creates a [`TableCompileTime`], the compile-time metadata for a table parameter made of
-/// unit-less numeric columns, keyed by [`ConstStoreKey`].
+/// Creates a [`TableCompileTime`] with unit-less numeric columns.
 ///
-/// Declaration order of `columns` is preserved by [`TableCompileTime::keys`],
-/// [`TableCompileTime::iter`], and [`TableCompileTime::into_definition`], and matches the
-/// indices used by [`TableCompileTime::get_by_index`].
+/// `columns` is a static slice of unique [`ConstStoreKey`]/[`NumberCompileTime`]
+/// pairs. Declaration order determines column indices and is preserved in definitions.
+/// Optional [`TableColumnRequirement`] pairs must have unique keys naming existing
+/// columns; omitted columns have no requirement.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
@@ -187,29 +185,14 @@ impl TableCompileTime {
 /// const_table!(description, columns, column_requirements)
 /// ```
 ///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the table.
-/// - `columns`: `&'static [(ConstStoreKey, NumberCompileTime)]` ordered slice of column
-///   key/definition pairs, typically built with the `store_key!` macro and
-///   `const_number!`.
-/// - `column_requirements` (optional): `&'static [(ConstStoreKey, TableColumnRequirement)]`
-///   adjacent-row requirements keyed by column. Keys must be unique and name a column in
-///   `columns`; omitted columns have no requirement.
-///
 /// # Examples
 /// ```rust
 /// use hrafnix_datastore::compile_time::{NumberCompileTime, TableCompileTime};
 /// use hrafnix_datastore::prelude::*;
 ///
 /// const COLUMNS: &[(ConstStoreKey, NumberCompileTime)] = &[
-///     (
-///         store_key!("width"),
-///         const_number!("Width", default = "10"),
-///     ),
-///     (
-///         store_key!("height"),
-///         const_number!("Height", default = "20"),
-///     ),
+///     (store_key!("width"), const_number!("Width", default = "10")),
+///     (store_key!("height"), const_number!("Height", default = "20")),
 /// ];
 /// const DIMENSIONS: TableCompileTime = const_table!("Dimensions", COLUMNS);
 /// assert_eq!(DIMENSIONS.count(), 2);

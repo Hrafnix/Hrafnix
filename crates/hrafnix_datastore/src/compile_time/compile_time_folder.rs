@@ -76,25 +76,18 @@ impl FolderCompileTime {
     }
 }
 
-/// Creates a [`FolderCompileTime`], the compile-time metadata for a folder-picking
-/// parameter.
+/// Creates a folder-picking [`FolderCompileTime`] parameter.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// When `is_input` is true, the folder is bundled when archived and uses picker dialogs.
+/// `default_value` is a path string.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_folder!(description, is_input)
 /// const_folder!(description, is_input, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `is_input`: `bool` whether the folder is bundled when the project is archived and
-///   whether folder-picker dialogs are used to select it.
-/// - `default_value` (optional): `&'static str` default folder path. When omitted, the
-///   parameter has no default.
 ///
 /// # Examples
 /// ```rust

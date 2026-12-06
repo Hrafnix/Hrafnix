@@ -269,44 +269,18 @@ impl MapCompileTime {
     }
 }
 
-/// Wraps a compile-time value as a [`MapItemCompileTime`] for use inside
-/// `const_map!` entry lists.
+/// Wraps a compile-time value as a [`MapItemCompileTime`] for `const_map!` entries.
 ///
-/// Maps only accept leaf value kinds; the container and layout-only kinds available to
-/// `const_item!` (`folder`, `map`, `tab`, `separator`) are not accepted here.
+/// `kind` is a [`MapItemCompileTime`] variant name in snake case; `value` must
+/// have that variant's compile-time type. Unlike `const_item!`, this macro does
+/// not accept `folder`, `map`, `tab`, or `separator`.
 ///
-/// Expansion is wrapped in a `const` block, so `value` must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
-/// const_map_item!(boolean = value)
-/// const_map_item!(choice = value)
-/// const_map_item!(file = value)
-/// const_map_item!(integer = value)
-/// const_map_item!(number = value)
-/// const_map_item!(number_with_units = value)
-/// const_map_item!(string = value)
-/// const_map_item!(table = value)
-/// const_map_item!(table_with_units = value)
-/// const_map_item!(unit = value)
+/// const_map_item!(kind = value)
 /// ```
-///
-/// # Arguments
-/// Each arm takes a single `value` of the matching compile-time type:
-/// - `boolean`: [`BooleanCompileTime`] — a `true`/`false` toggle.
-/// - `choice`: [`ChoiceCompileTime`] — a single-select value chosen from a fixed list.
-/// - `file`: [`FileCompileTime`] — a file-picker parameter.
-/// - `integer`: [`IntegerCompileTime`] — an integer value with an optional constraint.
-/// - `number`: [`NumberCompileTime`] — an `f64` value with an optional constraint.
-/// - `number_with_units`: [`NumberWithUnitsCompileTime`] — an `f64` value with a preferred
-///   unit and an optional constraint.
-/// - `string`: [`StringCompileTime`] — a free-form text value.
-/// - `table`: [`TableCompileTime`] — a table of unit-less numeric columns.
-/// - `table_with_units`: [`TableWithUnitsCompileTime`] — a table of numeric columns, each
-///   with its own preferred unit.
-/// - `unit`: [`UnitCompileTime`] — a value chosen from the units of a unit family.
 ///
 /// # Examples
 /// ```rust
@@ -380,25 +354,17 @@ macro_rules! const_map_item {
     };
 }
 
-/// Creates a [`MapCompileTime`], the compile-time metadata for a dynamically keyed
-/// collection of [`MapItemCompileTime`] entries.
+/// Creates a [`MapCompileTime`] collection of [`MapItemCompileTime`] entries.
 ///
-/// Declaration order of `items` is preserved by [`MapCompileTime::keys`],
-/// [`MapCompileTime::iter`], and [`MapCompileTime::into_definition`].
+/// `items` is a static slice of unique [`ConstStoreKey`]/[`MapItemCompileTime`]
+/// pairs. Declaration order is preserved in accessors and runtime definitions.
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_map!(description, items)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the map.
-/// - `items`: `&'static [(ConstStoreKey, MapItemCompileTime)]` ordered slice of key/item
-///   pairs, typically built with the `store_key!` macro and `const_map_item!`.
 ///
 /// # Examples
 /// ```rust
@@ -406,14 +372,8 @@ macro_rules! const_map_item {
 /// use hrafnix_datastore::prelude::*;
 ///
 /// const SHAPE_ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[
-///     (
-///         store_key!("name"),
-///         const_map_item!(string = const_string!("Name")),
-///     ),
-///     (
-///         store_key!("width"),
-///         const_map_item!(number = const_number!("Width", default = "10")),
-///     ),
+///     (store_key!("name"), const_map_item!(string = const_string!("Name"))),
+///     (store_key!("width"), const_map_item!(number = const_number!("Width", default = "10"))),
 /// ];
 /// const SHAPES: MapCompileTime = const_map!("Shapes", SHAPE_ITEMS);
 /// assert_eq!(SHAPES.count(), 2);

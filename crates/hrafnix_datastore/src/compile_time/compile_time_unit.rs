@@ -34,7 +34,7 @@ impl UnitCompileTime {
     /// This is an implementation detail; call `const_unit!` instead.
     /// `description` names the parameter, `unit_family` is the [`UnitFamilyId`] the value
     /// may be selected from, and `default_value` is the string id of the default unit
-    /// (which must belong to `unit_family`).
+    /// (expected to belong to `unit_family`; not checked).
     #[doc(hidden)]
     #[must_use]
     pub const fn __new_with_default(
@@ -78,26 +78,18 @@ impl UnitCompileTime {
     }
 }
 
-/// Creates a [`UnitCompileTime`], the compile-time metadata for a parameter whose value is
-/// chosen among the units belonging to a single unit family.
+/// Creates a [`UnitCompileTime`] selector for a [`UnitFamilyId`].
 ///
-/// Expansion is wrapped in a `const` block, so every argument must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `default_value` is a unit-key string, such as `"u_length_meter"`, that should
+/// belong to `unit_family`; this is not checked.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
 /// const_unit!(description, unit_family)
 /// const_unit!(description, unit_family, default = default_value)
 /// ```
-///
-/// # Arguments
-/// - `description`: `&'static str` human-readable description of the parameter.
-/// - `unit_family`: [`UnitFamilyId`] (from the `hrafnix_units` crate) family of units the value may
-///   be selected from (e.g. `UnitFamilyId::Length`).
-/// - `default_value` (optional): `&'static str` string id of the default unit (e.g.
-///   `"u_length_meter"`), which must belong to `unit_family`. When omitted, the parameter
-///   has no default.
 ///
 /// # Examples
 /// ```rust

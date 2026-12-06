@@ -1,3 +1,32 @@
+//! Project manifest (`hrafnix.toml`) reading and writing.
+//!
+//! Project manifests require a top-level `file-version = "1"` string and a
+//! `[package]` table with required string `name` and `version` fields. Unknown
+//! fields, duplicate keys, and unsupported or non-string file versions are
+//! rejected. Package versions such as `"3.2.1"` are parsed into
+//! [`hrafnix_common::project::PackageVersion`], with unsigned 16-bit major, minor, and patch
+//! components via [`str::parse`]. Exactly three decimal components are required; leading zeros,
+//! prerelease suffixes, and build metadata are rejected. Writers emit
+//! `major.minor.patch` strings. Package metadata is stored in
+//! [`crate::data::project::ProjectPackage`], accessed through
+//! [`crate::data::project::ProjectFile::package`].
+//! Names are validated as [`hrafnix_keys::ProjectKey`] identifiers: an unscoped
+//! name or `@scope/name`, with each segment having 1-64 characters, starting with
+//! a lowercase ASCII letter, and containing only lowercase ASCII letters,
+//! digits, underscores, and hyphens. Reserved device names are rejected on all
+//! platforms. Valid names are preserved unchanged and serialized as plain strings.
+//!
+//! An optional top-level `[dependencies]` table maps validated project names to
+//! exact package version strings, for example `"@scope/sensors" = "1.2.3"`.
+//! Dependencies use the same name and version validation as `[package]` and are
+//! available through [`crate::data::project::ProjectFile::dependencies`] in key order.
+//! Readers drop self-dependencies after validation; writers omit them from the output.
+//! Omitted and empty tables both mean no dependencies; writers omit empty tables.
+//! Version ranges, local paths, and Git sources are not supported. Dependency
+//! declarations are stored without downloading or resolving packages.
+//!
+//! Writers atomically replace the destination with pretty-printed TOML.
+
 use crate::common::deserialize::RootObject;
 use crate::common::error::{toml_error, toml_serialization_error};
 use crate::common::file::{read_file_to_string, write_string_to_file};

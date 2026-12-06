@@ -244,50 +244,17 @@ impl ItemCompileTime {
     }
 }
 
-/// Wraps a compile-time value as an [`ItemCompileTime`] for use inside
-/// `const_global_object!`, `const_parameter_object!`, and
-/// `const_variable_object!` item lists.
+/// Wraps a compile-time value as an [`ItemCompileTime`] for object item lists.
 ///
-/// Expansion is wrapped in a `const` block, so `value` must be a const-compatible
-/// (`'static`) expression; construction is validated at compile time even when the result
-/// is bound with a plain `let` instead of `const`.
+/// `kind` is an [`ItemCompileTime`] variant name in snake case; `value` must
+/// have that variant's compile-time type.
+///
+/// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
 /// # Syntax
 /// ```text
-/// const_item!(boolean = value)
-/// const_item!(choice = value)
-/// const_item!(file = value)
-/// const_item!(folder = value)
-/// const_item!(integer = value)
-/// const_item!(map = value)
-/// const_item!(number = value)
-/// const_item!(number_with_units = value)
-/// const_item!(string = value)
-/// const_item!(table = value)
-/// const_item!(table_with_units = value)
-/// const_item!(unit = value)
-/// const_item!(tab = value)
-/// const_item!(separator = value)
+/// const_item!(kind = value)
 /// ```
-///
-/// # Arguments
-/// Each arm takes a single `value` of the matching compile-time type:
-/// - `boolean`: [`BooleanCompileTime`] — a `true`/`false` toggle.
-/// - `choice`: [`ChoiceCompileTime`] — a single-select value chosen from a fixed list.
-/// - `file`: [`FileCompileTime`] — a file-picker parameter.
-/// - `folder`: [`FolderCompileTime`] — a folder-picker parameter.
-/// - `integer`: [`IntegerCompileTime`] — an integer value with an optional constraint.
-/// - `map`: [`MapCompileTime`] — a nested, dynamically keyed collection of map items.
-/// - `number`: [`NumberCompileTime`] — an `f64` value with an optional constraint.
-/// - `number_with_units`: [`NumberWithUnitsCompileTime`] — an `f64` value with a preferred
-///   unit and an optional constraint.
-/// - `string`: [`StringCompileTime`] — a free-form text value.
-/// - `table`: [`TableCompileTime`] — a table of unit-less numeric columns.
-/// - `table_with_units`: [`TableWithUnitsCompileTime`] — a table of numeric columns, each
-///   with its own preferred unit.
-/// - `unit`: [`UnitCompileTime`] — a value chosen from the units of a unit family.
-/// - `tab`: [`TabCompileTime`] — a layout-only tab heading; stores no value.
-/// - `separator`: [`SeparatorCompileTime`] — a layout-only visual divider; stores no value.
 ///
 /// # Examples
 /// ```rust
