@@ -7,7 +7,7 @@ use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_message::message::Message;
 
-/// Reads a model file from disk.
+/// Reads a model file from disk using an absolute path.
 ///
 /// Returns the loaded model without running semantic or canvas validation.
 /// Call [`ModelFile::validate`] explicitly to collect those diagnostics.
@@ -15,10 +15,10 @@ use hrafnix_message::message::Message;
 ///
 /// # Errors
 ///
-/// Returns a localized error if the file cannot be read, exceeds the size limit,
-/// contains invalid UTF-8, does not match a supported model JSON format, or has
-/// invalid identifiers or global or instance parameter values that do not match
-/// their embedded definitions.
+/// Returns a localized error if the path is relative, the file cannot be read,
+/// exceeds the size limit, contains invalid UTF-8, does not match a supported
+/// model JSON format, or has invalid identifiers or global or instance parameter
+/// values that do not match their embedded definitions.
 pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
     let model_string = read_file_to_string(path)?;
 

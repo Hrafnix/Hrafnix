@@ -9,7 +9,7 @@ use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
 
-/// Reads a component file from disk with optional package provenance.
+/// Reads a component file from an absolute path with optional package provenance.
 ///
 /// Returns the loaded component without running semantic or canvas validation.
 /// Call [`ComponentFile::validate`] explicitly to collect those diagnostics.
@@ -17,10 +17,10 @@ use hrafnix_message::message::Message;
 ///
 /// # Errors
 ///
-/// Returns a localized error if the file cannot be read, exceeds the size limit,
-/// contains invalid UTF-8, does not match a supported component JSON format, or
-/// has invalid identifiers or instance parameter values that do not match their
-/// embedded definitions.
+/// Returns a localized error if the path is relative, the file cannot be read,
+/// exceeds the size limit, contains invalid UTF-8, does not match a supported
+/// component JSON format, or has invalid identifiers or instance parameter values
+/// that do not match their embedded definitions.
 pub fn read_component_file(
     path: &Utf8Path,
     package_information: Option<ProjectPackage>,

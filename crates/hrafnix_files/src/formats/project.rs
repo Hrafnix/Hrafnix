@@ -36,15 +36,15 @@ use crate::scheme::writer::package::ProjectWriter;
 use camino::Utf8Path;
 use hrafnix_message::message::Message;
 
-/// Reads a project manifest such as `hrafnix.toml` from disk.
+/// Reads a project manifest such as `hrafnix.toml` from an absolute path.
 ///
 /// Drops self-dependencies after validating dependency names and versions.
 ///
 /// # Errors
 ///
-/// Returns a localized error if the file cannot be read, exceeds the size limit,
-/// contains invalid UTF-8, does not match a supported project TOML format, or
-/// contains an invalid package or dependency name or version.
+/// Returns a localized error if the path is relative, the file cannot be read,
+/// exceeds the size limit, contains invalid UTF-8, does not match a supported
+/// project TOML format, or contains an invalid package or dependency name or version.
 pub fn read_project_file(path: &Utf8Path) -> Result<ProjectFile, Message> {
     let contents = read_file_to_string(path)?;
     let reader: RootObject<ProjectReader> =

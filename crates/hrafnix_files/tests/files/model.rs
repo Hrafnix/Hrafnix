@@ -399,7 +399,7 @@ fn opening_directory_reports_not_a_file() {
 
 #[test]
 fn invalid_path_reports_localized_io_error_without_os_text() {
-    let path = Utf8PathBuf::from("invalid\0.hxm");
+    let path = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("invalid\0.hxm");
     let error = read_model_file(&path).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 

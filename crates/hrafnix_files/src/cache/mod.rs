@@ -77,10 +77,10 @@ struct FileCacheData {
 /// Reads do not run semantic or canvas validation. Call [`ModelFile::validate`]
 /// or [`ComponentFile::validate`] explicitly on [`CachedFile::file`].
 ///
-/// Paths are not canonicalized; use consistently normalized absolute paths for
-/// reads and invalidation. Relative paths, `..` segments, and symlink aliases
-/// can produce distinct entries for the same file. Component keys also include
-/// package provenance, which affects the loaded source and hashes.
+/// Reads require absolute paths. Paths are not canonicalized; use consistently
+/// normalized paths for reads and invalidation. `..` segments and symlink aliases
+/// can produce distinct entries. Component keys include package provenance,
+/// which affects the loaded source and hashes.
 ///
 /// Cache misses and invalidation are serialized so in-flight loads cannot
 /// restore invalidated entries. The write lock is held during disk I/O and

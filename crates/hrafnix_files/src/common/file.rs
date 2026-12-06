@@ -10,7 +10,10 @@ use std::{fs, io};
 /// Maximum file size for reads and writes, in bytes (256 MiB).
 const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 
-/// Reads a regular file as UTF-8, rejecting files larger than [`MAX_FILE_SIZE`].
+/// Reads a regular file as UTF-8 from an absolute path.
+///
+/// Rejects relative paths before filesystem access and files larger than
+/// [`MAX_FILE_SIZE`]. Does not canonicalize the path.
 ///
 /// Checks the path before opening to reject FIFOs, then validates the opened
 /// handle. A FIFO substituted after the path check can still block during opening.
@@ -18,6 +21,16 @@ const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 /// Removes a single leading UTF-8 BOM after decoding. Reports invalid UTF-8 by
 /// its original byte position, separately from I/O errors.
 pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
+    if !path.is_absolute() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_path_not_absolute".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+
     let metadata = metadata(path).map_err(|error| file_io_error(path, &error))?;
     if !metadata.is_file() {
         return Err(Message::new_with_params(
@@ -393,6 +406,62 @@ mod tests {
                 .as_str(),
             path.as_str()
         );
+    }
+
+    #[test]
+    fn rejects_relative_paths_before_filesystem_access() {
+        use hrafnix_shareable_string::SharedStringStore;
+        use hrafnix_translation::generate_translation_map;
+
+        let map = generate_translation_map(&SharedStringStore::new());
+        assert!(fs::metadata("Cargo.toml").unwrap().is_file());
+        for path in [
+            "",
+            ".",
+            "Cargo.toml",
+            "./Cargo.toml",
+            "../document.txt",
+            "C:document.txt",
+        ] {
+            let path = Utf8Path::new(path);
+            assert!(!path.is_absolute());
+            let error = read_file_to_string(path).unwrap_err();
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_path_not_absolute"
+            );
+            assert_eq!(error.translate_data().message_params().len(), 1);
+            assert!(error.extra_detail().is_none());
+            assert_error_path(&error, path);
+            let english = error.translated_message(&map, "en").unwrap();
+            assert_eq!(english.as_str(), format!("Path must be absolute: '{path}'"));
+            for language in ["en", "zh", "de", "es", "fr", "ja", "ko"] {
+                let translated = error.translated_message(&map, language).unwrap();
+                assert!(translated.as_str().contains(path.as_str()));
+                assert!(!translated.as_str().contains("%{"));
+                if language != "en" {
+                    assert_ne!(translated, english, "{language}");
+                }
+            }
+        }
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn rejects_windows_root_relative_paths() {
+        for path in [r"\document.txt", "/document.txt"] {
+            let path = Utf8Path::new(path);
+            assert!(!path.is_absolute());
+            let error = read_file_to_string(path).unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_path_not_absolute"
+            );
+            assert!(error.extra_detail().is_none());
+            assert_error_path(&error, path);
+        }
     }
 
     #[test]

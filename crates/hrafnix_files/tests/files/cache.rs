@@ -41,6 +41,40 @@ fn package(name: &str, patch: u16) -> ProjectPackage {
 }
 
 #[test]
+fn relative_paths_are_rejected_by_direct_and_cached_reads() {
+    let cache = FileCache::new();
+    let shared = cache.clone();
+    for path in ["", "Cargo.toml", "./model.hxm", "../component.hxc"] {
+        let path = Utf8Path::new(path);
+        let errors = [
+            project::read_project_file(path).unwrap_err(),
+            model::read_model_file(path).unwrap_err(),
+            component::read_component_file(path, None).unwrap_err(),
+            cache.read_project_file(path).unwrap_err(),
+            cache.read_model_file(path).unwrap_err(),
+            cache.read_component_file(path, None).unwrap_err(),
+            shared.read_project_file(path).unwrap_err(),
+            shared.read_model_file(path).unwrap_err(),
+            shared
+                .read_component_file(path, Some(package("@example/components", 3)))
+                .unwrap_err(),
+        ];
+        for error in errors {
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_path_not_absolute"
+            );
+            assert_eq!(
+                error.translate_data().message_params()["path"].as_str(),
+                path.as_str()
+            );
+            assert!(error.extra_detail().is_none());
+        }
+    }
+}
+
+#[test]
 fn cache_hits_share_snapshots_without_accessing_disk() {
     let directory = TestDirectory::new();
     let project_path = directory.path.join("hrafnix.toml");

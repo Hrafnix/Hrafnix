@@ -8,7 +8,8 @@
 //! [`data::model::ModelFile::validate`] explicitly to collect those diagnostics.
 //! Writers validate models and components before atomically replacing the destination.
 //!
-//! Reads and writes are limited to 256 MiB.
+//! Reads require absolute paths; relative paths are rejected before filesystem
+//! access. Paths are not canonicalized. Reads and writes are limited to 256 MiB.
 //!
 //! Use [`cache::FileCache`] for shared snapshots with explicit invalidation.
 
