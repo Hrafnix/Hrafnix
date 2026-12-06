@@ -159,12 +159,13 @@ mod tests {
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
     use hrafnix_common::port::PortType;
+    use hrafnix_common::project::{PackageVersion, ProjectPackage};
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
-    use hrafnix_keys::{component_key, port_key};
+    use hrafnix_keys::{component_key, port_key, project_key};
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use std::collections::BTreeMap;
     use std::fs;
@@ -207,6 +208,13 @@ mod tests {
         fn file_path(&self, subdir: &str) -> Utf8PathBuf {
             self.path.join(subdir).join(self.file_name)
         }
+
+        /// Returns a local source matching this directory's component destination.
+        fn component_source(&self) -> ComponentSource {
+            ComponentSource::File {
+                path: Utf8PathBuf::from(self.file_name),
+            }
+        }
     }
 
     impl Drop for PreflightDirectory {
@@ -245,7 +253,7 @@ mod tests {
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
-                source.clone(),
+                source,
                 Position::new(10, 0),
                 gui_metadata.clone(),
                 Vec::new(),
@@ -273,7 +281,7 @@ mod tests {
                 write_component_file(
                     ComponentFile::new(
                         metadata,
-                        source,
+                        directory.component_source(),
                         gui_metadata,
                         Vec::new(),
                         Vec::new(),
@@ -341,7 +349,7 @@ mod tests {
                 GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
-                source.clone(),
+                source,
                 Position::new(0, 0),
                 gui_metadata.clone(),
                 if target == "component" {
@@ -372,7 +380,7 @@ mod tests {
                 write_component_file(
                     ComponentFile::new(
                         metadata,
-                        source,
+                        directory.component_source(),
                         gui_metadata,
                         if target == "component" {
                             ports
@@ -427,7 +435,7 @@ mod tests {
         let gui_metadata = GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
-            source.clone(),
+            source,
             Position::new(100, 0),
             gui_metadata.clone(),
             Vec::new(),
@@ -478,7 +486,7 @@ mod tests {
             let errors = write_component_file(
                 ComponentFile::new(
                     MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
-                    source.clone(),
+                    directory.component_source(),
                     gui_metadata.clone(),
                     vec![port.clone()],
                     Vec::new(),
@@ -511,5 +519,108 @@ mod tests {
                 1
             );
         }
+    }
+
+    /// Returns an empty, valid component with the given source.
+    fn empty_component(source: ComponentSource) -> ComponentFile {
+        ComponentFile::new(
+            MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
+            source,
+            GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into()),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+        )
+    }
+
+    #[test]
+    fn writing_mismatched_component_sources_preserves_the_existing_document() {
+        let directory = PreflightDirectory::new("saved.hxc");
+        let path = directory.file_path("components");
+        let original = b"{\"existing\":\"document\"}\n";
+        let package = ProjectPackage::new(
+            project_key!("@example/components").into(),
+            PackageVersion::from_parts(1, 2, 3),
+        );
+        let other_path = Utf8PathBuf::from("other.hxc");
+        let sources = [
+            ComponentSource::Builtin {
+                name: "builtin.example".into(),
+                version: 1,
+            },
+            ComponentSource::File {
+                path: other_path.clone(),
+            },
+            ComponentSource::File {
+                path: Utf8PathBuf::from("components/saved.hxc"),
+            },
+            ComponentSource::ExternalFile {
+                package: package.clone(),
+                path: other_path,
+            },
+            ComponentSource::ExternalFile {
+                package,
+                path: Utf8PathBuf::from("saved.hxc"),
+            },
+        ];
+        for source in sources {
+            fs::write(&path, original).unwrap();
+            let errors = write_component_file(
+                empty_component(source),
+                &directory.path,
+                camino::Utf8Path::new(directory.file_name),
+            )
+            .unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let error = &errors[0];
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_component_source_mismatch"
+            );
+            let params = error.translate_data().message_params();
+            assert_eq!(params["path"], path.as_str());
+            assert_eq!(params["expected"], "saved.hxc");
+            assert_eq!(fs::read(&path).unwrap(), original);
+            assert_eq!(
+                fs::read_dir(directory.path.join("components"))
+                    .unwrap()
+                    .count(),
+                1
+            );
+        }
+
+        write_component_file(
+            empty_component(directory.component_source()),
+            &directory.path,
+            camino::Utf8Path::new(directory.file_name),
+        )
+        .unwrap();
+        assert_ne!(fs::read(&path).unwrap(), original);
+    }
+
+    #[test]
+    fn writing_a_component_to_an_invalid_file_name_reports_localized_io_error() {
+        let directory = PreflightDirectory::new("invalid\0.hxc");
+        let errors = write_component_file(
+            empty_component(directory.component_source()),
+            &directory.path,
+            camino::Utf8Path::new(directory.file_name),
+        )
+        .unwrap_err();
+        assert_eq!(errors.len(), 1);
+        let error = &errors[0];
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_io_invalid_input"
+        );
+        assert!(error.extra_detail().is_some());
     }
 }

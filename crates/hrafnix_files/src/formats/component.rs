@@ -10,7 +10,36 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use std::collections::HashMap;
+
+/// Rejects components whose source is not a local file at `<file_name>`,
+/// since reading the written file back would produce a different source and hashes.
+///
+/// External package components are read-only and cannot be written.
+fn ensure_source_matches_destination(
+    component_file: &ComponentFile,
+    file_name: &Utf8Path,
+    path: &Utf8Path,
+) -> Result<(), Message> {
+    let matches = match component_file.source() {
+        ComponentSource::File { path: source_path } => source_path.as_str() == file_name.as_str(),
+        ComponentSource::ExternalFile { .. } | ComponentSource::Builtin { .. } => false,
+    };
+    if matches {
+        return Ok(());
+    }
+    Err(Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_component_source_mismatch".into(),
+        HashMap::from([
+            ("path".into(), path.as_str().into()),
+            ("expected".into(), file_name.as_str().into()),
+        ]),
+        None,
+    ))
+}
 
 /// Reads a component file from `<root>/components/<file_name>` using an absolute
 /// project/package root, a single file name directly within `components/`, and
@@ -57,11 +86,15 @@ pub fn read_component_file(
 /// without a final newline.
 ///
 /// Requires a single file name; nested paths and `.`/`..` segments are rejected.
+/// The component's source must be a local [`ComponentSource::File`] with path
+/// `<file_name>`, matching the source a later local read of the destination would
+/// produce. External package components cannot be written.
 ///
 /// # Errors
 ///
-/// Returns localized errors if `root` is relative, `file_name` is invalid, component
-/// or port identifiers, interface port references, or connection endpoints are invalid,
+/// Returns localized errors if `root` is relative, `file_name` is invalid, the
+/// source does not match the destination, component or port identifiers, component
+/// source paths, interface port references, or connection endpoints are invalid,
 /// canvas elements overlap, serialization fails, or atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
@@ -73,6 +106,8 @@ pub fn write_component_file(
     ensure_absolute_path(root).map_err(|error| vec![error])?;
     ensure_file_name(file_name).map_err(|error| vec![error])?;
     let path = get_components_dir(root).join(file_name);
+    ensure_source_matches_destination(&component_file, file_name, &path)
+        .map_err(|error| vec![error])?;
     component_file.validate()?;
     let component_writer: ComponentWriter = component_file.into();
 

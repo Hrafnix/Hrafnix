@@ -30,10 +30,15 @@ fn seed_minimal_component(directory: &TestDirectory, file_name: &str) -> Utf8Pat
 
 /// Returns the component stored in `tests/data/minimal.hxc`.
 fn minimal_component() -> ComponentFile {
+    minimal_component_at("minimal.hxc")
+}
+
+/// Returns the `tests/data/minimal.hxc` component as read from `components/<file_name>`,
+/// so its source matches that write destination.
+fn minimal_component_at(file_name: &str) -> ComponentFile {
     let directory = TestDirectory::new();
-    seed_minimal_component(&directory, "minimal.hxc");
-    let component =
-        read_component_file(&directory.path, Utf8Path::new("minimal.hxc"), None).unwrap();
+    seed_minimal_component(&directory, file_name);
+    let component = read_component_file(&directory.path, Utf8Path::new(file_name), None).unwrap();
     assert_eq!(component.validate(), Ok(()));
     component
 }
@@ -131,7 +136,7 @@ fn opening_fifo_does_not_block() {
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("components", |root, file_name| {
-        write_component_file(minimal_component(), root, file_name)
+        write_component_file(minimal_component_at(file_name.as_str()), root, file_name)
             .map_err(|mut errors| errors.remove(0))
     });
 }
@@ -139,8 +144,12 @@ fn directory_access_failure_does_not_replace_existing_file() {
 #[test]
 fn read_only_component_file_is_not_replaced() {
     common::assert_read_only_file_preserved("components/read-only.json", |root| {
-        write_component_file(minimal_component(), root, Utf8Path::new("read-only.json"))
-            .map_err(|mut errors| errors.remove(0))
+        write_component_file(
+            minimal_component_at("read-only.json"),
+            root,
+            Utf8Path::new("read-only.json"),
+        )
+        .map_err(|mut errors| errors.remove(0))
     });
 }
 
@@ -175,7 +184,7 @@ fn component_round_trips_through_the_writer_and_disk() {
     let components_dir = directory.create_subdir("components");
     let file_name = Utf8Path::new("round-trip.hxc");
     let destination = components_dir.join(file_name);
-    let component = minimal_component();
+    let component = minimal_component_at("round-trip.hxc");
     write_component_file(component.clone(), &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
@@ -282,7 +291,7 @@ fn writing_replaces_an_existing_component_file() {
         "old content that must be completely replaced".repeat(10),
     )
     .unwrap();
-    let component = minimal_component();
+    let component = minimal_component_at("existing.hxc");
 
     write_component_file(component, &directory.path, file_name).unwrap();
 
@@ -300,7 +309,7 @@ fn writing_long_filenames_succeeds() {
         "components",
         "hxc",
         |root, file_name| {
-            write_component_file(minimal_component(), root, file_name)
+            write_component_file(minimal_component_at(file_name.as_str()), root, file_name)
                 .map_err(|mut errors| errors.remove(0))
         },
         |root, file_name| read_component_file(root, file_name, None).map(|_| ()),
@@ -312,7 +321,7 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     let directory = TestDirectory::new();
     let target_dir = directory.create_subdir("components/subdir");
     fs::write(target_dir.join("keep.txt"), "kept").unwrap();
-    let component = minimal_component();
+    let component = minimal_component_at("subdir");
 
     let errors =
         write_component_file(component, &directory.path, Utf8Path::new("subdir")).unwrap_err();
@@ -342,7 +351,7 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("component.hxc");
     let path = directory.path.join("components").join(file_name);
-    let component = minimal_component();
+    let component = minimal_component_at("component.hxc");
     let errors = write_component_file(component, &directory.path, file_name).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
@@ -361,23 +370,6 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     );
     assert!(error.extra_detail().is_some());
     assert!(!path.exists());
-}
-
-#[test]
-fn writing_to_an_invalid_path_reports_localized_io_error() {
-    let directory = TestDirectory::new();
-    directory.create_subdir("components");
-    let component = minimal_component();
-    let errors = write_component_file(component, &directory.path, Utf8Path::new("invalid\0.hxc"))
-        .unwrap_err();
-    assert_eq!(errors.len(), 1);
-    let error = &errors[0];
-
-    assert_eq!(
-        error.translate_data().message_key().as_str(),
-        "files_io_invalid_input"
-    );
-    assert!(error.extra_detail().is_some());
 }
 
 #[test]

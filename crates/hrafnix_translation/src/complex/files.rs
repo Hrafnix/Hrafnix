@@ -157,6 +157,39 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_component_source_mismatch",
+        HashMap::from([
+            (
+                "en",
+                "Component source does not match destination '%{path}'; expected local file '%{expected}'",
+            ),
+            (
+                "zh",
+                "组件源与目标“%{path}”不匹配；应为本地文件“%{expected}”",
+            ),
+            (
+                "de",
+                "Komponentenquelle stimmt nicht mit dem Ziel '%{path}' überein; lokale Datei '%{expected}' erwartet",
+            ),
+            (
+                "es",
+                "El origen del componente no coincide con el destino '%{path}'; se esperaba el archivo local '%{expected}'",
+            ),
+            (
+                "fr",
+                "La source du composant ne correspond pas à la destination '%{path}' ; fichier local '%{expected}' attendu",
+            ),
+            (
+                "ja",
+                "コンポーネントのソースが保存先 '%{path}' と一致しません。ローカルファイル '%{expected}' が必要です",
+            ),
+            (
+                "ko",
+                "컴포넌트 소스가 대상 '%{path}'와(과) 일치하지 않습니다. 로컬 파일 '%{expected}'이(가) 필요합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_interface_component_unknown_port",
         HashMap::from([
             ("en", "Interface component references unknown port '%{key}'"),
