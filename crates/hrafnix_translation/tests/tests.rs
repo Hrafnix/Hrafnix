@@ -240,6 +240,10 @@ fn generated_map_contains_every_translation_key() {
 }
 
 /// Extracts placeholder names, rejecting malformed catalog templates.
+#[expect(
+    clippy::panic,
+    reason = "clippy does not treat integration-test helpers as tests; a malformed template must fail the test"
+)]
 fn placeholders(template: &str) -> BTreeSet<&str> {
     template
         .split("%{")

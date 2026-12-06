@@ -351,6 +351,10 @@ fn parse_locale(locale: &str) -> Option<Language> {
 }
 
 /// Retrieves a localized string from the built-in translation catalog.
+#[expect(
+    clippy::panic,
+    reason = "a missing built-in translation key is a programmer error caught by catalog tests"
+)]
 fn translation(translations: &SharedStringTranslationMap, language: Language, key: &str) -> String {
     match translations.get_translation(key, language.code(), None) {
         Some(value) => value.to_string(),
