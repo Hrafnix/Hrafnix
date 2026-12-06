@@ -11,11 +11,14 @@
 //! positional arrays are rejected. Writers atomically replace the destination
 //! with pretty-printed JSON without a final newline.
 //!
-//! Model and component reads and writes accept only a single file name directly
-//! within `<root>/models/` and `<root>/components/`, respectively. Nested paths,
-//! `.`/`..` segments, characters Windows forbids in file names (`<>:"/\|?*`), names
-//! ending in a dot or space, and Windows reserved device names (such as `CON`,
-//! `nul.hxm`, or `COM1`) are rejected on every platform.
+//! Model and component reads and writes accept only a file name directly within
+//! `<root>/models/` ending in `.hxm` and `<root>/components/` ending in `.hxc`,
+//! respectively. The stem must be 1-64 characters, start with `a-z`, and continue
+//! with `a-z`, `0-9`, or `_`, using the same character set as component keys.
+//! Unlike component keys, stems are limited to 64 characters and may start with
+//! a single letter followed by `_` or match a reserved key word. Lowercase-only
+//! names keep case-insensitive file systems from aliasing distinct names. Windows reserved
+//! device names (such as `con.hxm` or `com1.hxc`) are rejected on every platform.
 //!
 //! ## Decorations and text
 //!
@@ -177,13 +180,13 @@ mod tests {
     struct PreflightDirectory {
         /// Unique absolute directory in the system temporary directory.
         path: Utf8PathBuf,
-        /// File name created inside the directory.
-        file_name: &'static str,
+        /// File stem created inside the directory, with the extension of its subdirectory.
+        stem: &'static str,
     }
 
     impl PreflightDirectory {
         /// Creates a unique absolute directory without replacing an existing path.
-        fn new(file_name: &'static str) -> Self {
+        fn new(stem: &'static str) -> Self {
             static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
             let temp_dir = Utf8PathBuf::try_from(std::env::temp_dir()).unwrap();
             loop {
@@ -196,7 +199,7 @@ mod tests {
                     Ok(()) => {
                         fs::create_dir(path.join("models")).unwrap();
                         fs::create_dir(path.join("components")).unwrap();
-                        return Self { path, file_name };
+                        return Self { path, stem };
                     }
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                     Err(error) => panic!("Failed to create test directory '{path}': {error}"),
@@ -204,15 +207,21 @@ mod tests {
             }
         }
 
+        /// Returns the name of the document owned by this test directory inside `subdir`.
+        fn file_name(&self, subdir: &str) -> Utf8PathBuf {
+            let extension = if subdir == "models" { "hxm" } else { "hxc" };
+            Utf8PathBuf::from(format!("{}.{extension}", self.stem))
+        }
+
         /// Returns the path to the document owned by this test directory inside `subdir`.
         fn file_path(&self, subdir: &str) -> Utf8PathBuf {
-            self.path.join(subdir).join(self.file_name)
+            self.path.join(subdir).join(self.file_name(subdir))
         }
 
         /// Returns a local source matching this directory's component destination.
         fn component_source(&self) -> ComponentSource {
             ComponentSource::File {
-                path: Utf8PathBuf::from(self.file_name),
+                path: self.file_name("components"),
             }
         }
     }
@@ -225,7 +234,7 @@ mod tests {
 
     #[test]
     fn writing_duplicate_instance_ids_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("duplicate-ids.json");
+        let directory = PreflightDirectory::new("duplicate_ids");
         let original = b"{\"existing\":\"document\"}\n";
         for root in ["model", "component"] {
             let subdir = if root == "model" {
@@ -275,7 +284,7 @@ mod tests {
                         VariableObjectDefinition::default(),
                     ),
                     &directory.path,
-                    camino::Utf8Path::new(directory.file_name),
+                    &directory.file_name(subdir),
                 )
             } else {
                 write_component_file(
@@ -294,7 +303,7 @@ mod tests {
                         VariableObjectDefinition::default(),
                     ),
                     &directory.path,
-                    camino::Utf8Path::new(directory.file_name),
+                    &directory.file_name(subdir),
                 )
             }
             .unwrap_err();
@@ -318,13 +327,13 @@ mod tests {
                 .unwrap()
                 .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
                 .collect();
-            assert_eq!(entries, ["duplicate-ids.json"]);
+            assert_eq!(entries, [directory.file_name(subdir).as_str()]);
         }
     }
 
     #[test]
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("duplicate-ids.json");
+        let directory = PreflightDirectory::new("duplicate_ids");
         let original = b"{\"existing\":\"document\"}\n";
         for target in ["component", "component-snapshot", "model-snapshot"] {
             let subdir = if target == "model-snapshot" {
@@ -374,7 +383,7 @@ mod tests {
                         VariableObjectDefinition::default(),
                     ),
                     &directory.path,
-                    camino::Utf8Path::new(directory.file_name),
+                    &directory.file_name(subdir),
                 )
             } else {
                 write_component_file(
@@ -397,7 +406,7 @@ mod tests {
                         VariableObjectDefinition::default(),
                     ),
                     &directory.path,
-                    camino::Utf8Path::new(directory.file_name),
+                    &directory.file_name(subdir),
                 )
             }
             .unwrap_err();
@@ -420,7 +429,7 @@ mod tests {
 
     #[test]
     fn writing_invalid_interface_components_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("invalid-interfaces.hxc");
+        let directory = PreflightDirectory::new("invalid_interfaces");
         let path = directory.file_path("components");
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
@@ -499,7 +508,7 @@ mod tests {
                     VariableObjectDefinition::default(),
                 ),
                 &directory.path,
-                camino::Utf8Path::new(directory.file_name),
+                &directory.file_name("components"),
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
@@ -541,7 +550,7 @@ mod tests {
 
     #[test]
     fn writing_mismatched_component_sources_preserves_the_existing_document() {
-        let directory = PreflightDirectory::new("saved.hxc");
+        let directory = PreflightDirectory::new("saved");
         let path = directory.file_path("components");
         let original = b"{\"existing\":\"document\"}\n";
         let package = ProjectPackage::new(
@@ -574,7 +583,7 @@ mod tests {
             let errors = write_component_file(
                 &empty_component(source),
                 &directory.path,
-                camino::Utf8Path::new(directory.file_name),
+                &directory.file_name("components"),
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
@@ -600,19 +609,19 @@ mod tests {
         write_component_file(
             &empty_component(directory.component_source()),
             &directory.path,
-            camino::Utf8Path::new(directory.file_name),
+            &directory.file_name("components"),
         )
         .unwrap();
         assert_ne!(fs::read(&path).unwrap(), original);
     }
 
     #[test]
-    fn writing_a_component_to_an_invalid_file_name_reports_localized_io_error() {
-        let directory = PreflightDirectory::new("invalid\0.hxc");
+    fn writing_a_component_to_an_invalid_path_reports_localized_io_error() {
+        let directory = PreflightDirectory::new("invalid");
         let errors = write_component_file(
             &empty_component(directory.component_source()),
-            &directory.path,
-            camino::Utf8Path::new(directory.file_name),
+            &directory.path.join("invalid\0root"),
+            &directory.file_name("components"),
         )
         .unwrap_err();
         assert_eq!(errors.len(), 1);

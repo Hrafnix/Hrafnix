@@ -1,7 +1,8 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string, write_string_to_file,
+    MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
+    write_string_to_file,
 };
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
@@ -11,8 +12,8 @@ use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
 
 /// Reads a model file from `<root>/models/<file_name>` using an absolute project root
-/// and a single file name directly within `models/`. Nested paths and `.`/`..`
-/// segments are rejected.
+/// and a `snake_case` `.hxm` file name directly within `models/` (see the
+/// [module documentation](super)).
 ///
 /// Returns the loaded model without running semantic or canvas validation.
 /// Call [`ModelFile::validate`] explicitly to collect those diagnostics.
@@ -26,7 +27,7 @@ use hrafnix_message::message::Message;
 /// parameter values that do not match their embedded definitions.
 pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFile, Message> {
     ensure_absolute_path(root)?;
-    ensure_file_name(file_name)?;
+    ensure_file_name(file_name, MODEL_EXTENSION)?;
     let path = get_models_dir(root).join(file_name);
     let model_string = read_file_to_string(&path)?;
 
@@ -38,7 +39,7 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 /// Writes a model file to `<root>/models/<file_name>` as pretty-printed JSON without
 /// a final newline.
 ///
-/// Requires a single file name; nested paths and `.`/`..` segments are rejected.
+/// Requires a `snake_case` `.hxm` file name directly within `models/`.
 ///
 /// # Errors
 ///
@@ -64,7 +65,7 @@ pub(crate) fn write_model(
     file_name: &Utf8Path,
 ) -> Result<(), WriteFailure<Vec<Message>>> {
     ensure_absolute_path(root).map_err(|error| vec![error])?;
-    ensure_file_name(file_name).map_err(|error| vec![error])?;
+    ensure_file_name(file_name, MODEL_EXTENSION).map_err(|error| vec![error])?;
     let path = get_models_dir(root).join(file_name);
     model_file.validate()?;
     let model_writer = ModelWriter::from(model_file);

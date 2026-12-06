@@ -2,7 +2,7 @@
 
 use super::common::{self, TestDirectory, instances_json};
 
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::port::PortType;
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_common::source::ComponentSource;
@@ -89,7 +89,7 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
 #[test]
 fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("invalid-interfaces.hxc");
+    let file_name = Utf8Path::new("invalid_interfaces.hxc");
     let path = directory.create_subdir("components").join(file_name);
     for (pointer, value, diagnostic) in [
         (
@@ -204,8 +204,9 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
 #[test]
 fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("canvas-overlaps.json");
+    let stem = "canvas_overlaps";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -270,7 +271,7 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
     assert_loaded_with_error(
         "component",
         &directory,
-        file_name,
+        &file_name_for("component", stem),
         &serde_json::to_string(&interface_overlap).unwrap(),
         "files_canvas_overlap",
     );
@@ -281,7 +282,7 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
     assert_loaded_with_error(
         "component",
         &directory,
-        file_name,
+        &file_name_for("component", stem),
         &serde_json::to_string(&interface_midpoint).unwrap(),
         "files_canvas_overlap",
     );
@@ -290,8 +291,9 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
 #[test]
 fn connections_must_reference_existing_components_and_ports() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("connection-endpoints.json");
+    let stem = "connection_endpoints";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -372,7 +374,7 @@ fn connections_must_reference_existing_components_and_ports() {
     assert_loaded_with_error(
         "component",
         &directory,
-        file_name,
+        &file_name_for("component", stem),
         &serde_json::to_string(&wrong_interface_port).unwrap(),
         "files_connection_unknown_port",
     );
@@ -381,8 +383,9 @@ fn connections_must_reference_existing_components_and_ports() {
 #[test]
 fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("dense-canvas-overlaps.json");
+    let stem = "dense_canvas_overlaps";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -442,7 +445,7 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
 #[test]
 fn interface_components_require_explicit_object_fields_and_are_component_only() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("interface-schema.json");
+    let stem = "interface_schema";
     let original = interface_document();
     let mut invalid_documents = Vec::new();
     for field in ["id", "port", "position", "rotation"] {
@@ -489,7 +492,7 @@ fn interface_components_require_explicit_object_fields_and_are_component_only() 
         assert_rejected(
             "component",
             &directory,
-            file_name,
+            &file_name_for("component", stem),
             &serde_json::to_string(&invalid).unwrap(),
         );
     }
@@ -498,7 +501,7 @@ fn interface_components_require_explicit_object_fields_and_are_component_only() 
     assert_rejected(
         "model",
         &directory,
-        file_name,
+        &file_name_for("model", stem),
         &serde_json::to_string(&model).unwrap(),
     );
 }
@@ -506,7 +509,7 @@ fn interface_components_require_explicit_object_fields_and_are_component_only() 
 #[test]
 fn interface_components_affect_only_file_hash_and_launder_their_keys() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("interface-hashes.hxc");
+    let file_name = Utf8Path::new("interface_hashes.hxc");
     let path = directory.create_subdir("components").join(file_name);
     let mut original = interface_document();
     original["component"]["ports"].as_array_mut().unwrap().push(
@@ -577,7 +580,7 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
 #[test]
 fn exposed_port_types_round_trip_without_duplicate_interface_types() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("interface-port-types.hxc");
+    let file_name = Utf8Path::new("interface_port_types.hxc");
     let path = directory.create_subdir("components").join(file_name);
     for (port_type, name) in [
         (PortType::Input, "input"),
@@ -612,12 +615,13 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
 #[test]
 fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("port-schema.json");
+    let stem = "port_schema";
     for (root, pointer) in [
         ("component", ""),
         ("component", "/components/0"),
         ("model", "/components/0"),
     ] {
+        let file_name = &file_name_for(root, stem);
         let original = document(root, instances_json());
         let mut missing = original.clone();
         missing[root]
@@ -662,12 +666,13 @@ fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
 #[test]
 fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("duplicate-ports.json");
+    let stem = "duplicate_ports";
     for (root, pointer) in [
         ("component", ""),
         ("component", "/components/0"),
         ("model", "/components/0"),
     ] {
+        let file_name = &file_name_for(root, stem);
         let mut value = document(root, instances_json());
         let target = value[root].pointer_mut(pointer).unwrap();
         let port =
@@ -686,8 +691,9 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
 #[test]
 fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("snapshot-port-bounds.json");
+    let stem = "snapshot_port_bounds";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -714,8 +720,9 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
 #[test]
 fn snapshot_ports_contribute_to_instance_interface_hashes() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("snapshot-port-hashes.json");
+    let stem = "snapshot_port_hashes";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -748,6 +755,11 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
             assert_eq!(instance.parameters(), original.parameters());
         }
     }
+}
+
+/// Returns the `<stem>.hxm` or `<stem>.hxc` file name for a `"model"` or `"component"` root.
+fn file_name_for(root: &str, stem: &str) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{stem}.{}", common::format_extension(root)))
 }
 
 /// Reads saved instances and explicitly validates the file before returning them.
@@ -874,8 +886,9 @@ fn assert_rejected_with(
 #[test]
 fn example_instances_round_trip_with_sources_snapshots_and_order() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("instances.json");
+    let stem = "instances";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let sub = directory.create_subdir(common::format_subdir(root));
         let path = sub.join(file_name);
         let document = document(root, instances_json());
@@ -964,15 +977,16 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
         assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
-        assert_eq!(common::entries_in(&sub), ["instances.json"]);
+        assert_eq!(common::entries_in(&sub), [file_name.as_str()]);
     }
 }
 
 #[test]
 fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("rotations.json");
+    let stem = "rotations";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -1021,8 +1035,9 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
 #[test]
 fn loose_files_reject_package_fields() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("loose-files.json");
+    let stem = "loose_files";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let mut document = document(root, instances_json());
         document[root]["components"][1]["source"]["package"] = Value::Null;
         assert_rejected(
@@ -1037,8 +1052,9 @@ fn loose_files_reject_package_fields() {
 #[test]
 fn instance_conversion_errors_propagate_from_both_readers() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("invalid-fields.json");
+    let stem = "invalid_fields";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let document = document(root, instances_json());
         let mut invalid_id = document.clone();
         invalid_id[root]["components"][0]["id"] = json!("");
@@ -1076,8 +1092,9 @@ fn instance_conversion_errors_propagate_from_both_readers() {
 #[test]
 fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("duplicates.json");
+    let stem = "duplicates";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let value = document(root, instances_json());
         let document = serde_json::to_string(&value).unwrap();
         for (pointer, field) in [
@@ -1102,8 +1119,9 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
 #[test]
 fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("map-parameters.json");
+    let stem = "map_parameters";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -1139,8 +1157,9 @@ fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
 #[test]
 fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("snapshot.json");
+    let stem = "snapshot";
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let sub = directory.create_subdir(common::format_subdir(root));
         let path = sub.join(file_name);
         let mut document = document(root, instances_json());
@@ -1187,14 +1206,14 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
         assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
-        assert_eq!(common::entries_in(&sub), ["snapshot.json"]);
+        assert_eq!(common::entries_in(&sub), [file_name.as_str()]);
     }
 }
 
 #[test]
 fn component_source_paths_must_be_direct_component_files() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("source-paths.json");
+    let stem = "source_paths";
 
     // Paths must be rejected identically on every platform.
     let invalid_paths = [
@@ -1216,9 +1235,16 @@ fn component_source_paths_must_be_direct_component_files() {
         "C:component.hxc",
         r"C:\abs\component.hxc",
         r"\\server\share\component.hxc",
+        "component",
+        "component.hxm",
+        "sensor.json",
+        "Component.hxc",
+        "my-component.hxc",
+        "component.hxc.hxc",
     ];
 
     for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -1251,7 +1277,7 @@ fn component_source_paths_must_be_direct_component_files() {
             }
         }
 
-        for good_path in ["component.hxc", "sensor.json"] {
+        for good_path in ["component.hxc", "sensor_2.hxc"] {
             let mut document = document(root, instances_json());
             document[root]["components"][0]["source"] = json!({
                 "type": "external_file",

@@ -196,7 +196,8 @@ fn assert_interned_number(value: &ItemFrozen, store: &SharedStringStore) {
 fn laundering_recursively_interns_strings_and_preserves_file_data() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("launder.json");
+        let name = format!("launder.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -304,7 +305,8 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
 fn formatting_and_round_trips_preserve_file_hashes() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -342,7 +344,8 @@ fn formatting_and_round_trips_preserve_file_hashes() {
 fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("rotations.json");
+        let name = format!("rotations.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -379,7 +382,8 @@ fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
 fn file_hashes_cover_data_beyond_the_interface() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -493,7 +497,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
 fn file_hashes_cover_interface_fields() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("hash.json");
+        let name = format!("hash.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -654,7 +659,8 @@ fn frozen_table_items(prefix: &str) -> Value {
 fn file_hashes_cover_table_parameter_references() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
-        let file_name = Utf8Path::new("hash_table_refs.json");
+        let name = format!("hash_table_refs.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);

@@ -127,32 +127,68 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_invalid_file_name",
+        HashMap::from([
+            (
+                "en",
+                "File name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.%{extension}', and must not be a reserved device name",
+            ),
+            (
+                "zh",
+                "文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.%{extension}”，且不能是保留设备名",
+            ),
+            (
+                "de",
+                "Dateiname '%{path}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.%{extension}' enden und darf kein reservierter Gerätename sein",
+            ),
+            (
+                "es",
+                "El nombre de archivo '%{path}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.%{extension}' y no ser un nombre de dispositivo reservado",
+            ),
+            (
+                "fr",
+                "Le nom de fichier '%{path}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.%{extension}' et ne pas être un nom de périphérique réservé",
+            ),
+            (
+                "ja",
+                "ファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.%{extension}' を付けた形式で、予約済みデバイス名であってはなりません",
+            ),
+            (
+                "ko",
+                "파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.%{extension}'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_invalid_component_source_path",
         HashMap::from([
             (
                 "en",
-                "Component '%{component}' has invalid relative source path '%{path}'",
+                "Component '%{component}' source file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.hxc', and must not be a reserved device name",
             ),
-            ("zh", "组件“%{component}”的相对源路径“%{path}”无效"),
+            (
+                "zh",
+                "组件“%{component}”的源文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.hxc”，且不能是保留设备名",
+            ),
             (
                 "de",
-                "Komponente '%{component}' hat einen ungültigen relativen Quellpfad '%{path}'",
+                "Der Quelldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.hxc' enden und darf kein reservierter Gerätename sein",
             ),
             (
                 "es",
-                "El componente '%{component}' tiene una ruta de origen relativa no válida '%{path}'",
+                "El nombre de archivo de origen '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.hxc' y no ser un nombre de dispositivo reservado",
             ),
             (
                 "fr",
-                "Le composant '%{component}' a un chemin source relatif invalide '%{path}'",
+                "Le nom de fichier source '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.hxc' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
-                "コンポーネント '%{component}' の相対ソースパス '%{path}' は無効です",
+                "コンポーネント '%{component}' のソースファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.hxc' を付けた形式で、予約済みデバイス名であってはなりません",
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 상대 소스 경로 '%{path}'이(가) 잘못되었습니다",
+                "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );

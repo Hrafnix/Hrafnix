@@ -1,4 +1,4 @@
-use crate::common::file::ensure_file_name;
+use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
@@ -144,7 +144,7 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
 }
 
 /// Appends validation errors for file-backed component instances whose source
-/// path is not a single file name directly within `components/`.
+/// path is not a valid `.hxc` file name directly within `components/`.
 fn collect_component_source_path_errors(
     components: &[ComponentInstance],
     errors: &mut Vec<Message>,
@@ -154,7 +154,7 @@ fn collect_component_source_path_errors(
             ComponentSource::File { path } | ComponentSource::ExternalFile { path, .. } => path,
             ComponentSource::Builtin { .. } => continue,
         };
-        if ensure_file_name(path).is_err() {
+        if ensure_file_name(path, COMPONENT_EXTENSION).is_err() {
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,

@@ -94,24 +94,40 @@ fn relative_paths_are_rejected_by_direct_and_cached_reads() {
     for invalid_name in ["", ".", "../escape.hxc", "/abs.hxc"] {
         let invalid_name = Utf8Path::new(invalid_name);
         let errors = [
-            model::read_model_file(&directory.path, invalid_name).unwrap_err(),
-            component::read_component_file(&directory.path, invalid_name, None).unwrap_err(),
-            cache
-                .read_model_file(&directory.path, invalid_name)
-                .unwrap_err(),
-            cache
-                .read_component_file(&directory.path, invalid_name, None)
-                .unwrap_err(),
+            (
+                model::read_model_file(&directory.path, invalid_name).unwrap_err(),
+                "hxm",
+            ),
+            (
+                component::read_component_file(&directory.path, invalid_name, None).unwrap_err(),
+                "hxc",
+            ),
+            (
+                cache
+                    .read_model_file(&directory.path, invalid_name)
+                    .unwrap_err(),
+                "hxm",
+            ),
+            (
+                cache
+                    .read_component_file(&directory.path, invalid_name, None)
+                    .unwrap_err(),
+                "hxc",
+            ),
         ];
-        for error in errors {
+        for (error, extension) in errors {
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "files_io_invalid_filename"
+                "files_invalid_file_name"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"].as_str(),
                 invalid_name.as_str()
+            );
+            assert_eq!(
+                error.translate_data().message_params()["extension"].as_str(),
+                extension
             );
             assert!(error.extra_detail().is_none());
         }
@@ -146,6 +162,12 @@ fn component_reads_and_writes_require_direct_file_names() {
         r".\minimal.hxc",
         r"C:\minimal.hxc",
         "C:minimal.hxc",
+        "Minimal.hxc",
+        "my-component.hxc",
+        "minimal.hxm",
+        "minimal.HXC",
+        "minimal",
+        "con.hxc",
     ];
     for name in invalid_names {
         let name = Utf8Path::new(name);
@@ -170,11 +192,15 @@ fn component_reads_and_writes_require_direct_file_names() {
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "files_io_invalid_filename"
+                "files_invalid_file_name"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"].as_str(),
                 name.as_str()
+            );
+            assert_eq!(
+                error.translate_data().message_params()["extension"].as_str(),
+                "hxc"
             );
             assert!(error.extra_detail().is_none());
         }
@@ -214,7 +240,7 @@ fn component_cache_cannot_alias_between_roots() {
         .unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
-        "files_io_invalid_filename"
+        "files_invalid_file_name"
     );
     assert!(cached.is_current());
     assert_eq!(
@@ -256,6 +282,12 @@ fn model_reads_and_writes_require_direct_file_names() {
         r".\minimal.hxm",
         r"C:\minimal.hxm",
         "C:minimal.hxm",
+        "Minimal.hxm",
+        "my-model.hxm",
+        "minimal.hxc",
+        "minimal.HXM",
+        "minimal",
+        "con.hxm",
     ];
     for name in invalid_names {
         let name = Utf8Path::new(name);
@@ -274,11 +306,15 @@ fn model_reads_and_writes_require_direct_file_names() {
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "files_io_invalid_filename"
+                "files_invalid_file_name"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"].as_str(),
                 name.as_str()
+            );
+            assert_eq!(
+                error.translate_data().message_params()["extension"].as_str(),
+                "hxm"
             );
             assert!(error.extra_detail().is_none());
         }
@@ -895,7 +931,7 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
     let root = &directory.path;
     let cache = FileCache::new(SharedStringStore::new());
     for kind in ["model", "component"] {
-        let file_name_string = format!("invalid-{kind}.json");
+        let file_name_string = format!("invalid_{kind}.{}", common::format_extension(kind));
         let file_name = Utf8Path::new(&file_name_string);
         let path = directory
             .create_subdir(common::format_subdir(kind))
@@ -1236,7 +1272,7 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
     let directory = TestDirectory::new();
     let root = &directory.path;
     let target_path = copy_fixture(&directory, "components", "minimal.hxc");
-    let sibling_prefix_path = root.join("components/minimal.hxc.other");
+    let sibling_prefix_path = root.join("components/minimal_other.hxc");
     fs::copy(&target_path, &sibling_prefix_path).unwrap();
     let other_path = copy_fixture(&directory, "models", "minimal.hxm");
 
@@ -1246,7 +1282,7 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
         .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
         .unwrap();
     let sibling = cache
-        .read_component_file(root, Utf8Path::new("minimal.hxc.other"), None)
+        .read_component_file(root, Utf8Path::new("minimal_other.hxc"), None)
         .unwrap();
     let other = cache
         .read_model_file(root, Utf8Path::new("minimal.hxm"))
@@ -1255,6 +1291,10 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
     fs::remove_file(&target_path).unwrap();
     fs::remove_file(&sibling_prefix_path).unwrap();
     fs::remove_file(&other_path).unwrap();
+
+    shared.invalidate_prefix(&root.join("components/minimal"));
+    assert!(target.is_current());
+    assert!(sibling.is_current());
 
     shared.invalidate_prefix(&target_path);
 
@@ -1269,7 +1309,7 @@ fn invalidate_prefix_matches_exact_file_path_without_touching_siblings() {
     assert!(Arc::ptr_eq(
         &sibling,
         &cache
-            .read_component_file(root, Utf8Path::new("minimal.hxc.other"), None)
+            .read_component_file(root, Utf8Path::new("minimal_other.hxc"), None)
             .unwrap()
     ));
     assert!(Arc::ptr_eq(
@@ -1337,7 +1377,7 @@ fn write_through_caches_written_snapshots_and_invalidates_previous_handles() {
 }
 
 #[test]
-fn project_replacements_invalidate_model_and_component_snapshots() {
+fn project_replacements_cannot_alias_model_or_component_snapshots() {
     let directory = TestDirectory::new();
     let root = &directory.path;
     let model_path = copy_fixture(&directory, "models", "minimal.hxm");
@@ -1357,32 +1397,39 @@ fn project_replacements_invalidate_model_and_component_snapshots() {
     let sibling_component = cache
         .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
         .unwrap();
-    let previous_model = cache.read_model_file(root, file_name).unwrap();
-    let previous_component = cache.read_component_file(root, file_name, None).unwrap();
+    let errors = [
+        (cache.read_model_file(root, file_name).unwrap_err(), "hxm"),
+        (
+            cache
+                .read_component_file(root, file_name, None)
+                .unwrap_err(),
+            "hxc",
+        ),
+    ];
+    for (error, extension) in errors {
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_invalid_file_name"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["path"].as_str(),
+            file_name.as_str()
+        );
+        assert_eq!(
+            error.translate_data().message_params()["extension"].as_str(),
+            extension
+        );
+    }
     let replacement = hrafnix_files::data::project::ProjectFile::new(
         package("example", 4),
         std::collections::BTreeMap::new(),
     );
 
-    shared
-        .write_project_file(replacement.clone(), &model_root)
-        .unwrap();
-    assert!(!previous_model.is_current());
-    assert!(previous_component.is_current());
-    assert_eq!(
-        cache.read_model_file(root, file_name).unwrap_err(),
-        model::read_model_file(root, file_name).unwrap_err()
-    );
-    shared
-        .write_project_file(replacement.clone(), &component_root)
-        .unwrap();
-    assert!(!previous_component.is_current());
-    assert_eq!(
-        cache
-            .read_component_file(root, file_name, None)
-            .unwrap_err(),
-        component::read_component_file(root, file_name, None).unwrap_err()
-    );
+    for project_root in [&model_root, &component_root] {
+        shared
+            .write_project_file(replacement.clone(), project_root)
+            .unwrap();
+    }
     assert!(sibling_project.is_current());
     assert!(sibling_model.is_current());
     assert!(sibling_component.is_current());
@@ -1397,58 +1444,73 @@ fn project_replacements_invalidate_model_and_component_snapshots() {
 }
 
 #[test]
-fn model_and_component_replacements_invalidate_project_snapshots() {
+fn model_and_component_writes_cannot_alias_project_snapshots() {
     let directory = TestDirectory::new();
     let root = &directory.path;
     copy_fixture(&directory, "models", "minimal.hxm");
-    let component_path = copy_fixture(&directory, "components", "minimal.hxc");
+    copy_fixture(&directory, "components", "minimal.hxc");
     let model_root = root.join("models");
     let component_root = root.join("components");
     let file_name = Utf8Path::new("hrafnix.toml");
     write_project(&model_root.join(file_name), "1.0.0");
     write_project(&component_root.join(file_name), "1.0.0");
-    let replacement_components = directory.create_subdir("replacement/components");
-    fs::copy(component_path, replacement_components.join(file_name)).unwrap();
-    let replacement_root = root.join("replacement");
     let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
-    let previous_model_project = cache.read_project_file(&model_root).unwrap();
-    let previous_component_project = cache.read_project_file(&component_root).unwrap();
+    let model_project = cache.read_project_file(&model_root).unwrap();
+    let component_project = cache.read_project_file(&component_root).unwrap();
     let source_model = cache
         .read_model_file(root, Utf8Path::new("minimal.hxm"))
         .unwrap();
     let source_component = cache
-        .read_component_file(&replacement_root, file_name, None)
+        .read_component_file(root, Utf8Path::new("minimal.hxc"), None)
         .unwrap();
 
-    shared
-        .write_model_file(source_model.file().clone(), root, file_name)
-        .unwrap();
-    assert!(!previous_model_project.is_current());
-    assert!(previous_component_project.is_current());
-    assert_eq!(
-        cache.read_project_file(&model_root).unwrap_err(),
-        project::read_project_file(&model_root).unwrap_err()
-    );
-    shared
-        .write_component_file(source_component.file().clone(), root, file_name)
-        .unwrap();
-    assert!(!previous_component_project.is_current());
-    assert_eq!(
-        cache.read_project_file(&component_root).unwrap_err(),
-        project::read_project_file(&component_root).unwrap_err()
-    );
+    let errors = [
+        (
+            shared
+                .write_model_file(source_model.file().clone(), root, file_name)
+                .unwrap_err()
+                .remove(0),
+            "hxm",
+        ),
+        (
+            shared
+                .write_component_file(source_component.file().clone(), root, file_name)
+                .unwrap_err()
+                .remove(0),
+            "hxc",
+        ),
+    ];
+    for (error, extension) in errors {
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_invalid_file_name"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["path"].as_str(),
+            file_name.as_str()
+        );
+        assert_eq!(
+            error.translate_data().message_params()["extension"].as_str(),
+            extension
+        );
+    }
     assert!(source_model.is_current());
     assert!(source_component.is_current());
-
-    fs::remove_file(model_root.join(file_name)).unwrap();
-    fs::remove_file(component_root.join(file_name)).unwrap();
-    let cached_model = cache.read_model_file(root, file_name).unwrap();
-    let cached_component = cache.read_component_file(root, file_name, None).unwrap();
-    assert!(cached_model.is_current());
-    assert!(cached_component.is_current());
-    assert_eq!(cached_model.file(), source_model.file());
-    assert_eq!(cached_component.file(), source_component.file());
+    for (project_root, cached) in [
+        (&model_root, &model_project),
+        (&component_root, &component_project),
+    ] {
+        assert!(cached.is_current());
+        assert!(Arc::ptr_eq(
+            cached,
+            &cache.read_project_file(project_root).unwrap()
+        ));
+        assert_eq!(
+            cached.file(),
+            &project::read_project_file(project_root).unwrap()
+        );
+    }
 }
 
 #[test]
@@ -1560,15 +1622,19 @@ fn write_through_rejects_relative_roots_invalid_file_names_and_preserves_cache_o
             .into_iter()
             .next()
             .unwrap();
-        for error in [model_error, component_error] {
+        for (error, extension) in [(model_error, "hxm"), (component_error, "hxc")] {
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "files_io_invalid_filename"
+                "files_invalid_file_name"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"].as_str(),
                 invalid_name.as_str()
+            );
+            assert_eq!(
+                error.translate_data().message_params()["extension"].as_str(),
+                extension
             );
         }
     }

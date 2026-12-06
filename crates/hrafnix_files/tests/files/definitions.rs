@@ -293,10 +293,12 @@ fn round_trip(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) {
 /// Compares JSON fixtures with independent datastore expectations and the complete rewritten file.
 fn assert_definitions_round_trip(
     directory: &TestDirectory,
-    file_name: &Utf8Path,
+    stem: &str,
     definitions: &[(ItemDefinitionType, Value)],
 ) {
     for root in ["model", "component"] {
+        let name = format!("{stem}.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -343,8 +345,10 @@ fn assert_definitions_round_trip(
 #[test]
 fn all_definition_types_round_trip_in_file_order() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("definitions.json");
+    let stem = "definitions";
     for root in ["model", "component"] {
+        let name = format!("{stem}.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -391,7 +395,7 @@ fn all_definition_types_round_trip_in_file_order() {
 #[test]
 fn numeric_constraint_bounds_round_trip_exactly() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("numeric-bounds.json");
+    let stem = "numeric_bounds";
     let bound = 1.693_099_406_082_845_5;
     let definitions = [
         (
@@ -427,13 +431,13 @@ fn numeric_constraint_bounds_round_trip_exactly() {
             }),
         ),
     ];
-    assert_definitions_round_trip(&directory, file_name, &definitions);
+    assert_definitions_round_trip(&directory, stem, &definitions);
 }
 
 #[test]
 fn normalized_definitions_round_trip() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("normalized-definitions.json");
+    let stem = "normalized_definitions";
     let choice = ChoiceDefinition::new_with_default(
         "Choice",
         vec![
@@ -527,7 +531,7 @@ fn normalized_definitions_round_trip() {
     });
     assert_definitions_round_trip(
         &directory,
-        file_name,
+        stem,
         &[(choice.into(), choice_json), (map.into(), map_json)],
     );
 }
@@ -535,7 +539,7 @@ fn normalized_definitions_round_trip() {
 #[test]
 fn readers_normalize_choice_ids_and_map_defaults() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("reader-normalization.json");
+    let stem = "reader_normalization";
     let (_, _, mut choice) = item_cases()
         .into_iter()
         .find(|(name, _, _)| *name == "y_choice")
@@ -566,6 +570,8 @@ fn readers_normalize_choice_ids_and_map_defaults() {
     });
 
     for root in ["model", "component"] {
+        let name = format!("{stem}.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
@@ -593,8 +599,10 @@ fn readers_normalize_choice_ids_and_map_defaults() {
 #[test]
 fn collection_defaults_remain_explicitly_null_or_empty() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("defaults.json");
+    let stem = "defaults";
     for root in ["model", "component"] {
+        let name = format!("{stem}.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);

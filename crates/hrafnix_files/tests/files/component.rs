@@ -143,11 +143,11 @@ fn directory_access_failure_does_not_replace_existing_file() {
 
 #[test]
 fn read_only_component_file_is_not_replaced() {
-    common::assert_read_only_file_preserved("components/read-only.json", |root| {
+    common::assert_read_only_file_preserved("components/read_only.hxc", |root| {
         write_component_file(
-            &minimal_component_at("read-only.json"),
+            &minimal_component_at("read_only.hxc"),
             root,
-            Utf8Path::new("read-only.json"),
+            Utf8Path::new("read_only.hxc"),
         )
         .map_err(|mut errors| errors.remove(0))
     });
@@ -155,8 +155,8 @@ fn read_only_component_file_is_not_replaced() {
 
 #[test]
 fn oversized_component_file_is_rejected() {
-    common::assert_oversized_file_rejected("components/oversized.json", |root| {
-        read_component_file(root, Utf8Path::new("oversized.json"), None).map(|_| ())
+    common::assert_oversized_file_rejected("components/oversized.hxc", |root| {
+        read_component_file(root, Utf8Path::new("oversized.hxc"), None).map(|_| ())
     });
 }
 
@@ -182,9 +182,9 @@ fn unknown_content_is_rejected_instead_of_being_dropped() {
 fn component_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
     let components_dir = directory.create_subdir("components");
-    let file_name = Utf8Path::new("round-trip.hxc");
+    let file_name = Utf8Path::new("round_trip.hxc");
     let destination = components_dir.join(file_name);
-    let component = minimal_component_at("round-trip.hxc");
+    let component = minimal_component_at("round_trip.hxc");
     write_component_file(&component, &directory.path, file_name).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
@@ -302,7 +302,6 @@ fn writing_replaces_an_existing_component_file() {
     assert_eq!(common::entries_in(&components_dir), ["existing.hxc"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn writing_long_filenames_succeeds() {
     common::assert_long_filenames(
@@ -319,12 +318,12 @@ fn writing_long_filenames_succeeds() {
 #[test]
 fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() {
     let directory = TestDirectory::new();
-    let target_dir = directory.create_subdir("components/subdir");
+    let target_dir = directory.create_subdir("components/subdir.hxc");
     fs::write(target_dir.join("keep.txt"), "kept").unwrap();
-    let component = minimal_component_at("subdir");
+    let component = minimal_component_at("subdir.hxc");
 
     let errors =
-        write_component_file(&component, &directory.path, Utf8Path::new("subdir")).unwrap_err();
+        write_component_file(&component, &directory.path, Utf8Path::new("subdir.hxc")).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
 
@@ -375,7 +374,7 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
 #[test]
 fn opening_missing_component_reports_localized_io_error() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("missing component.hxc");
+    let file_name = Utf8Path::new("missing_component.hxc");
     let path = directory.path.join("components").join(file_name);
     let error = read_component_file(&directory.path, file_name, None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
@@ -404,8 +403,9 @@ fn opening_missing_component_reports_localized_io_error() {
 #[test]
 fn opening_directory_reports_not_a_file() {
     let directory = TestDirectory::new();
-    let subdir = directory.create_subdir("components/subdir");
-    let error = read_component_file(&directory.path, Utf8Path::new("subdir"), None).unwrap_err();
+    let subdir = directory.create_subdir("components/subdir.hxc");
+    let error =
+        read_component_file(&directory.path, Utf8Path::new("subdir.hxc"), None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -424,9 +424,10 @@ fn opening_directory_reports_not_a_file() {
 #[test]
 fn invalid_path_reports_localized_io_error_without_os_text() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("invalid\0.hxc");
-    let path = directory.path.join("components").join(file_name);
-    let error = read_component_file(&directory.path, file_name, None).unwrap_err();
+    let root = directory.path.join("invalid\0root");
+    let file_name = Utf8Path::new("invalid.hxc");
+    let path = root.join("components").join(file_name);
+    let error = read_component_file(&root, file_name, None).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(

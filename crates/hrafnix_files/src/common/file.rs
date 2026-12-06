@@ -53,58 +53,60 @@ pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
     Ok(())
 }
 
-/// Returns whether `name` is a Windows reserved device name, ignoring ASCII case,
-/// any extension, and spaces before the extension.
-fn is_windows_reserved_name(name: &str) -> bool {
-    let stem = name
-        .split_once('.')
-        .map_or(name, |(stem, _)| stem)
-        .trim_end_matches(' ')
-        .to_ascii_lowercase();
-    if matches!(
-        stem.as_str(),
-        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
-    ) {
-        return true;
-    }
-    stem.strip_prefix("com")
-        .or_else(|| stem.strip_prefix("lpt"))
-        .is_some_and(|digit| {
-            matches!(
-                digit,
-                "1" | "2"
-                    | "3"
-                    | "4"
-                    | "5"
-                    | "6"
-                    | "7"
-                    | "8"
-                    | "9"
-                    | "\u{b9}"
-                    | "\u{b2}"
-                    | "\u{b3}"
-            )
-        })
+/// Required extension for model file names.
+pub(crate) const MODEL_EXTENSION: &str = "hxm";
+
+/// Required extension for component file names.
+pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
+
+/// Maximum length of a model or component file stem, in bytes.
+const MAX_FILE_STEM_LENGTH: usize = 64;
+
+/// Returns whether a lowercase `stem` is a Windows reserved device name.
+fn is_windows_reserved_stem(stem: &str) -> bool {
+    matches!(stem, "con" | "prn" | "aux" | "nul")
+        || stem
+            .strip_prefix("com")
+            .or_else(|| stem.strip_prefix("lpt"))
+            .is_some_and(|digit| matches!(digit.as_bytes(), [b'1'..=b'9']))
 }
 
-/// Requires a single, portable file name directly within a project's `models/` or
-/// `components/` directory.
+/// Returns whether `stem` is 1-64 characters, starts with `a-z`, continues with
+/// `a-z`, `0-9`, or `_`, and is not a Windows reserved device name.
+fn is_valid_file_stem(stem: &str) -> bool {
+    let bytes = stem.as_bytes();
+    bytes.len() <= MAX_FILE_STEM_LENGTH
+        && bytes.first().is_some_and(u8::is_ascii_lowercase)
+        && bytes
+            .iter()
+            .all(|&byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
+        && !is_windows_reserved_stem(stem)
+}
+
+/// Requires a `snake_case` file name with the given `extension`, directly within a
+/// project's `models/` or `components/` directory.
 ///
-/// Rejects nested paths, `.`/`..` segments, characters Windows forbids in file
-/// names (`<>:"/\|?*`), names ending in a dot or space, and Windows reserved device
-/// names on every platform.
-pub(crate) fn ensure_file_name(file_name: &Utf8Path) -> Result<(), Message> {
+/// The stem must be 1-64 characters, start with `a-z`, and continue with `a-z`,
+/// `0-9`, or `_`, using the same character set as component keys (without their
+/// reserved word and `a_`-style prefix restrictions). Lowercase-only names prevent
+/// case-insensitive file systems from aliasing distinct names. Windows reserved
+/// device names (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`) are
+/// rejected on every platform.
+pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<(), Message> {
     let raw = file_name.as_str();
-    if file_name.file_name() != Some(raw)
-        || raw.contains(['<', '>', ':', '"', '\\', '|', '?', '*'])
-        || raw.ends_with(['.', ' '])
-        || is_windows_reserved_name(raw)
-    {
+    let valid = raw
+        .strip_suffix(extension)
+        .and_then(|name| name.strip_suffix('.'))
+        .is_some_and(is_valid_file_stem);
+    if !valid {
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_invalid_filename".into(),
-            HashMap::from([("path".into(), raw.into())]),
+            "files_invalid_file_name".into(),
+            HashMap::from([
+                ("path".into(), raw.into()),
+                ("extension".into(), extension.into()),
+            ]),
             None,
         ));
     }
@@ -454,57 +456,73 @@ mod tests {
     use camino::Utf8PathBuf;
 
     #[test]
-    fn file_names_must_be_portable_to_windows() {
+    fn file_names_must_be_snake_case_with_the_required_extension() {
+        let max_stem = "a".repeat(MAX_FILE_STEM_LENGTH);
+        let too_long = format!("{}.hxm", "a".repeat(MAX_FILE_STEM_LENGTH + 1));
+        let max_length = format!("{max_stem}.hxm");
         for name in [
-            "con",
-            "CON",
-            "Nul.hxm",
-            "aux.tar.gz",
-            "prn .hxc",
-            "com1",
-            "LPT9.hxm",
-            "com\u{b9}.hxc",
-            "lpt\u{b3}",
-            "CONIN$.hxm",
-            "conout$",
+            "con.hxm",
+            "prn.hxm",
+            "aux.hxm",
+            "nul.hxm",
+            "com1.hxm",
+            "lpt9.hxm",
+            "Model.hxm",
+            "MODEL.hxm",
+            "model.HXM",
+            "model.hxc",
+            "model",
             "model.",
-            "model ",
             "model.hxm.",
-            "a<b.hxm",
-            "a>b.hxm",
+            "model.hxm ",
+            ".hxm",
+            "_model.hxm",
+            "1model.hxm",
+            "my-model.hxm",
+            "my model.hxm",
+            "my.model.hxm",
+            "mod\u{e9}l.hxm",
+            "model\u{1}.hxm",
+            "model\0.hxm",
             "a:b.hxm",
-            "a\"b.hxm",
             "a\\b.hxm",
-            "a|b.hxm",
-            "a?b.hxm",
-            "a*b.hxm",
-            "models/a.hxm",
+            "models/model.hxm",
+            "../model.hxm",
+            "/model.hxm",
             ".",
             "..",
             "",
+            too_long.as_str(),
         ] {
-            let error = ensure_file_name(Utf8Path::new(name)).unwrap_err();
+            let error = ensure_file_name(Utf8Path::new(name), MODEL_EXTENSION).unwrap_err();
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "files_io_invalid_filename",
+                "files_invalid_file_name",
                 "{name:?}"
             );
-            assert_eq!(error.translate_data().message_params()["path"], name);
+            let params = error.translate_data().message_params();
+            assert_eq!(params["path"], name);
+            assert_eq!(params["extension"], MODEL_EXTENSION);
         }
         for name in [
             "model.hxm",
+            "a.hxm",
+            "my_model_2.hxm",
             "console.hxm",
-            "com0.hxc",
-            "com10.hxc",
+            "com0.hxm",
+            "com10.hxm",
             "lpt.hxm",
-            "nul_sensor.hxc",
+            "nul_sensor.hxm",
             "connul.hxm",
-            ".hidden",
-            "a b.hxm",
-            "comp\u{e9}.hxc",
+            max_length.as_str(),
         ] {
-            assert!(ensure_file_name(Utf8Path::new(name)).is_ok(), "{name:?}");
+            assert!(
+                ensure_file_name(Utf8Path::new(name), MODEL_EXTENSION).is_ok(),
+                "{name:?}"
+            );
         }
+        assert!(ensure_file_name(Utf8Path::new("sensor.hxc"), COMPONENT_EXTENSION).is_ok());
+        assert!(ensure_file_name(Utf8Path::new("sensor.hxm"), COMPONENT_EXTENSION).is_err());
     }
 
     /// Returns the error from a write that failed before replacing its destination.

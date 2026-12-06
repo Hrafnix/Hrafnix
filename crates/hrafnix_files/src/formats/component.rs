@@ -1,7 +1,8 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string, write_string_to_file,
+    COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
+    write_string_to_file,
 };
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
@@ -42,8 +43,8 @@ fn ensure_source_matches_destination(
 }
 
 /// Reads a component file from `<root>/components/<file_name>` using an absolute
-/// project/package root, a single file name directly within `components/`, and
-/// optional package provenance. Nested paths and `.`/`..` segments are rejected.
+/// project/package root, a `snake_case` `.hxc` file name directly within `components/`
+/// (see the [module documentation](super)), and optional package provenance.
 ///
 /// Stores `<file_name>` in [`ComponentFile::source`].
 /// Returns the loaded component without running semantic or canvas validation.
@@ -62,7 +63,7 @@ pub fn read_component_file(
     package_information: Option<&ProjectPackage>,
 ) -> Result<ComponentFile, Message> {
     ensure_absolute_path(root)?;
-    ensure_file_name(file_name)?;
+    ensure_file_name(file_name, COMPONENT_EXTENSION)?;
     let path = get_components_dir(root).join(file_name);
     let component_string = read_file_to_string(&path)?;
 
@@ -85,7 +86,7 @@ pub fn read_component_file(
 /// Writes a component file to `<root>/components/<file_name>` as pretty-printed JSON
 /// without a final newline.
 ///
-/// Requires a single file name; nested paths and `.`/`..` segments are rejected.
+/// Requires a `snake_case` `.hxc` file name directly within `components/`.
 /// The component's source must be a local [`ComponentSource::File`] with path
 /// `<file_name>`, matching the source a later local read of the destination would
 /// produce. External package components cannot be written.
@@ -114,7 +115,7 @@ pub(crate) fn write_component(
     file_name: &Utf8Path,
 ) -> Result<(), WriteFailure<Vec<Message>>> {
     ensure_absolute_path(root).map_err(|error| vec![error])?;
-    ensure_file_name(file_name).map_err(|error| vec![error])?;
+    ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(|error| vec![error])?;
     let path = get_components_dir(root).join(file_name);
     ensure_source_matches_destination(component_file, file_name, &path)
         .map_err(|error| vec![error])?;

@@ -1,6 +1,8 @@
 //! Shared file snapshots with explicit invalidation.
 
-use crate::common::file::{WriteFailure, ensure_absolute_path, ensure_file_name};
+use crate::common::file::{
+    COMPONENT_EXTENSION, MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name,
+};
 use crate::data::component::ComponentFile;
 use crate::data::model::ModelFile;
 use crate::data::project::ProjectFile;
@@ -94,38 +96,33 @@ struct FileCacheData {
     components: HashMap<Utf8PathBuf, Arc<CachedFile<ComponentFile>>>,
 }
 
-impl FileCacheData {
-    /// Removes and marks stale every cached format at `path`.
-    fn invalidate(&mut self, path: &Utf8Path) {
-        if let Some(file) = self.projects.remove(path) {
-            file.invalidate();
-        }
-        if let Some(file) = self.models.remove(path) {
-            file.invalidate();
-        }
-        if let Some(file) = self.components.remove(path) {
-            file.invalidate();
-        }
+/// Removes and marks stale the entry at `path`, if any.
+///
+/// Each format keys a disjoint set of paths (`hrafnix.toml`, `.hxm`, `.hxc`),
+/// so only the map for the file's own format needs updating.
+fn remove_entry<T>(files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>, path: &Utf8Path) {
+    if let Some(file) = files.remove(path) {
+        file.invalidate();
     }
+}
 
-    /// Invalidates every format at `path` if the write replaced the file, then
-    /// returns the write outcome.
-    fn finish_write<E>(
-        &mut self,
-        path: &Utf8Path,
-        result: Result<(), WriteFailure<E>>,
-    ) -> Result<(), E> {
-        match result {
-            Ok(()) => {
-                self.invalidate(path);
-                Ok(())
+/// Invalidates the entry at `path` if the write replaced the file, then returns
+/// the write outcome.
+fn finish_write<T, E>(
+    files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>,
+    path: &Utf8Path,
+    result: Result<(), WriteFailure<E>>,
+) -> Result<(), E> {
+    match result {
+        Ok(()) => {
+            remove_entry(files, path);
+            Ok(())
+        }
+        Err(failure) => {
+            if failure.replaced {
+                remove_entry(files, path);
             }
-            Err(failure) => {
-                if failure.replaced {
-                    self.invalidate(path);
-                }
-                Err(failure.error)
-            }
+            Err(failure.error)
         }
     }
 }
@@ -137,9 +134,9 @@ impl FileCacheData {
 /// [`Self::invalidate_model`], [`Self::invalidate_component`],
 /// [`Self::invalidate_prefix`], [`Self::drain`], or [`Self::clear`]. Failed reads
 /// and writes before replacement do not modify cached entries. Every replacement
-/// invalidates the destination across all format maps before caching a new snapshot.
+/// invalidates the destination's previous snapshot before caching a new one.
 /// A write that replaces the file but fails to sync its parent directory invalidates
-/// all formats at the destination and still returns the error. Hits do not access
+/// the destination's snapshot and still returns the error. Hits do not access
 /// the filesystem.
 /// Invalidate paths after deleting or externally changing files, or after writing
 /// outside the cache.
@@ -150,13 +147,13 @@ impl FileCacheData {
 /// or [`ComponentFile::validate`] explicitly on [`CachedFile::file`].
 ///
 /// Reads and writes require an absolute `root` path; models and components also
-/// require a single `file_name` directly under `models/<file_name>` and
-/// `components/<file_name>`, respectively (nested paths and `.`/`..` segments are
-/// rejected). Supplied `root` paths are used unchanged for disk access and keying
-/// without canonicalization, so `..` segments and symlink aliases in `root` can
-/// produce distinct entries. Component reads verify package provenance against the
-/// cached snapshot and reload if it differs, replacing and invalidating the
-/// previous entry.
+/// require a `snake_case` `file_name` ending in `.hxm` or `.hxc` directly under
+/// `<root>/models/<file_name>` and `<root>/components/<file_name>`, respectively
+/// (see [`crate::formats`]). Supplied `root` paths are used unchanged for disk
+/// access and keying without canonicalization, so `..` segments and symlink
+/// aliases in `root` can produce distinct entries. Component reads verify
+/// package provenance against the cached snapshot and reload if it differs,
+/// replacing and invalidating the previous entry.
 ///
 /// Cache misses, writes, and invalidation are serialized so in-flight operations
 /// cannot restore invalidated entries. The write lock is held during disk I/O and
@@ -209,7 +206,7 @@ impl FileCache {
     /// Returns a shared model snapshot for `<root>/models/<file_name>`, reading
     /// from disk on a cache miss.
     ///
-    /// Requires a single file name; nested paths and `.`/`..` segments are rejected.
+    /// Requires a `snake_case` `.hxm` file name directly within `models/`.
     ///
     /// # Errors
     ///
@@ -220,7 +217,7 @@ impl FileCache {
         file_name: &Utf8Path,
     ) -> Result<Arc<CachedFile<ModelFile>>, Message> {
         ensure_absolute_path(root)?;
-        ensure_file_name(file_name)?;
+        ensure_file_name(file_name, MODEL_EXTENSION)?;
         let path = get_models_dir(root).join(file_name);
         if let Some(file) = self.cache.read().models.get(&path) {
             return Ok(Arc::clone(file));
@@ -240,7 +237,7 @@ impl FileCache {
     /// Returns a shared component snapshot for `<root>/components/<file_name>`,
     /// reading from disk on a cache miss.
     ///
-    /// Requires a single file name; nested paths and `.`/`..` segments are rejected.
+    /// Requires a `snake_case` `.hxc` file name directly within `components/`.
     ///
     /// If the path is cached with different package provenance, reloads from disk
     /// and marks the replaced handle stale. Each path is expected to have a single
@@ -256,7 +253,7 @@ impl FileCache {
         package_information: Option<&ProjectPackage>,
     ) -> Result<Arc<CachedFile<ComponentFile>>, Message> {
         ensure_absolute_path(root)?;
-        ensure_file_name(file_name)?;
+        ensure_file_name(file_name, COMPONENT_EXTENSION)?;
         let path = get_components_dir(root).join(file_name);
         if let Some(file) = self
             .cache
@@ -289,9 +286,9 @@ impl FileCache {
     /// Writes a project manifest to `<root>/hrafnix.toml` and caches the written snapshot.
     ///
     /// Requires an absolute `root` path. Marks any previously cached handle at that
-    /// path stale across all formats and cache clones. Failures before replacement
-    /// leave cached entries unchanged; post-replacement directory-sync failures
-    /// invalidate every format at the destination.
+    /// path stale across cache clones. Failures before replacement leave cached
+    /// entries unchanged; post-replacement directory-sync failures invalidate the
+    /// destination's snapshot.
     ///
     /// # Errors
     ///
@@ -305,7 +302,11 @@ impl FileCache {
         ensure_absolute_path(root)?;
         let path = get_manifest_file(root);
         let mut cache = self.cache.write();
-        cache.finish_write(&path, project::write_project(&project_file, root))?;
+        finish_write(
+            &mut cache.projects,
+            &path,
+            project::write_project(&project_file, root),
+        )?;
         project_file.launder(&self.shared_string_store);
         cache
             .projects
@@ -315,11 +316,11 @@ impl FileCache {
 
     /// Writes a model file to `<root>/models/<file_name>` and caches the written snapshot.
     ///
-    /// Requires an absolute `root` path and a single `file_name` directly within
-    /// `models/`; nested paths and `.`/`..` segments are rejected.
-    /// Marks any previously cached handle at that path stale across all formats
-    /// and cache clones. Failures before replacement leave cached entries unchanged;
-    /// post-replacement directory-sync failures invalidate every format at the destination.
+    /// Requires an absolute `root` path and a `snake_case` `.hxm` `file_name`
+    /// directly within `models/`.
+    /// Marks any previously cached handle at that path stale across cache clones.
+    /// Failures before replacement leave cached entries unchanged; post-replacement
+    /// directory-sync failures invalidate the destination's snapshot.
     ///
     /// # Errors
     ///
@@ -332,10 +333,14 @@ impl FileCache {
         file_name: &Utf8Path,
     ) -> Result<(), Vec<Message>> {
         ensure_absolute_path(root).map_err(|error| vec![error])?;
-        ensure_file_name(file_name).map_err(|error| vec![error])?;
+        ensure_file_name(file_name, MODEL_EXTENSION).map_err(|error| vec![error])?;
         let path = get_models_dir(root).join(file_name);
         let mut cache = self.cache.write();
-        cache.finish_write(&path, model::write_model(&model_file, root, file_name))?;
+        finish_write(
+            &mut cache.models,
+            &path,
+            model::write_model(&model_file, root, file_name),
+        )?;
         model_file.launder(&self.shared_string_store);
         cache
             .models
@@ -346,12 +351,12 @@ impl FileCache {
     /// Writes a component file to `<root>/components/<file_name>` and caches the
     /// written snapshot.
     ///
-    /// Requires an absolute `root` path, a single `file_name` directly within
-    /// `components/` (nested paths and `.`/`..` segments are rejected), and a
-    /// file-backed source whose path is `<file_name>`.
-    /// Marks any previously cached handle at that path stale across all formats
-    /// and cache clones. Failures before replacement leave cached entries unchanged;
-    /// post-replacement directory-sync failures invalidate every format at the destination.
+    /// Requires an absolute `root` path, a `snake_case` `.hxc` `file_name` directly
+    /// within `components/`, and a local [`ComponentSource::File`] whose path is
+    /// `<file_name>`; external package components cannot be written.
+    /// Marks any previously cached handle at that path stale across cache clones.
+    /// Failures before replacement leave cached entries unchanged; post-replacement
+    /// directory-sync failures invalidate the destination's snapshot.
     ///
     /// # Errors
     ///
@@ -365,10 +370,11 @@ impl FileCache {
         file_name: &Utf8Path,
     ) -> Result<(), Vec<Message>> {
         ensure_absolute_path(root).map_err(|error| vec![error])?;
-        ensure_file_name(file_name).map_err(|error| vec![error])?;
+        ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(|error| vec![error])?;
         let path = get_components_dir(root).join(file_name);
         let mut cache = self.cache.write();
-        cache.finish_write(
+        finish_write(
+            &mut cache.components,
             &path,
             component::write_component(&component_file, root, file_name),
         )?;
@@ -379,44 +385,56 @@ impl FileCache {
         Ok(())
     }
 
-    /// Removes every cached file at `<root>/hrafnix.toml`.
+    /// Removes the cached project manifest at `<root>/hrafnix.toml`.
     ///
-    /// Does nothing if `root` is not absolute. Removes all formats cached at the
-    /// resolved path, since a single file can alias across formats with different
-    /// roots. Marks previously returned handles stale across all cache clones;
+    /// Does nothing if `root` is not absolute; debug builds panic instead to
+    /// surface caller bugs. Marks previously returned handles
+    /// stale across all cache clones;
     /// their snapshot data remains readable. Does not access the filesystem or
     /// invalidate files referencing this path.
     pub fn invalidate_project(&self, root: &Utf8Path) {
-        if ensure_absolute_path(root).is_err() {
+        let valid = ensure_absolute_path(root).is_ok();
+        debug_assert!(valid, "invalid project cache root '{root}'");
+        if !valid {
             return;
         }
-        self.cache.write().invalidate(&get_manifest_file(root));
+        remove_entry(&mut self.cache.write().projects, &get_manifest_file(root));
     }
 
-    /// Removes every cached file at `<root>/models/<file_name>`.
+    /// Removes the cached model at `<root>/models/<file_name>`.
     ///
-    /// Does nothing if `root` is not absolute or `file_name` is not a single file
-    /// name. Otherwise behaves like [`Self::invalidate_project`].
+    /// Does nothing if `root` is not absolute or `file_name` is not a valid model
+    /// file name; debug builds panic instead to surface caller bugs. Otherwise
+    /// behaves like [`Self::invalidate_project`].
     pub fn invalidate_model(&self, root: &Utf8Path, file_name: &Utf8Path) {
-        if ensure_absolute_path(root).is_err() || ensure_file_name(file_name).is_err() {
+        let valid = ensure_absolute_path(root).is_ok()
+            && ensure_file_name(file_name, MODEL_EXTENSION).is_ok();
+        debug_assert!(valid, "invalid model cache key '{root}', '{file_name}'");
+        if !valid {
             return;
         }
-        self.cache
-            .write()
-            .invalidate(&get_models_dir(root).join(file_name));
+        remove_entry(
+            &mut self.cache.write().models,
+            &get_models_dir(root).join(file_name),
+        );
     }
 
-    /// Removes every cached file at `<root>/components/<file_name>`.
+    /// Removes the cached component at `<root>/components/<file_name>`.
     ///
-    /// Does nothing if `root` is not absolute or `file_name` is not a single file
-    /// name. Otherwise behaves like [`Self::invalidate_project`].
+    /// Does nothing if `root` is not absolute or `file_name` is not a valid
+    /// component file name; debug builds panic instead to surface caller bugs.
+    /// Otherwise behaves like [`Self::invalidate_project`].
     pub fn invalidate_component(&self, root: &Utf8Path, file_name: &Utf8Path) {
-        if ensure_absolute_path(root).is_err() || ensure_file_name(file_name).is_err() {
+        let valid = ensure_absolute_path(root).is_ok()
+            && ensure_file_name(file_name, COMPONENT_EXTENSION).is_ok();
+        debug_assert!(valid, "invalid component cache key '{root}', '{file_name}'");
+        if !valid {
             return;
         }
-        self.cache
-            .write()
-            .invalidate(&get_components_dir(root).join(file_name));
+        remove_entry(
+            &mut self.cache.write().components,
+            &get_components_dir(root).join(file_name),
+        );
     }
 
     /// Removes every cached file at or under `prefix`.
@@ -484,30 +502,12 @@ mod tests {
         let root = &directory.0;
         let path = get_manifest_file(root);
         let sibling_path = root.join("other/hrafnix.toml");
-        let previous_project = Arc::new(CachedFile::new(project::read_project_file(root).unwrap()));
-        let previous_model = Arc::new(CachedFile::new(
-            model::read_model_file(root, Utf8Path::new("minimal.hxm")).unwrap(),
-        ));
-        let previous_component = Arc::new(CachedFile::new(
-            component::read_component_file(root, Utf8Path::new("minimal.hxc"), None).unwrap(),
-        ));
-        let sibling_project = Arc::new(CachedFile::new(previous_project.file().clone()));
-        let sibling_model = Arc::new(CachedFile::new(previous_model.file().clone()));
-        let sibling_component = Arc::new(CachedFile::new(previous_component.file().clone()));
-        let mut cache = FileCacheData {
-            projects: HashMap::from([
-                (path.clone(), Arc::clone(&previous_project)),
-                (sibling_path.clone(), Arc::clone(&sibling_project)),
-            ]),
-            models: HashMap::from([
-                (path.clone(), Arc::clone(&previous_model)),
-                (sibling_path.clone(), Arc::clone(&sibling_model)),
-            ]),
-            components: HashMap::from([
-                (path.clone(), Arc::clone(&previous_component)),
-                (sibling_path.clone(), Arc::clone(&sibling_component)),
-            ]),
-        };
+        let previous = Arc::new(CachedFile::new(project::read_project_file(root).unwrap()));
+        let sibling = Arc::new(CachedFile::new(previous.file().clone()));
+        let mut projects = HashMap::from([
+            (path.clone(), Arc::clone(&previous)),
+            (sibling_path.clone(), Arc::clone(&sibling)),
+        ]);
         let before_replacement = Message::error_with_param(
             MessageCategory::File,
             "files_io_permission_denied",
@@ -515,24 +515,15 @@ mod tests {
             path.as_str(),
         );
         assert_eq!(
-            cache.finish_write(&path, Err(WriteFailure::from(before_replacement.clone()))),
+            finish_write(
+                &mut projects,
+                &path,
+                Err(WriteFailure::from(before_replacement.clone())),
+            ),
             Err(before_replacement)
         );
-        assert!(previous_project.is_current());
-        assert!(previous_model.is_current());
-        assert!(previous_component.is_current());
-        assert!(Arc::ptr_eq(
-            cache.projects.get(&path).unwrap(),
-            &previous_project
-        ));
-        assert!(Arc::ptr_eq(
-            cache.models.get(&path).unwrap(),
-            &previous_model
-        ));
-        assert!(Arc::ptr_eq(
-            cache.components.get(&path).unwrap(),
-            &previous_component
-        ));
+        assert!(previous.is_current());
+        assert!(Arc::ptr_eq(projects.get(&path).unwrap(), &previous));
 
         let after_replacement = Message::error_with_param(
             MessageCategory::File,
@@ -541,7 +532,8 @@ mod tests {
             path.as_str(),
         );
         assert_eq!(
-            cache.finish_write(
+            finish_write(
+                &mut projects,
                 &path,
                 Err(WriteFailure {
                     error: after_replacement.clone(),
@@ -550,27 +542,10 @@ mod tests {
             ),
             Err(after_replacement)
         );
-        assert!(!previous_project.is_current());
-        assert!(!previous_model.is_current());
-        assert!(!previous_component.is_current());
-        assert!(!cache.projects.contains_key(&path));
-        assert!(!cache.models.contains_key(&path));
-        assert!(!cache.components.contains_key(&path));
-        assert!(sibling_project.is_current());
-        assert!(sibling_model.is_current());
-        assert!(sibling_component.is_current());
-        assert!(Arc::ptr_eq(
-            cache.projects.get(&sibling_path).unwrap(),
-            &sibling_project
-        ));
-        assert!(Arc::ptr_eq(
-            cache.models.get(&sibling_path).unwrap(),
-            &sibling_model
-        ));
-        assert!(Arc::ptr_eq(
-            cache.components.get(&sibling_path).unwrap(),
-            &sibling_component
-        ));
+        assert!(!previous.is_current());
+        assert!(!projects.contains_key(&path));
+        assert!(sibling.is_current());
+        assert!(Arc::ptr_eq(projects.get(&sibling_path).unwrap(), &sibling));
     }
 
     struct TempDir(Utf8PathBuf);

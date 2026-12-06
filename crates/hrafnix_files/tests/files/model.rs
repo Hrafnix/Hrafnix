@@ -122,16 +122,16 @@ fn directory_access_failure_does_not_replace_existing_file() {
 
 #[test]
 fn read_only_model_file_is_not_replaced() {
-    common::assert_read_only_file_preserved("models/read-only.json", |root| {
-        write_model_file(&minimal_model(), root, Utf8Path::new("read-only.json"))
+    common::assert_read_only_file_preserved("models/read_only.hxm", |root| {
+        write_model_file(&minimal_model(), root, Utf8Path::new("read_only.hxm"))
             .map_err(|mut errors| errors.remove(0))
     });
 }
 
 #[test]
 fn oversized_model_file_is_rejected() {
-    common::assert_oversized_file_rejected("models/oversized.json", |root| {
-        read_model_file(root, Utf8Path::new("oversized.json")).map(|_| ())
+    common::assert_oversized_file_rejected("models/oversized.hxm", |root| {
+        read_model_file(root, Utf8Path::new("oversized.hxm")).map(|_| ())
     });
 }
 
@@ -160,12 +160,12 @@ fn unknown_content_is_rejected_instead_of_being_dropped() {
 fn model_round_trips_through_the_writer_and_disk() {
     let directory = TestDirectory::new();
     let models_dir = directory.create_subdir("models");
-    let destination = models_dir.join("round-trip.hxm");
+    let destination = models_dir.join("round_trip.hxm");
     let model = minimal_model();
-    write_model_file(&model, &directory.path, Utf8Path::new("round-trip.hxm")).unwrap();
+    write_model_file(&model, &directory.path, Utf8Path::new("round_trip.hxm")).unwrap();
 
     assert_eq!(fs::read_to_string(&destination).unwrap(), minimal_text());
-    let reloaded = read_model_file(&directory.path, Utf8Path::new("round-trip.hxm")).unwrap();
+    let reloaded = read_model_file(&directory.path, Utf8Path::new("round_trip.hxm")).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, model);
 }
@@ -232,7 +232,7 @@ fn populated_model_sections_round_trip_through_disk() {
 fn global_map_settings_round_trip_and_propagate_value_schema_errors() {
     let directory = TestDirectory::new();
     let models_dir = directory.create_subdir("models");
-    let file_name = Utf8Path::new("global-map.hxm");
+    let file_name = Utf8Path::new("global_map.hxm");
     let path = models_dir.join(file_name);
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
     *document.pointer_mut("/model/global_settings").unwrap() = json!([{
@@ -299,7 +299,6 @@ fn writing_replaces_an_existing_model_file() {
     assert_eq!(common::entries_in(&models_dir), ["existing.hxm"]);
 }
 
-#[cfg(unix)]
 #[test]
 fn writing_long_filenames_succeeds() {
     common::assert_long_filenames(
@@ -316,11 +315,12 @@ fn writing_long_filenames_succeeds() {
 #[test]
 fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() {
     let directory = TestDirectory::new();
-    let target_dir = directory.create_subdir("models/subdir");
+    let target_dir = directory.create_subdir("models/subdir.hxm");
     fs::write(target_dir.join("keep.txt"), "kept").unwrap();
     let model = minimal_model();
 
-    let errors = write_model_file(&model, &directory.path, Utf8Path::new("subdir")).unwrap_err();
+    let errors =
+        write_model_file(&model, &directory.path, Utf8Path::new("subdir.hxm")).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
 
@@ -373,8 +373,8 @@ fn writing_to_an_invalid_path_reports_localized_io_error() {
     let directory = TestDirectory::new();
     directory.create_subdir("models");
     let model = minimal_model();
-    let errors =
-        write_model_file(&model, &directory.path, Utf8Path::new("invalid\0.hxm")).unwrap_err();
+    let root = directory.path.join("invalid\0root");
+    let errors = write_model_file(&model, &root, Utf8Path::new("invalid.hxm")).unwrap_err();
     assert_eq!(errors.len(), 1);
     let error = &errors[0];
 
@@ -388,7 +388,7 @@ fn writing_to_an_invalid_path_reports_localized_io_error() {
 #[test]
 fn opening_missing_model_reports_localized_io_error() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("missing model.hxm");
+    let file_name = Utf8Path::new("missing_model.hxm");
     let path = directory.path.join("models").join(file_name);
     let error = read_model_file(&directory.path, file_name).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
@@ -417,8 +417,8 @@ fn opening_missing_model_reports_localized_io_error() {
 #[test]
 fn opening_directory_reports_not_a_file() {
     let directory = TestDirectory::new();
-    let subdir = directory.create_subdir("models/subdir");
-    let error = read_model_file(&directory.path, Utf8Path::new("subdir")).unwrap_err();
+    let subdir = directory.create_subdir("models/subdir.hxm");
+    let error = read_model_file(&directory.path, Utf8Path::new("subdir.hxm")).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -437,9 +437,10 @@ fn opening_directory_reports_not_a_file() {
 #[test]
 fn invalid_path_reports_localized_io_error_without_os_text() {
     let directory = TestDirectory::new();
-    let file_name = Utf8Path::new("invalid\0.hxm");
-    let path = directory.path.join("models").join(file_name);
-    let error = read_model_file(&directory.path, file_name).unwrap_err();
+    let root = directory.path.join("invalid\0root");
+    let file_name = Utf8Path::new("invalid.hxm");
+    let path = root.join("models").join(file_name);
+    let error = read_model_file(&root, file_name).unwrap_err();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
