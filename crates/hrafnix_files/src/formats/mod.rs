@@ -11,6 +11,12 @@
 //! positional arrays are rejected. Writers atomically replace the destination
 //! with pretty-printed JSON without a final newline.
 //!
+//! Model and component reads and writes accept only a single file name directly
+//! within `<root>/models/` and `<root>/components/`, respectively. Nested paths,
+//! `.`/`..` segments, characters Windows forbids in file names (`<>:"/\|?*`), names
+//! ending in a dot or space, and Windows reserved device names (such as `CON`,
+//! `nul.hxm`, or `COM1`) are rejected on every platform.
+//!
 //! ## Decorations and text
 //!
 //! Model and component contents require `foreground_decorations` and
@@ -165,49 +171,58 @@ mod tests {
     /// Owns only the directory and document created by the preflight test.
     #[derive(Debug)]
     struct PreflightDirectory {
-        /// Unique directory relative to the test's working directory.
+        /// Unique absolute directory in the system temporary directory.
         path: Utf8PathBuf,
         /// File name created inside the directory.
         file_name: &'static str,
     }
 
     impl PreflightDirectory {
-        /// Creates a unique local directory without replacing an existing path.
+        /// Creates a unique absolute directory without replacing an existing path.
         fn new(file_name: &'static str) -> Self {
             static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let temp_dir = Utf8PathBuf::try_from(std::env::temp_dir()).unwrap();
             loop {
                 let id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
-                let path = Utf8PathBuf::from(format!(
-                    ".hrafnix-files-preflight-test-{}-{id}",
+                let path = temp_dir.join(format!(
+                    "hrafnix-files-preflight-test-{}-{id}",
                     std::process::id()
                 ));
                 match fs::create_dir(&path) {
-                    Ok(()) => return Self { path, file_name },
+                    Ok(()) => {
+                        fs::create_dir(path.join("models")).unwrap();
+                        fs::create_dir(path.join("components")).unwrap();
+                        return Self { path, file_name };
+                    }
                     Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
                     Err(error) => panic!("Failed to create test directory '{path}': {error}"),
                 }
             }
         }
 
-        /// Returns the path to the document owned by this test directory.
-        fn file_path(&self) -> Utf8PathBuf {
-            self.path.join(self.file_name)
+        /// Returns the path to the document owned by this test directory inside `subdir`.
+        fn file_path(&self, subdir: &str) -> Utf8PathBuf {
+            self.path.join(subdir).join(self.file_name)
         }
     }
 
     impl Drop for PreflightDirectory {
         fn drop(&mut self) {
-            drop(fs::remove_file(self.file_path()));
-            drop(fs::remove_dir(&self.path));
+            drop(fs::remove_dir_all(&self.path));
         }
     }
 
     #[test]
     fn writing_duplicate_instance_ids_preserves_the_existing_document() {
         let directory = PreflightDirectory::new("duplicate-ids.json");
-        let path = directory.file_path();
         let original = b"{\"existing\":\"document\"}\n";
         for root in ["model", "component"] {
+            let subdir = if root == "model" {
+                "models"
+            } else {
+                "components"
+            };
+            let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
             let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
             let source = ComponentSource::Builtin {
@@ -248,7 +263,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    camino::Utf8Path::new(directory.file_name),
                 )
             } else {
                 write_component_file(
@@ -266,7 +282,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    camino::Utf8Path::new(directory.file_name),
                 )
             }
             .unwrap_err();
@@ -286,7 +303,7 @@ mod tests {
             );
             assert!(error.extra_detail().is_none());
             assert_eq!(fs::read(&path).unwrap(), original);
-            let entries: Vec<_> = fs::read_dir(&directory.path)
+            let entries: Vec<_> = fs::read_dir(directory.path.join(subdir))
                 .unwrap()
                 .map(|entry| entry.unwrap().file_name().to_string_lossy().into_owned())
                 .collect();
@@ -297,9 +314,14 @@ mod tests {
     #[test]
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
         let directory = PreflightDirectory::new("duplicate-ids.json");
-        let path = directory.file_path();
         let original = b"{\"existing\":\"document\"}\n";
         for target in ["component", "component-snapshot", "model-snapshot"] {
+            let subdir = if target == "model-snapshot" {
+                "models"
+            } else {
+                "components"
+            };
+            let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
             let port = Port::new(
                 port_key!("flow").into(),
@@ -340,7 +362,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    camino::Utf8Path::new(directory.file_name),
                 )
             } else {
                 write_component_file(
@@ -362,7 +385,8 @@ mod tests {
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
                     ),
-                    &path,
+                    &directory.path,
+                    camino::Utf8Path::new(directory.file_name),
                 )
             }
             .unwrap_err();
@@ -376,14 +400,17 @@ mod tests {
             );
             assert_eq!(error.translate_data().message_params()["key"], "flow");
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+            assert_eq!(
+                fs::read_dir(directory.path.join(subdir)).unwrap().count(),
+                1
+            );
         }
     }
 
     #[test]
     fn writing_invalid_interface_components_preserves_the_existing_document() {
         let directory = PreflightDirectory::new("invalid-interfaces.hxc");
-        let path = directory.file_path();
+        let path = directory.file_path("components");
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
             port_key!("flow").into(),
@@ -460,7 +487,8 @@ mod tests {
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
                 ),
-                &path,
+                &directory.path,
+                camino::Utf8Path::new(directory.file_name),
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
@@ -473,7 +501,12 @@ mod tests {
                 expected_param
             );
             assert_eq!(fs::read(&path).unwrap(), original);
-            assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+            assert_eq!(
+                fs::read_dir(directory.path.join("components"))
+                    .unwrap()
+                    .count(),
+                1
+            );
         }
     }
 }

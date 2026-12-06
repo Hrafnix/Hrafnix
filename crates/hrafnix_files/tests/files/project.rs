@@ -43,7 +43,7 @@ fn validate_accepts_loaded_projects_without_accessing_disk() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");
     fs::write(&path, MANIFEST).unwrap();
-    let project = read_project_file(&path).unwrap();
+    let project = read_project_file(&directory.path).unwrap();
     let original = project.clone();
     fs::remove_file(&path).unwrap();
 
@@ -63,7 +63,7 @@ fn reading_accepts_toml_layout_variants() {
         "package = { name = 'example', version = '3.2.1' }\nfile-version = '1'\n".to_owned(),
     ] {
         fs::write(&path, contents).unwrap();
-        let project = read_project_file(&path).unwrap();
+        let project = read_project_file(&directory.path).unwrap();
         assert_eq!(project.package().name().as_str(), "example");
         assert_eq!(project.package().version(), PackageVersion::from_parts(3, 2, 1));
     }
@@ -90,7 +90,7 @@ fn writing_emits_the_current_schema_and_round_trips_names() {
         let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
         document["package"]["name"] = toml::Value::String(name.to_owned());
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
-        let mut project = read_project_file(&path).unwrap();
+        let mut project = read_project_file(&directory.path).unwrap();
         let package: &ProjectPackage = project.package();
         let key: &ProjectKey = package.name();
         assert_eq!(key.as_str(), name);
@@ -108,14 +108,14 @@ fn writing_emits_the_current_schema_and_round_trips_names() {
                 .as_shareable_string()
                 .ptr_eq(&interned)
         );
-        write_project_file(project, &path).unwrap();
+        write_project_file(project, &directory.path).unwrap();
 
         let output = fs::read_to_string(&path).unwrap();
         assert!(output.starts_with("file-version = \"1\"\n"));
         assert!(output.contains("\n[package]\n"));
         let written: toml::Value = toml::from_str(&output).unwrap();
         assert_eq!(written, document);
-        assert_eq!(read_project_file(&path).unwrap(), original);
+        assert_eq!(read_project_file(&directory.path).unwrap(), original);
         assert_eq!(directory.entries(), ["hrafnix.toml"]);
     }
 }
@@ -125,17 +125,17 @@ fn omitted_and_empty_dependencies_are_equivalent() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");
     fs::write(&path, MANIFEST).unwrap();
-    let original = read_project_file(&path).unwrap();
+    let original = read_project_file(&directory.path).unwrap();
     for contents in [
         MANIFEST.to_owned(),
         format!("{MANIFEST}\n[dependencies]\n"),
         format!("dependencies = {{}}\n{MANIFEST}"),
     ] {
         fs::write(&path, contents).unwrap();
-        let project = read_project_file(&path).unwrap();
+        let project = read_project_file(&directory.path).unwrap();
         assert!(project.dependencies().is_empty());
         assert_eq!(project, original);
-        write_project_file(project, &path).unwrap();
+        write_project_file(project, &directory.path).unwrap();
         let written: toml::Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, toml::from_str::<toml::Value>(MANIFEST).unwrap());
     }
@@ -154,7 +154,7 @@ fn exact_dependencies_round_trip_and_launder_in_key_order() {
         ),
     ] {
         fs::write(&path, &contents).unwrap();
-        let mut project = read_project_file(&path).unwrap();
+        let mut project = read_project_file(&directory.path).unwrap();
         assert_eq!(
             project
                 .dependencies()
@@ -194,7 +194,7 @@ fn exact_dependencies_round_trip_and_launder_in_key_order() {
                 original_name.current_blake3_hash()
             );
         }
-        write_project_file(project, &path).unwrap();
+        write_project_file(project, &directory.path).unwrap();
         let output = fs::read_to_string(&path).unwrap();
         assert!(output.contains("\n[dependencies]\n"));
         assert!(output.find("\"@ne-test-org/hello-world\"").unwrap() < output.find("a =").unwrap());
@@ -203,7 +203,7 @@ fn exact_dependencies_round_trip_and_launder_in_key_order() {
             toml::from_str::<toml::Value>(&output).unwrap(),
             toml::from_str::<toml::Value>(&contents).unwrap()
         );
-        assert_eq!(read_project_file(&path).unwrap(), original);
+        assert_eq!(read_project_file(&directory.path).unwrap(), original);
         assert_eq!(directory.entries(), ["hrafnix.toml"]);
     }
 }
@@ -257,18 +257,22 @@ fn dependency_names_use_project_key_validation() {
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
         match ProjectKey::new(name.into()) {
             Ok(key) => {
-                let project = read_project_file(&path).unwrap();
+                let project = read_project_file(&directory.path).unwrap();
                 assert_eq!(
                     project.dependencies().get(&key),
                     Some(&PackageVersion::from_parts(1, 2, 3))
                 );
-                write_project_file(project, &path).unwrap();
+                write_project_file(project, &directory.path).unwrap();
                 let written: toml::Value =
                     toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
                 assert_eq!(written, document);
             }
             Err(expected) => {
-                assert_eq!(read_project_file(&path).unwrap_err(), expected, "{name}");
+                assert_eq!(
+                    read_project_file(&directory.path).unwrap_err(),
+                    expected,
+                    "{name}"
+                );
             }
         }
     }
@@ -317,7 +321,7 @@ fn dependency_versions_require_exact_package_versions() {
             ),
         );
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
@@ -356,7 +360,7 @@ fn reading_drops_self_dependencies() {
                 .insert("dependencies".to_owned(), toml::Value::Table(dependencies));
             let contents = toml::to_string(&document).unwrap();
             fs::write(&path, &contents).unwrap();
-            let project = read_project_file(&path).unwrap();
+            let project = read_project_file(&directory.path).unwrap();
             let expected_dependencies = if include_other {
                 BTreeMap::from([(
                     ProjectKey::new("sensors".into()).unwrap(),
@@ -381,7 +385,7 @@ fn self_dependency_versions_are_validated_before_dropping() {
             format!("{MANIFEST}\n[dependencies]\nexample = '{version}'\n"),
         )
         .unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "project_version_invalid_format"
@@ -411,7 +415,7 @@ fn constructing_and_writing_project_file_drops_self_dependencies() {
             let project = ProjectFile::new(package, dependencies);
             assert_eq!(project.dependencies(), &expected_dependencies);
 
-            write_project_file(project, &path).unwrap();
+            write_project_file(project, &directory.path).unwrap();
             let written = fs::read_to_string(&path).unwrap();
             let document: toml::Value = toml::from_str(&written).unwrap();
             if include_other {
@@ -421,7 +425,7 @@ fn constructing_and_writing_project_file_drops_self_dependencies() {
             } else {
                 assert!(document.get("dependencies").is_none());
             }
-            let reread = read_project_file(&path).unwrap();
+            let reread = read_project_file(&directory.path).unwrap();
             assert_eq!(reread.dependencies(), &expected_dependencies);
         }
     }
@@ -454,7 +458,7 @@ fn dependency_structure_and_duplicate_keys_are_rejected() {
         format!("{MANIFEST}\ndependencies = {{ sensors = '1.2.3' }}\n"),
     ] {
         fs::write(&path, &contents).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(error.category(), MessageCategory::File, "{contents}");
         assert_eq!(
             error.translate_data().message_key().as_str(),
@@ -506,7 +510,7 @@ fn invalid_project_names_return_localized_key_errors() {
         let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
         document["package"]["name"] = toml::Value::String(name.to_owned());
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(error, ProjectKey::new(name.into()).unwrap_err(), "{name}");
         assert_eq!(error.level(), MessageLevel::Error);
         assert_eq!(error.category(), MessageCategory::Project);
@@ -532,15 +536,15 @@ fn package_versions_are_parsed_and_written_as_strings() {
         let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
         document["package"]["version"] = toml::Value::String(version.to_owned());
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
-        let project = read_project_file(&path).unwrap();
+        let project = read_project_file(&directory.path).unwrap();
         assert_eq!(project.package().version().major(), major);
         assert_eq!(project.package().version().minor(), minor);
         assert_eq!(project.package().version().patch(), patch);
         let original = project.clone();
-        write_project_file(project, &path).unwrap();
+        write_project_file(project, &directory.path).unwrap();
         let written: toml::Value = toml::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
-        assert_eq!(read_project_file(&path).unwrap(), original);
+        assert_eq!(read_project_file(&directory.path).unwrap(), original);
     }
 }
 
@@ -581,7 +585,7 @@ fn invalid_package_versions_return_localized_errors() {
         let mut document: toml::Value = toml::from_str(MANIFEST).unwrap();
         document["package"]["version"] = toml::Value::String(version.to_owned());
         fs::write(&path, toml::to_string(&document).unwrap()).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(error.level(), MessageLevel::Error);
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
@@ -637,7 +641,7 @@ fn schema_and_syntax_errors_are_rejected_with_file_context() {
         "[package]\nname = \"example\"\nversion = \"3.2.1\"\n[\"file-version\"]",
     ] {
         fs::write(&path, contents).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(error.level(), MessageLevel::Error, "{contents}");
         assert_eq!(error.category(), MessageCategory::File, "{contents}");
         assert_eq!(
@@ -672,29 +676,30 @@ fn project_reads_reuse_utf8_and_size_validation() {
         ),
     ] {
         fs::write(&path, [MANIFEST.as_bytes(), suffix].concat()).unwrap();
-        let error = read_project_file(&path).unwrap_err();
+        let error = read_project_file(&directory.path).unwrap_err();
         let params = error.translate_data().message_params();
         assert_eq!(error.translate_data().message_key().as_str(), key);
         assert_eq!(params["path"].as_str(), path.as_str());
         assert_eq!(params["position"].as_str(), position);
         assert_eq!(params.get("length").map(ShareableString::as_str), length);
     }
-    common::assert_oversized_file_rejected(|path| read_project_file(path).map(|_| ()));
+    common::assert_oversized_file_rejected("hrafnix.toml", |root| {
+        read_project_file(root).map(|_| ())
+    });
 }
 
 #[test]
 fn project_file_io_errors_are_localized() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");
-    let error = read_project_file(&path).unwrap_err();
+    let error = read_project_file(&directory.path).unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
         "files_io_not_found"
     );
     fs::write(&path, MANIFEST).unwrap();
-    let project = read_project_file(&path).unwrap();
-    let error =
-        write_project_file(project, &directory.path.join("missing/hrafnix.toml")).unwrap_err();
+    let project = read_project_file(&directory.path).unwrap();
+    let error = write_project_file(project, &directory.path.join("missing")).unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
         "files_io_not_found"
@@ -706,6 +711,8 @@ fn read_only_project_file_is_not_replaced() {
     let directory = TestDirectory::new();
     let path = directory.path.join("hrafnix.toml");
     fs::write(&path, MANIFEST).unwrap();
-    let project = read_project_file(&path).unwrap();
-    common::assert_read_only_file_preserved(|path| write_project_file(project.clone(), path));
+    let project = read_project_file(&directory.path).unwrap();
+    common::assert_read_only_file_preserved("hrafnix.toml", |root| {
+        write_project_file(project.clone(), root)
+    });
 }

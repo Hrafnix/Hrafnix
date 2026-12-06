@@ -1,13 +1,18 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
-use crate::common::file::{read_file_to_string, write_string_to_file};
+use crate::common::file::{
+    ensure_absolute_path, ensure_file_name, read_file_to_string, write_string_to_file,
+};
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
 use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
+use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
 
-/// Reads a model file from disk using an absolute path.
+/// Reads a model file from `<root>/models/<file_name>` using an absolute project root
+/// and a single file name directly within `models/`. Nested paths and `.`/`..`
+/// segments are rejected.
 ///
 /// Returns the loaded model without running semantic or canvas validation.
 /// Call [`ModelFile::validate`] explicitly to collect those diagnostics.
@@ -15,33 +20,46 @@ use hrafnix_message::message::Message;
 ///
 /// # Errors
 ///
-/// Returns a localized error if the path is relative, the file cannot be read,
-/// exceeds the size limit, contains invalid UTF-8, does not match a supported
-/// model JSON format, or has invalid identifiers or global or instance parameter
-/// values that do not match their embedded definitions.
-pub fn read_model_file(path: &Utf8Path) -> Result<ModelFile, Message> {
-    let model_string = read_file_to_string(path)?;
+/// Returns a localized error if `root` is relative, `file_name` is invalid, the file
+/// cannot be read, exceeds the size limit, contains invalid UTF-8, does not match a
+/// supported model JSON format, or has invalid identifiers or global or instance
+/// parameter values that do not match their embedded definitions.
+pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFile, Message> {
+    ensure_absolute_path(root)?;
+    ensure_file_name(file_name)?;
+    let path = get_models_dir(root).join(file_name);
+    let model_string = read_file_to_string(&path)?;
 
     let model_deserialized: RootObject<ModelReader> =
-        serde_json::from_str(&model_string).map_err(|error| json_error(path, error))?;
+        serde_json::from_str(&model_string).map_err(|error| json_error(&path, error))?;
     model_deserialized.document.try_into_model_file()
 }
 
-/// Writes a model file as pretty-printed JSON without a final newline.
+/// Writes a model file to `<root>/models/<file_name>` as pretty-printed JSON without
+/// a final newline.
+///
+/// Requires a single file name; nested paths and `.`/`..` segments are rejected.
 ///
 /// # Errors
 ///
-/// Returns localized errors if component or port identifiers are duplicated, connection
-/// endpoints are unknown, canvas elements overlap, serialization fails, or atomic file
-/// replacement fails.
+/// Returns localized errors if `root` is relative, `file_name` is invalid, component
+/// or port identifiers are duplicated, connection endpoints are unknown, canvas
+/// elements overlap, serialization fails, or atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
-pub fn write_model_file(model_file: ModelFile, path: &Utf8Path) -> Result<(), Vec<Message>> {
+pub fn write_model_file(
+    model_file: ModelFile,
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(), Vec<Message>> {
+    ensure_absolute_path(root).map_err(|error| vec![error])?;
+    ensure_file_name(file_name).map_err(|error| vec![error])?;
+    let path = get_models_dir(root).join(file_name);
     model_file.validate()?;
     let model_writer: ModelWriter = model_file.into();
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)
-        .map_err(|error| vec![json_serialization_error(path, error)])?;
-    write_string_to_file(model_serialized.as_str(), path).map_err(|error| vec![error])?;
+        .map_err(|error| vec![json_serialization_error(&path, error)])?;
+    write_string_to_file(model_serialized.as_str(), &path).map_err(|error| vec![error])?;
     Ok(())
 }

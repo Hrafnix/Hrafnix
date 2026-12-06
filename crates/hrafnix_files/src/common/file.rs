@@ -10,6 +10,78 @@ use std::{fs, io};
 /// Maximum file size for reads and writes, in bytes (256 MiB).
 const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 
+/// Rejects relative paths before filesystem access.
+pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
+    if !path.is_absolute() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_path_not_absolute".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+    Ok(())
+}
+
+/// Returns whether `name` is a Windows reserved device name, ignoring ASCII case,
+/// any extension, and spaces before the extension.
+fn is_windows_reserved_name(name: &str) -> bool {
+    let stem = name
+        .split_once('.')
+        .map_or(name, |(stem, _)| stem)
+        .trim_end_matches(' ')
+        .to_ascii_lowercase();
+    if matches!(
+        stem.as_str(),
+        "con" | "prn" | "aux" | "nul" | "conin$" | "conout$"
+    ) {
+        return true;
+    }
+    stem.strip_prefix("com")
+        .or_else(|| stem.strip_prefix("lpt"))
+        .is_some_and(|digit| {
+            matches!(
+                digit,
+                "1" | "2"
+                    | "3"
+                    | "4"
+                    | "5"
+                    | "6"
+                    | "7"
+                    | "8"
+                    | "9"
+                    | "\u{b9}"
+                    | "\u{b2}"
+                    | "\u{b3}"
+            )
+        })
+}
+
+/// Requires a single, portable file name directly within a project's `models/` or
+/// `components/` directory.
+///
+/// Rejects nested paths, `.`/`..` segments, characters Windows forbids in file
+/// names (`<>:"/\|?*`), names ending in a dot or space, and Windows reserved device
+/// names on every platform.
+pub(crate) fn ensure_file_name(file_name: &Utf8Path) -> Result<(), Message> {
+    let raw = file_name.as_str();
+    if file_name.file_name() != Some(raw)
+        || raw.contains(['<', '>', ':', '"', '\\', '|', '?', '*'])
+        || raw.ends_with(['.', ' '])
+        || is_windows_reserved_name(raw)
+    {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_invalid_filename".into(),
+            HashMap::from([("path".into(), raw.into())]),
+            None,
+        ));
+    }
+    Ok(())
+}
+
 /// Reads a regular file as UTF-8 from an absolute path.
 ///
 /// Rejects relative paths before filesystem access and files larger than
@@ -21,15 +93,7 @@ const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 /// Removes a single leading UTF-8 BOM after decoding. Reports invalid UTF-8 by
 /// its original byte position, separately from I/O errors.
 pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
-    if !path.is_absolute() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_path_not_absolute".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
+    ensure_absolute_path(path)?;
 
     let metadata = metadata(path).map_err(|error| file_io_error(path, &error))?;
     if !metadata.is_file() {
@@ -350,6 +414,60 @@ fn sync_parent_directory(path: &Utf8Path, directory: &File) -> Result<(), Messag
 mod tests {
     use super::*;
     use camino::Utf8PathBuf;
+
+    #[test]
+    fn file_names_must_be_portable_to_windows() {
+        for name in [
+            "con",
+            "CON",
+            "Nul.hxm",
+            "aux.tar.gz",
+            "prn .hxc",
+            "com1",
+            "LPT9.hxm",
+            "com\u{b9}.hxc",
+            "lpt\u{b3}",
+            "CONIN$.hxm",
+            "conout$",
+            "model.",
+            "model ",
+            "model.hxm.",
+            "a<b.hxm",
+            "a>b.hxm",
+            "a:b.hxm",
+            "a\"b.hxm",
+            "a\\b.hxm",
+            "a|b.hxm",
+            "a?b.hxm",
+            "a*b.hxm",
+            "models/a.hxm",
+            ".",
+            "..",
+            "",
+        ] {
+            let error = ensure_file_name(Utf8Path::new(name)).unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_invalid_filename",
+                "{name:?}"
+            );
+            assert_eq!(error.translate_data().message_params()["path"], name);
+        }
+        for name in [
+            "model.hxm",
+            "console.hxm",
+            "com0.hxc",
+            "com10.hxc",
+            "lpt.hxm",
+            "nul_sensor.hxc",
+            "connul.hxm",
+            ".hidden",
+            "a b.hxm",
+            "comp\u{e9}.hxc",
+        ] {
+            assert!(ensure_file_name(Utf8Path::new(name)).is_ok(), "{name:?}");
+        }
+    }
 
     #[derive(Debug)]
     struct TestDirectory {

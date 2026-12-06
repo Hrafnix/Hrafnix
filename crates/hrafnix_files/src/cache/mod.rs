@@ -1,10 +1,12 @@
 //! Shared file snapshots with explicit invalidation.
 
+use crate::common::file::{ensure_absolute_path, ensure_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::model::ModelFile;
 use crate::data::project::ProjectFile;
 use crate::formats::{component, model, project};
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_common::paths::{get_components_dir, get_manifest_file, get_models_dir};
 use hrafnix_common::project::ProjectPackage;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_message::message::Message;
@@ -15,7 +17,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 /// An immutable file snapshot with a shared currency flag.
 ///
-/// [`FileCache::invalidate`], [`FileCache::invalidate_prefix`],
+/// [`FileCache::invalidate_project`], [`FileCache::invalidate_model`],
+/// [`FileCache::invalidate_component`], [`FileCache::invalidate_prefix`],
 /// [`FileCache::drain`], and [`FileCache::clear`] mark existing handles stale
 /// without removing access to their data. The flag does not track filesystem
 /// changes automatically.
@@ -90,27 +93,46 @@ struct FileCacheData {
     components: HashMap<Utf8PathBuf, Arc<CachedFile<ComponentFile>>>,
 }
 
+impl FileCacheData {
+    /// Removes and marks stale every cached format at `path`.
+    fn invalidate(&mut self, path: &Utf8Path) {
+        if let Some(file) = self.projects.remove(path) {
+            file.invalidate();
+        }
+        if let Some(file) = self.models.remove(path) {
+            file.invalidate();
+        }
+        if let Some(file) = self.components.remove(path) {
+            file.invalidate();
+        }
+    }
+}
+
 /// Thread-safe project, model, and component snapshots shared by cloned handles.
 ///
-/// Successful reads are cached until [`Self::invalidate`],
-/// [`Self::invalidate_prefix`], [`Self::drain`], or [`Self::clear`]; failed
-/// reads are not cached. Hits do not access the filesystem. Invalidate paths
-/// after saving, deleting, or externally changing files.
+/// Successful reads are cached until [`Self::invalidate_project`],
+/// [`Self::invalidate_model`], [`Self::invalidate_component`],
+/// [`Self::invalidate_prefix`], [`Self::drain`], or [`Self::clear`]; failed reads
+/// are not cached. Hits do not access the filesystem. Invalidate paths after
+/// saving, deleting, or externally changing files.
 ///
 /// Entries are not automatically evicted. Retained handles keep snapshots alive.
 ///
 /// Reads do not run semantic or canvas validation. Call [`ModelFile::validate`]
 /// or [`ComponentFile::validate`] explicitly on [`CachedFile::file`].
 ///
-/// Reads require absolute paths, as enforced by the underlying file readers.
-/// Supplied paths are used unchanged for reading and keying. Paths are not
-/// canonicalized; `..` segments and symlink aliases can produce distinct entries.
-/// Component reads verify package provenance against the cached snapshot and
-/// reload if it differs, replacing and invalidating the previous entry.
+/// Reads require an absolute `root` path; models and components also
+/// require a single `file_name` directly under `models/<file_name>` and
+/// `components/<file_name>`, respectively (nested paths and `.`/`..` segments are
+/// rejected). Supplied `root` paths are used unchanged for disk access and keying
+/// without canonicalization, so `..` segments and symlink aliases in `root` can
+/// produce distinct entries. Component reads verify package provenance against the
+/// cached snapshot and reload if it differs, replacing and invalidating the
+/// previous entry.
 ///
-/// Cache misses and invalidation are serialized so in-flight loads cannot
-/// restore invalidated entries. The write lock is held during disk I/O and
-/// parsing, blocking other reads, including hits on unrelated paths.
+/// Cache misses and invalidation are serialized so in-flight loads cannot restore
+/// invalidated entries. The write lock is held during disk I/O and parsing,
+/// blocking other reads, including hits on unrelated paths.
 #[derive(Debug, Clone, Default)]
 pub struct FileCache {
     /// Shared snapshots.
@@ -124,48 +146,64 @@ impl FileCache {
         Self::default()
     }
 
-    /// Returns a shared project snapshot, reading from disk on a cache miss.
+    /// Returns a shared project snapshot for `<root>/hrafnix.toml`, reading from
+    /// disk on a cache miss.
     ///
     /// # Errors
     ///
     /// Propagates read errors from [`project::read_project_file`].
     pub fn read_project_file(
         &self,
-        path: &Utf8Path,
+        root: &Utf8Path,
     ) -> Result<Arc<CachedFile<ProjectFile>>, Message> {
-        if let Some(file) = self.cache.read().projects.get(path) {
+        ensure_absolute_path(root)?;
+        let path = get_manifest_file(root);
+        if let Some(file) = self.cache.read().projects.get(&path) {
             return Ok(Arc::clone(file));
         }
 
         let mut cache = self.cache.write();
-        if let Some(file) = cache.projects.get(path) {
+        if let Some(file) = cache.projects.get(&path) {
             return Ok(Arc::clone(file));
         }
-        let file = Arc::new(CachedFile::new(project::read_project_file(path)?));
-        cache.projects.insert(path.to_owned(), Arc::clone(&file));
+        let file = Arc::new(CachedFile::new(project::read_project_file(root)?));
+        cache.projects.insert(path, Arc::clone(&file));
         Ok(file)
     }
 
-    /// Returns a shared model snapshot, reading from disk on a cache miss.
+    /// Returns a shared model snapshot for `<root>/models/<file_name>`, reading
+    /// from disk on a cache miss.
+    ///
+    /// Requires a single file name; nested paths and `.`/`..` segments are rejected.
     ///
     /// # Errors
     ///
     /// Propagates read errors from [`model::read_model_file`].
-    pub fn read_model_file(&self, path: &Utf8Path) -> Result<Arc<CachedFile<ModelFile>>, Message> {
-        if let Some(file) = self.cache.read().models.get(path) {
+    pub fn read_model_file(
+        &self,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
+    ) -> Result<Arc<CachedFile<ModelFile>>, Message> {
+        ensure_absolute_path(root)?;
+        ensure_file_name(file_name)?;
+        let path = get_models_dir(root).join(file_name);
+        if let Some(file) = self.cache.read().models.get(&path) {
             return Ok(Arc::clone(file));
         }
 
         let mut cache = self.cache.write();
-        if let Some(file) = cache.models.get(path) {
+        if let Some(file) = cache.models.get(&path) {
             return Ok(Arc::clone(file));
         }
-        let file = Arc::new(CachedFile::new(model::read_model_file(path)?));
-        cache.models.insert(path.to_owned(), Arc::clone(&file));
+        let file = Arc::new(CachedFile::new(model::read_model_file(root, file_name)?));
+        cache.models.insert(path, Arc::clone(&file));
         Ok(file)
     }
 
-    /// Returns a shared component snapshot, reading from disk on a cache miss.
+    /// Returns a shared component snapshot for `<root>/components/<file_name>`,
+    /// reading from disk on a cache miss.
+    ///
+    /// Requires a single file name; nested paths and `.`/`..` segments are rejected.
     ///
     /// If the path is cached with different package provenance, reloads from disk
     /// and marks the replaced handle stale. Each path is expected to have a single
@@ -176,14 +214,18 @@ impl FileCache {
     /// Propagates read errors from [`component::read_component_file`].
     pub fn read_component_file(
         &self,
-        path: &Utf8Path,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
         package_information: Option<&ProjectPackage>,
     ) -> Result<Arc<CachedFile<ComponentFile>>, Message> {
+        ensure_absolute_path(root)?;
+        ensure_file_name(file_name)?;
+        let path = get_components_dir(root).join(file_name);
         if let Some(file) = self
             .cache
             .read()
             .components
-            .get(path)
+            .get(&path)
             .filter(|file| matches_package_information(file.file(), package_information))
         {
             return Ok(Arc::clone(file));
@@ -192,37 +234,60 @@ impl FileCache {
         let mut cache = self.cache.write();
         if let Some(file) = cache
             .components
-            .get(path)
+            .get(&path)
             .filter(|file| matches_package_information(file.file(), package_information))
         {
             return Ok(Arc::clone(file));
         }
         let file = Arc::new(CachedFile::new(component::read_component_file(
-            path,
+            root,
+            file_name,
             package_information,
         )?));
-        if let Some(previous) = cache.components.insert(path.to_owned(), Arc::clone(&file)) {
+        if let Some(previous) = cache.components.insert(path, Arc::clone(&file)) {
             previous.invalidate();
         }
         Ok(file)
     }
 
-    /// Removes every cached file at `path`.
+    /// Removes every cached file at `<root>/hrafnix.toml`.
     ///
-    /// Marks previously returned handles stale across all cache clones;
-    /// their snapshot data remains readable.
-    /// Does not access the filesystem or invalidate files referencing this path.
-    pub fn invalidate(&self, path: &Utf8Path) {
-        let mut cache = self.cache.write();
-        if let Some(file) = cache.projects.remove(path) {
-            file.invalidate();
+    /// Does nothing if `root` is not absolute. Removes all formats cached at the
+    /// resolved path, since a single file can alias across formats with different
+    /// roots. Marks previously returned handles stale across all cache clones;
+    /// their snapshot data remains readable. Does not access the filesystem or
+    /// invalidate files referencing this path.
+    pub fn invalidate_project(&self, root: &Utf8Path) {
+        if ensure_absolute_path(root).is_err() {
+            return;
         }
-        if let Some(file) = cache.models.remove(path) {
-            file.invalidate();
+        self.cache.write().invalidate(&get_manifest_file(root));
+    }
+
+    /// Removes every cached file at `<root>/models/<file_name>`.
+    ///
+    /// Does nothing if `root` is not absolute or `file_name` is not a single file
+    /// name. Otherwise behaves like [`Self::invalidate_project`].
+    pub fn invalidate_model(&self, root: &Utf8Path, file_name: &Utf8Path) {
+        if ensure_absolute_path(root).is_err() || ensure_file_name(file_name).is_err() {
+            return;
         }
-        if let Some(file) = cache.components.remove(path) {
-            file.invalidate();
+        self.cache
+            .write()
+            .invalidate(&get_models_dir(root).join(file_name));
+    }
+
+    /// Removes every cached file at `<root>/components/<file_name>`.
+    ///
+    /// Does nothing if `root` is not absolute or `file_name` is not a single file
+    /// name. Otherwise behaves like [`Self::invalidate_project`].
+    pub fn invalidate_component(&self, root: &Utf8Path, file_name: &Utf8Path) {
+        if ensure_absolute_path(root).is_err() || ensure_file_name(file_name).is_err() {
+            return;
         }
+        self.cache
+            .write()
+            .invalidate(&get_components_dir(root).join(file_name));
     }
 
     /// Removes every cached file at or under `prefix`.
@@ -299,20 +364,34 @@ mod tests {
         drop(fs::remove_dir_all(&directory));
         fs::create_dir_all(&directory).unwrap();
         let directory = TempDir(Utf8PathBuf::try_from(directory).unwrap());
-        let project_path = directory.0.join("hrafnix.toml");
+        let root = &directory.0;
         fs::write(
-            &project_path,
+            get_manifest_file(root),
             "file-version = \"1\"\n[package]\nname = \"example\"\nversion = \"1.2.3\"\n",
         )
         .unwrap();
         let fixture_dir = Utf8PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/data");
-        let model_path = fixture_dir.join("minimal.hxm");
-        let component_path = fixture_dir.join("minimal.hxc");
+        fs::create_dir_all(get_models_dir(root)).unwrap();
+        fs::create_dir_all(get_components_dir(root)).unwrap();
+        fs::copy(
+            fixture_dir.join("minimal.hxm"),
+            get_models_dir(root).join("minimal.hxm"),
+        )
+        .unwrap();
+        fs::copy(
+            fixture_dir.join("minimal.hxc"),
+            get_components_dir(root).join("minimal.hxc"),
+        )
+        .unwrap();
+        let model_name = Utf8Path::new("minimal.hxm");
+        let component_name = Utf8Path::new("minimal.hxc");
 
         let cache = FileCache::new();
-        let first_project = cache.read_project_file(&project_path).unwrap();
-        let first_model = cache.read_model_file(&model_path).unwrap();
-        let first_component = cache.read_component_file(&component_path, None).unwrap();
+        let first_project = cache.read_project_file(root).unwrap();
+        let first_model = cache.read_model_file(root, model_name).unwrap();
+        let first_component = cache
+            .read_component_file(root, component_name, None)
+            .unwrap();
         cache.drain();
         assert!(!first_project.is_current());
         assert!(!first_model.is_current());
@@ -327,9 +406,11 @@ mod tests {
             assert!(data.components.capacity() > 0);
         }
 
-        let second_project = cache.read_project_file(&project_path).unwrap();
-        let second_model = cache.read_model_file(&model_path).unwrap();
-        let second_component = cache.read_component_file(&component_path, None).unwrap();
+        let second_project = cache.read_project_file(root).unwrap();
+        let second_model = cache.read_model_file(root, model_name).unwrap();
+        let second_component = cache
+            .read_component_file(root, component_name, None)
+            .unwrap();
         cache.clear();
         assert!(!second_project.is_current());
         assert!(!second_model.is_current());

@@ -272,27 +272,34 @@ fn document(root: &str) -> Value {
 }
 
 /// Reads and writes through the public file API and compares the entire file data.
-fn round_trip(root: &str, path: &Utf8Path) {
+fn round_trip(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) {
     if root == "model" {
-        let model = read_model_file(path).unwrap();
+        let model = read_model_file(project_root, file_name).unwrap();
         assert_eq!(model.validate(), Ok(()));
-        write_model_file(model.clone(), path).unwrap();
-        let reloaded = read_model_file(path).unwrap();
+        write_model_file(model.clone(), project_root, file_name).unwrap();
+        let reloaded = read_model_file(project_root, file_name).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, model);
     } else {
-        let component = read_component_file(path, None).unwrap();
+        let component = read_component_file(project_root, file_name, None).unwrap();
         assert_eq!(component.validate(), Ok(()));
-        write_component_file(component.clone(), path).unwrap();
-        let reloaded = read_component_file(path, None).unwrap();
+        write_component_file(component.clone(), project_root, file_name).unwrap();
+        let reloaded = read_component_file(project_root, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         common::assert_component_content_eq_ref(&component, &reloaded);
     }
 }
 
 /// Compares JSON fixtures with independent datastore expectations and the complete rewritten file.
-fn assert_definitions_round_trip(path: &Utf8Path, definitions: &[(ItemDefinitionType, Value)]) {
+fn assert_definitions_round_trip(
+    directory: &TestDirectory,
+    file_name: &Utf8Path,
+    definitions: &[(ItemDefinitionType, Value)],
+) {
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root);
         let mut parameters = ParameterObjectDefinition::builder();
         let mut variables = VariableObjectDefinition::builder();
@@ -314,21 +321,21 @@ fn assert_definitions_round_trip(path: &Utf8Path, definitions: &[(ItemDefinition
         let variables = variables.finish();
         document[root]["parameter_definition"] = json!(parameter_json);
         document[root]["variable_definition"] = json!(variable_json);
-        fs::write(path, serde_json::to_string(&document).unwrap()).unwrap();
+        fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
 
         if root == "model" {
-            let model = read_model_file(path).unwrap();
+            let model = read_model_file(&directory.path, file_name).unwrap();
             assert_eq!(model.validate(), Ok(()));
             assert_eq!(model.parameter_definition(), &parameters);
             assert_eq!(model.variable_definition(), &variables);
         } else {
-            let component = read_component_file(path, None).unwrap();
+            let component = read_component_file(&directory.path, file_name, None).unwrap();
             assert_eq!(component.validate(), Ok(()));
             assert_eq!(component.parameter_definition(), &parameters);
             assert_eq!(component.variable_definition(), &variables);
         }
-        round_trip(root, path);
-        let written: Value = serde_json::from_str(&fs::read_to_string(path).unwrap()).unwrap();
+        round_trip(root, &directory.path, file_name);
+        let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
     }
 }
@@ -336,8 +343,11 @@ fn assert_definitions_round_trip(path: &Utf8Path, definitions: &[(ItemDefinition
 #[test]
 fn all_definition_types_round_trip_in_file_order() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("definitions.json");
+    let file_name = Utf8Path::new("definitions.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root);
         let mut parameters = ParameterObjectDefinition::builder();
         let mut variables = VariableObjectDefinition::builder();
@@ -362,17 +372,17 @@ fn all_definition_types_round_trip_in_file_order() {
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
 
         if root == "model" {
-            let model = read_model_file(&path).unwrap();
+            let model = read_model_file(&directory.path, file_name).unwrap();
             assert_eq!(model.validate(), Ok(()));
             assert_eq!(model.parameter_definition(), &parameters);
             assert_eq!(model.variable_definition(), &variables);
         } else {
-            let component = read_component_file(&path, None).unwrap();
+            let component = read_component_file(&directory.path, file_name, None).unwrap();
             assert_eq!(component.validate(), Ok(()));
             assert_eq!(component.parameter_definition(), &parameters);
             assert_eq!(component.variable_definition(), &variables);
         }
-        round_trip(root, &path);
+        round_trip(root, &directory.path, file_name);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
     }
@@ -381,7 +391,7 @@ fn all_definition_types_round_trip_in_file_order() {
 #[test]
 fn numeric_constraint_bounds_round_trip_exactly() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("numeric-bounds.json");
+    let file_name = Utf8Path::new("numeric-bounds.json");
     let bound = 1.693_099_406_082_845_5;
     let definitions = [
         (
@@ -417,13 +427,13 @@ fn numeric_constraint_bounds_round_trip_exactly() {
             }),
         ),
     ];
-    assert_definitions_round_trip(&path, &definitions);
+    assert_definitions_round_trip(&directory, file_name, &definitions);
 }
 
 #[test]
 fn normalized_definitions_round_trip() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("normalized-definitions.json");
+    let file_name = Utf8Path::new("normalized-definitions.json");
     let choice = ChoiceDefinition::new_with_default(
         "Choice",
         vec![
@@ -516,7 +526,8 @@ fn normalized_definitions_round_trip() {
         }
     });
     assert_definitions_round_trip(
-        &path,
+        &directory,
+        file_name,
         &[(choice.into(), choice_json), (map.into(), map_json)],
     );
 }
@@ -524,7 +535,7 @@ fn normalized_definitions_round_trip() {
 #[test]
 fn readers_normalize_choice_ids_and_map_defaults() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("reader-normalization.json");
+    let file_name = Utf8Path::new("reader-normalization.json");
     let (_, _, mut choice) = item_cases()
         .into_iter()
         .find(|(name, _, _)| *name == "y_choice")
@@ -555,6 +566,9 @@ fn readers_normalize_choice_ids_and_map_defaults() {
     });
 
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root);
         let mut expected = document.clone();
         for (field, prefix) in [("parameter_definition", "p"), ("variable_definition", "v")] {
@@ -570,7 +584,7 @@ fn readers_normalize_choice_ids_and_map_defaults() {
             expected[root][field] = json!([normalized_choice, normalized_map]);
         }
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        round_trip(root, &path);
+        round_trip(root, &directory.path, file_name);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, expected);
     }
@@ -579,8 +593,11 @@ fn readers_normalize_choice_ids_and_map_defaults() {
 #[test]
 fn collection_defaults_remain_explicitly_null_or_empty() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("defaults.json");
+    let file_name = Utf8Path::new("defaults.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         for (kind, collection, empty) in [
             ("table", "columns", json!([])),
             ("table_with_units", "columns", json!([])),
@@ -598,7 +615,7 @@ fn collection_defaults_remain_explicitly_null_or_empty() {
                     document[root][field] = json!([item]);
                 }
                 fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-                round_trip(root, &path);
+                round_trip(root, &directory.path, file_name);
                 let written: Value =
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
                 assert_eq!(written, document);

@@ -29,37 +29,44 @@
 
 use crate::common::deserialize::RootObject;
 use crate::common::error::{toml_error, toml_serialization_error};
-use crate::common::file::{read_file_to_string, write_string_to_file};
+use crate::common::file::{ensure_absolute_path, read_file_to_string, write_string_to_file};
 use crate::data::project::ProjectFile;
 use crate::scheme::reader::project::ProjectReader;
 use crate::scheme::writer::package::ProjectWriter;
 use camino::Utf8Path;
+use hrafnix_common::paths::get_manifest_file;
 use hrafnix_message::message::Message;
 
-/// Reads a project manifest such as `hrafnix.toml` from an absolute path.
+/// Reads a project manifest (`<root>/hrafnix.toml`) from an absolute project root.
 ///
 /// Drops self-dependencies after validating dependency names and versions.
 ///
 /// # Errors
 ///
-/// Returns a localized error if the path is relative, the file cannot be read,
+/// Returns a localized error if `root` is relative, the file cannot be read,
 /// exceeds the size limit, contains invalid UTF-8, does not match a supported
 /// project TOML format, or contains an invalid package or dependency name or version.
-pub fn read_project_file(path: &Utf8Path) -> Result<ProjectFile, Message> {
-    let contents = read_file_to_string(path)?;
+pub fn read_project_file(root: &Utf8Path) -> Result<ProjectFile, Message> {
+    ensure_absolute_path(root)?;
+    let path = get_manifest_file(root);
+    let contents = read_file_to_string(&path)?;
     let reader: RootObject<ProjectReader> =
-        toml::from_str(&contents).map_err(|error| toml_error(path, &error))?;
+        toml::from_str(&contents).map_err(|error| toml_error(&path, &error))?;
     reader.document.try_into()
 }
 
-/// Atomically writes a project manifest as pretty-printed TOML in the current version.
+/// Atomically writes a project manifest to `<root>/hrafnix.toml` as pretty-printed TOML
+/// in the current version.
 ///
 /// # Errors
 ///
-/// Returns a localized error if serialization or atomic file replacement fails.
-pub fn write_project_file(project_file: ProjectFile, path: &Utf8Path) -> Result<(), Message> {
+/// Returns a localized error if `root` is relative, serialization fails, or
+/// atomic file replacement fails.
+pub fn write_project_file(project_file: ProjectFile, root: &Utf8Path) -> Result<(), Message> {
+    ensure_absolute_path(root)?;
+    let path = get_manifest_file(root);
     let writer = ProjectWriter::from(project_file);
     let contents =
-        toml::to_string_pretty(&writer).map_err(|error| toml_serialization_error(path, &error))?;
-    write_string_to_file(&contents, path)
+        toml::to_string_pretty(&writer).map_err(|error| toml_serialization_error(&path, &error))?;
+    write_string_to_file(&contents, &path)
 }

@@ -53,11 +53,12 @@ fn interface_document() -> Value {
 #[test]
 fn interface_components_connect_exposed_ports_to_nested_components_and_round_trip() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("interfaces.hxc");
+    let file_name = Utf8Path::new("interfaces.hxc");
+    let path = directory.create_subdir("components").join(file_name);
     let mut document = interface_document();
     document["component"]["interface_components"][0]["rotation"] = json!(45);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-    let original = read_component_file(&path, None).unwrap();
+    let original = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(original.validate(), Ok(()));
     let interfaces = original.interface_components();
     assert_eq!(interfaces.len(), 2);
@@ -76,8 +77,8 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(original.connections()[1].to_component(), interfaces[1].id());
     assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
 
-    write_component_file(original.clone(), &path).unwrap();
-    let reloaded = read_component_file(&path, None).unwrap();
+    write_component_file(original.clone(), &directory.path, file_name).unwrap();
+    let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
     document["component"]["interface_components"][0]["rotation"] = json!(90);
@@ -88,7 +89,8 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
 #[test]
 fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("invalid-interfaces.hxc");
+    let file_name = Utf8Path::new("invalid-interfaces.hxc");
+    let path = directory.create_subdir("components").join(file_name);
     for (pointer, value, diagnostic) in [
         (
             "/interface_components/0/id",
@@ -110,7 +112,8 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         *document["component"].pointer_mut(pointer).unwrap() = value;
         assert_rejected_with(
             "component",
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&document).unwrap(),
             diagnostic,
         );
@@ -154,7 +157,8 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         *document["component"].pointer_mut(pointer).unwrap() = value;
         assert_loaded_with_errors(
             "component",
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&document).unwrap(),
             &diagnostics,
         );
@@ -170,7 +174,7 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         .unwrap()
         .push(duplicate_port);
     fs::write(&path, serde_json::to_string(&multi).unwrap()).unwrap();
-    let file = read_component_file(&path, None).unwrap();
+    let file = read_component_file(&directory.path, file_name, None).unwrap();
     let errors = file.validate().unwrap_err();
     assert_eq!(file.interface_components().len(), 2);
     assert_eq!(file.ports().len(), 3);
@@ -193,21 +197,25 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         ]
     );
     assert_eq!(file.validate(), Err(errors.clone()));
-    let write_errors = write_component_file(file, &path).unwrap_err();
+    let write_errors = write_component_file(file, &directory.path, file_name).unwrap_err();
     assert_eq!(write_errors, errors);
 }
 
 #[test]
 fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("canvas-overlaps.json");
+    let file_name = Utf8Path::new("canvas-overlaps.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         // Overlapping component instances (heater overlaps temperature_sensor).
         let mut overlapping_components = document(root, instances_json());
         overlapping_components[root]["components"][1]["position"] = json!({"x": 200, "y": 10});
         assert_loaded_with_error(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&overlapping_components).unwrap(),
             "files_canvas_overlap",
         );
@@ -220,7 +228,7 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
             "dimensions": {"width": 500, "height": 200}, "kind": "Frame"
         }]);
         fs::write(&path, serde_json::to_string(&foreground_overlap).unwrap()).unwrap();
-        assert!(read(root, &path).is_ok());
+        assert!(read(root, &directory.path, file_name).is_ok());
 
         foreground_overlap[root]["foreground_decorations"] = json!([{
             "id": "title", "position": {"x": 160, "y": 10},
@@ -229,7 +237,8 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
         }]);
         assert_loaded_with_error(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&foreground_overlap).unwrap(),
             "files_canvas_overlap",
         );
@@ -242,12 +251,13 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
             "line": {"midpoints": [{"x": 100, "y": 25}]}
         }]);
         fs::write(&path, serde_json::to_string(&midpoint_edge).unwrap()).unwrap();
-        assert!(read(root, &path).is_ok());
+        assert!(read(root, &directory.path, file_name).is_ok());
 
         midpoint_edge[root]["connections"][0]["line"]["midpoints"] = json!([{"x": 50, "y": 25}]);
         assert_loaded_with_error(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&midpoint_edge).unwrap(),
             "files_canvas_overlap",
         );
@@ -259,7 +269,8 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
         json!({"x": 50, "y": 25});
     assert_loaded_with_error(
         "component",
-        &path,
+        &directory,
+        file_name,
         &serde_json::to_string(&interface_overlap).unwrap(),
         "files_canvas_overlap",
     );
@@ -269,7 +280,8 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
         json!([{"x": -100, "y": 25}]);
     assert_loaded_with_error(
         "component",
-        &path,
+        &directory,
+        file_name,
         &serde_json::to_string(&interface_midpoint).unwrap(),
         "files_canvas_overlap",
     );
@@ -278,12 +290,15 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
 #[test]
 fn connections_must_reference_existing_components_and_ports() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("connection-endpoints.json");
+    let file_name = Utf8Path::new("connection-endpoints.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut valid = document(root, instances_json());
         valid[root]["connections"] = common::connections_json();
         fs::write(&path, serde_json::to_string(&valid).unwrap()).unwrap();
-        assert!(read(root, &path).is_ok());
+        assert!(read(root, &directory.path, file_name).is_ok());
 
         for (pointer, value, expected) in [
             (
@@ -315,11 +330,14 @@ fn connections_must_reference_existing_components_and_ports() {
             let mut invalid = valid.clone();
             *invalid[root].pointer_mut(pointer).unwrap() = value;
             let text = serde_json::to_string(&invalid).unwrap();
-            assert_loaded_with_error(root, &path, &text, expected.0);
+            assert_loaded_with_error(root, &directory, file_name, &text, expected.0);
             let errors = if root == "model" {
-                read_model_file(&path).unwrap().validate().unwrap_err()
+                read_model_file(&directory.path, file_name)
+                    .unwrap()
+                    .validate()
+                    .unwrap_err()
             } else {
-                read_component_file(&path, None)
+                read_component_file(&directory.path, file_name, None)
                     .unwrap()
                     .validate()
                     .unwrap_err()
@@ -338,7 +356,8 @@ fn connections_must_reference_existing_components_and_ports() {
         both[root]["connections"][0]["to_port"] = json!("missing");
         assert_loaded_with_errors(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&both).unwrap(),
             &[
                 "files_connection_unknown_component",
@@ -352,7 +371,8 @@ fn connections_must_reference_existing_components_and_ports() {
     wrong_interface_port["component"]["connections"][0]["from_port"] = json!("temperature");
     assert_loaded_with_error(
         "component",
-        &path,
+        &directory,
+        file_name,
         &serde_json::to_string(&wrong_interface_port).unwrap(),
         "files_connection_unknown_port",
     );
@@ -361,8 +381,11 @@ fn connections_must_reference_existing_components_and_ports() {
 #[test]
 fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("dense-canvas-overlaps.json");
+    let file_name = Utf8Path::new("dense-canvas-overlaps.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root, instances_json());
         document[root]["connections"] = json!([{
             "from_component": "simulation_clock", "from_port": "time",
@@ -375,13 +398,19 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
         let original = serde_json::to_string(&document).unwrap();
         fs::write(&path, &original).unwrap();
         let (errors, write_errors) = if root == "model" {
-            let file = read_model_file(&path).unwrap();
+            let file = read_model_file(&directory.path, file_name).unwrap();
             let errors = file.validate().unwrap_err();
-            (errors, write_model_file(file, &path).unwrap_err())
+            (
+                errors,
+                write_model_file(file, &directory.path, file_name).unwrap_err(),
+            )
         } else {
-            let file = read_component_file(&path, None).unwrap();
+            let file = read_component_file(&directory.path, file_name, None).unwrap();
             let errors = file.validate().unwrap_err();
-            (errors, write_component_file(file, &path).unwrap_err())
+            (
+                errors,
+                write_component_file(file, &directory.path, file_name).unwrap_err(),
+            )
         };
         assert_eq!(errors.len(), 1);
         let error = &errors[0];
@@ -413,7 +442,7 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
 #[test]
 fn interface_components_require_explicit_object_fields_and_are_component_only() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("interface-schema.json");
+    let file_name = Utf8Path::new("interface-schema.json");
     let original = interface_document();
     let mut invalid_documents = Vec::new();
     for field in ["id", "port", "position", "rotation"] {
@@ -459,25 +488,32 @@ fn interface_components_require_explicit_object_fields_and_are_component_only() 
     for invalid in invalid_documents {
         assert_rejected(
             "component",
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&invalid).unwrap(),
         );
     }
     let mut model = document("model", json!([]));
     model["model"]["interface_components"] = json!([]);
-    assert_rejected("model", &path, &serde_json::to_string(&model).unwrap());
+    assert_rejected(
+        "model",
+        &directory,
+        file_name,
+        &serde_json::to_string(&model).unwrap(),
+    );
 }
 
 #[test]
 fn interface_components_affect_only_file_hash_and_launder_their_keys() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("interface-hashes.hxc");
+    let file_name = Utf8Path::new("interface-hashes.hxc");
+    let path = directory.create_subdir("components").join(file_name);
     let mut original = interface_document();
     original["component"]["ports"].as_array_mut().unwrap().push(
         json!({"id": "aux", "type": "input", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
-    let file = read_component_file(&path, None).unwrap();
+    let file = read_component_file(&directory.path, file_name, None).unwrap();
     assert_eq!(file.validate(), Ok(()));
     for (pointer, value) in [
         ("/interface_components/0/id", json!("other")),
@@ -497,7 +533,7 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         let mut changed = original.clone();
         *changed["component"].pointer_mut(pointer).unwrap() = value;
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-        let changed = read_component_file(&path, None).unwrap();
+        let changed = read_component_file(&directory.path, file_name, None).unwrap();
         // Renaming, re-pointing, or removing interfaces can strand their connections;
         // hashes are still computed for files with validation errors.
         if let Err(errors) = changed.validate() {
@@ -541,7 +577,8 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
 #[test]
 fn exposed_port_types_round_trip_without_duplicate_interface_types() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("interface-port-types.hxc");
+    let file_name = Utf8Path::new("interface-port-types.hxc");
+    let path = directory.create_subdir("components").join(file_name);
     for (port_type, name) in [
         (PortType::Input, "input"),
         (PortType::Output, "output"),
@@ -554,7 +591,7 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
         let mut document = interface_document();
         document["component"]["ports"][0]["type"] = json!(name);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let original = read_component_file(&path, None).unwrap();
+        let original = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(original.validate(), Ok(()));
         let interface = &original.interface_components()[0];
         let port = original
@@ -563,8 +600,8 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             .find(|port| port.id() == interface.port())
             .unwrap();
         assert_eq!(port.port_type(), port_type);
-        write_component_file(original.clone(), &path).unwrap();
-        let reloaded = read_component_file(&path, None).unwrap();
+        write_component_file(original.clone(), &directory.path, file_name).unwrap();
+        let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, original);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -575,7 +612,7 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
 #[test]
 fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("port-schema.json");
+    let file_name = Utf8Path::new("port-schema.json");
     for (root, pointer) in [
         ("component", ""),
         ("component", "/components/0"),
@@ -589,7 +626,12 @@ fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
             .as_object_mut()
             .unwrap()
             .remove("ports");
-        assert_rejected(root, &path, &serde_json::to_string(&missing).unwrap());
+        assert_rejected(
+            root,
+            &directory,
+            file_name,
+            &serde_json::to_string(&missing).unwrap(),
+        );
         for invalid in [
             Value::Null,
             json!({}),
@@ -598,19 +640,29 @@ fn ports_require_sibling_arrays_of_objects_in_definitions_and_snapshots() {
         ] {
             let mut value = original.clone();
             value[root].pointer_mut(pointer).unwrap()["ports"] = invalid;
-            assert_rejected(root, &path, &serde_json::to_string(&value).unwrap());
+            assert_rejected(
+                root,
+                &directory,
+                file_name,
+                &serde_json::to_string(&value).unwrap(),
+            );
         }
         let mut legacy = original;
         let target = legacy[root].pointer_mut(pointer).unwrap();
         target["gui_metadata"]["ports"] = target.as_object_mut().unwrap().remove("ports").unwrap();
-        assert_rejected(root, &path, &serde_json::to_string(&legacy).unwrap());
+        assert_rejected(
+            root,
+            &directory,
+            file_name,
+            &serde_json::to_string(&legacy).unwrap(),
+        );
     }
 }
 
 #[test]
 fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("duplicate-ports.json");
+    let file_name = Utf8Path::new("duplicate-ports.json");
     for (root, pointer) in [
         ("component", ""),
         ("component", "/components/0"),
@@ -623,7 +675,8 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
         target["ports"] = json!([port, port]);
         assert_loaded_with_error(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&value).unwrap(),
             "files_duplicate_port_id",
         );
@@ -633,8 +686,11 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
 #[test]
 fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("snapshot-port-bounds.json");
+    let file_name = Utf8Path::new("snapshot-port-bounds.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         for (width, height) in [(0, 0), (100, 50), (u16::MAX, 0), (0, u16::MAX)] {
             let mut value = document(root, json!([instances_json()[0]]));
             let instance = &mut value[root]["components"][0];
@@ -642,11 +698,11 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
             instance["ports"][0]["gui_metadata"]["location"] =
                 json!({"x": u16::MAX, "y": u16::MAX});
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
-            let instances = read(root, &path).unwrap();
+            let instances = read(root, &directory.path, file_name).unwrap();
             let location = instances[0].ports()[0].gui_metadata().location();
             assert_eq!((location.x(), location.y()), (width, height));
-            write(root, &path).unwrap();
-            assert_eq!(read(root, &path).unwrap(), instances);
+            write(root, &directory.path, file_name).unwrap();
+            assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
             value[root]["components"][0]["ports"][0]["gui_metadata"]["location"] =
                 json!({"x": width, "y": height});
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
@@ -658,15 +714,18 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
 #[test]
 fn snapshot_ports_contribute_to_instance_interface_hashes() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("snapshot-port-hashes.json");
+    let file_name = Utf8Path::new("snapshot-port-hashes.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut value = document(root, instances_json());
         let first = value[root]["components"][0]["ports"][0].clone();
         let mut second = first.clone();
         second["id"] = json!("other");
         value[root]["components"][0]["ports"] = json!([first, second]);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
-        let original = read(root, &path).unwrap().remove(0);
+        let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (pointer, replacement) in [
             ("/ports/0/id", json!("renamed")),
             ("/ports/0/type", json!("input")),
@@ -678,7 +737,7 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
             let mut changed = value.clone();
             *changed[root]["components"][0].pointer_mut(pointer).unwrap() = replacement;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let instance = read(root, &path).unwrap().remove(0);
+            let instance = read(root, &directory.path, file_name).unwrap().remove(0);
             assert_ne!(
                 instance.interface_hash(),
                 original.interface_hash(),
@@ -692,12 +751,16 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
 }
 
 /// Reads saved instances and explicitly validates the file before returning them.
-fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> {
+fn read(
+    root: &str,
+    project_root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<Vec<ComponentInstance>, Message> {
     let (components, validation) = if root == "model" {
-        let file = read_model_file(path)?;
+        let file = read_model_file(project_root, file_name)?;
         (file.components().to_vec(), file.validate())
     } else {
-        let file = read_component_file(path, None)?;
+        let file = read_component_file(project_root, file_name, None)?;
         (file.components().to_vec(), file.validate())
     };
     validation.map_err(|errors| {
@@ -710,33 +773,49 @@ fn read(root: &str, path: &Utf8Path) -> Result<Vec<ComponentInstance>, Message> 
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
-fn write(root: &str, path: &Utf8Path) -> Result<(), Vec<Message>> {
+fn write(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Result<(), Vec<Message>> {
     if root == "model" {
-        let file = read_model_file(path).map_err(|error| vec![error])?;
-        write_model_file(file, path)
+        let file = read_model_file(project_root, file_name).map_err(|error| vec![error])?;
+        write_model_file(file, project_root, file_name)
     } else {
-        let file = read_component_file(path, None).map_err(|error| vec![error])?;
-        write_component_file(file, path)
+        let file =
+            read_component_file(project_root, file_name, None).map_err(|error| vec![error])?;
+        write_component_file(file, project_root, file_name)
     }
 }
 
 /// Verifies reading succeeds but a single explicit validation error blocks writing.
-fn assert_loaded_with_error(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
-    assert_loaded_with_errors(root, path, document, &[message_key]);
+fn assert_loaded_with_error(
+    root: &str,
+    directory: &TestDirectory,
+    file_name: &Utf8Path,
+    document: &str,
+    message_key: &str,
+) {
+    assert_loaded_with_errors(root, directory, file_name, document, &[message_key]);
 }
 
 /// Verifies reading succeeds and explicit validation matches the ordered errors blocking writing.
-fn assert_loaded_with_errors(root: &str, path: &Utf8Path, document: &str, message_keys: &[&str]) {
-    fs::write(path, document).unwrap();
+fn assert_loaded_with_errors(
+    root: &str,
+    directory: &TestDirectory,
+    file_name: &Utf8Path,
+    document: &str,
+    message_keys: &[&str],
+) {
+    let path = directory
+        .create_subdir(common::format_subdir(root))
+        .join(file_name);
+    fs::write(&path, document).unwrap();
     let (errors, write_errors) = if root == "model" {
-        let file = read_model_file(path).unwrap();
+        let file = read_model_file(&directory.path, file_name).unwrap();
         let errors = file.validate().unwrap_err();
-        let write_errors = write_model_file(file, path).unwrap_err();
+        let write_errors = write_model_file(file, &directory.path, file_name).unwrap_err();
         (errors, write_errors)
     } else {
-        let file = read_component_file(path, None).unwrap();
+        let file = read_component_file(&directory.path, file_name, None).unwrap();
         let errors = file.validate().unwrap_err();
-        let write_errors = write_component_file(file, path).unwrap_err();
+        let write_errors = write_component_file(file, &directory.path, file_name).unwrap_err();
         (errors, write_errors)
     };
     assert!(
@@ -753,9 +832,12 @@ fn assert_loaded_with_errors(root: &str, path: &Utf8Path, document: &str, messag
 }
 
 /// Verifies JSON-schema failures retain the repository's localized diagnostics.
-fn assert_rejected(root: &str, path: &Utf8Path, document: &str) {
-    fs::write(path, document).unwrap();
-    let error = read(root, path).unwrap_err();
+fn assert_rejected(root: &str, directory: &TestDirectory, file_name: &Utf8Path, document: &str) {
+    let path = directory
+        .create_subdir(common::format_subdir(root))
+        .join(file_name);
+    fs::write(&path, document).unwrap();
+    let error = read(root, &directory.path, file_name).unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
         "files_json_data",
@@ -770,9 +852,18 @@ fn assert_rejected(root: &str, path: &Utf8Path, document: &str) {
 }
 
 /// Verifies post-parse validation failures report their own localized diagnostic.
-fn assert_rejected_with(root: &str, path: &Utf8Path, document: &str, message_key: &str) {
-    fs::write(path, document).unwrap();
-    let error = read(root, path).unwrap_err();
+fn assert_rejected_with(
+    root: &str,
+    directory: &TestDirectory,
+    file_name: &Utf8Path,
+    document: &str,
+    message_key: &str,
+) {
+    let path = directory
+        .create_subdir(common::format_subdir(root))
+        .join(file_name);
+    fs::write(&path, document).unwrap();
+    let error = read(root, &directory.path, file_name).unwrap_err();
     assert_eq!(
         error.translate_data().message_key().as_str(),
         message_key,
@@ -783,12 +874,14 @@ fn assert_rejected_with(root: &str, path: &Utf8Path, document: &str, message_key
 #[test]
 fn example_instances_round_trip_with_sources_snapshots_and_order() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("instances.json");
+    let file_name = Utf8Path::new("instances.json");
     for root in ["model", "component"] {
+        let sub = directory.create_subdir(common::format_subdir(root));
+        let path = sub.join(file_name);
         let document = document(root, instances_json());
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
 
-        let instances = read(root, &path).unwrap();
+        let instances = read(root, &directory.path, file_name).unwrap();
         assert_eq!(
             instances
                 .iter()
@@ -866,23 +959,26 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
             &ParameterObjectFrozen::new(ParameterObjectDefinition::default())
         );
 
-        write(root, &path).unwrap();
+        write(root, &directory.path, file_name).unwrap();
 
-        assert_eq!(read(root, &path).unwrap(), instances);
+        assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
-        assert_eq!(directory.entries(), ["instances.json"]);
+        assert_eq!(common::entries_in(&sub), ["instances.json"]);
     }
 }
 
 #[test]
 fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("rotations.json");
+    let file_name = Utf8Path::new("rotations.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root, instances_json());
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let original = read(root, &path).unwrap().remove(0);
+        let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (degrees, rotation) in [
             (0, Rotation::Degrees0),
             (90, Rotation::Degrees90),
@@ -890,7 +986,7 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
         ] {
             document[root]["components"][0]["gui_metadata"]["rotation"] = json!(degrees);
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-            let instances = read(root, &path).unwrap();
+            let instances = read(root, &directory.path, file_name).unwrap();
             let instance = &instances[0];
             assert_eq!(instance.gui_metadata().rotation(), rotation);
             assert_eq!(instance.position(), original.position());
@@ -912,9 +1008,9 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
                 rotation == original.gui_metadata().rotation(),
             );
 
-            write(root, &path).unwrap();
+            write(root, &directory.path, file_name).unwrap();
 
-            assert_eq!(read(root, &path).unwrap(), instances);
+            assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
             document[root]["components"][0]["gui_metadata"]["rotation"] = json!(rotation.degrees());
             assert_eq!(written, document);
@@ -925,25 +1021,31 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
 #[test]
 fn loose_files_reject_package_fields() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("loose-files.json");
+    let file_name = Utf8Path::new("loose-files.json");
     for root in ["model", "component"] {
         let mut document = document(root, instances_json());
         document[root]["components"][1]["source"]["package"] = Value::Null;
-        assert_rejected(root, &path, &serde_json::to_string(&document).unwrap());
+        assert_rejected(
+            root,
+            &directory,
+            file_name,
+            &serde_json::to_string(&document).unwrap(),
+        );
     }
 }
 
 #[test]
 fn instance_conversion_errors_propagate_from_both_readers() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("invalid-fields.json");
+    let file_name = Utf8Path::new("invalid-fields.json");
     for root in ["model", "component"] {
         let document = document(root, instances_json());
         let mut invalid_id = document.clone();
         invalid_id[root]["components"][0]["id"] = json!("");
         assert_rejected_with(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&invalid_id).unwrap(),
             "datastore_key_empty",
         );
@@ -951,7 +1053,8 @@ fn instance_conversion_errors_propagate_from_both_readers() {
         duplicate_id[root]["components"][2]["id"] = json!("temperature_sensor");
         assert_loaded_with_error(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&duplicate_id).unwrap(),
             "files_duplicate_component_id",
         );
@@ -962,7 +1065,8 @@ fn instance_conversion_errors_propagate_from_both_readers() {
         ]);
         assert_rejected_with(
             root,
-            &path,
+            &directory,
+            file_name,
             &serde_json::to_string(&duplicate_parameter).unwrap(),
             "files_duplicate_parameter_key",
         );
@@ -972,7 +1076,7 @@ fn instance_conversion_errors_propagate_from_both_readers() {
 #[test]
 fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("duplicates.json");
+    let file_name = Utf8Path::new("duplicates.json");
     for root in ["model", "component"] {
         let value = document(root, instances_json());
         let document = serde_json::to_string(&value).unwrap();
@@ -990,7 +1094,7 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
             );
             let invalid = document.replacen(&original, &duplicate, 1);
             assert_ne!(invalid, document);
-            assert_rejected(root, &path, &invalid);
+            assert_rejected(root, &directory, file_name, &invalid);
         }
     }
 }
@@ -998,8 +1102,11 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
 #[test]
 fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("map-parameters.json");
+    let file_name = Utf8Path::new("map-parameters.json");
     for root in ["model", "component"] {
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
         let mut document = document(root, instances_json());
         document[root]["components"][0]["parameters"] = json!([{
             "key": "p_labels",
@@ -1012,15 +1119,15 @@ fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
             "value": {"first": ["sample"]}
         }]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let instances = read(root, &path).unwrap();
-        write(root, &path).unwrap();
-        assert_eq!(read(root, &path).unwrap(), instances);
+        let instances = read(root, &directory.path, file_name).unwrap();
+        write(root, &directory.path, file_name).unwrap();
+        assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
         for invalid in [json!({"first": []}), json!({"first": ["sample", "extra"]})] {
             document[root]["components"][0]["parameters"][0]["value"] = invalid;
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-            let error = read(root, &path).unwrap_err();
+            let error = read(root, &directory.path, file_name).unwrap_err();
             assert_eq!(
                 error.translate_data().message_key().as_str(),
                 "datastore_schema_mismatch"
@@ -1032,8 +1139,10 @@ fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
 #[test]
 fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved() {
     let directory = TestDirectory::new();
-    let path = directory.path.join("snapshot.json");
+    let file_name = Utf8Path::new("snapshot.json");
     for root in ["model", "component"] {
+        let sub = directory.create_subdir(common::format_subdir(root));
+        let path = sub.join(file_name);
         let mut document = document(root, instances_json());
         document[root]["components"][0]["source"] = json!({
             "type": "external_file",
@@ -1059,7 +1168,7 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
             }
         ]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let instances = read(root, &path).unwrap();
+        let instances = read(root, &directory.path, file_name).unwrap();
         assert_eq!(
             (instances[0].position().x(), instances[0].position().y()),
             (i32::MIN, i32::MAX)
@@ -1073,11 +1182,11 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
             ["p_z", "p_a"]
         );
 
-        write(root, &path).unwrap();
+        write(root, &directory.path, file_name).unwrap();
 
-        assert_eq!(read(root, &path).unwrap(), instances);
+        assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
         assert_eq!(written, document);
-        assert_eq!(directory.entries(), ["snapshot.json"]);
+        assert_eq!(common::entries_in(&sub), ["snapshot.json"]);
     }
 }
