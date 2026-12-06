@@ -44,7 +44,14 @@ fn package(name: &str, patch: u16) -> ProjectPackage {
 fn relative_paths_are_rejected_by_direct_and_cached_reads() {
     let cache = FileCache::new();
     let shared = cache.clone();
-    for path in ["", "Cargo.toml", "./model.hxm", "../component.hxc"] {
+    for path in [
+        "",
+        "Cargo.toml",
+        "./model.hxm",
+        "../component.hxc",
+        "missing/./model.hxm",
+        "missing//component.hxc/",
+    ] {
         let path = Utf8Path::new(path);
         let errors = [
             project::read_project_file(path).unwrap_err(),
@@ -165,6 +172,148 @@ fn changes_remain_cached_until_path_invalidation() {
     assert!(reloaded.is_current());
     assert!(!original.is_current());
     assert!(!updated.is_current());
+}
+
+#[test]
+fn equivalent_path_spellings_share_entries_without_rewriting_read_paths() {
+    let directory = TestDirectory::new();
+    let model_path = copy_fixture(&directory, "minimal.hxm");
+    let component_path = copy_fixture(&directory, "minimal.hxc");
+    let project_path = directory.path.join("hrafnix.toml");
+    write_project(&project_path, "1.2.3");
+    let directory_string = directory.path.as_str();
+    let aliases = |name: &str| {
+        [
+            Utf8PathBuf::from(format!("{directory_string}/./{name}")),
+            Utf8PathBuf::from(format!("{directory_string}//{name}")),
+            Utf8PathBuf::from(format!("{directory_string}/{name}/")),
+        ]
+    };
+    let cache = FileCache::new();
+    let project = cache.read_project_file(&project_path).unwrap();
+    let model = cache.read_model_file(&model_path).unwrap();
+    let component_alias = aliases("minimal.hxc")[0].clone();
+    let component = cache.read_component_file(&component_alias, None).unwrap();
+    let ComponentSource::File { path } = component.file().source() else {
+        panic!("Expected a local component source");
+    };
+    assert_eq!(path.as_str(), component_alias.as_str());
+    assert!(Arc::ptr_eq(
+        &component,
+        &cache.read_component_file(&component_path, None).unwrap()
+    ));
+
+    for alias in aliases("hrafnix.toml") {
+        assert!(Arc::ptr_eq(
+            &project,
+            &cache.read_project_file(&alias).unwrap()
+        ));
+    }
+    for alias in aliases("minimal.hxm") {
+        assert!(Arc::ptr_eq(&model, &cache.read_model_file(&alias).unwrap()));
+    }
+    for alias in aliases("minimal.hxc") {
+        assert!(Arc::ptr_eq(
+            &component,
+            &cache.read_component_file(&alias, None).unwrap()
+        ));
+    }
+
+    cache.invalidate(&aliases("hrafnix.toml")[0]);
+    cache.invalidate(&aliases("minimal.hxm")[1]);
+    cache.invalidate(&aliases("minimal.hxc")[2]);
+    assert!(!project.is_current());
+    assert!(!model.is_current());
+    assert!(!component.is_current());
+}
+
+#[test]
+fn parent_segments_do_not_alias_cached_files() {
+    let directory = TestDirectory::new();
+    copy_fixture(&directory, "minimal.hxm");
+    copy_fixture(&directory, "minimal.hxc");
+    write_project(&directory.path.join("hrafnix.toml"), "1.2.3");
+    let directory_path = &directory.path;
+    let cache = FileCache::new();
+    let project = cache
+        .read_project_file(&directory_path.join("hrafnix.toml"))
+        .unwrap();
+    let model = cache
+        .read_model_file(&directory_path.join("minimal.hxm"))
+        .unwrap();
+    let component = cache
+        .read_component_file(&directory_path.join("minimal.hxc"), None)
+        .unwrap();
+    let separator = std::path::MAIN_SEPARATOR;
+
+    // On Unix, traversing through a nonexistent directory before `..` fails with ENOENT.
+    // On Windows, Win32 lexically collapses non-verbatim `missing\..` before hitting disk.
+    #[cfg(unix)]
+    {
+        let [project_alias, model_alias, component_alias] =
+            ["hrafnix.toml", "minimal.hxm", "minimal.hxc"].map(|name| {
+                Utf8PathBuf::from(format!(
+                    "{directory_path}{separator}missing{separator}..{separator}{name}"
+                ))
+            });
+
+        assert_eq!(
+            cache.read_project_file(&project_alias).unwrap_err(),
+            project::read_project_file(&project_alias).unwrap_err()
+        );
+        assert_eq!(
+            cache.read_model_file(&model_alias).unwrap_err(),
+            model::read_model_file(&model_alias).unwrap_err()
+        );
+        assert_eq!(
+            cache
+                .read_component_file(&component_alias, None)
+                .unwrap_err(),
+            component::read_component_file(&component_alias, None).unwrap_err()
+        );
+
+        cache.invalidate(&project_alias);
+        cache.invalidate(&model_alias);
+        cache.invalidate(&component_alias);
+        assert!(project.is_current());
+        assert!(model.is_current());
+        assert!(component.is_current());
+    }
+
+    fs::create_dir(directory_path.join("existing")).unwrap();
+    let [
+        existing_project_alias,
+        existing_model_alias,
+        existing_component_alias,
+    ] = ["hrafnix.toml", "minimal.hxm", "minimal.hxc"].map(|name| {
+        Utf8PathBuf::from(format!(
+            "{directory_path}{separator}existing{separator}..{separator}{name}"
+        ))
+    });
+
+    let distinct_project = cache.read_project_file(&existing_project_alias).unwrap();
+    let distinct_model = cache.read_model_file(&existing_model_alias).unwrap();
+    let distinct_component = cache
+        .read_component_file(&existing_component_alias, None)
+        .unwrap();
+    assert!(!Arc::ptr_eq(&project, &distinct_project));
+    assert!(!Arc::ptr_eq(&model, &distinct_model));
+    assert!(!Arc::ptr_eq(&component, &distinct_component));
+    assert_eq!(project.file(), distinct_project.file());
+    assert_eq!(model.file(), distinct_model.file());
+    assert!(distinct_project.is_current());
+    assert!(distinct_model.is_current());
+    assert!(distinct_component.is_current());
+
+    cache.invalidate(&existing_project_alias);
+    cache.invalidate(&existing_model_alias);
+    cache.invalidate(&existing_component_alias);
+    assert!(!distinct_project.is_current());
+    assert!(!distinct_model.is_current());
+    assert!(!distinct_component.is_current());
+    assert!(project.is_current());
+    assert!(model.is_current());
+    assert!(component.is_current());
 }
 
 #[test]
