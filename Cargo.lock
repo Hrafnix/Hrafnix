@@ -412,6 +412,7 @@ dependencies = [
 name = "hrafnix_keys"
 version = "0.1.0"
 dependencies = [
+ "blake3",
  "hotpath",
  "hrafnix_message",
  "hrafnix_shareable_string",

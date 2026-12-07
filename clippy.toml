@@ -150,6 +150,7 @@ disallowed-methods = [
     { path = "hrafnix_keys::variable_key::ConstVariableKey::__new", reason = "construct via the `variable_key!` macro instead so invalid keys fail to compile" },
     { path = "hrafnix_keys::unit_key::ConstUnitKey::__new", reason = "construct via the `unit_key!` macro instead so invalid keys fail to compile" },
     { path = "hrafnix_keys::component_key::ConstComponentKey::__new", reason = "construct via the `component_key!` macro instead so invalid keys fail to compile" },
+    { path = "hrafnix_keys::plugin_key::ConstPluginKey::__new", reason = "construct via the `plugin_key!` macro instead so invalid keys fail to compile" },
     { path = "hrafnix_keys::port_key::ConstPortKey::__new", reason = "construct via the `port_key!` macro instead so invalid keys fail to compile" },
     { path = "hrafnix_keys::project_key::ConstProjectKey::__new", reason = "construct via the `project_key!` macro instead so invalid keys fail to compile" },
 

@@ -8,6 +8,10 @@
 //! lowercase ASCII letters, digits, underscores, and hyphens. Windows reserved
 //! device names are rejected on every platform. Unlike store keys, they allow
 //! all prefixes and the words `true` and `false`.
+//! Plugin keys are standalone types with the same validation rules as component keys.
+//! Built-in component keys combine a plugin key, a component key, and an
+//! unsigned 32-bit version.
+//! Use `plugin_key!` and `builtin_component_key!` for compile-time identifiers.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -31,6 +35,8 @@
     )
 )]
 
+/// Composite keys for built-in components.
+pub mod builtin_component_key;
 /// Common utilities for keys.
 pub(crate) mod common;
 /// Keys for components.
@@ -39,6 +45,8 @@ pub mod component_key;
 pub mod global_key;
 /// Keys for parameters.
 pub mod parameter_key;
+/// Keys for plugins.
+pub mod plugin_key;
 /// Keys for ports.
 pub mod port_key;
 /// Keys for projects.
@@ -50,9 +58,11 @@ pub mod unit_key;
 /// Keys for variables.
 pub mod variable_key;
 
+pub use builtin_component_key::*;
 pub use component_key::*;
 pub use global_key::*;
 pub use parameter_key::*;
+pub use plugin_key::*;
 pub use port_key::*;
 pub use project_key::*;
 pub use store_key::*;
@@ -86,6 +96,7 @@ mod tests {
         check!(ComponentKey, "component");
         check!(GlobalKey, "g_setting");
         check!(ParameterKey, "p_parameter");
+        check!(PluginKey, "builtin");
         check!(PortKey, "port");
         check!(ProjectKey, "p_project");
         check!(ProjectKey, "@ne-test-org/hello-world");

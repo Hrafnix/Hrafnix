@@ -127,7 +127,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "simulation_clock",
-            "source": {"type": "builtin", "name": "builtin.clock", "version": 1},
+            "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
             "position": {"x": 0, "y": 0},
             "gui_metadata": {
                 "dimensions": {"width": 100, "height": 50},

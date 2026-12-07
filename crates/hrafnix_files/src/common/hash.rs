@@ -109,11 +109,12 @@ fn update_source_hash(hasher: &mut blake3::Hasher, source: &ComponentSource) {
             hasher.update(b"File");
             update_string_hash(hasher, path.as_str());
         }
-        ComponentSource::Builtin { name, version } => {
+        ComponentSource::Builtin { key } => {
             hasher.update(&[2]);
             hasher.update(b"Builtin");
-            update_string_hash(hasher, name.as_str());
-            hasher.update(&version.to_le_bytes());
+            update_string_hash(hasher, key.plugin().as_str());
+            update_string_hash(hasher, key.component_key().as_str());
+            hasher.update(&key.version().to_le_bytes());
         }
     }
 }

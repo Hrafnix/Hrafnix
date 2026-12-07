@@ -51,8 +51,11 @@
 //! Its `source` is tagged with `"type": "file"` (string `path`),
 //! `"type": "external_file"` (string `path` and required `package` object with
 //! required string `name` and `version` object containing unsigned 16-bit `major`,
-//! `minor`, and `patch` integers), or `"type": "builtin"` (string `name` and
-//! unsigned 32-bit `version`). File sources have no standalone version. Source versions
+//! `minor`, and `patch` integers), or `"type": "builtin"` (required string `plugin`
+//! and `component_key`, and unsigned 32-bit `version`). Built-in plugin and component
+//! identifiers follow component-key validation rules; the former `name` field is
+//! not accepted. For example, `{"type":"builtin","plugin":"builtin","component_key":"clock","version":1}`.
+//! File sources have no standalone version. Source versions
 //! and paths are stored unchanged without resolution; package names are validated
 //! as project keys. File and external file source paths must be component file
 //! names directly within `components/`, following the same `.hxc` file name rules
@@ -246,8 +249,7 @@ mod tests {
             fs::write(&path, original).unwrap();
             let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
             let source = ComponentSource::Builtin {
-                name: "builtin.clock".into(),
-                version: 1,
+                key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
             let gui_metadata =
                 GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
@@ -351,8 +353,7 @@ mod tests {
             let ports = vec![port.clone(), port];
             let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
             let source = ComponentSource::Builtin {
-                name: "builtin.example".into(),
-                version: 1,
+                key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
             let gui_metadata =
                 GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
@@ -438,8 +439,7 @@ mod tests {
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
         let source = ComponentSource::Builtin {
-            name: "builtin.example".into(),
-            version: 1,
+            key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
         };
         let gui_metadata = GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
         let instance = ComponentInstance::new(
@@ -560,8 +560,7 @@ mod tests {
         let other_path = Utf8PathBuf::from("other.hxc");
         let sources = [
             ComponentSource::Builtin {
-                name: "builtin.example".into(),
-                version: 1,
+                key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             },
             ComponentSource::File {
                 path: other_path.clone(),

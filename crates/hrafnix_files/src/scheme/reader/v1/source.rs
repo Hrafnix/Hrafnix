@@ -2,7 +2,7 @@ use crate::common::deserialize::{StringTagDeserializer, deserialize_object};
 use crate::data::project::ProjectPackage;
 use hrafnix_common::project::PackageVersion;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_keys::ProjectKey;
+use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey, ProjectKey};
 use hrafnix_message::message::Message;
 use serde::{Deserialize, Deserializer};
 
@@ -30,8 +30,10 @@ pub(crate) enum ComponentSourceReaderV1 {
     },
     /// Unresolved built-in reference.
     Builtin {
-        /// Built-in name.
-        name: String,
+        /// Plain-string plugin identifier, validated during conversion.
+        plugin: String,
+        /// Plain-string component identifier, validated during conversion.
+        component_key: String,
         /// Built-in version.
         version: u32,
     },
@@ -53,9 +55,16 @@ impl TryFrom<ComponentSourceReaderV1> for ComponentSource {
                 path: path.into(),
             },
             ComponentSourceReaderV1::File { path } => Self::File { path: path.into() },
-            ComponentSourceReaderV1::Builtin { name, version } => Self::Builtin {
-                name: name.into(),
+            ComponentSourceReaderV1::Builtin {
+                plugin,
+                component_key,
                 version,
+            } => Self::Builtin {
+                key: BuiltinComponentKey::new(
+                    PluginKey::new(plugin.into())?,
+                    ComponentKey::new(component_key.into())?,
+                    version,
+                ),
             },
         })
     }
@@ -108,7 +117,7 @@ mod tests {
     use crate::data::project::ProjectPackage;
     use hrafnix_common::project::PackageVersion;
     use hrafnix_common::source::ComponentSource;
-    use hrafnix_keys::project_key;
+    use hrafnix_keys::{builtin_component_key, project_key};
     use serde_json::json;
 
     #[test]
@@ -134,10 +143,9 @@ mod tests {
                 },
             ),
             (
-                json!({"type": "builtin", "name": "builtin.example", "version": u32::MAX}),
+                json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": u32::MAX}),
                 ComponentSource::Builtin {
-                    name: "builtin.example".into(),
-                    version: u32::MAX,
+                    key: builtin_component_key!("builtin", "example", u32::MAX).into(),
                 },
             ),
         ] {
@@ -169,6 +177,31 @@ mod tests {
     }
 
     #[test]
+    fn rejects_invalid_builtin_keys_with_localized_errors() {
+        for field in ["plugin", "component_key"] {
+            for (key, message_key) in [
+                ("", "datastore_key_empty"),
+                ("true", "datastore_key_reserved"),
+                ("false", "datastore_key_reserved"),
+                ("a_key", "datastore_key_invalid_prefix"),
+                ("z_key", "datastore_key_invalid_prefix"),
+                ("Invalid", "datastore_key_invalid_character"),
+                ("@scope/name", "datastore_key_invalid_character"),
+                ("builtin.example", "datastore_key_invalid_character"),
+            ] {
+                let mut value = json!({
+                    "type": "builtin", "plugin": "builtin", "component_key": "example", "version": 0
+                });
+                value[field] = json!(key);
+                let reader: RootObject<ComponentSourceReaderV1> =
+                    serde_json::from_value(value).unwrap();
+                let error = ComponentSource::try_from(reader.document).unwrap_err();
+                assert_eq!(error.translate_data().message_key().as_str(), message_key);
+            }
+        }
+    }
+
+    #[test]
     fn rejects_invalid_tags_fields_and_versions() {
         for value in [
             json!({"type": 0, "path": "example.hxc"}),
@@ -177,8 +210,16 @@ mod tests {
             json!({"type": "file", "path": "", "package": null}),
             json!({"type": "external_file", "path": "example.hxc"}),
             json!({"type": "file", "path": "", "extra": 1}),
-            json!({"type": "builtin", "name": "example", "version": -1}),
-            json!({"type": "builtin", "name": "example", "version": 4294967296_u64}),
+            json!({"type": "builtin", "name": "builtin.example", "version": 1}),
+            json!({"type": "builtin", "component_key": "example", "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example"}),
+            json!({"type": "builtin", "plugin": 0, "component_key": "example", "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": 0, "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": -1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 4294967296_u64}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1.0}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1, "name": "builtin.example"}),
             json!({"type": "external_file", "path": "", "package": {"name": "example", "version": [1, 2, 3]}}),
             json!({"type": "external_file", "path": "", "package": {"name": "example", "version": {"major": 1, "minor": 2}}}),
             json!({"type": "external_file", "path": "", "package": {"name": "example", "version": {"major": 65536, "minor": 2, "patch": 3}}}),

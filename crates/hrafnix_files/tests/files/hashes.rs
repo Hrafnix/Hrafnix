@@ -72,7 +72,7 @@ fn document(root: &str) -> Value {
          "dimensions": {"width": 70, "height": 80}, "kind": "Frame"}
     ]);
     data["components"] = json!([
-        {"id": "first", "source": {"type": "builtin", "name": "clock", "version": 1},
+        {"id": "first", "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
          "position": {"x": 200, "y": 8},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
          "ports": [{"id": "time", "type": "output", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
@@ -152,7 +152,10 @@ fn assert_interned_sections(
     for component in components {
         assert_interned(component.id().as_shareable_string(), store);
         match component.source() {
-            ComponentSource::Builtin { name, .. } => assert_interned(name, store),
+            ComponentSource::Builtin { key } => {
+                assert_interned(key.plugin().as_shareable_string(), store);
+                assert_interned(key.component_key().as_shareable_string(), store);
+            }
             ComponentSource::ExternalFile { package, .. } => {
                 assert_interned(package.name().as_shareable_string(), store);
             }
@@ -410,7 +413,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/background_decorations/0/dimensions/width", json!(71)),
             ("/background_decorations/0/dimensions/height", json!(81)),
             ("/components/0/id", json!("other")),
-            ("/components/0/source/name", json!("other")),
+            ("/components/0/source/plugin", json!("other")),
+            ("/components/0/source/component_key", json!("other")),
             ("/components/0/source/version", json!(2)),
             ("/components/0/position/x", json!(201)),
             ("/components/0/position/y", json!(9)),

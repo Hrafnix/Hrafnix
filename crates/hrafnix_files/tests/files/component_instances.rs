@@ -29,6 +29,83 @@ fn document(root: &str, instances: Value) -> Value {
     document
 }
 
+#[test]
+fn builtin_sources_validate_both_keys_and_require_the_new_shape() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "builtin_keys");
+        for field in ["plugin", "component_key"] {
+            for (key, diagnostic) in [
+                ("", "datastore_key_empty"),
+                ("true", "datastore_key_reserved"),
+                ("a_key", "datastore_key_invalid_prefix"),
+                ("Invalid", "datastore_key_invalid_character"),
+                ("builtin.clock", "datastore_key_invalid_character"),
+            ] {
+                let mut document = document(root, instances_json());
+                document[root]["components"][2]["source"][field] = json!(key);
+                assert_rejected_with(
+                    root,
+                    &directory,
+                    &file_name,
+                    &serde_json::to_string(&document).unwrap(),
+                    diagnostic,
+                );
+            }
+        }
+        for source in [
+            json!({"type": "builtin", "name": "builtin.clock", "version": 1}),
+            json!({"type": "builtin", "component_key": "clock", "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "version": 1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "clock"}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": -1}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 4294967296_u64}),
+        ] {
+            let mut document = document(root, instances_json());
+            document[root]["components"][2]["source"] = source;
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&document).unwrap(),
+            );
+        }
+    }
+}
+
+#[test]
+fn builtin_sources_round_trip_version_boundaries_without_resolution() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "builtin_versions");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for version in [0, u32::MAX] {
+            let mut document = document(root, instances_json());
+            document[root]["components"][2]["source"] = json!({
+                "type": "builtin", "plugin": "unknown", "component_key": "clock", "version": version
+            });
+            fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+            let instances = read(root, &directory.path, &file_name).unwrap();
+            assert_eq!(
+                instances[2].source(),
+                &ComponentSource::Builtin {
+                    key: hrafnix_keys::BuiltinComponentKey::new(
+                        hrafnix_keys::plugin_key!("unknown").into(),
+                        hrafnix_keys::component_key!("clock").into(),
+                        version,
+                    ),
+                }
+            );
+            write(root, &directory.path, &file_name).unwrap();
+            assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
+            let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert_eq!(written, document);
+        }
+    }
+}
+
 /// A component with exposed ports wired to its nested heater and sensor.
 fn interface_document() -> Value {
     let mut document = document("component", instances_json());
@@ -921,8 +998,7 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
         assert_eq!(
             instances[2].source(),
             &ComponentSource::Builtin {
-                name: "builtin.clock".into(),
-                version: 1,
+                key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             }
         );
         assert_eq!(
@@ -1169,7 +1245,7 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
             "path": "missing.hxc"
         });
         document[root]["components"][2]["source"] = json!({
-            "type": "builtin", "name": "unknown.builtin", "version": u32::MAX
+            "type": "builtin", "plugin": "unknown", "component_key": "builtin", "version": u32::MAX
         });
         document[root]["components"][0]["position"] = json!({"x": i32::MIN, "y": i32::MAX});
         document[root]["components"][0]["parameters"] = json!([

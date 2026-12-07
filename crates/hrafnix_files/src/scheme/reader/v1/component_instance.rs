@@ -69,7 +69,7 @@ mod tests {
     fn instance_json() -> Value {
         json!({
             "id": "example",
-            "source": {"type": "builtin", "name": "builtin.example", "version": 1},
+            "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
             "position": {"x": -10, "y": 20},
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},
