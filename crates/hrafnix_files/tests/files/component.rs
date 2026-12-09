@@ -206,8 +206,8 @@ fn populated_component_sections_round_trip_through_disk() {
         "icon": "../icons/missing.svg"
     });
     component["ports"] = json!([
-        {"id": "temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}},
-        {"id": "power", "type": "power", "kind": "electric", "gui_metadata": {"location": {"x": 0, "y": 50}}}
+        {"id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}},
+        {"id": "power", "display_name": "Power", "type": "power", "kind": "electric", "gui_metadata": {"location": {"x": 0, "y": 50}}}
     ]);
     component["foreground_decorations"] = json!([{
         "id": "label", "position": {"x": -10, "y": 60},
@@ -257,6 +257,7 @@ fn reading_caps_ports_to_the_icon_bounds() {
         let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
         document["component"]["ports"] = json!([{
             "id": "temperature",
+            "display_name": "Temperature",
             "type": "output",
             "kind": "signal",
             "gui_metadata": {"location": {"x": x, "y": y}},

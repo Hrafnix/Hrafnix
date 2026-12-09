@@ -35,6 +35,115 @@ fn document(root: &str, instances: Value) -> Value {
 }
 
 #[test]
+fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "saved_labels");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for label in [
+            "",
+            "  custom.name / \"label\"\n  ",
+            "\u{00c9}l\u{00e9}ment \u{6e29}\u{5ea6}",
+        ] {
+            let mut value = if root == "component" {
+                interface_document()
+            } else {
+                let mut value = document(root, instances_json());
+                value[root]["connections"] = json!([{
+                    "from_component": "temperature_sensor", "from_port": "temperature",
+                    "to_component": "heater", "to_port": "temperature_input",
+                    "line": {"midpoints": []}
+                }]);
+                value
+            };
+            for instance in value[root]["components"].as_array_mut().unwrap() {
+                instance["display_name"] = json!(label);
+                instance["description"] = json!(label);
+                for port in instance["ports"].as_array_mut().unwrap() {
+                    port["display_name"] = json!(label);
+                }
+            }
+            value[root]["components"][0]["ports"]
+                .as_array_mut()
+                .unwrap()
+                .push(json!({
+                    "id": "auxiliary", "display_name": label, "type": "input", "kind": "signal",
+                    "gui_metadata": {"location": {"x": 0, "y": 0}}
+                }));
+            if root == "component" {
+                for port in value[root]["ports"].as_array_mut().unwrap() {
+                    port["display_name"] = json!(label);
+                }
+            }
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+            let instances = read(root, &directory.path, &file_name).unwrap();
+            for instance in &instances {
+                assert_eq!(instance.display_name(), label);
+                assert_eq!(instance.description(), label);
+                for port in instance.ports() {
+                    assert_eq!(port.display_name(), label);
+                }
+            }
+            assert_eq!(instances[0].id().as_str(), "temperature_sensor");
+            assert_eq!(instances[0].ports()[0].id().as_str(), "temperature");
+            assert_eq!(instances[0].ports()[1].id().as_str(), "auxiliary");
+            write(root, &directory.path, &file_name).unwrap();
+            assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
+            let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            assert_eq!(written, value);
+        }
+    }
+}
+
+#[test]
+fn saved_names_and_descriptions_require_explicit_strings() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "invalid_labels");
+        let original = if root == "component" {
+            interface_document()
+        } else {
+            document(root, instances_json())
+        };
+        let mut fields = vec![
+            ("/components/0", "display_name"),
+            ("/components/0", "description"),
+            ("/components/0/ports/0", "display_name"),
+        ];
+        if root == "component" {
+            fields.push(("/ports/0", "display_name"));
+        }
+        for (pointer, field) in fields {
+            let mut missing = original.clone();
+            missing[root]
+                .pointer_mut(pointer)
+                .unwrap()
+                .as_object_mut()
+                .unwrap()
+                .remove(field);
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&missing).unwrap(),
+            );
+            for invalid in [Value::Null, json!(true), json!(0), json!([]), json!({})] {
+                let mut value = original.clone();
+                value[root].pointer_mut(pointer).unwrap()[field] = invalid;
+                assert_rejected(
+                    root,
+                    &directory,
+                    &file_name,
+                    &serde_json::to_string(&value).unwrap(),
+                );
+            }
+        }
+    }
+}
+
+#[test]
 fn builtin_sources_validate_both_keys_and_require_the_new_shape() {
     let directory = TestDirectory::new();
     for root in ["model", "component"] {
@@ -116,8 +225,8 @@ fn interface_document() -> Value {
     let mut document = document("component", instances_json());
     let component = &mut document["component"];
     component["ports"] = json!([
-        {"id": "setpoint", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
-        {"id": "temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
+        {"id": "setpoint", "display_name": "Setpoint", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
+        {"id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
     ]);
     component["interface_components"] = json!([
         {"id": "inlet", "port": "setpoint", "position": {"x": -100, "y": 25}, "rotation": 0},
@@ -595,7 +704,7 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
     let path = directory.create_subdir("components").join(file_name);
     let mut original = interface_document();
     original["component"]["ports"].as_array_mut().unwrap().push(
-        json!({"id": "aux", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
+        json!({"id": "aux", "display_name": "Auxiliary", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
     let file = read_component_file(&directory.path, file_name, None).unwrap();
@@ -1019,7 +1128,7 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         ] {
             let mut value = document(root, instances_json());
             value[root]["components"][0]["ports"] = json!([{
-                "id": "port_a", "type": role, "kind": kind,
+                "id": "port_a", "display_name": "Port A", "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             value[root]["connections"] = json!([{
@@ -1039,11 +1148,11 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         let mut feedback = document(root, instances_json());
         feedback[root]["components"][0]["ports"] = json!([
             {
-                "id": "out_port", "type": "output", "kind": "signal",
+                "id": "out_port", "display_name": "Output", "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             },
             {
-                "id": "in_port", "type": "input", "kind": "signal",
+                "id": "in_port", "display_name": "Input", "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 10, "y": 0}}
             }
         ]);
@@ -1110,11 +1219,11 @@ fn duplicate_connections_are_rejected_except_for_input_multi_ports() {
             for reversed in [false, true] {
                 let mut value = document(root, instances_json());
                 value[root]["components"][0]["ports"] = json!([{
-                    "id": "port_a", "type": first_role, "kind": first_kind,
+                    "id": "port_a", "display_name": "Port A", "type": first_role, "kind": first_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 value[root]["components"][1]["ports"] = json!([{
-                    "id": "port_b", "type": second_role, "kind": second_kind,
+                    "id": "port_b", "display_name": "Port B", "type": second_role, "kind": second_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 let first = json!({
@@ -1156,11 +1265,11 @@ fn file_connection_checks_remain_pairwise_without_graph_limits() {
         let mut value = document(root, instances_json());
         value[root]["components"][0]["ports"] = json!([
             {
-                "id": "temperature", "type": "output", "kind": "signal",
+                "id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 120, "y": 30}}
             },
             {
-                "id": "second_in", "type": "input", "kind": "signal",
+                "id": "second_in", "display_name": "Second input", "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 30}}
             }
         ]);
@@ -1205,7 +1314,7 @@ fn port_domains_are_required_known_strings_in_definitions_and_snapshots() {
         let file_name = file_name_for(root, "port_domain_schema");
         let mut original = document(root, instances_json());
         original[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "type": "power", "kind": "hydraulic",
+            "id": "flow", "display_name": "Flow", "type": "power", "kind": "hydraulic",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let mut missing = original.clone();
@@ -1257,7 +1366,7 @@ fn unsupported_port_types_are_rejected_in_definitions_and_snapshots() {
         for role in ["Unknown", "system"] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "type": role, "kind": "signal",
+                "id": "port", "display_name": "Port", "type": role, "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected(
@@ -1281,7 +1390,7 @@ fn unknown_port_types_are_readable_but_fail_validation_and_writing() {
         let file_name = file_name_for(root, "unknown_port_types");
         let mut value = document(root, instances_json());
         value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "type": "unknown", "kind": "unknown",
+            "id": "flow", "display_name": "Flow", "type": "unknown", "kind": "unknown",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let text = serde_json::to_string(&value).unwrap();
@@ -1331,7 +1440,7 @@ fn port_types_reject_incompatible_kinds_in_definitions_and_snapshots() {
         ] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "type": role, "kind": kind,
+                "id": "port", "display_name": "Port", "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected_with(
@@ -1408,7 +1517,7 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
         let file_name = &file_name_for(root, stem);
         let mut value = document(root, instances_json());
         let target = value[root].pointer_mut(pointer).unwrap();
-        let port = json!({"id": "flow", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
+        let port = json!({"id": "flow", "display_name": "Flow", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
         target["ports"] = json!([port, port]);
         assert_loaded_with_error(
             root,
@@ -1521,7 +1630,7 @@ fn component_instance_dimensions_must_be_at_least_10x10() {
 }
 
 #[test]
-fn snapshot_ports_and_minimum_versions_contribute_to_instance_interface_hashes() {
+fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_hashes() {
     let directory = TestDirectory::new();
     let stem = "snapshot_port_hashes";
     for root in ["model", "component"] {
@@ -1537,8 +1646,11 @@ fn snapshot_ports_and_minimum_versions_contribute_to_instance_interface_hashes()
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (pointer, replacement) in [
+            ("/display_name", json!("Changed name")),
+            ("/description", json!("Changed description")),
             ("/minimum_version_minor", json!(1)),
             ("/ports/0/id", json!("renamed")),
+            ("/ports/0/display_name", json!("Changed port")),
             ("/ports/0/type", json!("input")),
             ("/ports/0/kind", json!("signal_nd")),
             ("/ports/0/gui_metadata/location/x", json!(119)),
@@ -1717,6 +1829,9 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
                 assert_eq!(instances[0].minimum_version(), expected);
+                assert_eq!(instances[0].display_name(), "Simulation clock");
+                assert_eq!(instances[0].description(), "Provides simulation time.");
+                assert_eq!(instances[0].ports()[0].display_name(), "Time");
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
                     expected
@@ -2272,6 +2387,8 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
         for (pointer, field) in [
             (format!("/{root}"), "components"),
             (format!("/{root}/components/0"), "id"),
+            (format!("/{root}/components/0"), "display_name"),
+            (format!("/{root}/components/0"), "description"),
             (format!("/{root}/components/0"), "ports"),
             (format!("/{root}/components/0"), "minimum_version_major"),
             (format!("/{root}/components/0"), "minimum_version_minor"),

@@ -68,6 +68,12 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
+//! Required plain-string `display_name` and `description` fields retain the
+//! instance's saved labels independently of its ID and referenced definition.
+//! Names and descriptions may be empty, need not be unique, and are neither
+//! trimmed nor translated on read or write. Missing or non-string fields are
+//! rejected rather than filled from the registry. Both strings contribute to
+//! instance interface and parent file hashes.
 //! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
 //! about the center of the instance's icon bounds. Readers round to the nearest
 //! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
@@ -132,11 +138,15 @@
 //! Component definitions and saved instances require a `ports` array alongside
 //! `gui_metadata`, including when empty. Port IDs must be unique within each
 //! definition or snapshot. Each port has a plain-string `id` validated as a
-//! [`hrafnix_keys::PortKey`], a plain-string role `type`, a plain-string node
+//! [`hrafnix_keys::PortKey`], a required plain-string `display_name`, a role `type`, a node
 //! domain `kind`, and a required `gui_metadata` object containing a `location`
 //! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
 //! cap `x` to the containing component's declared icon width and `y` to its height.
-//! For example, `{"id":"flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! Port display names follow the same free-form rules as instance display names.
+//! Connections and uniqueness checks continue to use IDs, not display names.
+//! Port names contribute to snapshot hashes and, for exposed component ports,
+//! the component's external interface hash.
 //! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
 //! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
 //! Signal roles (`input`, `output`,
@@ -332,6 +342,8 @@ mod tests {
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
+                "Temperature sensor",
+                "",
                 source.clone(),
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
@@ -342,6 +354,8 @@ mod tests {
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
+                "Temperature sensor",
+                "",
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(10, 0),
@@ -417,6 +431,7 @@ mod tests {
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -430,6 +445,7 @@ mod tests {
     fn writing_unknown_port_types_preserves_the_existing_document() {
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Unknown,
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -467,6 +483,8 @@ mod tests {
             let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
+                "Example",
+                "",
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
@@ -542,6 +560,7 @@ mod tests {
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -551,6 +570,8 @@ mod tests {
         let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
+            "Heater",
+            "",
             source,
             MinimumVersion::new(0, 0),
             Position::new(100, 0),

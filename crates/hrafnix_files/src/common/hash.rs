@@ -69,8 +69,11 @@ pub(crate) fn component_interface_hash(
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's source, version requirement, rotation, GUI, ports, and parameters.
+/// Hashes an instance's name, description, source, version, rotation, GUI, ports, and parameters.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn instance_interface_hash(
+    display_name: &str,
+    description: &str,
     source: &ComponentSource,
     minimum_version: MinimumVersion,
     rotation: Rotation,
@@ -80,6 +83,8 @@ pub(crate) fn instance_interface_hash(
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInstanceInterface");
+    update_string_hash(&mut hasher, display_name);
+    update_string_hash(&mut hasher, description);
     update_source_hash(&mut hasher, source);
     update_minimum_version_hash(&mut hasher, minimum_version);
     hasher.update(&rotation.degrees().to_le_bytes());
@@ -144,6 +149,7 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
     update_length_hash(hasher, ports.len());
     for port in ports {
         update_string_hash(hasher, port.id().as_str());
+        update_string_hash(hasher, port.display_name().as_str());
         hasher.update(&[port_type_discriminant(port.port_type())]);
         let domain = match port.port_type() {
             PortType::Input(kind)
@@ -210,6 +216,8 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
     update_length_hash(hasher, components.len());
     for component in components {
         update_string_hash(hasher, component.id().as_str());
+        update_string_hash(hasher, component.display_name().as_str());
+        update_string_hash(hasher, component.description().as_str());
         update_source_hash(hasher, component.source());
         update_minimum_version_hash(hasher, component.minimum_version());
         update_position_hash(hasher, component.position());

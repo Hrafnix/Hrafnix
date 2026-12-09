@@ -15,6 +15,8 @@ use serde::Deserialize;
 pub(crate) struct PortReaderV1 {
     /// Plain-string port identifier, validated during conversion.
     id: String,
+    /// Saved display name, retained without identifier validation.
+    display_name: String,
     /// The role of the connection, represented by a plain string.
     #[serde(rename = "type", deserialize_with = "deserialize_unit_variant")]
     port_type: PortTypeReaderV1,
@@ -32,6 +34,7 @@ impl PortReaderV1 {
         let location = self.gui_metadata.location;
         Ok(Port::new(
             PortKey::new(self.id.into())?,
+            self.display_name.into(),
             self.port_type.try_into_port_type(self.kind)?,
             PortGuiMetadata::new(PortLocation::new(
                 location.x.min(dimensions.width()),
@@ -203,6 +206,7 @@ mod tests {
     fn port_json() -> Value {
         json!({
             "id": "temperature",
+            "display_name": "Temperature",
             "type": "output",
             "kind": "signal",
             "gui_metadata": {"location": {"x": 100, "y": 25}},
@@ -234,6 +238,7 @@ mod tests {
             read(&port_json()).unwrap(),
             Port::new(
                 port_key!("temperature").into(),
+                "Temperature".into(),
                 PortType::Output(SignalKind::Scalar),
                 PortGuiMetadata::new(PortLocation::new(100, 25)),
             ),
@@ -268,7 +273,10 @@ mod tests {
     #[test]
     fn fields_are_required_and_unknown_fields_are_rejected() {
         for (pointer, fields) in [
-            ("", &["id", "type", "kind", "gui_metadata"][..]),
+            (
+                "",
+                &["id", "display_name", "type", "kind", "gui_metadata"][..],
+            ),
             ("/gui_metadata", &["location"][..]),
             ("/gui_metadata/location", &["x", "y"][..]),
         ] {
@@ -423,7 +431,7 @@ mod tests {
         for (pointer, positional) in [
             (
                 "",
-                json!(["temperature", "output", "signal", {"location": {"x": 100, "y": 25}}]),
+                json!(["temperature", "Temperature", "output", "signal", {"location": {"x": 100, "y": 25}}]),
             ),
             ("/gui_metadata", json!([{"x": 100, "y": 25}])),
             ("/gui_metadata/location", json!([100, 25])),
@@ -468,7 +476,7 @@ mod tests {
         }
         for coordinate in ["1e1", "1.0"] {
             let text = format!(
-                r#"{{"id":"p","type":"input","kind":"signal","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
+                r#"{{"id":"p","display_name":"Port","type":"input","kind":"signal","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
             );
             assert!(serde_json::from_str::<RootObject<PortReaderV1>>(&text).is_err());
         }
@@ -504,6 +512,7 @@ mod tests {
     fn duplicate_fields_are_rejected() {
         for (pointer, field) in [
             ("", "id"),
+            ("", "display_name"),
             ("", "type"),
             ("", "kind"),
             ("", "gui_metadata"),

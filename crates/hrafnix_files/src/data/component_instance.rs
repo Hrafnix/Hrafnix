@@ -11,13 +11,17 @@ use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::position::Position;
 use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::ComponentKey;
-use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// A saved instance of a file-defined or built-in component.
 #[derive(Debug, Clone)]
 pub struct ComponentInstance {
     /// Identifier unique within the containing model or component.
     id: ComponentKey,
+    /// Saved name shown to users, independent of the instance identifier.
+    display_name: ShareableString,
+    /// Saved free-form description of this instance.
+    description: ShareableString,
     /// Unresolved reference to the instance's component definition.
     source: ComponentSource,
     /// Saved child requirement, or a known built-in definition's exact requirement.
@@ -32,7 +36,7 @@ pub struct ComponentInstance {
     ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the source, version requirement, rotation, GUI, ports, and parameters.
+    /// BLAKE3 hash of the saved interface metadata and parameter definitions.
     interface_hash: [u8; 32],
 }
 
@@ -40,8 +44,10 @@ impl ComponentInstance {
     /// Creates a new component instance and computes its interface hash.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new(
+    pub(crate) fn new<S1: Into<ShareableString>, S2: Into<ShareableString>>(
         id: ComponentKey,
+        display_name: S1,
+        description: S2,
         source: ComponentSource,
         minimum_version: MinimumVersion,
         position: Position,
@@ -50,6 +56,8 @@ impl ComponentInstance {
         ports: Vec<Port>,
         parameters: ParameterObjectFrozen,
     ) -> Self {
+        let display_name = display_name.into();
+        let description = description.into();
         let mut minimum_version = minimum_version;
         if let ComponentSource::Builtin { key } = &source
             && let Some(definition) = registry::get(key)
@@ -57,6 +65,8 @@ impl ComponentInstance {
             minimum_version = definition.minimum_version();
         }
         let interface_hash = instance_interface_hash(
+            display_name.as_str(),
+            description.as_str(),
             &source,
             minimum_version,
             rotation,
@@ -66,6 +76,8 @@ impl ComponentInstance {
         );
         Self {
             id,
+            display_name,
+            description,
             source,
             minimum_version,
             position,
@@ -81,6 +93,18 @@ impl ComponentInstance {
     #[must_use]
     pub const fn id(&self) -> &ComponentKey {
         &self.id
+    }
+
+    /// Returns the saved name shown to users.
+    #[must_use]
+    pub const fn display_name(&self) -> &ShareableString {
+        &self.display_name
+    }
+
+    /// Returns the saved free-form description of this instance.
+    #[must_use]
+    pub const fn description(&self) -> &ShareableString {
+        &self.description
     }
 
     /// Returns the unresolved reference to the instance's component definition.
@@ -129,7 +153,7 @@ impl ComponentInstance {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the source, version requirement, rotation, GUI, ports, and parameters.
+    /// Returns the BLAKE3 hash of the saved interface metadata and parameter definitions.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
@@ -138,6 +162,8 @@ impl ComponentInstance {
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
+        self.display_name = store.launder(&self.display_name);
+        self.description = store.launder(&self.description);
         self.source.launder(store);
         for port in &mut self.ports {
             port.launder(store);
@@ -150,6 +176,8 @@ impl PartialEq for ComponentInstance {
     fn eq(&self, other: &Self) -> bool {
         self.interface_hash == other.interface_hash
             && self.id == other.id
+            && self.display_name == other.display_name
+            && self.description == other.description
             && self.source == other.source
             && self.minimum_version == other.minimum_version
             && self.position == other.position
@@ -186,6 +214,8 @@ pub(crate) mod tests {
     pub(crate) fn instance_requiring(version: MinimumVersion) -> ComponentInstance {
         ComponentInstance::new(
             component_key!("child").into(),
+            "Child",
+            "",
             ComponentSource::File {
                 path: "child.hxc".into(),
             },

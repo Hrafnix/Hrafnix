@@ -1,7 +1,7 @@
 use hrafnix_common::port::PortType;
 use hrafnix_gui_common::constant::PortGuiMetadata;
 use hrafnix_keys::PortKey;
-use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// A functional connection exposed by a component.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -9,6 +9,8 @@ use hrafnix_shareable_string::SharedStringStore;
 pub struct Port {
     /// Validated identifier of the port.
     id: PortKey,
+    /// Saved name shown to users, independent of the port identifier.
+    display_name: ShareableString,
     /// The connection role and its supported domain.
     port_type: PortType,
     /// Drawing metadata for the port.
@@ -16,15 +18,17 @@ pub struct Port {
 }
 
 impl Port {
-    /// Creates a new port with the given identifier, connection type, and drawing metadata.
+    /// Creates a port with its identifier, display name, connection type, and drawing metadata.
     #[must_use]
     pub(crate) const fn new(
         id: PortKey,
+        display_name: ShareableString,
         port_type: PortType,
         gui_metadata: PortGuiMetadata,
     ) -> Self {
         Self {
             id,
+            display_name,
             port_type,
             gui_metadata,
         }
@@ -34,6 +38,12 @@ impl Port {
     #[must_use]
     pub const fn id(&self) -> &PortKey {
         &self.id
+    }
+
+    /// Returns the saved name shown to users.
+    #[must_use]
+    pub const fn display_name(&self) -> &ShareableString {
+        &self.display_name
     }
 
     /// Returns the concrete connection type or its temporary unknown placeholder.
@@ -51,5 +61,6 @@ impl Port {
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
+        self.display_name = store.launder(&self.display_name);
     }
 }

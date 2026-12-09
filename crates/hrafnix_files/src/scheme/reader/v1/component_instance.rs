@@ -17,6 +17,10 @@ use serde::Deserialize;
 pub(crate) struct ComponentInstanceReaderV1 {
     /// Plain-string component identifier, validated during conversion.
     id: String,
+    /// Saved display name, retained without identifier validation.
+    display_name: String,
+    /// Saved free-form description.
+    description: String,
     /// Tagged reference to a file or built-in definition.
     #[serde(deserialize_with = "deserialize_object")]
     source: ComponentSourceReaderV1,
@@ -47,6 +51,8 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
         let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
         Ok(Self::new(
             ComponentKey::new(instance.id.into())?,
+            instance.display_name,
+            instance.description,
             instance.source.try_into()?,
             MinimumVersion::new(
                 instance.minimum_version_major,
@@ -81,6 +87,8 @@ mod tests {
     fn instance_json() -> Value {
         json!({
             "id": "example",
+            "display_name": "Example",
+            "description": "An example component instance.",
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
             "minimum_version_major": 0, "minimum_version_minor": 0,
             "position": {"x": -10, "y": 20},
@@ -99,6 +107,8 @@ mod tests {
         let instance =
             read_value::<ComponentInstanceReaderV1, ComponentInstance>(&instance_json()).unwrap();
         assert_eq!(instance.id().as_str(), "example");
+        assert_eq!(instance.display_name(), "Example");
+        assert_eq!(instance.description(), "An example component instance.");
         assert_eq!(instance.position(), Position::new(-10, 20));
     }
 

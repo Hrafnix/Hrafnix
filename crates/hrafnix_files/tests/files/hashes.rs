@@ -72,12 +72,13 @@ fn document(root: &str) -> Value {
          "dimensions": {"width": 70, "height": 80}, "kind": "Frame"}
     ]);
     data["components"] = json!([
-        {"id": "first", "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
+        {"id": "first", "display_name": "First component", "description": "The first component.",
+         "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 200, "y": 8},
          "rotation": 0,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": "clock.svg"},
-         "ports": [{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
+         "ports": [{"id": "time", "display_name": "Time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
               "definition": {"description": "First", "default": "1", "constraint": {"type": "none"}},
@@ -85,13 +86,14 @@ fn document(root: &str) -> Value {
              {"key": "p_second", "type": "number",
               "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
               "value": "4"}]},
-        {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
+        {"id": "second", "display_name": "Second component", "description": "The second component.",
+         "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 400, "y": 10},
          "rotation": 90,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": ""},
-         "ports": [{"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
+         "ports": [{"id": "input", "display_name": "Input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
     data["connections"] = json!([
@@ -120,8 +122,8 @@ fn document(root: &str) -> Value {
         ]);
     } else {
         data["ports"] = json!([
-            {"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}},
-            {"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}
+            {"id": "time", "display_name": "Time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}},
+            {"id": "input", "display_name": "Input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}
         ]);
     }
     document
@@ -155,6 +157,8 @@ fn assert_interned_sections(
     }
     for component in components {
         assert_interned(component.id().as_shareable_string(), store);
+        assert_interned(component.display_name(), store);
+        assert_interned(component.description(), store);
         match component.source() {
             ComponentSource::Builtin { key } => {
                 assert_interned(key.plugin().as_shareable_string(), store);
@@ -167,6 +171,7 @@ fn assert_interned_sections(
         }
         for port in component.ports() {
             assert_interned(port.id().as_shareable_string(), store);
+            assert_interned(port.display_name(), store);
         }
         for (key, value) in component.parameters().iter() {
             assert_interned(key.as_shareable_string(), store);
@@ -265,6 +270,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
             assert_eq!(file.interface_hash(), original.interface_hash());
             for port in file.ports() {
                 assert_interned(port.id().as_shareable_string(), &store);
+                assert_interned(port.display_name(), &store);
             }
             assert_interned_sections(
                 file.foreground_decorations(),
@@ -467,6 +473,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/background_decorations/0/dimensions/width", json!(71)),
             ("/background_decorations/0/dimensions/height", json!(81)),
             ("/components/0/id", json!("other")),
+            ("/components/0/display_name", json!("Changed name")),
+            ("/components/0/description", json!("Changed description")),
             ("/components/0/source/plugin", json!("other")),
             ("/components/0/source/component_key", json!("other")),
             ("/components/0/source/version", json!(2)),
@@ -479,6 +487,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/gui_metadata/dimensions/width", json!(101)),
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
             ("/components/0/ports/0/id", json!("other")),
+            ("/components/0/ports/0/display_name", json!("Changed port")),
             ("/components/0/ports/0/type", json!("input")),
             ("/components/0/ports/0/kind", json!("signal_2d")),
             ("/components/0/ports/0/gui_metadata/location/x", json!(11)),
@@ -577,13 +586,14 @@ fn file_hashes_cover_interface_fields() {
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
                 ("/ports/0/id", json!("renamed")),
+                ("/ports/0/display_name", json!("Changed port")),
                 ("/ports/0/type", json!("input")),
                 ("/ports/0/kind", json!("signal_2d")),
                 ("/ports/0/gui_metadata/location/x", json!(11)),
                 ("/ports/0/gui_metadata/location/y", json!(21)),
                 (
                     "/ports",
-                    json!([{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
+                    json!([{"id": "time", "display_name": "Time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
                 ),
             ]);
         }
