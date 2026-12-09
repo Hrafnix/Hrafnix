@@ -84,6 +84,7 @@ pub(super) fn instances_json() -> Value {
             "ports": [{
                 "id": "temperature",
                 "type": "output",
+                "kind": "signal",
                 "gui_metadata": {"location": {"x": 120, "y": 30}}
             }],
             "parameters": [{
@@ -112,6 +113,7 @@ pub(super) fn instances_json() -> Value {
             "ports": [{
                 "id": "temperature_input",
                 "type": "input",
+                "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 30}}
             }],
             "parameters": [{
@@ -127,7 +129,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "simulation_clock",
-            "source": {"type": "builtin", "name": "builtin.clock", "version": 1},
+            "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
             "position": {"x": 0, "y": 0},
             "gui_metadata": {
                 "dimensions": {"width": 100, "height": 50},
@@ -137,6 +139,7 @@ pub(super) fn instances_json() -> Value {
             "ports": [{
                 "id": "time",
                 "type": "output",
+                "kind": "signal",
                 "gui_metadata": {"location": {"x": 100, "y": 25}}
             }],
             "parameters": []

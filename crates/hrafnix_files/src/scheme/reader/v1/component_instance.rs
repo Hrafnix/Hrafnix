@@ -1,11 +1,11 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::data::component_instance::ComponentInstance;
-use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
 use crate::scheme::reader::v1::graphics::PositionReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
+use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
@@ -62,14 +62,14 @@ mod tests {
     use crate::common::deserialize::RootObject;
     use crate::common::test_support::read_value;
     use crate::data::component_instance::ComponentInstance;
-    use crate::data::graphics::Position;
+    use hrafnix_gui_common::constant::position::Position;
     use serde_json::{Value, json};
 
     /// Minimal instance fields for testing identifier and position conversion.
     fn instance_json() -> Value {
         json!({
             "id": "example",
-            "source": {"type": "builtin", "name": "builtin.example", "version": 1},
+            "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
             "position": {"x": -10, "y": 20},
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},

@@ -1,6 +1,7 @@
 use crate::common::serialize::{serialize_component_key, serialize_port_key};
-use crate::data::connection::{Connection, ConnectionLine};
+use crate::data::connection::Connection;
 use crate::scheme::writer::graphics::PositionWriter;
+use hrafnix_gui_common::constant::connection_line::ConnectionLine;
 use hrafnix_keys::{ComponentKey, PortKey};
 use serde::Serialize;
 
@@ -54,9 +55,10 @@ impl From<&ConnectionLine> for ConnectionLineWriter {
 mod tests {
     use super::ConnectionWriter;
     use crate::common::deserialize::RootObject;
-    use crate::data::connection::{Connection, ConnectionLine};
-    use crate::data::graphics::Position;
+    use crate::data::connection::Connection;
     use crate::scheme::reader::v1::connection::ConnectionReaderV1;
+    use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+    use hrafnix_gui_common::constant::position::Position;
     use hrafnix_keys::{component_key, port_key};
     use serde_json::json;
 

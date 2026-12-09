@@ -1,6 +1,7 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
-use crate::data::connection::{Connection, ConnectionLine};
+use crate::data::connection::Connection;
 use crate::scheme::reader::v1::graphics::PositionReaderV1;
+use hrafnix_gui_common::constant::connection_line::ConnectionLine;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
 use serde::Deserialize;
@@ -57,7 +58,7 @@ mod tests {
     use crate::common::deserialize::RootObject;
     use crate::common::test_support::{ReadError, read_value};
     use crate::data::connection::Connection;
-    use crate::data::graphics::Position;
+    use hrafnix_gui_common::constant::position::Position;
     use serde_json::{Value, json};
 
     /// Reads a connection through its object-only envelope.

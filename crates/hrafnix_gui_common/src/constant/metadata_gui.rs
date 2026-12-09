@@ -1,4 +1,4 @@
-use crate::data::graphics::{Dimension, Rotation};
+use super::{Dimension, Rotation};
 use camino::{Utf8Path, Utf8PathBuf};
 
 /// Drawing dimensions, rotation, and icon associated with a component.
@@ -15,7 +15,7 @@ pub struct GuiMetadata {
 impl GuiMetadata {
     /// Creates new GUI metadata with the given dimensions, rotation, and icon path.
     #[must_use]
-    pub(crate) const fn new(dimensions: Dimension, rotation: Rotation, icon: Utf8PathBuf) -> Self {
+    pub const fn new(dimensions: Dimension, rotation: Rotation, icon: Utf8PathBuf) -> Self {
         Self {
             dimensions,
             rotation,
@@ -39,5 +39,15 @@ impl GuiMetadata {
     #[must_use]
     pub fn icon(&self) -> &Utf8Path {
         self.icon.as_path()
+    }
+}
+
+impl From<GuiMetadata> for crate::editable::GuiMetadata {
+    fn from(metadata: GuiMetadata) -> Self {
+        Self::new(
+            metadata.dimensions.into(),
+            metadata.rotation.into(),
+            metadata.icon,
+        )
     }
 }

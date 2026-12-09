@@ -1,20 +1,22 @@
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_background::{BackgroundDecoration, BackgroundDecorationKind};
-use crate::data::decoration_foreground::{
-    ForegroundDecoration, ForegroundDecorationKind, ImageFit,
-};
-use crate::data::graphics::{Dimension, Position};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
-use crate::data::metadata_gui::GuiMetadata;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_gui_common::constant::decoration_background::{
+    BackgroundDecoration, BackgroundDecorationKind,
+};
+use hrafnix_gui_common::constant::decoration_foreground::{
+    ForegroundDecoration, ForegroundDecorationKind, ImageFit,
+};
+use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
 
 /// Hashes all validated component data, including its unresolved provenance.
 pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
@@ -109,11 +111,12 @@ fn update_source_hash(hasher: &mut blake3::Hasher, source: &ComponentSource) {
             hasher.update(b"File");
             update_string_hash(hasher, path.as_str());
         }
-        ComponentSource::Builtin { name, version } => {
+        ComponentSource::Builtin { key } => {
             hasher.update(&[2]);
             hasher.update(b"Builtin");
-            update_string_hash(hasher, name.as_str());
-            hasher.update(&version.to_le_bytes());
+            update_string_hash(hasher, key.plugin().as_str());
+            update_string_hash(hasher, key.component_key().as_str());
+            hasher.update(&key.version().to_le_bytes());
         }
     }
 }
@@ -133,6 +136,16 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
     for port in ports {
         update_string_hash(hasher, port.id().as_str());
         hasher.update(&[port_type_discriminant(port.port_type())]);
+        let domain = match port.port_type() {
+            PortType::Input(kind)
+            | PortType::Output(kind)
+            | PortType::BidirectionalSignal(kind)
+            | PortType::InputMulti(kind) => kind.as_str(),
+            PortType::Power(kind) | PortType::PowerMulti(kind) => kind.as_str(),
+            PortType::PetriNet | PortType::PetriNetMulti => "petri_net",
+            PortType::Unknown => "unknown",
+        };
+        update_string_hash(hasher, domain);
         hasher.update(&port.gui_metadata().location().x().to_le_bytes());
         hasher.update(&port.gui_metadata().location().y().to_le_bytes());
     }
@@ -266,12 +279,14 @@ fn update_length_hash(hasher: &mut blake3::Hasher, length: usize) {
 /// Returns the stable interface encoding for a port type.
 const fn port_type_discriminant(port_type: PortType) -> u8 {
     match port_type {
-        PortType::Input => 0,
-        PortType::Output => 1,
-        PortType::Power => 2,
-        PortType::BidirectionalSignal => 3,
-        PortType::System => 4,
-        PortType::PowerMulti => 5,
-        PortType::InputMulti => 6,
+        PortType::Input(_) => 0,
+        PortType::Output(_) => 1,
+        PortType::Power(_) => 2,
+        PortType::BidirectionalSignal(_) => 3,
+        PortType::PowerMulti(_) => 5,
+        PortType::InputMulti(_) => 6,
+        PortType::PetriNet => 7,
+        PortType::PetriNetMulti => 8,
+        PortType::Unknown => 9,
     }
 }

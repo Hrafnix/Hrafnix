@@ -1,5 +1,5 @@
-use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::writer::graphics::{DimensionWriter, RotationWriter};
+use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use serde::Serialize;
 
 /// The current JSON representation of GUI metadata used when writing.
@@ -27,9 +27,9 @@ impl From<&GuiMetadata> for GuiMetadataWriter {
 mod tests {
     use super::GuiMetadataWriter;
     use crate::common::deserialize::RootObject;
-    use crate::data::graphics::{Dimension, Rotation};
-    use crate::data::metadata_gui::GuiMetadata;
     use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
+    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_gui_common::constant::{dimension::Dimension, rotation::Rotation};
     use serde_json::{Value, json};
 
     #[test]

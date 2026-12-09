@@ -6,6 +6,9 @@
 //! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
 //! Package metadata for component reader input can be cloned from
 //! [`crate::data::project::ProjectFile::package`].
+//! Shared geometry, GUI metadata, and decorations use [`hrafnix_gui_common::constant`].
+//! They have public constructors and convert to and from the distinct types in
+//! [`hrafnix_gui_common::editable`].
 //!
 //! String-bearing file-data types expose `launder(&mut self, store)` to intern
 //! their strings recursively in place, preserving values, ordering, paths, and hashes.
@@ -22,18 +25,10 @@ pub mod component;
 pub mod component_instance;
 /// Connections between component ports and their drawing paths.
 pub mod connection;
-/// Shapes drawn behind model and component contents.
-pub mod decoration_background;
-/// Text and images drawn in front of model and component contents.
-pub mod decoration_foreground;
-/// Geometry and styling values shared by graphical elements.
-pub mod graphics;
 /// Internal connection points for exposed component ports.
 pub mod interface_component;
 /// Metadata shared by model and component files.
 pub mod metadata_general;
-/// Drawing dimensions, rotation, and icons associated with components.
-pub mod metadata_gui;
 /// Simulation model definitions and their data hashes.
 pub mod model;
 /// Functional component ports and their per-port drawing metadata.

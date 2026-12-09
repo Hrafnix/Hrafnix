@@ -1,8 +1,11 @@
-use crate::common::serialize::{serialize_project_key, serialize_shareable_string};
+use crate::common::serialize::{
+    serialize_component_key, serialize_plugin_key, serialize_project_key,
+    serialize_shareable_string,
+};
 use crate::data::project::ProjectPackage;
 use hrafnix_common::project::PackageVersion;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_keys::ProjectKey;
+use hrafnix_keys::{ComponentKey, PluginKey, ProjectKey};
 use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
 
@@ -26,9 +29,12 @@ pub(crate) enum ComponentSourceWriter {
     },
     /// Built-in component provenance.
     Builtin {
-        /// Built-in name.
-        #[serde(serialize_with = "serialize_shareable_string")]
-        name: ShareableString,
+        /// Plugin identifier.
+        #[serde(serialize_with = "serialize_plugin_key")]
+        plugin: PluginKey,
+        /// Component identifier within the plugin.
+        #[serde(serialize_with = "serialize_component_key")]
+        component_key: ComponentKey,
         /// Built-in version.
         version: u32,
     },
@@ -44,9 +50,10 @@ impl From<&ComponentSource> for ComponentSourceWriter {
             ComponentSource::File { path } => Self::File {
                 path: path.as_str().into(),
             },
-            ComponentSource::Builtin { name, version } => Self::Builtin {
-                name: name.clone(),
-                version: *version,
+            ComponentSource::Builtin { key } => Self::Builtin {
+                plugin: key.plugin().clone(),
+                component_key: key.component_key().clone(),
+                version: key.version(),
             },
         }
     }
@@ -98,7 +105,7 @@ mod tests {
     use crate::data::project::ProjectPackage;
     use hrafnix_common::project::PackageVersion;
     use hrafnix_common::source::ComponentSource;
-    use hrafnix_keys::project_key;
+    use hrafnix_keys::{builtin_component_key, project_key};
     use serde_json::json;
 
     #[test]
@@ -129,12 +136,11 @@ mod tests {
             }),
         );
         let source = ComponentSource::Builtin {
-            name: "builtin.example".into(),
-            version: u32::MAX,
+            key: builtin_component_key!("builtin", "example", u32::MAX).into(),
         };
         assert_eq!(
             serde_json::to_value(ComponentSourceWriter::from(&source)).unwrap(),
-            json!({"type": "builtin", "name": "builtin.example", "version": u32::MAX}),
+            json!({"type": "builtin", "plugin": "builtin", "component_key": "example", "version": u32::MAX}),
         );
     }
 }

@@ -1,8 +1,8 @@
 use crate::common::serialize::serialize_shareable_string;
-use crate::data::decoration_foreground::{
+use crate::scheme::writer::graphics::{DimensionWriter, FontSizeWriter, PositionWriter};
+use hrafnix_gui_common::constant::decoration_foreground::{
     ForegroundDecoration, ForegroundDecorationKind, ImageDecoration, ImageFit, TextDecoration,
 };
-use crate::scheme::writer::graphics::{DimensionWriter, FontSizeWriter, PositionWriter};
 use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
 
@@ -113,11 +113,13 @@ impl From<ImageFit> for ImageFitWriter {
 mod tests {
     use super::ForegroundDecorationWriter;
     use crate::common::deserialize::RootObject;
-    use crate::data::decoration_foreground::{
+    use crate::scheme::reader::v1::decoration_foreground::ForegroundDecorationReaderV1;
+    use hrafnix_gui_common::constant::decoration_foreground::{
         ForegroundDecoration, ForegroundDecorationKind, ImageDecoration, ImageFit, TextDecoration,
     };
-    use crate::data::graphics::{Dimension, FontSize, Position};
-    use crate::scheme::reader::v1::decoration_foreground::ForegroundDecorationReaderV1;
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, font_size::FontSize, position::Position,
+    };
     use serde_json::{Value, json};
 
     /// Checks the exact wire format and reads it back through the independent reader.

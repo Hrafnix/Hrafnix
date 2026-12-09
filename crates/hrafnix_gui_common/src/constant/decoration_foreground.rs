@@ -1,4 +1,4 @@
-use crate::data::graphics::{Dimension, FontSize, Position};
+use super::{Dimension, FontSize, Position};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
@@ -18,7 +18,7 @@ pub struct ForegroundDecoration {
 impl ForegroundDecoration {
     /// Creates a new foreground decoration with the given identifier, bounds, and content.
     #[must_use]
-    pub(crate) const fn new(
+    pub const fn new(
         id: ShareableString,
         position: Position,
         dimensions: Dimension,
@@ -94,7 +94,7 @@ pub struct TextDecoration {
 impl TextDecoration {
     /// Creates new text decoration content with the given text and font size.
     #[must_use]
-    pub(crate) const fn new(text: ShareableString, font_size: FontSize) -> Self {
+    pub const fn new(text: ShareableString, font_size: FontSize) -> Self {
         Self { text, font_size }
     }
 
@@ -128,7 +128,7 @@ pub struct ImageDecoration {
 impl ImageDecoration {
     /// Creates new image decoration content with the given path and fit mode.
     #[must_use]
-    pub(crate) const fn new(path: Utf8PathBuf, fit: ImageFit) -> Self {
+    pub const fn new(path: Utf8PathBuf, fit: ImageFit) -> Self {
         Self { path, fit }
     }
 
@@ -154,4 +154,46 @@ pub enum ImageFit {
     Cover,
     /// Stretch the image to fill the bounds.
     Fill,
+}
+
+impl From<ForegroundDecoration> for crate::editable::ForegroundDecoration {
+    fn from(decoration: ForegroundDecoration) -> Self {
+        Self::new(
+            decoration.id,
+            decoration.position.into(),
+            decoration.dimensions.into(),
+            decoration.kind.into(),
+        )
+    }
+}
+
+impl From<ForegroundDecorationKind> for crate::editable::ForegroundDecorationKind {
+    fn from(kind: ForegroundDecorationKind) -> Self {
+        match kind {
+            ForegroundDecorationKind::Text(text) => Self::Text(text.into()),
+            ForegroundDecorationKind::Image(image) => Self::Image(image.into()),
+        }
+    }
+}
+
+impl From<TextDecoration> for crate::editable::TextDecoration {
+    fn from(text: TextDecoration) -> Self {
+        Self::new(text.text, text.font_size.into())
+    }
+}
+
+impl From<ImageDecoration> for crate::editable::ImageDecoration {
+    fn from(image: ImageDecoration) -> Self {
+        Self::new(image.path, image.fit.into())
+    }
+}
+
+impl From<ImageFit> for crate::editable::ImageFit {
+    fn from(fit: ImageFit) -> Self {
+        match fit {
+            ImageFit::Contain => Self::Contain,
+            ImageFit::Cover => Self::Cover,
+            ImageFit::Fill => Self::Fill,
+        }
+    }
 }

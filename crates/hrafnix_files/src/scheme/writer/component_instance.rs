@@ -48,12 +48,14 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
 mod tests {
     use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
-    use crate::data::graphics::{Dimension, Position, Rotation};
-    use crate::data::metadata_gui::GuiMetadata;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
-    use hrafnix_keys::{ComponentKey, component_key};
+    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, position::Position, rotation::Rotation,
+    };
+    use hrafnix_keys::{ComponentKey, builtin_component_key, component_key};
     use serde_json::json;
 
     /// Minimal instance data without nested parameter or port definitions.
@@ -61,8 +63,7 @@ mod tests {
         ComponentInstance::new(
             id,
             ComponentSource::Builtin {
-                name: "builtin.example".into(),
-                version: 1,
+                key: builtin_component_key!("builtin", "example", 1).into(),
             },
             Position::new(-10, 20),
             GuiMetadata::new(
@@ -82,7 +83,7 @@ mod tests {
             serde_json::to_value(ComponentInstanceWriter::from(&instance)).unwrap(),
             json!({
                 "id": "example",
-                "source": {"type": "builtin", "name": "builtin.example", "version": 1},
+                "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
                 "position": {"x": -10, "y": 20},
                 "gui_metadata": {
                     "dimensions": {"width": 10, "height": 20},

@@ -95,7 +95,9 @@ pub fn read_component_file(
 ///
 /// Returns localized errors if `root` is relative, `file_name` is invalid, the
 /// source does not match the destination, component or port identifiers, component
-/// source paths, interface port references, or connection endpoints are invalid,
+/// source paths or interface port references are invalid, connection endpoints
+/// are missing or have incompatible types,
+/// any port has an unknown type,
 /// canvas elements overlap, serialization fails, or atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.

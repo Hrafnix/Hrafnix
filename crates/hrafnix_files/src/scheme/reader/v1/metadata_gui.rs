@@ -1,6 +1,6 @@
 use crate::common::deserialize::deserialize_object;
-use crate::data::metadata_gui::GuiMetadata;
 use crate::scheme::reader::v1::graphics::{DimensionReaderV1, RotationReaderV1};
+use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use serde::Deserialize;
 
 /// The version 1 JSON representation of GUI metadata.
@@ -30,7 +30,7 @@ impl From<GuiMetadataReaderV1> for GuiMetadata {
 mod tests {
     use super::GuiMetadataReaderV1;
     use crate::common::deserialize::RootObject;
-    use crate::data::metadata_gui::GuiMetadata;
+    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
     use serde_json::{Value, json};
 
     /// Reads GUI metadata from serialized text so JSON errors keep positions.

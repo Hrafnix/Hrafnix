@@ -17,4 +17,4 @@ rustflags = ["-C", "target-cpu=generic"]
 rustflags = ["-C", "target-cpu=generic"]
 
 [registry]
-global-min-publish-age = "5 days"
+global-min-publish-age = "2 days"

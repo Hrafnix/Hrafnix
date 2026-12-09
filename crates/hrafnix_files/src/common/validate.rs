@@ -2,12 +2,14 @@ use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_foreground::ForegroundDecoration;
-use crate::data::graphics::{Dimension, Position, Rotation};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
+use hrafnix_common::connections::{can_connect, interface_matches};
+use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
+use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -44,7 +46,11 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
     );
     collect_connection_endpoint_errors(
         component.connections(),
-        &connection_endpoints(component.components(), component.interface_components()),
+        &connection_endpoints(
+            component.components(),
+            component.interface_components(),
+            component.ports(),
+        ),
         &mut errors,
     );
     collect_canvas_overlap_errors(
@@ -62,7 +68,7 @@ pub(crate) fn collect_model_errors(model: &ModelFile) -> Vec<Message> {
     let mut errors = collect_component_instance_errors(model.components());
     collect_connection_endpoint_errors(
         model.connections(),
-        &connection_endpoints(model.components(), &[]),
+        &connection_endpoints(model.components(), &[], &[]),
         &mut errors,
     );
     collect_canvas_overlap_errors(
@@ -83,17 +89,9 @@ fn collect_component_interface_errors(
     ports: &[Port],
     errors: &mut Vec<Message>,
 ) {
-    collect_duplicate_keys(
-        ports.iter().map(Port::id),
-        "files_duplicate_port_id",
-        errors,
-    );
+    collect_port_errors(ports, errors);
     for component in components {
-        collect_duplicate_keys(
-            component.ports().iter().map(Port::id),
-            "files_duplicate_port_id",
-            errors,
-        );
+        collect_port_errors(component.ports(), errors);
     }
     collect_duplicate_keys(
         components
@@ -123,7 +121,7 @@ fn collect_component_interface_errors(
 }
 
 /// Collects all semantic validation errors for component instances: repeated
-/// component identifiers, repeated port identifiers within snapshots, and
+/// component identifiers, repeated port identifiers or unknown types within snapshots, and
 /// structurally invalid component source paths.
 fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
     let mut errors = Vec::new();
@@ -133,14 +131,29 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
         &mut errors,
     );
     for component in components {
-        collect_duplicate_keys(
-            component.ports().iter().map(Port::id),
-            "files_duplicate_port_id",
-            &mut errors,
-        );
+        collect_port_errors(component.ports(), &mut errors);
     }
     collect_component_source_path_errors(components, &mut errors);
     errors
+}
+
+/// Appends duplicate-ID and unknown-type errors for one port scope.
+fn collect_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
+    collect_duplicate_keys(
+        ports.iter().map(Port::id),
+        "files_duplicate_port_id",
+        errors,
+    );
+    for port in ports {
+        if port.port_type() == PortType::Unknown {
+            errors.push(Message::error_with_param(
+                MessageCategory::File,
+                "files_unknown_port_type",
+                "key",
+                port.id().as_str(),
+            ));
+        }
+    }
 }
 
 /// Appends validation errors for file-backed component instances whose source
@@ -169,65 +182,200 @@ fn collect_component_source_path_errors(
     }
 }
 
-/// Maps each connectable component identifier to the port identifiers it exposes.
+/// Type metadata for a connection endpoint.
+#[derive(Debug, Clone, Copy)]
+struct ConnectionPort {
+    /// Absent only for an interface reference already rejected by interface validation.
+    port_type: Option<PortType>,
+    /// Distinguishes exposed interface ports from nested instance ports.
+    is_interface: bool,
+}
+
+/// Registered component identifiers and the ports they expose.
+type ConnectionEndpoints<'a> = BTreeMap<&'a ComponentKey, BTreeMap<&'a PortKey, ConnectionPort>>;
+
+/// Maps each connectable component identifier to its typed port endpoints.
 ///
 /// Nested instances expose their saved snapshot ports; interface components expose
 /// only the containing component's port they reference.
 fn connection_endpoints<'a>(
     components: &'a [ComponentInstance],
     interfaces: &'a [InterfaceComponent],
-) -> BTreeMap<&'a ComponentKey, BTreeSet<&'a PortKey>> {
-    let mut endpoints: BTreeMap<&ComponentKey, BTreeSet<&PortKey>> = BTreeMap::new();
+    ports: &'a [Port],
+) -> ConnectionEndpoints<'a> {
+    let mut endpoints = ConnectionEndpoints::new();
     for component in components {
         endpoints
             .entry(component.id())
             .or_default()
-            .extend(component.ports().iter().map(Port::id));
+            .extend(component.ports().iter().map(|port| {
+                (
+                    port.id(),
+                    ConnectionPort {
+                        port_type: Some(port.port_type()),
+                        is_interface: false,
+                    },
+                )
+            }));
     }
+    let declared_ports: BTreeMap<_, _> = ports
+        .iter()
+        .map(|port| (port.id(), port.port_type()))
+        .collect();
     for interface in interfaces {
-        endpoints
-            .entry(interface.id())
-            .or_default()
-            .insert(interface.port());
+        endpoints.entry(interface.id()).or_default().insert(
+            interface.port(),
+            ConnectionPort {
+                port_type: declared_ports.get(interface.port()).copied(),
+                is_interface: true,
+            },
+        );
     }
     endpoints
 }
 
-/// Appends an error for each connection endpoint whose component or port does not exist.
+/// Checks endpoint existence and basic compatibility after port/interface validation.
 fn collect_connection_endpoint_errors(
     connections: &[Connection],
-    endpoints: &BTreeMap<&ComponentKey, BTreeSet<&PortKey>>,
+    endpoints: &ConnectionEndpoints<'_>,
     errors: &mut Vec<Message>,
 ) {
+    let mut seen_connections = BTreeSet::new();
     for connection in connections {
-        for (component, port) in [
-            (connection.from_component(), connection.from_port()),
-            (connection.to_component(), connection.to_port()),
-        ] {
-            match endpoints.get(component) {
-                None => errors.push(Message::error_with_param(
+        let from = resolve_connection_endpoint(
+            connection.from_component(),
+            connection.from_port(),
+            endpoints,
+            errors,
+        );
+        let to = resolve_connection_endpoint(
+            connection.to_component(),
+            connection.to_port(),
+            endpoints,
+            errors,
+        );
+        let (Some(from), Some(to)) = (from, to) else {
+            continue;
+        };
+        if connection.from_component() == connection.to_component()
+            && connection.from_port() == connection.to_port()
+        {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_connection_self".into(),
+                [
+                    (
+                        "component".into(),
+                        connection.from_component().as_str().into(),
+                    ),
+                    ("port".into(), connection.from_port().as_str().into()),
+                ]
+                .into(),
+                None,
+            ));
+            continue;
+        }
+        // Missing interface definitions and unknown types already have declaration errors.
+        let (Some(from_type), Some(to_type)) = (from.port_type, to.port_type) else {
+            continue;
+        };
+        if matches!(from_type, PortType::Unknown) || matches!(to_type, PortType::Unknown) {
+            continue;
+        }
+        let compatible = if from.is_interface == to.is_interface {
+            can_connect(from_type, to_type)
+        } else {
+            interface_matches(from_type, to_type)
+        };
+        if !compatible {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_connection_incompatible_ports".into(),
+                [
+                    (
+                        "from_component".into(),
+                        connection.from_component().as_str().into(),
+                    ),
+                    ("from_port".into(), connection.from_port().as_str().into()),
+                    (
+                        "to_component".into(),
+                        connection.to_component().as_str().into(),
+                    ),
+                    ("to_port".into(), connection.to_port().as_str().into()),
+                ]
+                .into(),
+                None,
+            ));
+            continue;
+        }
+        if !matches!(from_type, PortType::InputMulti(_))
+            && !matches!(to_type, PortType::InputMulti(_))
+        {
+            let from_endpoint = (connection.from_component(), connection.from_port());
+            let to_endpoint = (connection.to_component(), connection.to_port());
+            let pair = if from_endpoint <= to_endpoint {
+                (from_endpoint, to_endpoint)
+            } else {
+                (to_endpoint, from_endpoint)
+            };
+            if !seen_connections.insert(pair) {
+                errors.push(Message::new_with_params(
+                    MessageLevel::Error,
                     MessageCategory::File,
-                    "files_connection_unknown_component",
-                    "component",
-                    component.as_str(),
-                )),
-                Some(ports) if !ports.contains(port) => {
-                    errors.push(Message::new_with_params(
-                        MessageLevel::Error,
-                        MessageCategory::File,
-                        "files_connection_unknown_port".into(),
-                        [
-                            ("component".into(), component.as_str().into()),
-                            ("port".into(), port.as_str().into()),
-                        ]
-                        .into(),
-                        None,
-                    ));
-                }
-                Some(_) => {}
+                    "files_connection_duplicate".into(),
+                    [
+                        (
+                            "from_component".into(),
+                            connection.from_component().as_str().into(),
+                        ),
+                        ("from_port".into(), connection.from_port().as_str().into()),
+                        (
+                            "to_component".into(),
+                            connection.to_component().as_str().into(),
+                        ),
+                        ("to_port".into(), connection.to_port().as_str().into()),
+                    ]
+                    .into(),
+                    None,
+                ));
             }
         }
     }
+}
+
+/// Resolves an endpoint, reporting its missing component or port independently.
+fn resolve_connection_endpoint(
+    component: &ComponentKey,
+    port: &PortKey,
+    endpoints: &ConnectionEndpoints<'_>,
+    errors: &mut Vec<Message>,
+) -> Option<ConnectionPort> {
+    let Some(ports) = endpoints.get(component) else {
+        errors.push(Message::error_with_param(
+            MessageCategory::File,
+            "files_connection_unknown_component",
+            "component",
+            component.as_str(),
+        ));
+        return None;
+    };
+    let Some(info) = ports.get(port) else {
+        errors.push(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_connection_unknown_port".into(),
+            [
+                ("component".into(), component.as_str().into()),
+                ("port".into(), port.as_str().into()),
+            ]
+            .into(),
+            None,
+        ));
+        return None;
+    };
+    Some(*info)
 }
 
 /// Axis-aligned bounding box in doubled integer coordinates so half-unit
@@ -642,6 +790,21 @@ fn duplicate_key_error(message_key: &'static str, key: &impl Display) -> Message
     Message::error_with_param(MessageCategory::File, message_key, "key", key.to_string())
 }
 
+/// Reports an incompatible connection role and domain.
+pub(crate) fn invalid_port_kind_error(port_type: &str, kind: &str) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_invalid_port_kind".into(),
+        [
+            ("type".into(), port_type.into()),
+            ("kind".into(), kind.into()),
+        ]
+        .into(),
+        None,
+    )
+}
+
 /// Rejects the first default row whose width differs from the table's column count.
 pub(crate) fn validate_default_rows(
     rows: &[Vec<String>],
@@ -715,6 +878,53 @@ mod tests {
                 assert_ne!(translated.as_str(), english, "{key}: {language}");
             }
         }
+    }
+
+    #[test]
+    fn incompatible_port_kinds_have_localized_diagnostics() {
+        for (port_type, kind) in [("input", "hydraulic"), ("power", "signal")] {
+            assert_translates_everywhere(
+                &invalid_port_kind_error(port_type, kind),
+                &format!("Port type '{port_type}' does not support kind '{kind}'"),
+            );
+        }
+    }
+
+    #[test]
+    fn self_connection_has_localized_diagnostic() {
+        let message = Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_connection_self".into(),
+            [
+                ("component".into(), "pump".into()),
+                ("port".into(), "flow".into()),
+            ]
+            .into(),
+            None,
+        );
+        assert_translates_everywhere(&message, "Port 'pump.flow' cannot connect to itself");
+    }
+
+    #[test]
+    fn duplicate_connection_has_localized_diagnostic() {
+        let message = Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_connection_duplicate".into(),
+            [
+                ("from_component".into(), "pump".into()),
+                ("from_port".into(), "out".into()),
+                ("to_component".into(), "valve".into()),
+                ("to_port".into(), "in".into()),
+            ]
+            .into(),
+            None,
+        );
+        assert_translates_everywhere(
+            &message,
+            "Duplicate connection between 'pump.out' and 'valve.in'",
+        );
     }
 
     #[test]
@@ -806,7 +1016,7 @@ mod tests {
 
     #[test]
     fn unknown_interface_ports_have_localized_diagnostics() {
-        use crate::data::graphics::{Position, Rotation};
+        use hrafnix_gui_common::constant::{position::Position, rotation::Rotation};
         use hrafnix_keys::{component_key, port_key};
 
         let interfaces = [InterfaceComponent::new(
@@ -882,9 +1092,11 @@ mod tests {
 
     #[test]
     fn canvas_overlap_errors_have_localized_diagnostics() {
-        use crate::data::connection::ConnectionLine;
-        use crate::data::decoration_foreground::{ForegroundDecorationKind, TextDecoration};
-        use crate::data::graphics::FontSize;
+        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+        use hrafnix_gui_common::constant::decoration_foreground::{
+            ForegroundDecorationKind, TextDecoration,
+        };
+        use hrafnix_gui_common::constant::font_size::FontSize;
         use hrafnix_keys::{component_key, port_key};
 
         let decorations = [ForegroundDecoration::new(
@@ -915,7 +1127,7 @@ mod tests {
 
     #[test]
     fn canvas_overlap_summary_counts_repeated_bend_points_and_preserves_other_errors() {
-        use crate::data::connection::ConnectionLine;
+        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
         use hrafnix_keys::{component_key, port_key};
 
         let connections = [

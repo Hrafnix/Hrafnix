@@ -94,12 +94,12 @@ impl From<&ComponentFile> for ComponentWriter {
 mod tests {
     use super::ComponentWriter;
     use crate::data::component::ComponentFile;
-    use crate::data::graphics::{Dimension, Rotation};
     use crate::data::metadata_general::MetadataFile;
-    use crate::data::metadata_gui::GuiMetadata;
     use crate::data::translations::TranslationsFile;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_gui_common::constant::{dimension::Dimension, rotation::Rotation};
     use serde_json::json;
     use std::collections::BTreeMap;
 

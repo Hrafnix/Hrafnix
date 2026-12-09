@@ -1,8 +1,8 @@
 use crate::common::deserialize::deserialize_object;
-use crate::data::decoration_foreground::{
+use crate::scheme::reader::v1::graphics::{DimensionReaderV1, FontSizeReaderV1, PositionReaderV1};
+use hrafnix_gui_common::constant::decoration_foreground::{
     ForegroundDecoration, ForegroundDecorationKind, ImageDecoration, ImageFit, TextDecoration,
 };
-use crate::scheme::reader::v1::graphics::{DimensionReaderV1, FontSizeReaderV1, PositionReaderV1};
 use serde::Deserialize;
 
 /// The version 1 JSON representation of a foreground decoration.
@@ -109,7 +109,7 @@ impl From<ImageFitReaderV1> for ImageFit {
 mod tests {
     use super::ForegroundDecorationReaderV1;
     use crate::common::deserialize::RootObject;
-    use crate::data::decoration_foreground::{
+    use hrafnix_gui_common::constant::decoration_foreground::{
         ForegroundDecoration, ForegroundDecorationKind, ImageFit,
     };
     use serde_json::{Value, json};

@@ -1,4 +1,6 @@
-use crate::data::graphics::{Dimension, FontSize, Position, Rotation};
+use hrafnix_gui_common::constant::{
+    dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
+};
 use serde::Deserialize;
 
 /// The version 1 JSON representation of a drawing position.
@@ -43,12 +45,7 @@ pub(crate) struct RotationReaderV1 {
 
 impl From<RotationReaderV1> for Rotation {
     fn from(rotation: RotationReaderV1) -> Self {
-        match rotation.degrees % 360 {
-            45..=134 => Self::Degrees90,
-            135..=224 => Self::Degrees180,
-            225..=314 => Self::Degrees270,
-            _ => Self::Degrees0,
-        }
+        Self::from_degrees(rotation.degrees)
     }
 }
 
@@ -70,7 +67,9 @@ impl From<FontSizeReaderV1> for FontSize {
 mod tests {
     use super::{DimensionReaderV1, FontSizeReaderV1, PositionReaderV1, RotationReaderV1};
     use crate::common::deserialize::RootObject;
-    use crate::data::graphics::{Dimension, FontSize, Position, Rotation};
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
+    };
     use serde_json::json;
 
     #[test]

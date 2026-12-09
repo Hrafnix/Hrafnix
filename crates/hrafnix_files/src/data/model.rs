@@ -2,12 +2,12 @@ use crate::common::hash::model_file_hash;
 use crate::common::validate::validate_model_file;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_background::BackgroundDecoration;
-use crate::data::decoration_foreground::ForegroundDecoration;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
+use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
+use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 
@@ -74,9 +74,9 @@ impl ModelFile {
     /// # Errors
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
-    /// invalid component source file names, unknown connection endpoints, and
-    /// overlapping canvas elements. Overlaps are aggregated into one error with the
-    /// total pair count in [`Message::occurrence_count`].
+    /// unknown port types, invalid component source file names, unknown or incompatible
+    /// connection endpoints, and overlapping canvas elements. Overlaps are aggregated
+    /// into one error with the total pair count in [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
         validate_model_file(self)
     }
