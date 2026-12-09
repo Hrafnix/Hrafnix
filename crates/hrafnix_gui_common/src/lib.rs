@@ -44,3 +44,7 @@ pub const MINIMUM_COMPONENT_SIZE: u16 = 10;
 pub mod constant;
 /// Editable drawing geometry, GUI metadata, and decorations.
 pub mod editable;
+/// File and built-in icon references.
+pub mod icon;
+
+pub use icon::Icon;
