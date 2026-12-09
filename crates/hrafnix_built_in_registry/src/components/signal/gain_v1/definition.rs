@@ -14,6 +14,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("signal", "gain
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Gain",
+    "Multiplies a scalar input by a constant gain.",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_gain",
@@ -52,6 +53,10 @@ mod tests {
             builtin_component_key!("signal", "gain", 1)
         );
         assert_eq!(definition.display_name(), "Gain");
+        assert_eq!(
+            definition.description(),
+            "Multiplies a scalar input by a constant gain."
+        );
         assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
         let icon = definition.icon();
         assert_eq!(icon.dimensions(), Dimension::new(32, 32));

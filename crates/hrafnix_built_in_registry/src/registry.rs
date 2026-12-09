@@ -354,6 +354,7 @@ mod tests {
         static DEFINITION: crate::BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", 0),
             "Example",
+            "An example built-in component.",
             hrafnix_common::minimum_version::MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),
@@ -368,6 +369,7 @@ mod tests {
         static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", u32::MAX),
             "Example",
+            "An example built-in component.",
             hrafnix_common::minimum_version::MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),

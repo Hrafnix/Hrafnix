@@ -16,6 +16,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("mechanical", "
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Linear spring",
+    "A linear spring connecting two translational mechanical attachment points.",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

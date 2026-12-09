@@ -6,8 +6,12 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 231] = [
+const TRANSLATION_KEYS: [&str; 235] = [
     "files_requires_newer_hrafnix",
+    "A stationary boundary for translational mechanical motion.",
+    "A linear spring connecting two translational mechanical attachment points.",
+    "A translating mass with two mechanical attachment points.",
+    "Multiplies a scalar input by a constant gain.",
     "Attachment",
     "Fixed position",
     "Fixed support",
@@ -347,6 +351,10 @@ fn generated_map_translates_english_component_labels_directly() {
         ("Fixed position", "Feste Position"),
         ("Attachment", "Anschluss"),
         ("Gain", "Verstärkung"),
+        (
+            "Multiplies a scalar input by a constant gain.",
+            "Multipliziert einen skalaren Eingang mit einer konstanten Verstärkung.",
+        ),
     ] {
         assert_eq!(
             map.get_translation(label, "de", None)
