@@ -564,7 +564,7 @@ fn collect_canvas_overlap_errors(
             CanvasBounds::rect(
                 component.position(),
                 component.gui_metadata().dimensions(),
-                component.gui_metadata().rotation(),
+                component.rotation(),
             ),
         ));
     }

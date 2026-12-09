@@ -68,6 +68,13 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
+//! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
+//! about the center of the instance's icon bounds. Readers round to the nearest
+//! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
+//! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
+//! icon-local and unrotated; the instance's rotation applies to both together.
+//! Rotation contributes to instance interface and parent file hashes, and changes
+//! the instance's canvas bounds without rotating its saved position.
 //! Each instance also requires unsigned 16-bit `minimum_version_major` and
 //! `minimum_version_minor` fields containing its child definition's effective
 //! requirement, including that child's descendants. When saving a file-backed
@@ -98,7 +105,7 @@
 //! including when empty. Each entry has a plain-string component `id`, a `port`
 //! referencing a port in the containing component's `ports`, a
 //! signed 32-bit `position` object (`x` and `y`), and an unsigned 16-bit `rotation`
-//! rounded and written like GUI rotations. IDs must be unique across both
+//! rounded and written like instance rotations. IDs must be unique across both
 //! `components` and `interface_components`, and each exposed port may be
 //! referenced by at most one interface component. An interface component exposes one
 //! internal connection point using its `port` identifier. Its connection role
@@ -118,12 +125,9 @@
 //! drawing units; smaller dimensions are retained on read and rejected by
 //! validation and writes.
 //! Icon paths are stored unchanged, without opening or resolving them.
-//! GUI metadata requires a `rotation` in unsigned 16-bit integer clockwise degrees
-//! about the center of the icon bounds. Readers round to the nearest 90 degrees,
-//! with halfway values rounded clockwise and full turns wrapped to zero.
-//! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
-//! unrotated; rotation applies to the icon and ports together and contributes
-//! to GUI interface hashes.
+//! Shared GUI metadata has no position or rotation: component definitions are
+//! unrotated, while instances own their placement and rotation. The previous
+//! `gui_metadata.rotation` field is rejected rather than migrated or defaulted.
 //!
 //! Component definitions and saved instances require a `ports` array alongside
 //! `gui_metadata`, including when empty. Port IDs must be unique within each
@@ -324,14 +328,14 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
-            let gui_metadata =
-                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+            let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
                 source.clone(),
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
@@ -341,6 +345,7 @@ mod tests {
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(10, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
@@ -459,13 +464,13 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
-            let gui_metadata =
-                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+            let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 if target == "component" {
                     Vec::new()
@@ -543,12 +548,13 @@ mod tests {
         let source = ComponentSource::Builtin {
             key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
         };
-        let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+        let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
             source,
             MinimumVersion::new(0, 0),
             Position::new(100, 0),
+            Rotation::Degrees0,
             gui_metadata.clone(),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
@@ -638,7 +644,7 @@ mod tests {
         ComponentFile::new(
             MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
             source,
-            GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into()),
+            GuiMetadata::new(Dimension::new(10, 10), "".into()),
             Vec::new(),
             Vec::new(),
             Vec::new(),

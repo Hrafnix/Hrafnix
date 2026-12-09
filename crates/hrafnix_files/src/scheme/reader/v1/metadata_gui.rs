@@ -1,5 +1,5 @@
 use crate::common::deserialize::deserialize_object;
-use crate::scheme::reader::v1::graphics::{DimensionReaderV1, RotationReaderV1};
+use crate::scheme::reader::v1::graphics::DimensionReaderV1;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use serde::Deserialize;
 
@@ -10,19 +10,13 @@ pub(crate) struct GuiMetadataReaderV1 {
     /// Dimensions in drawing coordinates.
     #[serde(deserialize_with = "deserialize_object")]
     dimensions: DimensionReaderV1,
-    /// Clockwise unsigned integer degrees, rounded to the nearest quarter turn.
-    rotation: RotationReaderV1,
     /// Icon path, stored unchanged rather than opened or resolved during file I/O.
     icon: String,
 }
 
 impl From<GuiMetadataReaderV1> for GuiMetadata {
     fn from(metadata: GuiMetadataReaderV1) -> Self {
-        Self::new(
-            metadata.dimensions.into(),
-            metadata.rotation.into(),
-            metadata.icon.into(),
-        )
+        Self::new(metadata.dimensions.into(), metadata.icon.into())
     }
 }
 
@@ -52,7 +46,6 @@ mod tests {
     fn metadata_json() -> Value {
         json!({
             "dimensions": {"width": 100, "height": 50},
-            "rotation": 0,
             "icon": "../icons/missing.svg",
         })
     }
@@ -76,7 +69,7 @@ mod tests {
 
     #[test]
     fn fields_are_required_and_unknown_fields_are_rejected() {
-        for field in ["dimensions", "rotation", "icon"] {
+        for field in ["dimensions", "icon"] {
             let mut value = metadata_json();
             value.as_object_mut().unwrap().remove(field);
             assert_data_error(&value);
@@ -88,6 +81,9 @@ mod tests {
         }
         let mut value = metadata_json();
         value["dimensions"]["extra"] = json!(1);
+        assert_data_error(&value);
+        let mut value = metadata_json();
+        value["rotation"] = json!(0);
         assert_data_error(&value);
     }
 
@@ -134,7 +130,7 @@ mod tests {
     #[test]
     fn structs_require_json_objects() {
         for invalid in [
-            json!([{"width": 100, "height": 50}, 0, "icon.svg"]),
+            json!([{"width": 100, "height": 50}, "icon.svg"]),
             Value::Null,
             json!(false),
             json!(100),
@@ -161,11 +157,10 @@ mod tests {
     #[test]
     fn duplicate_fields_are_rejected() {
         for json in [
-            r#"{"dimensions":{"width":100,"height":50},"rotation":0,"icon":"a.svg","icon":"b.svg"}"#,
-            r#"{"dimensions":{"width":100,"height":50},"rotation":0,"dimensions":{"width":1,"height":2},"icon":""}"#,
-            r#"{"dimensions":{"width":100,"width":1,"height":50},"rotation":0,"icon":""}"#,
-            r#"{"dimensions":{"width":100,"height":50,"height":1},"rotation":0,"icon":""}"#,
-            r#"{"dimensions":{"width":100,"height":50},"rotation":0,"rotation":90,"icon":""}"#,
+            r#"{"dimensions":{"width":100,"height":50},"icon":"a.svg","icon":"b.svg"}"#,
+            r#"{"dimensions":{"width":100,"height":50},"dimensions":{"width":1,"height":2},"icon":""}"#,
+            r#"{"dimensions":{"width":100,"width":1,"height":50},"icon":""}"#,
+            r#"{"dimensions":{"width":100,"height":50,"height":1},"icon":""}"#,
         ] {
             let error = serde_json::from_str::<RootObject<GuiMetadataReaderV1>>(json).unwrap_err();
             assert!(error.is_data(), "{json}: {error}");

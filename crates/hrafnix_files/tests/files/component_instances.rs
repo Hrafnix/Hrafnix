@@ -1980,9 +1980,9 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
                 .collect::<Vec<_>>(),
             [(150, 0), (320, 0), (0, 0)]
         );
-        assert_eq!(instances[0].gui_metadata().rotation(), Rotation::Degrees0);
-        assert_eq!(instances[1].gui_metadata().rotation(), Rotation::Degrees90);
-        assert_eq!(instances[2].gui_metadata().rotation(), Rotation::Degrees180);
+        assert_eq!(instances[0].rotation(), Rotation::Degrees0);
+        assert_eq!(instances[1].rotation(), Rotation::Degrees90);
+        assert_eq!(instances[2].rotation(), Rotation::Degrees180);
         let unit = UnitDefinition::new_with_default(
             "Unit",
             UnitFamilyId::Temperature,
@@ -2030,7 +2030,7 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
 }
 
 #[test]
-fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
+fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
     let directory = TestDirectory::new();
     let stem = "rotations";
     for root in ["model", "component"] {
@@ -2043,15 +2043,24 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
         let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (degrees, rotation) in [
             (0, Rotation::Degrees0),
+            (44, Rotation::Degrees0),
+            (45, Rotation::Degrees90),
             (90, Rotation::Degrees90),
+            (135, Rotation::Degrees180),
+            (180, Rotation::Degrees180),
             (225, Rotation::Degrees270),
+            (270, Rotation::Degrees270),
+            (315, Rotation::Degrees0),
+            (360, Rotation::Degrees0),
+            (65535, Rotation::Degrees0),
         ] {
-            document[root]["components"][0]["gui_metadata"]["rotation"] = json!(degrees);
+            document[root]["components"][0]["rotation"] = json!(degrees);
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, file_name).unwrap();
             let instance = &instances[0];
-            assert_eq!(instance.gui_metadata().rotation(), rotation);
+            assert_eq!(instance.rotation(), rotation);
             assert_eq!(instance.position(), original.position());
+            assert_eq!(instance.gui_metadata(), original.gui_metadata());
             assert_eq!(
                 instance.gui_metadata().dimensions(),
                 original.gui_metadata().dimensions(),
@@ -2063,19 +2072,134 @@ fn gui_rotations_round_trip_without_changing_icon_local_geometry() {
             assert_eq!(instance.ports(), original.ports());
             assert_eq!(
                 instance.interface_hash() == original.interface_hash(),
-                rotation == original.gui_metadata().rotation(),
+                rotation == original.rotation(),
             );
-            assert_eq!(
-                instance == &original,
-                rotation == original.gui_metadata().rotation(),
-            );
+            assert_eq!(instance == &original, rotation == original.rotation(),);
 
             write(root, &directory.path, file_name).unwrap();
 
             assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-            document[root]["components"][0]["gui_metadata"]["rotation"] = json!(rotation.degrees());
+            document[root]["components"][0]["rotation"] = json!(rotation.degrees());
             assert_eq!(written, document);
+        }
+    }
+}
+
+#[test]
+fn instance_rotations_require_sibling_unsigned_integers_and_reject_nested_rotation() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "invalid_rotation");
+        let mut missing = document(root, instances_json());
+        missing[root]["components"][0]
+            .as_object_mut()
+            .unwrap()
+            .remove("rotation");
+        assert_rejected(
+            root,
+            &directory,
+            &file_name,
+            &serde_json::to_string(&missing).unwrap(),
+        );
+        missing[root]["components"][0]["gui_metadata"]["rotation"] = json!(0);
+        assert_rejected(
+            root,
+            &directory,
+            &file_name,
+            &serde_json::to_string(&missing).unwrap(),
+        );
+        let mut nested = document(root, instances_json());
+        nested[root]["components"][0]["gui_metadata"]["rotation"] = json!(0);
+        assert_rejected(
+            root,
+            &directory,
+            &file_name,
+            &serde_json::to_string(&nested).unwrap(),
+        );
+        for invalid in [
+            json!(-1),
+            json!(65536),
+            json!(90.0),
+            json!("90"),
+            Value::Null,
+            json!(true),
+            json!([]),
+            json!({}),
+        ] {
+            let mut value = document(root, instances_json());
+            value[root]["components"][0]["rotation"] = invalid;
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&value).unwrap(),
+            );
+        }
+        if root == "component" {
+            let mut value = document(root, json!([]));
+            value[root]["gui_metadata"]["rotation"] = json!(0);
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&value).unwrap(),
+            );
+            value[root]["gui_metadata"]
+                .as_object_mut()
+                .unwrap()
+                .remove("rotation");
+            value[root]["rotation"] = json!(0);
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&value).unwrap(),
+            );
+        }
+    }
+}
+
+#[test]
+fn instance_rotation_controls_canvas_overlap_bounds() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "rotated_bounds");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        let mut value = document(root, json!([instances_json()[0], instances_json()[1]]));
+        value[root]["components"][0]["position"] = json!({"x": 0, "y": 0});
+        value[root]["components"][0]["gui_metadata"]["dimensions"] =
+            json!({"width": 100, "height": 50});
+        value[root]["components"][1]["position"] = json!({"x": 40, "y": -20});
+        value[root]["components"][1]["gui_metadata"]["dimensions"] =
+            json!({"width": 10, "height": 10});
+        value[root]["components"][1]["rotation"] = json!(0);
+        for (degrees, overlaps) in [
+            (0, false),
+            (45, true),
+            (90, true),
+            (180, false),
+            (225, true),
+            (270, true),
+            (315, false),
+        ] {
+            value[root]["components"][0]["rotation"] = json!(degrees);
+            let text = serde_json::to_string(&value).unwrap();
+            if overlaps {
+                assert_loaded_with_error(
+                    root,
+                    &directory,
+                    &file_name,
+                    &text,
+                    "files_canvas_overlap",
+                );
+            } else {
+                fs::write(&path, text).unwrap();
+                assert!(read(root, &directory.path, &file_name).is_ok());
+                write(root, &directory.path, &file_name).unwrap();
+            }
         }
     }
 }
@@ -2151,6 +2275,7 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
             (format!("/{root}/components/0"), "ports"),
             (format!("/{root}/components/0"), "minimum_version_major"),
             (format!("/{root}/components/0"), "minimum_version_minor"),
+            (format!("/{root}/components/0"), "rotation"),
         ] {
             let object = value.pointer(&pointer).unwrap();
             let original = serde_json::to_string(object).unwrap();

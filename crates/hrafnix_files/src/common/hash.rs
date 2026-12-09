@@ -17,7 +17,7 @@ use hrafnix_gui_common::constant::decoration_foreground::{
     ForegroundDecoration, ForegroundDecorationKind, ImageFit,
 };
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
+use hrafnix_gui_common::constant::{dimension::Dimension, position::Position, rotation::Rotation};
 
 /// Hashes all validated component data, including its unresolved provenance.
 pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
@@ -69,10 +69,11 @@ pub(crate) fn component_interface_hash(
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's saved source, version requirement, GUI, ports, and parameters.
+/// Hashes an instance's source, version requirement, rotation, GUI, ports, and parameters.
 pub(crate) fn instance_interface_hash(
     source: &ComponentSource,
     minimum_version: MinimumVersion,
+    rotation: Rotation,
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
@@ -81,6 +82,7 @@ pub(crate) fn instance_interface_hash(
     hasher.update(b"ComponentInstanceInterface");
     update_source_hash(&mut hasher, source);
     update_minimum_version_hash(&mut hasher, minimum_version);
+    hasher.update(&rotation.degrees().to_le_bytes());
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
@@ -134,7 +136,6 @@ fn update_gui_metadata_hash(hasher: &mut blake3::Hasher, metadata: &GuiMetadata)
     hasher.update(b"GuiMetadata");
     hasher.update(&metadata.dimensions().width().to_le_bytes());
     hasher.update(&metadata.dimensions().height().to_le_bytes());
-    hasher.update(&metadata.rotation().degrees().to_le_bytes());
     update_string_hash(hasher, metadata.icon().as_str());
 }
 
@@ -212,6 +213,7 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
         update_source_hash(hasher, component.source());
         update_minimum_version_hash(hasher, component.minimum_version());
         update_position_hash(hasher, component.position());
+        hasher.update(&component.rotation().degrees().to_le_bytes());
         update_gui_metadata_hash(hasher, component.gui_metadata());
         update_ports_hash(hasher, component.ports());
         hasher.update(&component.parameters().definition().hash());

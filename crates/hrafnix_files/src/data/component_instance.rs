@@ -9,6 +9,7 @@ pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::position::Position;
+use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::ComponentKey;
 use hrafnix_shareable_string::SharedStringStore;
 
@@ -23,24 +24,28 @@ pub struct ComponentInstance {
     minimum_version: MinimumVersion,
     /// Position in the containing drawing.
     position: Position,
-    /// Saved dimensions, rotation, and icon.
+    /// Clockwise rotation of the instance's icon and ports about the center of their bounds.
+    rotation: Rotation,
+    /// Saved dimensions and icon.
     gui_metadata: GuiMetadata,
     /// Saved functional ports and their drawing metadata.
     ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the saved source, version requirement, GUI, ports, and parameter interface.
+    /// BLAKE3 hash of the source, version requirement, rotation, GUI, ports, and parameters.
     interface_hash: [u8; 32],
 }
 
 impl ComponentInstance {
     /// Creates a new component instance and computes its interface hash.
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         id: ComponentKey,
         source: ComponentSource,
         minimum_version: MinimumVersion,
         position: Position,
+        rotation: Rotation,
         gui_metadata: GuiMetadata,
         ports: Vec<Port>,
         parameters: ParameterObjectFrozen,
@@ -54,6 +59,7 @@ impl ComponentInstance {
         let interface_hash = instance_interface_hash(
             &source,
             minimum_version,
+            rotation,
             &gui_metadata,
             &ports,
             parameters.definition(),
@@ -63,6 +69,7 @@ impl ComponentInstance {
             source,
             minimum_version,
             position,
+            rotation,
             gui_metadata,
             ports,
             parameters,
@@ -98,7 +105,13 @@ impl ComponentInstance {
         self.position
     }
 
-    /// Returns the saved dimensions, rotation, and icon.
+    /// Returns the clockwise rotation about the center of the instance's icon bounds.
+    #[must_use]
+    pub const fn rotation(&self) -> Rotation {
+        self.rotation
+    }
+
+    /// Returns the saved dimensions and icon.
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata
@@ -116,7 +129,7 @@ impl ComponentInstance {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the source, version requirement, GUI, ports, and parameters.
+    /// Returns the BLAKE3 hash of the source, version requirement, rotation, GUI, ports, and parameters.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
@@ -140,6 +153,7 @@ impl PartialEq for ComponentInstance {
             && self.source == other.source
             && self.minimum_version == other.minimum_version
             && self.position == other.position
+            && self.rotation == other.rotation
             && self.gui_metadata == other.gui_metadata
             && self.ports == other.ports
             && self.parameters == other.parameters
@@ -177,11 +191,8 @@ pub(crate) mod tests {
             },
             version,
             Position::new(0, 0),
-            GuiMetadata::new(
-                Dimension::new(10, 10),
-                Rotation::Degrees0,
-                "child.svg".into(),
-            ),
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(10, 10), "child.svg".into()),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
         )

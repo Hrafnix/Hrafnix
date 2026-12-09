@@ -11,27 +11,20 @@ fn component_metadata_preserves_paths_and_edits_independently() {
         r"C:\icons\missing.png",
         " spaced ",
     ] {
-        let original = constant::GuiMetadata::new(
-            constant::Dimension::new(0, u16::MAX),
-            constant::Rotation::Degrees270,
-            path.into(),
-        );
+        let original =
+            constant::GuiMetadata::new(constant::Dimension::new(0, u16::MAX), path.into());
         let mut edited = editable::GuiMetadata::from(original.clone());
         assert_eq!(edited.icon().as_str(), path);
         assert_eq!(edited.dimensions(), editable::Dimension::new(0, u16::MAX));
-        assert_eq!(edited.rotation(), editable::Rotation::Degrees270);
         assert_eq!(constant::GuiMetadata::from(edited.clone()), original);
 
         edited.set_dimensions(editable::Dimension::new(123, 456));
-        edited.set_rotation(editable::Rotation::Degrees90);
         edited.set_icon("new.svg".into());
         let updated = constant::GuiMetadata::from(edited);
         assert_eq!(updated.dimensions(), constant::Dimension::new(123, 456));
-        assert_eq!(updated.rotation(), constant::Rotation::Degrees90);
         assert_eq!(updated.icon().as_str(), "new.svg");
         assert_eq!(original.icon().as_str(), path);
         assert_eq!(original.dimensions(), constant::Dimension::new(0, u16::MAX));
-        assert_eq!(original.rotation(), constant::Rotation::Degrees270);
     }
 }
 

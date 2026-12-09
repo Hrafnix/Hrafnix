@@ -8,7 +8,7 @@ pub mod decoration_foreground;
 pub mod dimension;
 /// Font sizes stored in hundredths.
 pub mod font_size;
-/// Editable component drawing dimensions, rotation, and icons.
+/// Editable component drawing dimensions and icons.
 pub mod metadata_gui;
 /// Editable port drawing metadata.
 pub mod metadata_port_gui;

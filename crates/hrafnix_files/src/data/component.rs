@@ -21,7 +21,7 @@ pub struct ComponentFile {
     metadata: MetadataFile,
     /// Unresolved provenance of the loaded component file.
     source: ComponentSource,
-    /// Drawing dimensions, rotation, and icon associated with the component.
+    /// Unrotated drawing dimensions and icon associated with the component.
     gui_metadata: GuiMetadata,
     /// Ordered functional ports and their drawing metadata.
     ports: Vec<Port>,
@@ -124,7 +124,7 @@ impl ComponentFile {
         &self.source
     }
 
-    /// Returns the drawing dimensions, rotation, and icon associated with the component.
+    /// Returns the unrotated drawing dimensions and icon associated with the component.
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata

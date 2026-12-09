@@ -47,7 +47,7 @@ pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": 
 /// Required entries specific to components or models.
 fn root_specific_entries(root: &str) -> &'static str {
     if root == "component" {
-        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"rotation\": 0, \"icon\": \"../icons/component.svg\"}, \"ports\": []"
+        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"icon\": \"../icons/component.svg\"}, \"ports\": []"
     } else {
         ", \"global_settings\": []"
     }
@@ -77,9 +77,9 @@ pub(super) fn instances_json() -> Value {
                 "path": "temperature_sensor.hxc"
             },
             "position": {"x": 150, "y": 0},
+            "rotation": 0,
             "gui_metadata": {
                 "dimensions": {"width": 120, "height": 60},
-                "rotation": 0,
                 "icon": "temperature-sensor.svg"
             },
             "ports": [{
@@ -107,9 +107,9 @@ pub(super) fn instances_json() -> Value {
                 "path": "heater.hxc"
             },
             "position": {"x": 320, "y": 0},
+            "rotation": 90,
             "gui_metadata": {
                 "dimensions": {"width": 120, "height": 60},
-                "rotation": 90,
                 "icon": "heater.svg"
             },
             "ports": [{
@@ -134,9 +134,9 @@ pub(super) fn instances_json() -> Value {
             "minimum_version_major": 0, "minimum_version_minor": 0,
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
             "position": {"x": 0, "y": 0},
+            "rotation": 180,
             "gui_metadata": {
                 "dimensions": {"width": 100, "height": 50},
-                "rotation": 180,
                 "icon": ""
             },
             "ports": [{

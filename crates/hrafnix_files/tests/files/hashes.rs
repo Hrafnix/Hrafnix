@@ -75,7 +75,8 @@ fn document(root: &str) -> Value {
         {"id": "first", "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 200, "y": 8},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
+         "rotation": 0,
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": "clock.svg"},
          "ports": [{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
@@ -88,7 +89,8 @@ fn document(root: &str) -> Value {
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 400, "y": 10},
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
+         "rotation": 90,
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": ""},
          "ports": [{"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
@@ -419,16 +421,10 @@ fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
             (315, 0),
             (65535, 0),
         ] {
-            document[root]["components"][0]["gui_metadata"]["rotation"] = json!(degrees);
-            if root == "component" {
-                document[root]["gui_metadata"]["rotation"] = json!(degrees);
-            }
+            document[root]["components"][0]["rotation"] = json!(degrees);
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let rounded = read_hashes(root, &directory.path, file_name);
-            document[root]["components"][0]["gui_metadata"]["rotation"] = json!(canonical);
-            if root == "component" {
-                document[root]["gui_metadata"]["rotation"] = json!(canonical);
-            }
+            document[root]["components"][0]["rotation"] = json!(canonical);
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             assert_eq!(
                 read_hashes(root, &directory.path, file_name),
@@ -476,9 +472,9 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/source/version", json!(2)),
             ("/components/0/position/x", json!(201)),
             ("/components/0/position/y", json!(9)),
-            ("/components/0/gui_metadata/rotation", json!(90)),
-            ("/components/0/gui_metadata/rotation", json!(180)),
-            ("/components/0/gui_metadata/rotation", json!(270)),
+            ("/components/0/rotation", json!(90)),
+            ("/components/0/rotation", json!(180)),
+            ("/components/0/rotation", json!(270)),
             ("/components/0/gui_metadata/icon", json!("other.svg")),
             ("/components/0/gui_metadata/dimensions/width", json!(101)),
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
@@ -578,9 +574,6 @@ fn file_hashes_cover_interface_fields() {
         if root == "component" {
             mutations.extend([
                 ("/gui_metadata/icon", json!("other.svg")),
-                ("/gui_metadata/rotation", json!(90)),
-                ("/gui_metadata/rotation", json!(180)),
-                ("/gui_metadata/rotation", json!(270)),
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
                 ("/ports/0/id", json!("renamed")),

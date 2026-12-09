@@ -1,7 +1,7 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
-use crate::scheme::reader::v1::graphics::PositionReaderV1;
+use crate::scheme::reader::v1::graphics::{PositionReaderV1, RotationReaderV1};
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
@@ -27,7 +27,9 @@ pub(crate) struct ComponentInstanceReaderV1 {
     /// Position in the containing drawing.
     #[serde(deserialize_with = "deserialize_object")]
     position: PositionReaderV1,
-    /// Saved dimensions, rotation, and icon path.
+    /// Clockwise unsigned integer degrees, rounded to the nearest quarter turn.
+    rotation: RotationReaderV1,
+    /// Saved dimensions and icon path.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: GuiMetadataReaderV1,
     /// Saved functional ports and their drawing metadata.
@@ -51,6 +53,7 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
                 instance.minimum_version_minor,
             ),
             instance.position.into(),
+            instance.rotation.into(),
             gui_metadata,
             ports,
             instance.parameters.try_into()?,
@@ -81,9 +84,10 @@ mod tests {
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
             "minimum_version_major": 0, "minimum_version_minor": 0,
             "position": {"x": -10, "y": 20},
+            "rotation": 0,
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},
-                "rotation": 0, "icon": ""
+                "icon": ""
             },
             "ports": [],
             "parameters": []

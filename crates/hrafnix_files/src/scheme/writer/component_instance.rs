@@ -1,7 +1,7 @@
 use crate::common::serialize::serialize_component_key;
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::writer::frozen_parameter::ParameterFrozenWriter;
-use crate::scheme::writer::graphics::PositionWriter;
+use crate::scheme::writer::graphics::{PositionWriter, RotationWriter};
 use crate::scheme::writer::metadata_gui::GuiMetadataWriter;
 use crate::scheme::writer::port::PortWriter;
 use crate::scheme::writer::source::ComponentSourceWriter;
@@ -22,7 +22,9 @@ pub(crate) struct ComponentInstanceWriter {
     minimum_version_minor: u16,
     /// Position in the containing drawing.
     position: PositionWriter,
-    /// Saved dimensions, rotation, and icon.
+    /// Clockwise quarter-turn rotation in integer degrees.
+    rotation: RotationWriter,
+    /// Saved dimensions and icon.
     gui_metadata: GuiMetadataWriter,
     /// Saved functional ports and their drawing metadata.
     ports: Vec<PortWriter>,
@@ -39,6 +41,7 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
             minimum_version_major: instance.minimum_version().major(),
             minimum_version_minor: instance.minimum_version().minor(),
             position: PositionWriter::from(&position),
+            rotation: RotationWriter::from(&instance.rotation()),
             gui_metadata: GuiMetadataWriter::from(instance.gui_metadata()),
             ports: instance
                 .ports()
@@ -74,11 +77,8 @@ mod tests {
             },
             MinimumVersion::new(1, 2),
             Position::new(-10, 20),
-            GuiMetadata::new(
-                Dimension::new(10, 20),
-                Rotation::Degrees90,
-                "icon.svg".into(),
-            ),
+            Rotation::Degrees90,
+            GuiMetadata::new(Dimension::new(10, 20), "icon.svg".into()),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
         )
@@ -94,9 +94,10 @@ mod tests {
                 "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
                 "minimum_version_major": 1, "minimum_version_minor": 2,
                 "position": {"x": -10, "y": 20},
+                "rotation": 90,
                 "gui_metadata": {
                     "dimensions": {"width": 10, "height": 20},
-                    "rotation": 90, "icon": "icon.svg"
+                    "icon": "icon.svg"
                 },
                 "ports": [],
                 "parameters": []

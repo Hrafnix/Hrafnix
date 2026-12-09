@@ -203,7 +203,7 @@ fn populated_component_sections_round_trip_through_disk() {
     let component = &mut document["component"];
     component["gui_metadata"] = json!({
         "dimensions": {"width": 100, "height": 50},
-        "rotation": 90, "icon": "../icons/missing.svg"
+        "icon": "../icons/missing.svg"
     });
     component["ports"] = json!([
         {"id": "temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}},
