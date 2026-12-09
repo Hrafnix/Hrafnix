@@ -2,12 +2,12 @@ use crate::common::hash::model_file_hash;
 use crate::common::validate::validate_model_file;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_background::BackgroundDecoration;
-use crate::data::decoration_foreground::ForegroundDecoration;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
+use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
+use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 

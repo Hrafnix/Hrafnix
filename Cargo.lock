@@ -397,6 +397,7 @@ dependencies = [
  "hotpath",
  "hrafnix_common",
  "hrafnix_datastore",
+ "hrafnix_gui_common",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
@@ -406,6 +407,14 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
+]
+
+[[package]]
+name = "hrafnix_gui_common"
+version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_shareable_string",
 ]
 
 [[package]]

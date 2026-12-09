@@ -1,4 +1,4 @@
-use crate::data::graphics::{Dimension, Position};
+use super::{Dimension, Position};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// A shape behind a model's or component's contents.
@@ -17,7 +17,7 @@ pub struct BackgroundDecoration {
 impl BackgroundDecoration {
     /// Creates a new background decoration with the given identifier, bounds, and shape.
     #[must_use]
-    pub(crate) const fn new(
+    pub const fn new(
         id: ShareableString,
         position: Position,
         dimensions: Dimension,
@@ -66,4 +66,23 @@ impl BackgroundDecoration {
 pub enum BackgroundDecorationKind {
     /// A rectangular outline.
     Frame,
+}
+
+impl From<BackgroundDecoration> for crate::editable::BackgroundDecoration {
+    fn from(decoration: BackgroundDecoration) -> Self {
+        Self::new(
+            decoration.id,
+            decoration.position.into(),
+            decoration.dimensions.into(),
+            decoration.kind.into(),
+        )
+    }
+}
+
+impl From<BackgroundDecorationKind> for crate::editable::BackgroundDecorationKind {
+    fn from(kind: BackgroundDecorationKind) -> Self {
+        match kind {
+            BackgroundDecorationKind::Frame => Self::Frame,
+        }
+    }
 }

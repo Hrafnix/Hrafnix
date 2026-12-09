@@ -1,4 +1,6 @@
-use crate::data::graphics::{Dimension, FontSize, Position, Rotation};
+use hrafnix_gui_common::constant::{
+    dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
+};
 use serde::Serialize;
 
 /// The current JSON representation of a position.
@@ -72,7 +74,9 @@ impl From<&FontSize> for FontSizeWriter {
 #[cfg(test)]
 mod tests {
     use super::{DimensionWriter, FontSizeWriter, PositionWriter, RotationWriter};
-    use crate::data::graphics::{Dimension, FontSize, Position, Rotation};
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
+    };
     use serde_json::json;
 
     #[test]

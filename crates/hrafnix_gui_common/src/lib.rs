@@ -1,0 +1,43 @@
+//! Shared drawing geometry, GUI metadata, and decorations.
+//!
+//! [`constant`] contains immutable runtime values with private fields and getters.
+//! [`editable`] contains distinct, mutable counterparts. Both sets have public
+//! constructors and implement [`From`] in both directions. Connection lines own
+//! their midpoints and remove consecutive duplicate points on construction and edits.
+//! String-bearing decorations expose value-preserving `launder` methods for interning.
+//! Paths are stored as supplied, without resolution or filesystem access.
+//!
+//! File schemas, model connectivity, and validation diagnostics belong to their callers.
+//!
+//! ```
+//! use hrafnix_gui_common::{constant, editable};
+//!
+//! let original = constant::Position::new(10, 20);
+//! let mut edited = editable::Position::from(original);
+//! edited.set_x(30);
+//! let updated = constant::Position::from(edited);
+//! assert_eq!(original.x(), 10);
+//! assert_eq!(updated.x(), 30);
+//! ```
+//!
+//! Constant values do not expose value-changing setters:
+//!
+//! ```compile_fail
+//! use hrafnix_gui_common::constant::Position;
+//!
+//! let mut position = Position::new(10, 20);
+//! position.set_x(30);
+//! ```
+//!
+//! The sets are distinct types; conversions must be explicit:
+//!
+//! ```compile_fail
+//! use hrafnix_gui_common::{constant, editable};
+//!
+//! let position: constant::Position = editable::Position::new(10, 20);
+//! ```
+
+/// Immutable drawing geometry, GUI metadata, and decorations.
+pub mod constant;
+/// Editable drawing geometry, GUI metadata, and decorations.
+pub mod editable;

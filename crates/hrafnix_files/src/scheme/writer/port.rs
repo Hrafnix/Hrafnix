@@ -1,7 +1,7 @@
 use crate::common::serialize::serialize_port_key;
-use crate::data::graphics::Dimension;
 use crate::data::port::Port;
 use hrafnix_common::port::{PortType, PowerKind, SignalKind};
+use hrafnix_gui_common::constant::dimension::Dimension;
 use hrafnix_keys::PortKey;
 use serde::Serialize;
 
@@ -180,10 +180,12 @@ struct PortLocationWriter {
 mod tests {
     use super::{PortDomainWriter, PortTypeWriter, PortWriter};
     use crate::common::deserialize::RootObject;
-    use crate::data::graphics::Dimension;
-    use crate::data::port::{Port, PortGuiMetadata, PortLocation};
+    use crate::data::port::Port;
     use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
     use hrafnix_common::port::{PortType, PowerKind, SignalKind};
+    use hrafnix_gui_common::constant::PortGuiMetadata;
+    use hrafnix_gui_common::constant::dimension::Dimension;
+    use hrafnix_gui_common::constant::port_location::PortLocation;
     use hrafnix_keys::port_key;
     use serde_json::json;
 

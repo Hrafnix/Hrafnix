@@ -1,4 +1,4 @@
-use crate::data::graphics::Position;
+use hrafnix_gui_common::constant::connection_line::ConnectionLine;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::SharedStringStore;
 
@@ -72,34 +72,5 @@ impl Connection {
         self.from_port.launder(store);
         self.to_component.launder(store);
         self.to_port.launder(store);
-    }
-}
-
-/// Intermediate points along a connection's drawing path.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ConnectionLine {
-    /// Ordered midpoints in signed 32-bit drawing coordinates.
-    midpoints: Vec<Position>,
-}
-
-impl ConnectionLine {
-    /// Creates a new connection line with the given ordered midpoints, removing
-    /// consecutive repeats of the same point.
-    #[must_use]
-    pub(crate) fn new(mut midpoints: Vec<Position>) -> Self {
-        midpoints.dedup();
-        debug_assert!(
-            midpoints
-                .windows(2)
-                .all(|pair| matches!(pair, [first, second] if first != second)),
-            "normalized connection lines must not contain consecutive duplicate midpoints",
-        );
-        Self { midpoints }
-    }
-
-    /// Returns the ordered midpoints along the connection's drawing path.
-    #[must_use]
-    pub fn midpoints(&self) -> &[Position] {
-        &self.midpoints
     }
 }

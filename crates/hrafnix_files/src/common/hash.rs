@@ -1,20 +1,22 @@
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_background::{BackgroundDecoration, BackgroundDecorationKind};
-use crate::data::decoration_foreground::{
-    ForegroundDecoration, ForegroundDecorationKind, ImageFit,
-};
-use crate::data::graphics::{Dimension, Position};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
-use crate::data::metadata_gui::GuiMetadata;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_gui_common::constant::decoration_background::{
+    BackgroundDecoration, BackgroundDecorationKind,
+};
+use hrafnix_gui_common::constant::decoration_foreground::{
+    ForegroundDecoration, ForegroundDecorationKind, ImageFit,
+};
+use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
 
 /// Hashes all validated component data, including its unresolved provenance.
 pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {

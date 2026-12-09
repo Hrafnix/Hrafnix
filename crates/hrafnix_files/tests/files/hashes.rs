@@ -130,15 +130,15 @@ fn assert_interned(value: &ShareableString, store: &SharedStringStore) {
 
 /// Checks the string-bearing sections shared by both document types.
 fn assert_interned_sections(
-    foreground: &[hrafnix_files::data::decoration_foreground::ForegroundDecoration],
-    background: &[hrafnix_files::data::decoration_background::BackgroundDecoration],
+    foreground: &[hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration],
+    background: &[hrafnix_gui_common::constant::decoration_background::BackgroundDecoration],
     components: &[hrafnix_files::data::component_instance::ComponentInstance],
     connections: &[hrafnix_files::data::connection::Connection],
     translations: &hrafnix_files::data::translations::TranslationsFile,
     store: &SharedStringStore,
 ) {
     use hrafnix_common::source::ComponentSource;
-    use hrafnix_files::data::decoration_foreground::ForegroundDecorationKind;
+    use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecorationKind;
 
     for decoration in foreground {
         assert_interned(decoration.id(), store);

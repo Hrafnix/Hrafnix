@@ -190,12 +190,10 @@ mod tests {
     use super::model::write_model_file;
     use crate::data::component::ComponentFile;
     use crate::data::component_instance::ComponentInstance;
-    use crate::data::graphics::{Dimension, Position, Rotation};
     use crate::data::interface_component::InterfaceComponent;
     use crate::data::metadata_general::MetadataFile;
-    use crate::data::metadata_gui::GuiMetadata;
     use crate::data::model::ModelFile;
-    use crate::data::port::{Port, PortGuiMetadata, PortLocation};
+    use crate::data::port::Port;
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
     use hrafnix_common::port::{PortType, SignalKind};
@@ -205,6 +203,12 @@ mod tests {
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
+    use hrafnix_gui_common::constant::PortGuiMetadata;
+    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_gui_common::constant::port_location::PortLocation;
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, position::Position, rotation::Rotation,
+    };
     use hrafnix_keys::{component_key, port_key, project_key};
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use std::collections::BTreeMap;

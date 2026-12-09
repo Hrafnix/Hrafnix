@@ -2,14 +2,14 @@ use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
-use crate::data::decoration_foreground::ForegroundDecoration;
-use crate::data::graphics::{Dimension, Position, Rotation};
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use hrafnix_common::connections::{can_connect, interface_matches};
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
+use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1016,7 +1016,7 @@ mod tests {
 
     #[test]
     fn unknown_interface_ports_have_localized_diagnostics() {
-        use crate::data::graphics::{Position, Rotation};
+        use hrafnix_gui_common::constant::{position::Position, rotation::Rotation};
         use hrafnix_keys::{component_key, port_key};
 
         let interfaces = [InterfaceComponent::new(
@@ -1092,9 +1092,11 @@ mod tests {
 
     #[test]
     fn canvas_overlap_errors_have_localized_diagnostics() {
-        use crate::data::connection::ConnectionLine;
-        use crate::data::decoration_foreground::{ForegroundDecorationKind, TextDecoration};
-        use crate::data::graphics::FontSize;
+        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+        use hrafnix_gui_common::constant::decoration_foreground::{
+            ForegroundDecorationKind, TextDecoration,
+        };
+        use hrafnix_gui_common::constant::font_size::FontSize;
         use hrafnix_keys::{component_key, port_key};
 
         let decorations = [ForegroundDecoration::new(
@@ -1125,7 +1127,7 @@ mod tests {
 
     #[test]
     fn canvas_overlap_summary_counts_repeated_bend_points_and_preserves_other_errors() {
-        use crate::data::connection::ConnectionLine;
+        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
         use hrafnix_keys::{component_key, port_key};
 
         let connections = [
