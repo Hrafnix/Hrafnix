@@ -1,0 +1,414 @@
+//! Built-in definitions addressed by their declared keys.
+//!
+//! Plugin, component identifier, and `u32` version come exclusively from each
+//! definition, not its directory. Lookups use the same validated keys as component
+//! source references; unknown definitions return `None`. Browsing uses iterators,
+//! keeping the storage private. Ordered maps are initialized once on first access
+//! from static definition references; subsequent lookups do not allocate.
+//!
+//! ```
+//! use hrafnix_built_in_registry::registry;
+//! use hrafnix_keys::{BuiltinComponentKey, builtin_component_key};
+//!
+//! let key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+//! let definition = registry::get(&key).unwrap();
+//! assert_eq!(definition.key(), key);
+//! assert!(registry::plugins().any(|plugin| plugin == "signal"));
+//! assert!(registry::components(key.plugin()).unwrap().any(|component| component == "gain"));
+//! assert_eq!(
+//!     registry::versions(key.plugin(), key.component_key())
+//!         .unwrap()
+//!         .collect::<Vec<_>>(),
+//!     vec![1]
+//! );
+//! assert!(registry::definitions().any(|entry| std::ptr::eq(entry, definition)));
+//! ```
+
+use crate::BuiltInComponentDefinition;
+use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+/// Map from component version to its definition, ordered by ascending version.
+type VersionMap = BTreeMap<u32, &'static BuiltInComponentDefinition>;
+
+/// Map from component key to its versions, ordered by component key.
+type ComponentMap = BTreeMap<&'static str, VersionMap>;
+
+/// Map from plugin key to its components, ordered by plugin key.
+type PluginMap = BTreeMap<&'static str, ComponentMap>;
+
+/// Private ordered storage for registered definitions.
+struct Registry {
+    /// Definitions grouped by plugin, component, and ascending version.
+    plugins: PluginMap,
+    /// Definitions sorted by their complete declared keys for ordered browsing.
+    definitions: Vec<&'static BuiltInComponentDefinition>,
+}
+
+impl Registry {
+    /// Builds ordered lookup maps from the actual definitions, without parsing keys.
+    ///
+    /// # Panics
+    ///
+    /// Panics if a definition declares version zero or repeats an existing key.
+    fn new(definitions: &[&'static BuiltInComponentDefinition]) -> Self {
+        let mut plugins = PluginMap::new();
+        let mut definitions = definitions.to_vec();
+        definitions.sort_unstable_by_key(|definition| definition.key());
+        for &definition in &definitions {
+            let key = definition.key();
+            assert!(
+                key.version() > 0,
+                "built-in component versions must be greater than zero"
+            );
+            let previous = plugins
+                .entry(key.plugin().as_str())
+                .or_default()
+                .entry(key.component_key().as_str())
+                .or_default()
+                .insert(key.version(), definition);
+            assert!(previous.is_none(), "built-in component keys must be unique");
+        }
+        Self {
+            plugins,
+            definitions,
+        }
+    }
+
+    /// Returns the components belonging to a plugin.
+    fn components(&self, plugin: &PluginKey) -> Option<&ComponentMap> {
+        self.plugins.get(plugin.as_str())
+    }
+
+    /// Returns a component's versions in ascending numeric order.
+    fn versions(&self, plugin: &PluginKey, component_key: &ComponentKey) -> Option<&VersionMap> {
+        self.components(plugin)?.get(component_key.as_str())
+    }
+
+    /// Resolves an exact declared key.
+    fn get(&self, key: &BuiltinComponentKey) -> Option<&'static BuiltInComponentDefinition> {
+        self.versions(key.plugin(), key.component_key())?
+            .get(&key.version())
+            .copied()
+    }
+
+    /// Resolves the highest declared version of a component.
+    fn latest(
+        &self,
+        plugin: &PluginKey,
+        component_key: &ComponentKey,
+    ) -> Option<&'static BuiltInComponentDefinition> {
+        self.versions(plugin, component_key)?
+            .last_key_value()
+            .map(|(_, definition)| *definition)
+    }
+}
+
+include!(concat!(env!("OUT_DIR"), "/built_in_registry.rs"));
+
+/// Ordered lookup storage initialized once from the discovered definitions.
+static REGISTRY: LazyLock<Registry> = LazyLock::new(|| Registry::new(COMPONENTS));
+
+/// Compares identifier bytes in const evaluation, where derived equality is unavailable.
+const fn identifiers_equal(first: &str, second: &str) -> bool {
+    let mut first = first.as_bytes();
+    let mut second = second.as_bytes();
+    loop {
+        match (first, second) {
+            ([], []) => return true,
+            ([first_byte, first_rest @ ..], [second_byte, second_rest @ ..]) => {
+                if *first_byte != *second_byte {
+                    return false;
+                }
+                first = first_rest;
+                second = second_rest;
+            }
+            _ => return false,
+        }
+    }
+}
+
+/// Validates the actual definitions' declared keys at compile time.
+///
+/// # Panics
+///
+/// Panics when a declared version is zero or two definitions declare the same key.
+const fn validate_definitions(mut definitions: &[&BuiltInComponentDefinition]) {
+    while let [definition, remaining @ ..] = definitions {
+        let key = definition.key();
+        assert!(
+            key.version() > 0,
+            "built-in component versions must be greater than zero"
+        );
+        let mut candidates = remaining;
+        while let [candidate, rest @ ..] = candidates {
+            let other = candidate.key();
+            assert!(
+                key.version() != other.version()
+                    || !identifiers_equal(key.plugin().as_str(), other.plugin().as_str())
+                    || !identifiers_equal(
+                        key.component_key().as_str(),
+                        other.component_key().as_str()
+                    ),
+                "built-in component keys must be unique"
+            );
+            candidates = rest;
+        }
+        definitions = remaining;
+    }
+}
+
+/// Iterates over registered plugin identifiers in ascending lexical order.
+pub fn plugins() -> impl DoubleEndedIterator<Item = &'static str> + ExactSizeIterator {
+    REGISTRY.plugins.keys().copied()
+}
+
+/// Iterates over a plugin's component identifiers in ascending lexical order.
+///
+/// Returns `None` when the plugin is not registered.
+#[must_use]
+pub fn components(
+    plugin: &PluginKey,
+) -> Option<impl DoubleEndedIterator<Item = &'static str> + ExactSizeIterator + use<>> {
+    REGISTRY
+        .components(plugin)
+        .map(|components| components.keys().copied())
+}
+
+/// Iterates over a component's registered versions in ascending numeric order.
+///
+/// Returns `None` when the plugin or component is not registered.
+#[must_use]
+pub fn versions(
+    plugin: &PluginKey,
+    component_key: &ComponentKey,
+) -> Option<impl DoubleEndedIterator<Item = u32> + ExactSizeIterator + use<>> {
+    REGISTRY
+        .versions(plugin, component_key)
+        .map(|versions| versions.keys().copied())
+}
+
+/// Iterates over definitions ordered by plugin, component identifier, and numeric version.
+pub fn definitions()
+-> impl DoubleEndedIterator<Item = &'static BuiltInComponentDefinition> + ExactSizeIterator {
+    REGISTRY.definitions.iter().copied()
+}
+
+/// Returns the definition for an exact plugin, component, and version.
+#[must_use]
+pub fn get(key: &BuiltinComponentKey) -> Option<&'static BuiltInComponentDefinition> {
+    REGISTRY.get(key)
+}
+
+/// Returns the highest declared version of a component within its plugin.
+#[must_use]
+pub fn latest(
+    plugin: &PluginKey,
+    component_key: &ComponentKey,
+) -> Option<&'static BuiltInComponentDefinition> {
+    REGISTRY.latest(plugin, component_key)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::definitions::built_in_component_definition::built_in_component_definition;
+    use crate::definitions::icon_definition::icon_definition;
+    use hrafnix_keys::builtin_component_key;
+
+    #[test]
+    fn known_components_are_registered_by_declared_key() {
+        let key = builtin_component_key!("signal", "gain", 1);
+        let definition = get(&key.into()).unwrap();
+        assert_eq!(definition.key(), key);
+    }
+
+    #[test]
+    fn every_declared_key_resolves_to_its_definition() {
+        for definition in definitions() {
+            let key = definition.key();
+            assert!(std::ptr::eq(get(&key.into()).unwrap(), definition));
+        }
+    }
+
+    #[test]
+    fn registry_iterators_expose_plugins_components_and_versions() {
+        let plugins: Vec<_> = plugins().collect();
+        assert_eq!(plugins, vec!["mechanical", "registry_test", "signal"]);
+
+        let mechanical_key: BuiltinComponentKey =
+            builtin_component_key!("mechanical", "mass", 1).into();
+        let mechanical_components: Vec<_> = components(mechanical_key.plugin()).unwrap().collect();
+        assert_eq!(
+            mechanical_components,
+            vec!["fixed_support", "linear_spring", "mass"]
+        );
+
+        let signal_key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+        let signal_components: Vec<_> = components(signal_key.plugin()).unwrap().collect();
+        assert_eq!(signal_components, vec!["gain"]);
+    }
+
+    #[test]
+    fn latest_returns_highest_version_per_plugin_and_component() {
+        let key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+        let definition = latest(key.plugin(), key.component_key()).unwrap();
+        assert_eq!(definition.key(), key);
+    }
+
+    #[test]
+    fn versions_lists_all_versions_per_plugin_and_component() {
+        let key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+        let listed: Vec<_> = versions(key.plugin(), key.component_key())
+            .unwrap()
+            .collect();
+        assert_eq!(listed, vec![1]);
+    }
+
+    #[test]
+    fn unregistered_keys_do_not_match_other_plugins_components_or_versions() {
+        for key in [
+            builtin_component_key!("builtin", "gain", 1),
+            builtin_component_key!("other_plugin", "gain", 1),
+            builtin_component_key!("signal", "missing", 1),
+            builtin_component_key!("signal", "gain", 2),
+            builtin_component_key!("signal", "gain", u32::MAX),
+        ] {
+            assert!(get(&key.into()).is_none(), "{key} should not be registered");
+        }
+        for key in [
+            builtin_component_key!("builtin", "gain", 1),
+            builtin_component_key!("other_plugin", "gain", 1),
+        ] {
+            let key: BuiltinComponentKey = key.into();
+            assert!(components(key.plugin()).is_none());
+            assert!(latest(key.plugin(), key.component_key()).is_none());
+            assert!(versions(key.plugin(), key.component_key()).is_none());
+        }
+        let missing: BuiltinComponentKey = builtin_component_key!("signal", "missing", 1).into();
+        assert!(components(missing.plugin()).is_some());
+        assert!(latest(missing.plugin(), missing.component_key()).is_none());
+        assert!(versions(missing.plugin(), missing.component_key()).is_none());
+    }
+
+    #[test]
+    fn every_component_is_listed_in_versions() {
+        for definition in definitions() {
+            let key: BuiltinComponentKey = definition.key().into();
+            assert!(
+                versions(key.plugin(), key.component_key())
+                    .unwrap()
+                    .any(|version| version == key.version()),
+                "{key} should be listed"
+            );
+        }
+    }
+
+    #[test]
+    fn latest_matches_highest_listed_version() {
+        for definition in definitions() {
+            let key: BuiltinComponentKey = definition.key().into();
+            let latest = latest(key.plugin(), key.component_key()).unwrap();
+            let highest_version = versions(key.plugin(), key.component_key()).unwrap().max();
+            assert_eq!(Some(latest.key().version()), highest_version);
+            assert!(std::ptr::eq(get(&latest.key().into()).unwrap(), latest));
+        }
+    }
+
+    #[test]
+    fn every_component_accepts_its_evaluated_defaults() {
+        use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+        use hrafnix_expression_engine::prelude::{
+            ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
+        };
+
+        let engine = ExpressionEngine::new();
+        for definition in definitions() {
+            let parameters = ParameterObjectInputData::new(&ParameterObjectFrozen::new(
+                definition.parameters().into_definition(),
+            ));
+            let variables = VariableObjectInputData::new(&VariableObjectFrozen::new(
+                definition.variables().into_definition(),
+            ));
+            let parameters = engine.evaluate_parameters(&parameters).unwrap();
+            let variables = engine.evaluate_variables(&parameters, &variables).unwrap();
+            definition
+                .check_constraints(&parameters, &variables)
+                .unwrap();
+            assert_eq!(parameters.data().len(), definition.parameters().count());
+            assert_eq!(variables.data().len(), definition.variables().count());
+        }
+    }
+
+    #[test]
+    #[should_panic(expected = "built-in component keys must be unique")]
+    fn duplicate_declared_keys_are_rejected() {
+        let definition = &crate::components::signal::gain_v1::DEFINITION;
+        validate_definitions(&[definition, definition]);
+    }
+
+    #[test]
+    #[should_panic(expected = "built-in component versions must be greater than zero")]
+    fn zero_declared_versions_are_rejected() {
+        static DEFINITION: crate::BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", 0),
+            "Example",
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+        );
+        validate_definitions(&[&DEFINITION]);
+    }
+
+    #[test]
+    fn registry_supports_full_width_const_versions() {
+        static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", u32::MAX),
+            "Example",
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+        );
+        const { validate_definitions(&[&DEFINITION]) };
+        let registry = Registry::new(&[&DEFINITION]);
+        let key: BuiltinComponentKey = DEFINITION.key().into();
+        assert!(std::ptr::eq(
+            registry.get(&key).unwrap(),
+            &raw const DEFINITION
+        ));
+        assert_eq!(
+            registry
+                .latest(key.plugin(), key.component_key())
+                .unwrap()
+                .key()
+                .version(),
+            u32::MAX
+        );
+    }
+
+    #[test]
+    fn empty_registry_has_no_entries() {
+        let registry = Registry::new(&[]);
+        let key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+        assert!(registry.plugins.is_empty());
+        assert!(registry.definitions.is_empty());
+        assert!(registry.get(&key).is_none());
+        assert!(registry.components(key.plugin()).is_none());
+        assert!(
+            registry
+                .versions(key.plugin(), key.component_key())
+                .is_none()
+        );
+        assert!(registry.latest(key.plugin(), key.component_key()).is_none());
+    }
+
+    #[test]
+    #[should_panic(expected = "built-in component keys must be unique")]
+    fn initialization_does_not_silently_replace_duplicate_definitions() {
+        let definition = &crate::components::signal::gain_v1::DEFINITION;
+        let _registry = Registry::new(&[definition, definition]);
+    }
+}

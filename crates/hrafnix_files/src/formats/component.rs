@@ -95,6 +95,7 @@ pub fn read_component_file(
 ///
 /// Returns localized errors if `root` is relative, `file_name` is invalid, the
 /// source does not match the destination, component or port identifiers, component
+/// dimensions (must be at least 10x10), component
 /// source paths or interface port references are invalid, connection endpoints
 /// are missing or have incompatible types,
 /// any port has an unknown type,

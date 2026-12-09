@@ -37,6 +37,9 @@
 //! let position: constant::Position = editable::Position::new(10, 20);
 //! ```
 
+/// Minimum width and height of a component in drawing coordinates.
+pub const MINIMUM_COMPONENT_SIZE: u16 = 10;
+
 /// Immutable drawing geometry, GUI metadata, and decorations.
 pub mod constant;
 /// Editable drawing geometry, GUI metadata, and decorations.

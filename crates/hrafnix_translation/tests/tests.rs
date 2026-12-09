@@ -6,7 +6,25 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 212] = [
+const TRANSLATION_KEYS: [&str; 230] = [
+    "Attachment",
+    "Fixed position",
+    "Fixed support",
+    "Gain",
+    "Initial position",
+    "Initial velocity",
+    "Input",
+    "Left attachment",
+    "Left end",
+    "Linear spring",
+    "Mass",
+    "Output",
+    "Right attachment",
+    "Right end",
+    "Stiffness",
+    "Unstretched length",
+    "files_component_dimensions_too_small",
+    "files_component_instance_dimensions_too_small",
     "files_canvas_overlap",
     "files_connection_unknown_component",
     "files_connection_unknown_port",
@@ -316,6 +334,30 @@ fn generated_map_selects_each_supported_language() {
             translation.as_ref().map(ShareableString::as_str),
             Some(expected_translation),
             "incorrect {language} translation"
+        );
+    }
+}
+
+#[test]
+fn generated_map_translates_english_component_labels_directly() {
+    let map = generate_translation_map(&SharedStringStore::new());
+    for (label, german) in [
+        ("Fixed support", "Festlager"),
+        ("Fixed position", "Feste Position"),
+        ("Attachment", "Anschluss"),
+        ("Gain", "Verstärkung"),
+    ] {
+        assert_eq!(
+            map.get_translation(label, "de", None)
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(german)
+        );
+        assert_eq!(
+            map.get_translation(label, "unknown", None)
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(label)
         );
     }
 }

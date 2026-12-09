@@ -215,6 +215,14 @@ disallowed-methods = [
     { path = "hrafnix_datastore::compile_time::compile_time_table_with_units::TableWithUnitsCompileTime::__new", reason = "construct via the `const_table_with_units!` macro instead" },
     { path = "hrafnix_datastore::compile_time::compile_time_unit::UnitCompileTime::__new", reason = "construct via the `const_unit!` macro instead" },
     { path = "hrafnix_datastore::compile_time::compile_time_unit::UnitCompileTime::__new_with_default", reason = "construct via the `const_unit!` macro instead" },
+
+    # Built-in registry definition constructors
+    #
+    # Internal backing constructors skip the compiletime validation performed
+    # by their macros.
+    { path = "hrafnix_built_in_registry::definitions::built_in_component_definition::BuiltInComponentDefinition::__new", reason = "construct via the `built_in_component_definition!` macro instead" },
+    { path = "hrafnix_built_in_registry::definitions::icon_definition::IconDefinition::__new", reason = "construct via the `icon_definition!` macro instead" },
+    { path = "hrafnix_built_in_registry::definitions::port_definition::PortDefinition::__new", reason = "construct via the `port_definition!` macro instead" },
 ]
 allow-panic-in-tests = true
 too-many-lines-threshold = 500

@@ -1427,7 +1427,7 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
         let path = directory
             .create_subdir(common::format_subdir(root))
             .join(file_name);
-        for (width, height) in [(0, 0), (100, 50), (u16::MAX, 0), (0, u16::MAX)] {
+        for (width, height) in [(10, 10), (100, 50), (u16::MAX, 10), (10, u16::MAX)] {
             let mut value = document(root, json!([instances_json()[0]]));
             let instance = &mut value[root]["components"][0];
             instance["gui_metadata"]["dimensions"] = json!({"width": width, "height": height});
@@ -1443,6 +1443,77 @@ fn snapshot_port_locations_are_capped_using_the_snapshot_dimensions() {
                 json!({"x": width, "y": height});
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
             assert_eq!(written, value);
+        }
+        for (width, height) in [(0, 0), (u16::MAX, 0), (0, u16::MAX)] {
+            let mut value = document(root, json!([instances_json()[0]]));
+            let instance = &mut value[root]["components"][0];
+            instance["gui_metadata"]["dimensions"] = json!({"width": width, "height": height});
+            instance["ports"][0]["gui_metadata"]["location"] =
+                json!({"x": u16::MAX, "y": u16::MAX});
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+            let location = if root == "model" {
+                read_model_file(&directory.path, file_name)
+                    .unwrap()
+                    .components()[0]
+                    .ports()[0]
+                    .gui_metadata()
+                    .location()
+            } else {
+                read_component_file(&directory.path, file_name, None)
+                    .unwrap()
+                    .components()[0]
+                    .ports()[0]
+                    .gui_metadata()
+                    .location()
+            };
+            assert_eq!((location.x(), location.y()), (width, height));
+            assert_loaded_with_error(
+                root,
+                &directory,
+                file_name,
+                &serde_json::to_string(&value).unwrap(),
+                "files_component_instance_dimensions_too_small",
+            );
+        }
+    }
+}
+
+#[test]
+fn component_instance_dimensions_must_be_at_least_10x10() {
+    let directory = TestDirectory::new();
+    let stem = "instance_minimum_dimensions";
+    for root in ["model", "component"] {
+        let file_name = &file_name_for(root, stem);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+
+        let mut valid = document(root, json!([instances_json()[0]]));
+        valid[root]["components"][0]["gui_metadata"]["dimensions"] =
+            json!({"width": 10, "height": 10});
+        fs::write(&path, serde_json::to_string(&valid).unwrap()).unwrap();
+        assert!(read(root, &directory.path, file_name).is_ok());
+        assert!(write(root, &directory.path, file_name).is_ok());
+
+        for (width, height) in [(0, 0), (9, 9), (9, 10), (10, 9)] {
+            let mut invalid = document(root, json!([instances_json()[0]]));
+            invalid[root]["components"][0]["gui_metadata"]["dimensions"] =
+                json!({"width": width, "height": height});
+            let text = serde_json::to_string(&invalid).unwrap();
+            assert_loaded_with_error(
+                root,
+                &directory,
+                file_name,
+                &text,
+                "files_component_instance_dimensions_too_small",
+            );
+            let errors = write(root, &directory.path, file_name).unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let params = errors[0].translate_data().message_params();
+            assert_eq!(params["component"].as_str(), "temperature_sensor");
+            assert_eq!(params["width"].as_str(), width.to_string());
+            assert_eq!(params["height"].as_str(), height.to_string());
+            assert_eq!(params["minimum"].as_str(), "10");
         }
     }
 }

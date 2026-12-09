@@ -85,6 +85,9 @@
 //!
 //! Component contents also require a `gui_metadata` object with `dimensions`
 //! (`width` and `height` as unsigned 16-bit integers) and an `icon` path string.
+//! Component and saved component instance dimensions must be at least 10x10
+//! drawing units; smaller dimensions are retained on read and rejected by
+//! validation and writes.
 //! Icon paths are stored unchanged, without opening or resolving them.
 //! GUI metadata requires a `rotation` in unsigned 16-bit integer clockwise degrees
 //! about the center of the icon bounds. Readers round to the nearest 90 degrees,
@@ -160,7 +163,8 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, unknown port types, invalid component source
+//! (duplicate component or port IDs, unknown port types, undersized component
+//! dimensions below 10x10, invalid component source
 //! file names, unknown or duplicate interface port references, connections to
 //! unknown components or ports, self-connections, duplicate connections except
 //! when either endpoint is `input-multi`, incompatible connection types, or overlapping
@@ -290,7 +294,7 @@ mod tests {
                 key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
             let gui_metadata =
-                GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
+                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
@@ -422,7 +426,7 @@ mod tests {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
             let gui_metadata =
-                GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
+                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
                 source,
@@ -504,7 +508,7 @@ mod tests {
         let source = ComponentSource::Builtin {
             key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
         };
-        let gui_metadata = GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into());
+        let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
             source,
@@ -598,7 +602,7 @@ mod tests {
         ComponentFile::new(
             MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
             source,
-            GuiMetadata::new(Dimension::new(0, 0), Rotation::Degrees0, "".into()),
+            GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into()),
             Vec::new(),
             Vec::new(),
             Vec::new(),

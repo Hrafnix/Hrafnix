@@ -1,4 +1,25 @@
 //! Registry of the application's built-in components.
+//!
+//! Each `src/components/**/definition.rs` declares a `KEY` constant initialized
+//! with `builtin_component_key!(plugin, component, version)` and a `DEFINITION`
+//! static that uses `KEY`. The component module re-exports both names, such as
+//! `mechanical::fixed_support_v1::{KEY, DEFINITION}`. Build-time discovery uses
+//! directory paths only to generate references to the statics; it never reads
+//! or parses Rust source. Keys come directly from the compiled definitions, so
+//! versions support arbitrary `u32` const expressions.
+//!
+//! Nested ordered maps are initialized once on first access with
+//! [`std::sync::LazyLock`]. Browsing is ordered by plugin, component identifier,
+//! and numeric version. Duplicate keys and version zero are rejected at compile
+//! time.
+//!
+//! Private dummy definitions under `src/components/test/` are included in the main
+//! registry only for internal unit tests via `#[cfg(test)]`. Normal library builds,
+//! including those used by integration tests, cannot access or look up these fixtures.
+//!
+//! ```compile_fail
+//! use hrafnix_built_in_registry::components::test;
+//! ```
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -21,3 +42,13 @@
         clippy::arithmetic_side_effects
     )
 )]
+
+/// Registry of built-in component definitions.
+pub mod components;
+/// Component definitions.
+pub mod definitions;
+/// Built-in definitions and typed lookups.
+pub mod registry;
+
+pub use components::*;
+pub use definitions::*;
