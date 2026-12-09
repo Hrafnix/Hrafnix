@@ -4,6 +4,72 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_component_dimensions_too_small",
+        HashMap::from([
+            (
+                "en",
+                "Component dimensions %{width}x%{height} must be at least %{minimum}x%{minimum}",
+            ),
+            (
+                "zh",
+                "组件尺寸 %{width}x%{height} 必须至少为 %{minimum}x%{minimum}",
+            ),
+            (
+                "de",
+                "Komponentenabmessungen %{width}x%{height} müssen mindestens %{minimum}x%{minimum} betragen",
+            ),
+            (
+                "es",
+                "Las dimensiones del componente %{width}x%{height} deben ser de al menos %{minimum}x%{minimum}",
+            ),
+            (
+                "fr",
+                "Les dimensions du composant %{width}x%{height} doivent être d'au moins %{minimum}x%{minimum}",
+            ),
+            (
+                "ja",
+                "コンポーネントのサイズ %{width}x%{height} は少なくとも %{minimum}x%{minimum} である必要があります",
+            ),
+            (
+                "ko",
+                "컴포넌트 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_component_instance_dimensions_too_small",
+        HashMap::from([
+            (
+                "en",
+                "Component '%{component}' dimensions %{width}x%{height} must be at least %{minimum}x%{minimum}",
+            ),
+            (
+                "zh",
+                "组件“%{component}”的尺寸 %{width}x%{height} 必须至少为 %{minimum}x%{minimum}",
+            ),
+            (
+                "de",
+                "Die Abmessungen %{width}x%{height} der Komponente '%{component}' müssen mindestens %{minimum}x%{minimum} betragen",
+            ),
+            (
+                "es",
+                "Las dimensiones %{width}x%{height} del componente '%{component}' deben ser de al menos %{minimum}x%{minimum}",
+            ),
+            (
+                "fr",
+                "Les dimensions %{width}x%{height} du composant '%{component}' doivent être d'au moins %{minimum}x%{minimum}",
+            ),
+            (
+                "ja",
+                "コンポーネント '%{component}' のサイズ %{width}x%{height} は少なくとも %{minimum}x%{minimum} である必要があります",
+            ),
+            (
+                "ko",
+                "컴포넌트 '%{component}'의 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_canvas_overlap",
         HashMap::from([
             ("en", "Canvas elements '%{first}' and '%{second}' overlap"),

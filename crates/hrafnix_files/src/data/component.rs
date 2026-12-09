@@ -99,7 +99,8 @@ impl ComponentFile {
     /// # Errors
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
-    /// unknown port types, invalid component source file names, unknown or duplicate
+    /// unknown port types, undersized component or instance dimensions (below 10x10),
+    /// invalid component source file names, unknown or duplicate
     /// interface port references, unknown or incompatible connection endpoints, and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
     /// [`Message::occurrence_count`].

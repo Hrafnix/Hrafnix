@@ -1,5 +1,8 @@
 use hrafnix_gui_common::constant::Dimension;
 
+/// Re-exports [`MINIMUM_COMPONENT_SIZE`](hrafnix_gui_common::MINIMUM_COMPONENT_SIZE) for use in [`icon_definition!`].
+#[allow(unused_imports)]
+pub(crate) use hrafnix_gui_common::MINIMUM_COMPONENT_SIZE as __MINIMUM_COMPONENT_SIZE;
 /// Re-exports [`Dimension`] for use in [`icon_definition!`].
 #[allow(unused_imports)]
 pub(crate) use hrafnix_gui_common::constant::Dimension as __Dimension;
@@ -67,7 +70,8 @@ macro_rules! icon_definition {
             let width: u16 = $width;
             let height: u16 = $height;
             assert!(
-                width >= 10 && height >= 10,
+                width >= $crate::definitions::icon_definition::__MINIMUM_COMPONENT_SIZE
+                    && height >= $crate::definitions::icon_definition::__MINIMUM_COMPONENT_SIZE,
                 "icon width and height must be at least 10 canvas units"
             );
             #[allow(clippy::disallowed_methods)]

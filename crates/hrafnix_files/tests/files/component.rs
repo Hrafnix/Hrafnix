@@ -455,3 +455,54 @@ fn opening_existing_component_succeeds() {
     assert_eq!(component.validate(), Ok(()));
     common::assert_component_content_eq_ref(&minimal_component(), &component);
 }
+
+#[test]
+fn component_dimensions_must_be_at_least_10x10() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("minimum_dimensions.hxc");
+    let path = directory.create_subdir("components").join(file_name);
+    let map = generate_translation_map(&SharedStringStore::new());
+
+    let mut valid: Value = serde_json::from_str(&minimal_text()).unwrap();
+    valid["component"]["gui_metadata"]["dimensions"] = json!({"width": 10, "height": 10});
+    fs::write(&path, serde_json::to_string(&valid).unwrap()).unwrap();
+    let component = read_component_file(&directory.path, file_name, None).unwrap();
+    assert_eq!(component.validate(), Ok(()));
+    assert_eq!(
+        write_component_file(&component, &directory.path, file_name),
+        Ok(())
+    );
+
+    for (width, height) in [(0, 0), (9, 9), (9, 10), (10, 9)] {
+        let mut invalid: Value = serde_json::from_str(&minimal_text()).unwrap();
+        invalid["component"]["gui_metadata"]["dimensions"] =
+            json!({"width": width, "height": height});
+        let original = serde_json::to_string(&invalid).unwrap();
+        fs::write(&path, &original).unwrap();
+
+        let component = read_component_file(&directory.path, file_name, None).unwrap();
+        let errors = component.validate().unwrap_err();
+        assert_eq!(errors.len(), 1);
+        let error = &errors[0];
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_component_dimensions_too_small"
+        );
+        let params = error.translate_data().message_params();
+        assert_eq!(params["width"].as_str(), width.to_string());
+        assert_eq!(params["height"].as_str(), height.to_string());
+        assert_eq!(params["minimum"].as_str(), "10");
+        assert_eq!(
+            error
+                .translated_message(&map, "en")
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(format!("Component dimensions {width}x{height} must be at least 10x10").as_str())
+        );
+
+        let write_errors =
+            write_component_file(&component, &directory.path, file_name).unwrap_err();
+        assert_eq!(write_errors, errors);
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+}

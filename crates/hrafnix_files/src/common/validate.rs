@@ -8,6 +8,7 @@ use crate::data::port::Port;
 use hrafnix_common::connections::{can_connect, interface_matches};
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
+use hrafnix_gui_common::MINIMUM_COMPONENT_SIZE;
 use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
 use hrafnix_keys::{ComponentKey, PortKey};
@@ -38,6 +39,7 @@ pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>>
 /// Collects all semantic and canvas validation errors for a component file.
 pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message> {
     let mut errors = Vec::new();
+    collect_component_dimension_errors(component.gui_metadata().dimensions(), &mut errors);
     collect_component_interface_errors(
         component.interface_components(),
         component.components(),
@@ -118,11 +120,12 @@ fn collect_component_interface_errors(
         errors,
     );
     collect_component_source_path_errors(components, errors);
+    collect_component_instance_dimension_errors(components, errors);
 }
 
 /// Collects all semantic validation errors for component instances: repeated
-/// component identifiers, repeated port identifiers or unknown types within snapshots, and
-/// structurally invalid component source paths.
+/// component identifiers, repeated port identifiers or unknown types within snapshots,
+/// structurally invalid component source paths, and undersized component dimensions.
 fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_duplicate_keys(
@@ -134,6 +137,7 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
         collect_port_errors(component.ports(), &mut errors);
     }
     collect_component_source_path_errors(components, &mut errors);
+    collect_component_instance_dimension_errors(components, &mut errors);
     errors
 }
 
@@ -151,6 +155,51 @@ fn collect_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
                 "files_unknown_port_type",
                 "key",
                 port.id().as_str(),
+            ));
+        }
+    }
+}
+
+/// Appends a validation error if a component definition's dimensions are smaller
+/// than [`MINIMUM_COMPONENT_SIZE`] on either axis.
+fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut Vec<Message>) {
+    if dimensions.width() < MINIMUM_COMPONENT_SIZE || dimensions.height() < MINIMUM_COMPONENT_SIZE {
+        errors.push(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_component_dimensions_too_small".into(),
+            HashMap::from([
+                ("width".into(), dimensions.width().to_string().into()),
+                ("height".into(), dimensions.height().to_string().into()),
+                ("minimum".into(), MINIMUM_COMPONENT_SIZE.to_string().into()),
+            ]),
+            None,
+        ));
+    }
+}
+
+/// Appends validation errors for component instances whose dimensions are smaller
+/// than [`MINIMUM_COMPONENT_SIZE`] on either axis.
+fn collect_component_instance_dimension_errors(
+    components: &[ComponentInstance],
+    errors: &mut Vec<Message>,
+) {
+    for component in components {
+        let dimensions = component.gui_metadata().dimensions();
+        if dimensions.width() < MINIMUM_COMPONENT_SIZE
+            || dimensions.height() < MINIMUM_COMPONENT_SIZE
+        {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_instance_dimensions_too_small".into(),
+                HashMap::from([
+                    ("component".into(), component.id().as_str().into()),
+                    ("width".into(), dimensions.width().to_string().into()),
+                    ("height".into(), dimensions.height().to_string().into()),
+                    ("minimum".into(), MINIMUM_COMPONENT_SIZE.to_string().into()),
+                ]),
+                None,
             ));
         }
     }
