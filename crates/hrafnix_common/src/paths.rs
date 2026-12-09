@@ -4,8 +4,10 @@ use camino::{Utf8Path, Utf8PathBuf};
 const HRAFNIX_DIR: &str = ".hrafnix";
 /// Directory name holding project dependencies (`<project>/.hrafnix/dependencies`).
 const DEPENDENCIES_DIR: &str = "dependencies";
-/// Directory name holding miscellaneous project data files (`<project>/data`).
+/// Directory name holding project data files (`<project>/data`).
 const DATA_DIR: &str = "data";
+/// Directory name holding project icon files (`<project>/data/icons`).
+const ICON_DIR: &str = "icons";
 /// Directory name holding user component `.hxc` files (`<project>/components`).
 const COMPONENTS_DIR: &str = "components";
 /// Directory name holding model `.hxm` files (`<project>/models`).
@@ -29,6 +31,12 @@ pub fn get_dependencies_dir(project_path: &Utf8Path) -> Utf8PathBuf {
 #[must_use]
 pub fn get_data_dir(project_path: &Utf8Path) -> Utf8PathBuf {
     project_path.join(DATA_DIR)
+}
+
+/// Returns the project icon files directory (`<project>/data/icons`).
+#[must_use]
+pub fn get_icons_dir(project_path: &Utf8Path) -> Utf8PathBuf {
+    get_data_dir(project_path).join(ICON_DIR)
 }
 
 /// Returns the user component `.hxc` files directory (`<project>/components`).
@@ -90,7 +98,7 @@ pub fn get_manifest_file(project_path: &Utf8Path) -> Utf8PathBuf {
 mod tests {
     use super::{
         get_component_files, get_components_dir, get_data_dir, get_dependencies_dir,
-        get_hrafnix_dir, get_manifest_file, get_model_files, get_models_dir,
+        get_hrafnix_dir, get_icons_dir, get_manifest_file, get_model_files, get_models_dir,
     };
     use camino::{Utf8Path, Utf8PathBuf};
     use std::fs;
@@ -133,6 +141,7 @@ mod tests {
             root.join(".hrafnix").join("dependencies")
         );
         assert_eq!(get_data_dir(root), root.join("data"));
+        assert_eq!(get_icons_dir(root), root.join("data").join("icons"));
         assert_eq!(get_components_dir(root), root.join("components"));
         assert_eq!(get_models_dir(root), root.join("models"));
         assert_eq!(get_manifest_file(root), root.join("hrafnix.toml"));

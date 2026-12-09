@@ -2589,3 +2589,86 @@ fn component_source_paths_must_be_direct_component_files() {
         }
     }
 }
+
+#[test]
+fn instance_icon_paths_must_be_direct_icon_files() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = &file_name_for(root, "icon_paths");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+        for invalid in [
+            "",
+            "../icons/sensor.svg",
+            "icons/sensor.svg",
+            "/sensor.svg",
+            "sensor.jpg",
+        ] {
+            let mut document = document(root, instances_json());
+            document[root]["components"][0]["gui_metadata"]["icon"] =
+                json!({"type": "file", "path": invalid});
+            let original = serde_json::to_string(&document).unwrap();
+            fs::write(&path, &original).unwrap();
+
+            // Invalid paths are retained on read so the file can be repaired.
+            let error = read(root, &directory.path, file_name).unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_invalid_component_instance_icon_path",
+                "{root}: {invalid}"
+            );
+            let params = error.translate_data().message_params();
+            assert_eq!(params["component"].as_str(), "temperature_sensor");
+            assert_eq!(params["path"].as_str(), invalid);
+
+            let errors = write(root, &directory.path, file_name).unwrap_err();
+            assert_eq!(errors, vec![error], "{root}: {invalid}");
+            assert_eq!(fs::read_to_string(&path).unwrap(), original, "{root}");
+        }
+    }
+}
+
+#[test]
+fn builtin_instance_icons_require_builtin_sources() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = &file_name_for(root, "builtin_icons");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+
+        // The fixture's built-in clock already pairs a built-in icon with a built-in source.
+        let document = document(root, instances_json());
+        assert_eq!(
+            document[root]["components"][2]["gui_metadata"]["icon"],
+            json!({"type": "builtin"})
+        );
+        fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
+        assert_eq!(write(root, &directory.path, file_name), Ok(()), "{root}");
+
+        let mut document = document;
+        for index in [0, 1] {
+            document[root]["components"][index]["gui_metadata"]["icon"] =
+                json!({"type": "builtin"});
+        }
+        let original = serde_json::to_string(&document).unwrap();
+        fs::write(&path, &original).unwrap();
+
+        let errors = write(root, &directory.path, file_name).unwrap_err();
+        assert_eq!(errors.len(), 2, "{root}: {errors:?}");
+        for (error, component) in errors.iter().zip(["temperature_sensor", "heater"]) {
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_component_instance_builtin_icon",
+                "{root}"
+            );
+            assert_eq!(
+                error.translate_data().message_params()["component"].as_str(),
+                component,
+                "{root}"
+            );
+        }
+        assert_eq!(fs::read_to_string(&path).unwrap(), original, "{root}");
+    }
+}

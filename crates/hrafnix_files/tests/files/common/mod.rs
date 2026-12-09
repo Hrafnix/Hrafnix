@@ -47,7 +47,7 @@ pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": 
 /// Required entries specific to components or models.
 fn root_specific_entries(root: &str) -> &'static str {
     if root == "component" {
-        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"icon\": \"../icons/component.svg\"}, \"ports\": []"
+        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"icon\": {\"type\": \"file\", \"path\": \"component.svg\"}}, \"ports\": []"
     } else {
         ", \"global_settings\": []"
     }
@@ -82,7 +82,7 @@ pub(super) fn instances_json() -> Value {
             "rotation": 0,
             "gui_metadata": {
                 "dimensions": {"width": 120, "height": 60},
-                "icon": "temperature-sensor.svg"
+                "icon": {"type": "file", "path": "temperature_sensor.svg"}
             },
             "ports": [{
                 "id": "temperature",
@@ -115,7 +115,7 @@ pub(super) fn instances_json() -> Value {
             "rotation": 90,
             "gui_metadata": {
                 "dimensions": {"width": 120, "height": 60},
-                "icon": "heater.svg"
+                "icon": {"type": "file", "path": "heater.svg"}
             },
             "ports": [{
                 "id": "temperature_input",
@@ -145,7 +145,7 @@ pub(super) fn instances_json() -> Value {
             "rotation": 180,
             "gui_metadata": {
                 "dimensions": {"width": 100, "height": 50},
-                "icon": ""
+                "icon": {"type": "builtin"}
             },
             "ports": [{
                 "id": "time",

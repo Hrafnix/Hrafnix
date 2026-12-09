@@ -94,7 +94,10 @@ mod tests {
             MinimumVersion::new(1, 2),
             Position::new(-10, 20),
             Rotation::Degrees90,
-            GuiMetadata::new(Dimension::new(10, 20), "icon.svg".into()),
+            GuiMetadata::new(
+                Dimension::new(10, 20),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            ),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
         )
@@ -137,7 +140,7 @@ mod tests {
                 "rotation": 90,
                 "gui_metadata": {
                     "dimensions": {"width": 10, "height": 20},
-                    "icon": "icon.svg"
+                    "icon": {"type": "file", "path": "icon.svg"}
                 },
                 "ports": [],
                 "parameters": []

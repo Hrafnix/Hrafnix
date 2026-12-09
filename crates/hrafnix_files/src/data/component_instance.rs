@@ -205,6 +205,7 @@ pub(crate) mod tests {
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_gui_common::Icon;
     use hrafnix_gui_common::constant::{
         dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
     };
@@ -222,7 +223,7 @@ pub(crate) mod tests {
             version,
             Position::new(0, 0),
             Rotation::Degrees0,
-            GuiMetadata::new(Dimension::new(10, 10), "child.svg".into()),
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
         )

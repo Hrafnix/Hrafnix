@@ -203,7 +203,7 @@ fn populated_component_sections_round_trip_through_disk() {
     let component = &mut document["component"];
     component["gui_metadata"] = json!({
         "dimensions": {"width": 100, "height": 50},
-        "icon": "../icons/missing.svg"
+        "icon": {"type": "file", "path": "missing.svg"}
     });
     component["ports"] = json!([
         {"id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}},
@@ -506,4 +506,87 @@ fn component_dimensions_must_be_at_least_10x10() {
         assert_eq!(write_errors, errors);
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
+}
+
+#[test]
+fn component_file_icon_paths_must_be_direct_icon_files() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("icon_path.hxc");
+    let path = directory.create_subdir("components").join(file_name);
+    let map = generate_translation_map(&SharedStringStore::new());
+
+    for invalid in [
+        "",
+        "../icons/component.svg",
+        "/component.svg",
+        "Component.svg",
+    ] {
+        let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
+        document["component"]["gui_metadata"]["icon"] = json!({"type": "file", "path": invalid});
+        let original = serde_json::to_string(&document).unwrap();
+        fs::write(&path, &original).unwrap();
+
+        // Invalid paths are retained on read, while validation and writes reject them.
+        let component = read_component_file(&directory.path, file_name, None).unwrap();
+        assert_eq!(
+            component.gui_metadata().icon(),
+            &hrafnix_gui_common::Icon::File(invalid.into())
+        );
+        let errors = component.validate().unwrap_err();
+        assert_eq!(errors.len(), 1, "{invalid}: {errors:?}");
+        assert_eq!(
+            errors[0].translate_data().message_key().as_str(),
+            "files_invalid_component_icon_path"
+        );
+        assert_eq!(
+            errors[0]
+                .translated_message(&map, "en")
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(format!(
+                "Component icon file name '{invalid}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name"
+            ).as_str())
+        );
+        assert_eq!(
+            write_component_file(&component, &directory.path, file_name).unwrap_err(),
+            errors
+        );
+        assert_eq!(fs::read_to_string(&path).unwrap(), original);
+    }
+}
+
+#[test]
+fn component_file_icons_cannot_be_builtin() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("builtin_icon.hxc");
+    let path = directory.create_subdir("components").join(file_name);
+    let map = generate_translation_map(&SharedStringStore::new());
+
+    let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
+    document["component"]["gui_metadata"]["icon"] = json!({"type": "builtin"});
+    let original = serde_json::to_string(&document).unwrap();
+    fs::write(&path, &original).unwrap();
+
+    // The file stays readable for repair, while validation and writes reject it.
+    let component = read_component_file(&directory.path, file_name, None).unwrap();
+    let errors = component.validate().unwrap_err();
+    assert_eq!(errors.len(), 1, "{errors:?}");
+    assert_eq!(
+        errors[0].translate_data().message_key().as_str(),
+        "files_component_builtin_icon"
+    );
+    assert_eq!(
+        errors[0]
+            .translated_message(&map, "en")
+            .as_ref()
+            .map(ShareableString::as_str),
+        Some(
+            "Component file icons must reference a file because component files have no built-in source"
+        )
+    );
+    assert_eq!(
+        write_component_file(&component, &directory.path, file_name).unwrap_err(),
+        errors
+    );
+    assert_eq!(fs::read_to_string(&path).unwrap(), original);
 }

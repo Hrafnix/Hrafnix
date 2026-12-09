@@ -6,8 +6,12 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 235] = [
+const TRANSLATION_KEYS: [&str; 239] = [
     "files_requires_newer_hrafnix",
+    "files_component_builtin_icon",
+    "files_component_instance_builtin_icon",
+    "files_invalid_component_icon_path",
+    "files_invalid_component_instance_icon_path",
     "A stationary boundary for translational mechanical motion.",
     "A linear spring connecting two translational mechanical attachment points.",
     "A translating mass with two mechanical attachment points.",

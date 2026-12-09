@@ -116,7 +116,10 @@ mod tests {
             ComponentSource::File {
                 path: "example.hxc".into(),
             },
-            GuiMetadata::new(Dimension::new(10, 20), "icon.svg".into()),
+            GuiMetadata::new(
+                Dimension::new(10, 20),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            ),
             Vec::new(),
             Vec::new(),
             Vec::new(),
@@ -138,7 +141,7 @@ mod tests {
                     },
                     "gui_metadata": {
                         "dimensions": {"width": 10, "height": 20},
-                        "icon": "icon.svg"
+                        "icon": {"type": "file", "path": "icon.svg"}
                     },
                     "ports": [],
                     "parameter_definition": [], "variable_definition": [],

@@ -1,19 +1,19 @@
 use super::Dimension;
-use camino::{Utf8Path, Utf8PathBuf};
+use crate::Icon;
 
 /// Drawing dimensions and icon associated with a component.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuiMetadata {
     /// Dimensions in drawing coordinates.
     dimensions: Dimension,
-    /// Icon path, stored unchanged rather than opened or resolved during file I/O.
-    icon: Utf8PathBuf,
+    /// Icon reference, retained without resolution.
+    icon: Icon,
 }
 
 impl GuiMetadata {
-    /// Creates new GUI metadata with the given dimensions and icon path.
+    /// Creates new GUI metadata with the given dimensions and icon reference.
     #[must_use]
-    pub const fn new(dimensions: Dimension, icon: Utf8PathBuf) -> Self {
+    pub const fn new(dimensions: Dimension, icon: Icon) -> Self {
         Self { dimensions, icon }
     }
 
@@ -23,10 +23,10 @@ impl GuiMetadata {
         self.dimensions
     }
 
-    /// Returns the icon path.
+    /// Returns the unresolved icon reference.
     #[must_use]
-    pub fn icon(&self) -> &Utf8Path {
-        self.icon.as_path()
+    pub const fn icon(&self) -> &Icon {
+        &self.icon
     }
 }
 

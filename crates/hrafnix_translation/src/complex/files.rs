@@ -4,6 +4,30 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_component_builtin_icon",
+        HashMap::from([
+            ("en", "Component file icons must reference a file because component files have no built-in source"),
+            ("zh", "组件文件的图标必须引用文件，因为组件文件没有内置来源"),
+            ("de", "Symbole von Komponentendateien müssen auf eine Datei verweisen, da Komponentendateien keine integrierte Quelle haben"),
+            ("es", "Los iconos de los archivos de componente deben hacer referencia a un archivo porque los archivos de componente no tienen un origen integrado"),
+            ("fr", "Les icônes des fichiers de composant doivent référencer un fichier, car les fichiers de composant n'ont pas de source intégrée"),
+            ("ja", "コンポーネントファイルには組み込みソースがないため、アイコンはファイルを参照する必要があります"),
+            ("ko", "컴포넌트 파일에는 기본 제공 소스가 없으므로 아이콘은 파일을 참조해야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_component_instance_builtin_icon",
+        HashMap::from([
+            ("en", "Component '%{component}' uses a built-in icon, but its source is not a built-in component"),
+            ("zh", "组件“%{component}”使用内置图标，但其来源不是内置组件"),
+            ("de", "Komponente '%{component}' verwendet ein integriertes Symbol, ihre Quelle ist jedoch keine integrierte Komponente"),
+            ("es", "El componente '%{component}' usa un icono integrado, pero su origen no es un componente integrado"),
+            ("fr", "Le composant '%{component}' utilise une icône intégrée, mais sa source n'est pas un composant intégré"),
+            ("ja", "コンポーネント '%{component}' は組み込みアイコンを使用していますが、ソースが組み込みコンポーネントではありません"),
+            ("ko", "컴포넌트 '%{component}'은(는) 기본 제공 아이콘을 사용하지만 소스가 기본 제공 컴포넌트가 아닙니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_component_dimensions_too_small",
         HashMap::from([
             (
@@ -387,6 +411,72 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             (
                 "ko",
                 "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_invalid_component_icon_path",
+        HashMap::from([
+            (
+                "en",
+                "Component icon file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+            ),
+            (
+                "zh",
+                "组件图标文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
+            ),
+            (
+                "de",
+                "Der Symboldateiname '%{path}' der Komponente muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
+            ),
+            (
+                "es",
+                "El nombre de archivo de icono '%{path}' del componente debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
+            ),
+            (
+                "fr",
+                "Le nom de fichier d'icône '%{path}' du composant doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+            ),
+            (
+                "ja",
+                "コンポーネントのアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
+            ),
+            (
+                "ko",
+                "컴포넌트 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_invalid_component_instance_icon_path",
+        HashMap::from([
+            (
+                "en",
+                "Component '%{component}' icon file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+            ),
+            (
+                "zh",
+                "组件“%{component}”的图标文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
+            ),
+            (
+                "de",
+                "Der Symboldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
+            ),
+            (
+                "es",
+                "El nombre de archivo de icono '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
+            ),
+            (
+                "fr",
+                "Le nom de fichier d'icône '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+            ),
+            (
+                "ja",
+                "コンポーネント '%{component}' のアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
+            ),
+            (
+                "ko",
+                "컴포넌트 '%{component}'의 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );

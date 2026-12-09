@@ -1,6 +1,6 @@
 //! Public metadata and decoration conversions, edits, and string interning.
 
-use hrafnix_gui_common::{constant, editable};
+use hrafnix_gui_common::{Icon, constant, editable};
 use hrafnix_shareable_string::SharedStringStore;
 
 #[test]
@@ -11,21 +11,37 @@ fn component_metadata_preserves_paths_and_edits_independently() {
         r"C:\icons\missing.png",
         " spaced ",
     ] {
-        let original =
-            constant::GuiMetadata::new(constant::Dimension::new(0, u16::MAX), path.into());
+        let original = constant::GuiMetadata::new(
+            constant::Dimension::new(0, u16::MAX),
+            Icon::File(path.into()),
+        );
         let mut edited = editable::GuiMetadata::from(original.clone());
-        assert_eq!(edited.icon().as_str(), path);
+        assert_eq!(edited.icon(), &Icon::File(path.into()));
         assert_eq!(edited.dimensions(), editable::Dimension::new(0, u16::MAX));
         assert_eq!(constant::GuiMetadata::from(edited.clone()), original);
 
         edited.set_dimensions(editable::Dimension::new(123, 456));
-        edited.set_icon("new.svg".into());
+        edited.set_icon(Icon::File("new.svg".into()));
         let updated = constant::GuiMetadata::from(edited);
         assert_eq!(updated.dimensions(), constant::Dimension::new(123, 456));
-        assert_eq!(updated.icon().as_str(), "new.svg");
-        assert_eq!(original.icon().as_str(), path);
+        assert_eq!(updated.icon(), &Icon::File("new.svg".into()));
+        assert_eq!(original.icon(), &Icon::File(path.into()));
         assert_eq!(original.dimensions(), constant::Dimension::new(0, u16::MAX));
     }
+}
+
+#[test]
+fn builtin_icon_references_preserve_conversions_and_can_be_edited() {
+    let original = constant::GuiMetadata::new(constant::Dimension::new(10, 20), Icon::Builtin);
+    let mut edited = editable::GuiMetadata::from(original.clone());
+    assert_eq!(edited.icon(), &Icon::Builtin);
+    assert_eq!(constant::GuiMetadata::from(edited.clone()), original);
+    edited.set_icon(Icon::File("custom.svg".into()));
+    assert_eq!(
+        constant::GuiMetadata::from(edited).icon(),
+        &Icon::File("custom.svg".into())
+    );
+    assert_eq!(original.icon(), &Icon::Builtin);
 }
 
 #[test]

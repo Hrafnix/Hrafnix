@@ -126,11 +126,27 @@
 //! ## GUI metadata and ports
 //!
 //! Component contents also require a `gui_metadata` object with `dimensions`
-//! (`width` and `height` as unsigned 16-bit integers) and an `icon` path string.
+//! (`width` and `height` as unsigned 16-bit integers) and a tagged `icon` object.
+//! Icons are `{"type":"file","path":"icon.svg"}` or `{"type":"builtin"}`.
+//! Built-in icons use the instance's source key to look up the registry image;
+//! unavailable definitions render as an unknown icon. No SVG data is saved.
+//! Built-in icons are valid only on instances with built-in sources; a component
+//! file's own icon, or an instance with a file-backed source, must use a file
+//! icon. Such built-in icons are retained on read and rejected by validation and writes.
+//! The previous plain-string icon representation is rejected.
 //! Component and saved component instance dimensions must be at least 10x10
 //! drawing units; smaller dimensions are retained on read and rejected by
 //! validation and writes.
-//! Icon paths are stored unchanged, without opening or resolving them.
+//! Icon paths are stored unchanged, without opening or resolving them. A file
+//! icon path must be a file name directly within a project's `data/icons/`
+//! directory. A component file's own icon and the icons of instances with
+//! `file` or `builtin` sources refer to the project containing the saved file.
+//! Instances with `external_file` sources copy their child's icon, which refers
+//! to the source package's `data/icons/`, just as their `path` refers to that
+//! package's `components/`. File icon names use a 1-64 character stem starting
+//! with `a-z` and continuing with `a-z`, `0-9`, or `_`, followed by `.svg` or
+//! `.png`, and not a Windows reserved device name. Invalid icon paths are retained on read and rejected by
+//! validation and writes.
 //! Shared GUI metadata has no position or rotation: component definitions are
 //! unrotated, while instances own their placement and rotation. The previous
 //! `gui_metadata.rotation` field is rejected rather than migrated or defaulted.
@@ -338,7 +354,10 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
-            let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
+            let gui_metadata = GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            );
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
@@ -480,7 +499,10 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
-            let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
+            let gui_metadata = GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            );
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
                 "Example",
@@ -567,7 +589,10 @@ mod tests {
         let source = ComponentSource::Builtin {
             key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
         };
-        let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), "".into());
+        let gui_metadata = GuiMetadata::new(
+            Dimension::new(10, 10),
+            hrafnix_gui_common::Icon::File("icon.svg".into()),
+        );
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
             "Heater",
@@ -665,7 +690,10 @@ mod tests {
         ComponentFile::new(
             MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
             source,
-            GuiMetadata::new(Dimension::new(10, 10), "".into()),
+            GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            ),
             Vec::new(),
             Vec::new(),
             Vec::new(),

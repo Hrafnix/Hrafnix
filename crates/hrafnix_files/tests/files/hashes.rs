@@ -77,7 +77,7 @@ fn document(root: &str) -> Value {
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 200, "y": 8},
          "rotation": 0,
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": "clock.svg"},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "clock.svg"}},
          "ports": [{"id": "time", "display_name": "Time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
          "parameters": [
              {"key": "p_first", "type": "number",
@@ -92,7 +92,7 @@ fn document(root: &str) -> Value {
          "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 400, "y": 10},
          "rotation": 90,
-         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": ""},
+         "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "sensor.svg"}},
          "ports": [{"id": "input", "display_name": "Input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
          "parameters": []}
     ]);
@@ -483,7 +483,14 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/0/rotation", json!(90)),
             ("/components/0/rotation", json!(180)),
             ("/components/0/rotation", json!(270)),
-            ("/components/0/gui_metadata/icon", json!("other.svg")),
+            (
+                "/components/0/gui_metadata/icon",
+                json!({"type": "file", "path": "other.svg"}),
+            ),
+            (
+                "/components/0/gui_metadata/icon",
+                json!({"type": "builtin"}),
+            ),
             ("/components/0/gui_metadata/dimensions/width", json!(101)),
             ("/components/0/gui_metadata/dimensions/height", json!(51)),
             ("/components/0/ports/0/id", json!("other")),
@@ -582,7 +589,8 @@ fn file_hashes_cover_interface_fields() {
         ];
         if root == "component" {
             mutations.extend([
-                ("/gui_metadata/icon", json!("other.svg")),
+                ("/gui_metadata/icon", json!({"type": "file", "path": "other.svg"})),
+                ("/gui_metadata/icon", json!({"type": "builtin"})),
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
                 ("/ports/0/id", json!("renamed")),

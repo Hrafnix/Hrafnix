@@ -95,7 +95,7 @@ mod tests {
             "rotation": 0,
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},
-                "icon": ""
+                "icon": {"type": "builtin"}
             },
             "ports": [],
             "parameters": []

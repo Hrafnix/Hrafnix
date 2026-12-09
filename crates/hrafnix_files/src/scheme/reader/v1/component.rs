@@ -116,7 +116,7 @@ mod tests {
             },
             "gui_metadata": {
                 "dimensions": {"width": 10, "height": 20},
-                "icon": ""
+                "icon": {"type": "file", "path": "icon.svg"}
             },
             "ports": [],
             "parameter_definition": [], "variable_definition": [],

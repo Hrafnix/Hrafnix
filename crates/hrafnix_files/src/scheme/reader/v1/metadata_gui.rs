@@ -1,7 +1,8 @@
-use crate::common::deserialize::deserialize_object;
+use crate::common::deserialize::{StringTagDeserializer, deserialize_object};
 use crate::scheme::reader::v1::graphics::DimensionReaderV1;
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer};
 
 /// The version 1 JSON representation of GUI metadata.
 #[derive(Debug, Deserialize)]
@@ -10,13 +11,42 @@ pub(crate) struct GuiMetadataReaderV1 {
     /// Dimensions in drawing coordinates.
     #[serde(deserialize_with = "deserialize_object")]
     dimensions: DimensionReaderV1,
-    /// Icon path, stored unchanged rather than opened or resolved during file I/O.
-    icon: String,
+    /// Tagged file or built-in icon reference.
+    #[serde(deserialize_with = "deserialize_object")]
+    icon: IconReaderV1,
+}
+
+/// The version 1 JSON representation of an unresolved icon reference.
+#[derive(Debug, Deserialize)]
+#[serde(
+    remote = "Self",
+    tag = "type",
+    rename_all = "snake_case",
+    deny_unknown_fields
+)]
+enum IconReaderV1 {
+    /// An unresolved file icon.
+    File {
+        /// Path retained without filesystem access.
+        path: String,
+    },
+    /// A marker referring to the instance's built-in source.
+    Builtin {},
+}
+
+impl<'de> Deserialize<'de> for IconReaderV1 {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Self::deserialize(StringTagDeserializer(deserializer))
+    }
 }
 
 impl From<GuiMetadataReaderV1> for GuiMetadata {
     fn from(metadata: GuiMetadataReaderV1) -> Self {
-        Self::new(metadata.dimensions.into(), metadata.icon.into())
+        let icon = match metadata.icon {
+            IconReaderV1::File { path } => Icon::File(path.into()),
+            IconReaderV1::Builtin {} => Icon::Builtin,
+        };
+        Self::new(metadata.dimensions.into(), icon)
     }
 }
 
@@ -24,6 +54,7 @@ impl From<GuiMetadataReaderV1> for GuiMetadata {
 mod tests {
     use super::GuiMetadataReaderV1;
     use crate::common::deserialize::RootObject;
+    use hrafnix_gui_common::Icon;
     use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
     use serde_json::{Value, json};
 
@@ -46,7 +77,7 @@ mod tests {
     fn metadata_json() -> Value {
         json!({
             "dimensions": {"width": 100, "height": 50},
-            "icon": "../icons/missing.svg",
+            "icon": {"type": "file", "path": "../icons/missing.svg"},
         })
     }
 
@@ -59,11 +90,11 @@ mod tests {
             r"C:\icons\missing.png",
         ] {
             let mut value = metadata_json();
-            value["icon"] = json!(path);
+            value["icon"] = json!({"type": "file", "path": path});
             let metadata = read(&value).unwrap();
             assert_eq!(metadata.dimensions().width(), 100);
             assert_eq!(metadata.dimensions().height(), 50);
-            assert_eq!(metadata.icon().as_str(), path);
+            assert_eq!(metadata.icon(), &Icon::File(path.into()));
         }
     }
 
@@ -88,8 +119,29 @@ mod tests {
     }
 
     #[test]
-    fn icon_rejects_non_string_values() {
-        for invalid in [Value::Null, json!(123), json!(false), json!([]), json!({})] {
+    fn icon_requires_a_tagged_reference_without_svg() {
+        let mut value = metadata_json();
+        value["icon"] = json!({"type": "builtin"});
+        assert_eq!(read(&value).unwrap().icon(), &Icon::Builtin);
+        for invalid in [
+            Value::Null,
+            json!(123),
+            json!(false),
+            json!([]),
+            json!({}),
+            json!("icon.svg"),
+            json!({"type": "file"}),
+            json!({"type": "file", "path": null}),
+            json!({"type": "file", "path": 1}),
+            json!({"type": "svg", "data": "<svg/>"}),
+            json!({"type": "builtin", "path": "icon.svg"}),
+            json!({"type": "builtin", "svg": "<svg/>"}),
+            json!({"type": "file", "path": "", "extra": true}),
+            json!({"type": 0, "path": "icon.svg"}),
+            json!({"type": 1}),
+            json!({"type": "File", "path": "icon.svg"}),
+            json!(["file", "icon.svg"]),
+        ] {
             let mut value = metadata_json();
             value["icon"] = invalid;
             assert_data_error(&value);
@@ -130,7 +182,7 @@ mod tests {
     #[test]
     fn structs_require_json_objects() {
         for invalid in [
-            json!([{"width": 100, "height": 50}, "icon.svg"]),
+            json!([{"width": 100, "height": 50}, {"type": "file", "path": "icon.svg"}]),
             Value::Null,
             json!(false),
             json!(100),
@@ -157,10 +209,12 @@ mod tests {
     #[test]
     fn duplicate_fields_are_rejected() {
         for json in [
-            r#"{"dimensions":{"width":100,"height":50},"icon":"a.svg","icon":"b.svg"}"#,
-            r#"{"dimensions":{"width":100,"height":50},"dimensions":{"width":1,"height":2},"icon":""}"#,
-            r#"{"dimensions":{"width":100,"width":1,"height":50},"icon":""}"#,
-            r#"{"dimensions":{"width":100,"height":50,"height":1},"icon":""}"#,
+            r#"{"dimensions":{"width":100,"height":50},"icon":{"type":"file","path":"a.svg"},"icon":{"type":"builtin"}}"#,
+            r#"{"dimensions":{"width":100,"height":50},"dimensions":{"width":1,"height":2},"icon":{"type":"builtin"}}"#,
+            r#"{"dimensions":{"width":100,"width":1,"height":50},"icon":{"type":"builtin"}}"#,
+            r#"{"dimensions":{"width":100,"height":50,"height":1},"icon":{"type":"builtin"}}"#,
+            r#"{"dimensions":{"width":100,"height":50},"icon":{"type":"file","path":"a.svg","path":"b.svg"}}"#,
+            r#"{"dimensions":{"width":100,"height":50},"icon":{"type":"builtin","type":"file"}}"#,
         ] {
             let error = serde_json::from_str::<RootObject<GuiMetadataReaderV1>>(json).unwrap_err();
             assert!(error.is_data(), "{json}: {error}");

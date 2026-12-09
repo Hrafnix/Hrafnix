@@ -10,6 +10,7 @@ use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::decoration_background::{
     BackgroundDecoration, BackgroundDecorationKind,
 };
@@ -141,7 +142,15 @@ fn update_gui_metadata_hash(hasher: &mut blake3::Hasher, metadata: &GuiMetadata)
     hasher.update(b"GuiMetadata");
     hasher.update(&metadata.dimensions().width().to_le_bytes());
     hasher.update(&metadata.dimensions().height().to_le_bytes());
-    update_string_hash(hasher, metadata.icon().as_str());
+    match metadata.icon() {
+        Icon::File(path) => {
+            hasher.update(&[0]);
+            update_string_hash(hasher, path.as_str());
+        }
+        Icon::Builtin => {
+            hasher.update(&[1]);
+        }
+    }
 }
 
 /// Adds ordered functional ports and their drawing metadata to a hash.
