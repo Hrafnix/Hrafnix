@@ -5,8 +5,8 @@
       "display-name": "Example",
       "description": "An example model.",
       "author": "Hrafnix",
-      "minimum-version-major": 1,
-      "minimum-version-minor": 2
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
     },
     "parameter_definition": [],
     "variable_definition": [],

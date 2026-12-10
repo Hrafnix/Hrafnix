@@ -16,6 +16,10 @@ pub(crate) struct ComponentInstanceWriter {
     id: ComponentKey,
     /// Tagged source reference.
     source: ComponentSourceWriter,
+    /// Saved major part of the child's minimum Hrafnix version.
+    minimum_version_major: u16,
+    /// Saved minor part of the child's minimum Hrafnix version.
+    minimum_version_minor: u16,
     /// Position in the containing drawing.
     position: PositionWriter,
     /// Saved dimensions, rotation, and icon.
@@ -32,6 +36,8 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
         Self {
             id: instance.id().clone(),
             source: ComponentSourceWriter::from(instance.source()),
+            minimum_version_major: instance.minimum_version().major(),
+            minimum_version_minor: instance.minimum_version().minor(),
             position: PositionWriter::from(&position),
             gui_metadata: GuiMetadataWriter::from(instance.gui_metadata()),
             ports: instance
@@ -48,6 +54,7 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
 mod tests {
     use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
@@ -65,6 +72,7 @@ mod tests {
             ComponentSource::Builtin {
                 key: builtin_component_key!("builtin", "example", 1).into(),
             },
+            MinimumVersion::new(1, 2),
             Position::new(-10, 20),
             GuiMetadata::new(
                 Dimension::new(10, 20),
@@ -84,6 +92,7 @@ mod tests {
             json!({
                 "id": "example",
                 "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
+                "minimum_version_major": 1, "minimum_version_minor": 2,
                 "position": {"x": -10, "y": 20},
                 "gui_metadata": {
                     "dimensions": {"width": 10, "height": 20},

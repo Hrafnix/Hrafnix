@@ -1,5 +1,16 @@
 //! JSON and TOML serialization of file data in the current format.
 
+use hrafnix_common::minimum_version::MinimumVersion;
+
+/// Lowest Hrafnix version that can read model and component files written in the
+/// current format, before raising it for saved child requirements.
+pub(crate) const FORMAT_MINIMUM_VERSION: MinimumVersion = MinimumVersion::new(0, 1);
+
+const _: () = assert!(
+    !FORMAT_MINIMUM_VERSION.is_newer_than(MinimumVersion::CURRENT),
+    "this build must be able to read the format it writes"
+);
+
 /// Component file envelope and contents.
 pub(crate) mod component;
 /// Saved component instances.

@@ -73,6 +73,7 @@ fn document(root: &str) -> Value {
     ]);
     data["components"] = json!([
         {"id": "first", "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
+         "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 200, "y": 8},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 0, "icon": "clock.svg"},
          "ports": [{"id": "time", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}],
@@ -85,6 +86,7 @@ fn document(root: &str) -> Value {
               "value": "4"}]},
         {"id": "second", "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
+         "minimum_version_major": 0, "minimum_version_minor": 0,
          "position": {"x": 400, "y": 10},
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "rotation": 90, "icon": ""},
          "ports": [{"id": "input", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
@@ -344,6 +346,62 @@ fn formatting_and_round_trips_preserve_file_hashes() {
 }
 
 #[test]
+fn saved_parent_minimum_versions_do_not_affect_hashes() {
+    for root in ["model", "component"] {
+        let directory = TestDirectory::new();
+        let name = format!("saved_version.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+        let mut value = document(root);
+        value[root]["components"][0]["minimum_version_minor"] = json!(1);
+        fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+        let derived = read_hashes(root, &directory.path, file_name);
+        for (major, minor) in [(0, 0), (0, 1), (9, 9), (u16::MAX, u16::MAX)] {
+            value[root]["metadata"]["minimum-version-major"] = json!(major);
+            value[root]["metadata"]["minimum-version-minor"] = json!(minor);
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+            assert_eq!(read_hashes(root, &directory.path, file_name), derived);
+        }
+    }
+}
+
+#[test]
+fn child_minimum_versions_affect_file_hashes_even_below_the_format_requirement() {
+    for root in ["model", "component"] {
+        let directory = TestDirectory::new();
+        let name = format!("minimum_versions.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+        let original = document(root);
+        fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
+        let expected = read_hashes(root, &directory.path, file_name);
+        // Children at or below the format requirement leave the parent's requirement unchanged.
+        for (major, minor) in [(0, 1), (0, 0)] {
+            let mut changed = original.clone();
+            changed[root]["components"][0]["minimum_version_major"] = json!(major);
+            changed[root]["components"][0]["minimum_version_minor"] = json!(minor);
+            changed[root]["components"][1]["minimum_version_minor"] = json!(1);
+            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+            let actual = read_hashes(root, &directory.path, file_name);
+            assert_ne!(actual.0, expected.0);
+            assert_eq!(actual.1, expected.1);
+            if root == "model" {
+                let model = read_model_file(&directory.path, file_name).unwrap();
+                write_model_file(&model, &directory.path, file_name).unwrap();
+            } else {
+                let component = read_component_file(&directory.path, file_name, None).unwrap();
+                write_component_file(&component, &directory.path, file_name).unwrap();
+            }
+            assert_eq!(read_hashes(root, &directory.path, file_name), actual);
+        }
+    }
+}
+
+#[test]
 fn rounded_rotations_have_the_same_hashes_as_canonical_angles() {
     for root in ["model", "component"] {
         let directory = TestDirectory::new();
@@ -514,8 +572,6 @@ fn file_hashes_cover_interface_fields() {
             ("/metadata/display-name", json!("Changed")),
             ("/metadata/description", json!("Changed")),
             ("/metadata/author", json!("Changed")),
-            ("/metadata/minimum-version-major", json!(1)),
-            ("/metadata/minimum-version-minor", json!(1)),
             ("/parameter_definition/0/description", json!("Changed")),
             ("/parameter_definition/0/default", json!("5")),
         ];
@@ -548,6 +604,11 @@ fn file_hashes_cover_interface_fields() {
                 assert_ne!(actual.1, expected.1, "{root}{pointer}");
             }
         }
+        // The saved file-level minimum version is replaced by the derived one on read.
+        let mut changed = original.clone();
+        changed[root]["metadata"]["minimum-version-major"] = json!(7);
+        fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+        assert_eq!(read_hashes(root, &directory.path, file_name), expected);
         if root == "component" {
             let mut changed = original.clone();
             changed[root]["ports"].as_array_mut().unwrap().reverse();

@@ -6,7 +6,8 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 230] = [
+const TRANSLATION_KEYS: [&str; 231] = [
+    "files_requires_newer_hrafnix",
     "Attachment",
     "Fixed position",
     "Fixed support",

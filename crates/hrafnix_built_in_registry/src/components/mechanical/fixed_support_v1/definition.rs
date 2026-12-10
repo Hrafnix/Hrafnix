@@ -2,6 +2,7 @@ use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::{PortType, PowerKind};
 use hrafnix_datastore::{const_item, const_number_with_units};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
@@ -14,6 +15,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("mechanical", "
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Fixed support",
+    MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_position",
         const_item!(

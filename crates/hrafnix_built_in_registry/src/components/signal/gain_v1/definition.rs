@@ -2,6 +2,7 @@ use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::{PortType, SignalKind};
 use hrafnix_datastore::{const_item, const_number};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
@@ -13,6 +14,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("signal", "gain
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Gain",
+    MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_gain",
         const_item!(number = const_number!("Gain", default = "1.0")),
@@ -50,6 +52,7 @@ mod tests {
             builtin_component_key!("signal", "gain", 1)
         );
         assert_eq!(definition.display_name(), "Gain");
+        assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
         let icon = definition.icon();
         assert_eq!(icon.dimensions(), Dimension::new(32, 32));
         let ports = definition.ports();

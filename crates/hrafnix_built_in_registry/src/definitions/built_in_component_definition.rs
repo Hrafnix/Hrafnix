@@ -1,4 +1,5 @@
 use crate::definitions::{IconDefinition, PortDefinition};
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_keys::ConstBuiltinComponentKey;
@@ -15,6 +16,8 @@ pub struct BuiltInComponentDefinition {
     key: ConstBuiltinComponentKey,
     /// Human-readable description of this component version.
     display_name: &'static str,
+    /// Minimum Hrafnix version required to use this component.
+    minimum_version: MinimumVersion,
     /// Compile-time parameter schema.
     parameters: ParameterObjectCompileTime,
     /// Compile-time expression-variable schema, not simulation state or results.
@@ -30,9 +33,11 @@ pub struct BuiltInComponentDefinition {
 impl BuiltInComponentDefinition {
     /// Backing constructor for [`built_in_component_definition!`].
     #[must_use]
+    #[allow(clippy::too_many_arguments)]
     pub(crate) const fn __new(
         key: ConstBuiltinComponentKey,
         display_name: &'static str,
+        minimum_version: MinimumVersion,
         parameters: ParameterObjectCompileTime,
         variables: VariableObjectCompileTime,
         icon: IconDefinition,
@@ -42,6 +47,7 @@ impl BuiltInComponentDefinition {
         Self {
             key,
             display_name,
+            minimum_version,
             parameters,
             variables,
             icon,
@@ -60,6 +66,12 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn display_name(&self) -> &'static str {
         self.display_name
+    }
+
+    /// Returns the minimum Hrafnix version required to use this component.
+    #[must_use]
+    pub const fn minimum_version(&self) -> MinimumVersion {
+        self.minimum_version
     }
 
     /// Returns the component parameters.
@@ -114,6 +126,7 @@ impl BuiltInComponentDefinition {
 /// built_in_component_definition!(
 ///     key,
 ///     display_name,
+///     minimum_version,
 ///     parameters,
 ///     variables,
 ///     icon,
@@ -127,6 +140,8 @@ impl BuiltInComponentDefinition {
 /// - `key`: [`ConstBuiltinComponentKey`] containing the plugin, component identifier,
 ///   and `u32` version, constructed with `hrafnix_keys::builtin_component_key!`.
 /// - `display_name`: `&'static str` human-readable display name of this version.
+/// - `minimum_version`: [`MinimumVersion`] required to use this component,
+///   independent of its registry key's version.
 /// - `parameters`: [`ParameterObjectCompileTime`] schema for user-configurable values.
 /// - `variables`: [`VariableObjectCompileTime`] schema for expressions evaluated
 ///   using globals and computed parameters, not simulation state or results.
@@ -142,6 +157,7 @@ impl BuiltInComponentDefinition {
 /// const DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
 ///     builtin_component_key!("builtin", "adder", 1),
 ///     "Adds two input values",
+///     MinimumVersion::new(0, 1),
 ///     const_parameter_object!(&[]),
 ///     const_variable_object!([]),
 ///     icon_definition!("<svg></svg>", (32, 32)),
@@ -162,6 +178,7 @@ macro_rules! built_in_component_definition {
     (
         $key:expr,
         $display_name:expr,
+        $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
         $icon:expr,
@@ -171,6 +188,7 @@ macro_rules! built_in_component_definition {
         built_in_component_definition!(
             $key,
             $display_name,
+            $minimum_version,
             $parameters,
             $variables,
             $icon,
@@ -181,6 +199,7 @@ macro_rules! built_in_component_definition {
     (
         $key:expr,
         $display_name:expr,
+        $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
         $icon:expr,
@@ -237,6 +256,7 @@ macro_rules! built_in_component_definition {
             $crate::BuiltInComponentDefinition::__new(
                 $key,
                 $display_name,
+                $minimum_version,
                 $parameters,
                 $variables,
                 icon,
@@ -276,6 +296,7 @@ mod tests {
     static V1_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
         builtin_component_key!("builtin", "example", 1),
         "Version one",
+        MinimumVersion::new(0, 1),
         hrafnix_datastore::const_parameter_object!(&[]),
         hrafnix_datastore::const_variable_object!([]),
         icon_definition!("<svg></svg>", (32, 32)),
@@ -291,6 +312,7 @@ mod tests {
             builtin_component_key!("builtin", "example", 1)
         );
         assert_eq!(definition.display_name(), "Version one");
+        assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
         assert_eq!(definition.parameters().count(), 0);
         assert_eq!(definition.variables().count(), 0);
         assert_eq!(definition.icon().svg_image(), "<svg></svg>");
@@ -302,6 +324,7 @@ mod tests {
         static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", u32::MAX),
             "Latest",
+            MinimumVersion::new(u16::MAX, u16::MAX),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
@@ -315,6 +338,10 @@ mod tests {
         let runtime_key: hrafnix_keys::BuiltinComponentKey = DEFINITION.key().into();
         assert_eq!(runtime_key, DEFINITION.key());
         assert_eq!(runtime_key.version(), u32::MAX);
+        assert_eq!(
+            DEFINITION.minimum_version(),
+            MinimumVersion::new(u16::MAX, u16::MAX)
+        );
     }
 
     fn number(item: Option<&hrafnix_expression_engine::prelude::ComputedItem>) -> f64 {
@@ -359,6 +386,7 @@ mod tests {
         static CHECKED_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("builtin", "checked", 1),
             "Checked",
+            MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([
                 (
                     "p_a",

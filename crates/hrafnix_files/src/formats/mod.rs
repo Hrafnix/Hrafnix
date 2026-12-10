@@ -20,6 +20,26 @@
 //! names keep case-insensitive file systems from aliasing distinct names. Windows reserved
 //! device names (such as `con.hxm` or `com1.hxc`) are rejected on every platform.
 //!
+//! ## Minimum Hrafnix versions
+//!
+//! Metadata retains required unsigned 16-bit `minimum-version-major` and
+//! `minimum-version-minor` fields. In memory these form a shared
+//! [`hrafnix_common::minimum_version::MinimumVersion`].
+//! Model and component files always use the lowest version able to open them:
+//! the current file format's requirement (Hrafnix 0.1 for version 1), raised only
+//! to the highest complete version required by the file's saved child instances,
+//! ordered by major first and then minor. The saved file-level value is replaced
+//! on read rather than preserved, so removing or downgrading a child lowers the
+//! requirement again. Writers persist the derived value. Derivation happens before
+//! file and component interface hashes are computed. Instance metadata snapshots
+//! keep their child's saved requirement.
+//!
+//! After loading, reads reject files whose derived requirement is newer than the
+//! running build
+//! ([`MinimumVersion::CURRENT`](hrafnix_common::minimum_version::MinimumVersion::CURRENT)),
+//! which happens when a saved child instance needs a newer Hrafnix. Unsupported
+//! formats are already rejected by the `file-version` tag before loading.
+//!
 //! ## Decorations and text
 //!
 //! Model and component contents require `foreground_decorations` and
@@ -48,6 +68,15 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
+//! Each instance also requires unsigned 16-bit `minimum_version_major` and
+//! `minimum_version_minor` fields containing its child definition's effective
+//! requirement, including that child's descendants. When saving a file-backed
+//! instance, copy this requirement from the child file's metadata.
+//! Known built-ins use the exact requirement declared by their registry definition,
+//! replacing any saved value, even a higher one. Unknown built-ins and file-backed
+//! sources retain the explicitly supplied snapshot; referenced files are not opened.
+//! Missing version fields are rejected rather than defaulted. Instance version
+//! requirements contribute to instance interface and parent file hashes.
 //! Its `source` is tagged with `"type": "file"` (string `path`),
 //! `"type": "external_file"` (string `path` and required `package` object with
 //! required string `name` and `version` object containing unsigned 16-bit `major`,
@@ -200,6 +229,7 @@ mod tests {
     use crate::data::port::Port;
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::port::{PortType, SignalKind};
     use hrafnix_common::project::{PackageVersion, ProjectPackage};
     use hrafnix_common::source::ComponentSource;
@@ -289,7 +319,8 @@ mod tests {
             };
             let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
-            let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
+            let metadata =
+                MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0));
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
@@ -299,6 +330,7 @@ mod tests {
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
                 source.clone(),
+                MinimumVersion::new(0, 0),
                 Position::new(0, 0),
                 gui_metadata.clone(),
                 Vec::new(),
@@ -307,6 +339,7 @@ mod tests {
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
                 source,
+                MinimumVersion::new(0, 0),
                 Position::new(10, 0),
                 gui_metadata.clone(),
                 Vec::new(),
@@ -421,7 +454,8 @@ mod tests {
             let path = directory.file_path(subdir);
             fs::write(&path, original).unwrap();
             let ports = ports.to_vec();
-            let metadata = MetadataFile::new("".into(), "".into(), "".into(), 0, 0);
+            let metadata =
+                MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0));
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
@@ -430,6 +464,7 @@ mod tests {
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
                 source,
+                MinimumVersion::new(0, 0),
                 Position::new(0, 0),
                 gui_metadata.clone(),
                 if target == "component" {
@@ -512,6 +547,7 @@ mod tests {
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
             source,
+            MinimumVersion::new(0, 0),
             Position::new(100, 0),
             gui_metadata.clone(),
             Vec::new(),
@@ -561,7 +597,7 @@ mod tests {
             fs::write(&path, original).unwrap();
             let errors = write_component_file(
                 &ComponentFile::new(
-                    MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
+                    MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
                     directory.component_source(),
                     gui_metadata.clone(),
                     vec![port.clone()],
@@ -600,7 +636,7 @@ mod tests {
     /// Returns an empty, valid component with the given source.
     fn empty_component(source: ComponentSource) -> ComponentFile {
         ComponentFile::new(
-            MetadataFile::new("".into(), "".into(), "".into(), 0, 0),
+            MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
             source,
             GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into()),
             Vec::new(),

@@ -13,6 +13,12 @@
 //! and numeric version. Duplicate keys and version zero are rejected at compile
 //! time.
 //!
+//! Every definition also declares a shared
+//! [`MinimumVersion`](hrafnix_common::minimum_version::MinimumVersion) for the
+//! Hrafnix release it requires, independently of its registry key's version.
+//! Current built-ins require Hrafnix 0.1. Saved instances include this requirement
+//! so containing model and component files can inherit it.
+//!
 //! Private dummy definitions under `src/components/test/` are included in the main
 //! registry only for internal unit tests via `#[cfg(test)]`. Normal library builds,
 //! including those used by integration tests, cannot access or look up these fixtures.

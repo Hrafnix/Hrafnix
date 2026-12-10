@@ -76,6 +76,7 @@ mod tests {
     use crate::data::metadata_general::MetadataFile;
     use crate::data::model::ModelFile;
     use crate::data::translations::TranslationsFile;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
@@ -90,8 +91,7 @@ mod tests {
                 "Example".into(),
                 "Description".into(),
                 "Author".into(),
-                1,
-                2,
+                MinimumVersion::new(1, 2),
             ),
             Vec::new(),
             Vec::new(),
@@ -109,7 +109,7 @@ mod tests {
                 "model": {
                     "metadata": {
                         "display-name": "Example", "description": "Description", "author": "Author",
-                        "minimum-version-major": 1, "minimum-version-minor": 2
+                        "minimum-version-major": 0, "minimum-version-minor": 1
                     },
                     "parameter_definition": [], "variable_definition": [],
                     "foreground_decorations": [], "background_decorations": [],

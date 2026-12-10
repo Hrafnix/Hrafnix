@@ -27,6 +27,7 @@ toml = "1.2.3"
 hotpath = { version = "0.33.0", default-features = false }
 
 hrafnix_common = { path = "crates/hrafnix_common" }
+hrafnix_built_in_registry = { path = "crates/hrafnix_built_in_registry" }
 hrafnix_datastore = { path = "crates/hrafnix_datastore" }
 hrafnix_expression_engine = { path = "crates/hrafnix_expression_engine" }
 hrafnix_files = { path = "crates/hrafnix_files" }

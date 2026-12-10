@@ -22,6 +22,7 @@ pub mod mass_v1;
 mod tests {
     use super::*;
     use hrafnix_common::connections::can_connect;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::port::{PortType, PowerKind};
     use hrafnix_datastore::compile_time::{ItemCompileTime, NumberConstraintEnum};
     use hrafnix_gui_common::constant::{Dimension, PortLocation};
@@ -68,6 +69,7 @@ mod tests {
             ),
         ] {
             assert_eq!(definition.key(), key);
+            assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
             assert_eq!(definition.parameters().count(), parameter_count);
             assert_eq!(definition.variables().count(), 0);
             assert_eq!(definition.icon().dimensions(), Dimension::new(32, 32));

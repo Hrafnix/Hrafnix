@@ -39,7 +39,7 @@ pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: 
 }
 
 /// Valid version 1 metadata entry.
-pub(super) const METADATA: &str = "{\"display-name\": \"\", \"description\": \"\", \"author\": \"\", \"minimum-version-major\": 0, \"minimum-version-minor\": 0}";
+pub(super) const METADATA: &str = "{\"display-name\": \"\", \"description\": \"\", \"author\": \"\", \"minimum-version-major\": 0, \"minimum-version-minor\": 1}";
 
 /// Valid version 1 translations entry with an explicit empty table.
 pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": {}}";
@@ -67,6 +67,7 @@ pub(super) fn instances_json() -> Value {
     json!([
         {
             "id": "temperature_sensor",
+            "minimum_version_major": 0, "minimum_version_minor": 0,
             "source": {
                 "type": "external_file",
                 "package": {
@@ -100,6 +101,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "heater",
+            "minimum_version_major": 0, "minimum_version_minor": 0,
             "source": {
                 "type": "file",
                 "path": "heater.hxc"
@@ -129,6 +131,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "simulation_clock",
+            "minimum_version_major": 0, "minimum_version_minor": 0,
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
             "position": {"x": 0, "y": 0},
             "gui_metadata": {
@@ -325,7 +328,7 @@ pub(super) fn assert_document_variants(
     let file_name = Utf8Path::new(&name);
     let path = sub.join(file_name);
     let contents = format!(
-        "{{\"metadata\":{{\"display-name\":\"Example\",\"description\":\"An example {root}.\",\"author\":\"Hrafnix\",\"minimum-version-major\":1,\"minimum-version-minor\":2}},\"translations\":{TRANSLATIONS}{root_entries},\"foreground_decorations\":[],\"background_decorations\":[],\"components\":[],\"connections\":[],\"parameter_definition\":[],\"variable_definition\":[]}}"
+        "{{\"metadata\":{{\"display-name\":\"Example\",\"description\":\"An example {root}.\",\"author\":\"Hrafnix\",\"minimum-version-major\":0,\"minimum-version-minor\":1}},\"translations\":{TRANSLATIONS}{root_entries},\"foreground_decorations\":[],\"background_decorations\":[],\"components\":[],\"connections\":[],\"parameter_definition\":[],\"variable_definition\":[]}}"
     );
     let escaped_root = root.replace('o', "\\u006f");
     for document in [

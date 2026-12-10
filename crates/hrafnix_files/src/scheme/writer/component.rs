@@ -96,6 +96,7 @@ mod tests {
     use crate::data::component::ComponentFile;
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
     use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
@@ -110,8 +111,7 @@ mod tests {
                 "Example".into(),
                 "Description".into(),
                 "Author".into(),
-                1,
-                2,
+                MinimumVersion::new(1, 2),
             ),
             ComponentSource::File {
                 path: "example.hxc".into(),
@@ -138,7 +138,7 @@ mod tests {
                 "component": {
                     "metadata": {
                         "display-name": "Example", "description": "Description", "author": "Author",
-                        "minimum-version-major": 1, "minimum-version-minor": 2
+                        "minimum-version-major": 0, "minimum-version-minor": 1
                     },
                     "gui_metadata": {
                         "dimensions": {"width": 10, "height": 20},

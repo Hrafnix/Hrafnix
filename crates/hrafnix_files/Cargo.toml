@@ -24,6 +24,7 @@ serde_json = { workspace = true, features = ["float_roundtrip"] }
 toml.workspace = true
 
 hrafnix_common.workspace = true
+hrafnix_built_in_registry.workspace = true
 hrafnix_datastore.workspace = true
 hrafnix_gui_common.workspace = true
 hrafnix_keys.workspace = true
