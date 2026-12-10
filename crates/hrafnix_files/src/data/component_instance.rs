@@ -12,7 +12,7 @@ use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::position::Position;
 use hrafnix_gui_common::constant::rotation::Rotation;
-use hrafnix_keys::ComponentKey;
+use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// A saved instance of a file-defined or built-in component.
@@ -32,6 +32,8 @@ pub struct ComponentInstance {
     gui_metadata: GuiMetadata,
     /// Saved functional ports and their drawing metadata.
     ports: Vec<Port>,
+    /// Alternative required ports: connecting any member satisfies the group's requirement.
+    required_port_groups: Vec<Vec<PortKey>>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
     /// BLAKE3 hash of the external interface shared with the child component.
@@ -49,7 +51,10 @@ impl ComponentInstance {
     /// empty author, and the icon is always [`Icon::Builtin`]. Saved parameter values
     /// are merged into a frozen object built from the registry's parameter definitions
     /// (see [`ParameterObjectFrozen::merge_from`]); values for removed or incompatible
-    /// parameters are dropped. Unknown built-ins and file-backed sources keep their snapshot.
+    /// parameters are dropped. Saved alternative groups are discarded because built-in
+    /// definitions have none. Unknown built-ins and file-backed sources keep their snapshot.
+    /// Saved groups and their members are sorted so equivalent snapshots share hashes;
+    /// duplicates are kept for validation to report.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -61,6 +66,7 @@ impl ComponentInstance {
         mut gui_metadata: GuiMetadata,
         mut ports: Vec<Port>,
         mut parameters: ParameterObjectFrozen,
+        mut required_port_groups: Vec<Vec<PortKey>>,
     ) -> Self {
         if let ComponentSource::Builtin { key } = &source
             && let Some(definition) = registry::get(key)
@@ -81,15 +87,27 @@ impl ComponentInstance {
                         defined.display_name().into(),
                         defined.port_type(),
                         defined.gui_metadata(),
+                        defined.required(),
                     )
                 })
                 .collect();
             let mut rebuilt = ParameterObjectFrozen::new(definition.parameters().into_definition());
             rebuilt.merge_from(&parameters);
             parameters = rebuilt;
+            required_port_groups.clear();
         }
-        let interface_hash =
-            interface_hash(&metadata, &gui_metadata, &ports, parameters.definition());
+        // Match the sorted order of derived component groups so equal snapshots hash equally.
+        for group in &mut required_port_groups {
+            group.sort_unstable();
+        }
+        required_port_groups.sort_unstable();
+        let interface_hash = interface_hash(
+            &metadata,
+            &gui_metadata,
+            &ports,
+            parameters.definition(),
+            &required_port_groups,
+        );
         let instance_hash = instance_hash(interface_hash, &source, rotation);
         Self {
             id,
@@ -99,6 +117,7 @@ impl ComponentInstance {
             rotation,
             gui_metadata,
             ports,
+            required_port_groups,
             parameters,
             interface_hash,
             instance_hash,
@@ -156,6 +175,15 @@ impl ComponentInstance {
         &self.ports
     }
 
+    /// Returns alternative required-port groups saved from the child definition.
+    ///
+    /// Required ports absent from these groups must be connected individually.
+    /// Always empty for known built-ins.
+    #[must_use]
+    pub fn required_port_groups(&self) -> &[Vec<PortKey>] {
+        &self.required_port_groups
+    }
+
     /// Returns the ordered parameter definitions and current unevaluated expressions.
     ///
     /// Known built-ins use their registry definition's parameter definitions, with
@@ -166,7 +194,7 @@ impl ComponentInstance {
     }
 
     /// Returns the BLAKE3 hash of the external interface: child metadata, GUI
-    /// metadata, ports, and parameter definitions.
+    /// metadata, ports, parameter definitions, and required-port groups.
     ///
     /// Equals the child [`ComponentFile::interface_hash`](crate::data::component::ComponentFile::interface_hash)
     /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
@@ -192,6 +220,11 @@ impl ComponentInstance {
         for port in &mut self.ports {
             port.launder(store);
         }
+        for group in &mut self.required_port_groups {
+            for key in group {
+                key.launder(store);
+            }
+        }
         self.parameters.launder(store);
     }
 }
@@ -206,6 +239,7 @@ impl PartialEq for ComponentInstance {
             && self.rotation == other.rotation
             && self.gui_metadata == other.gui_metadata
             && self.ports == other.ports
+            && self.required_port_groups == other.required_port_groups
             && self.parameters == other.parameters
     }
 }
@@ -247,6 +281,7 @@ pub(crate) mod tests {
             GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            Vec::new(),
         )
     }
 

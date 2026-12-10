@@ -15,6 +15,8 @@ pub struct Port {
     port_type: PortType,
     /// Drawing metadata for the port.
     gui_metadata: PortGuiMetadata,
+    /// Whether this port needs a connection, individually or through its alternative group.
+    required: bool,
 }
 
 impl Port {
@@ -25,12 +27,14 @@ impl Port {
         display_name: ShareableString,
         port_type: PortType,
         gui_metadata: PortGuiMetadata,
+        required: bool,
     ) -> Self {
         Self {
             id,
             display_name,
             port_type,
             gui_metadata,
+            required,
         }
     }
 
@@ -56,6 +60,12 @@ impl Port {
     #[must_use]
     pub const fn gui_metadata(&self) -> &PortGuiMetadata {
         &self.gui_metadata
+    }
+
+    /// Returns whether this port needs a connection.
+    #[must_use]
+    pub const fn required(&self) -> bool {
+        self.required
     }
 
     /// Interns this value's strings in `store` in place, preserving its contents.

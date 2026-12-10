@@ -32,3 +32,5 @@ mod hashes;
 mod model;
 #[path = "files/project.rs"]
 mod project;
+#[path = "files/required_ports.rs"]
+mod required_ports;

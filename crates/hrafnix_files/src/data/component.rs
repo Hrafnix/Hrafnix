@@ -69,7 +69,7 @@ impl ComponentFile {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
         let interface_hash =
-            interface_hash(&metadata, &gui_metadata, &ports, &parameter_definition);
+            interface_hash(&metadata, &gui_metadata, &ports, &parameter_definition, &[]);
         let mut component = Self {
             metadata,
             source,

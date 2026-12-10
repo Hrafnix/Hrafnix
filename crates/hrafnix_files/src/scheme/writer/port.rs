@@ -20,6 +20,8 @@ pub(crate) struct PortWriter {
     port_type: PortTypeWriter,
     /// The supported node domain derived from the connection type.
     kind: PortDomainWriter,
+    /// Saved or derived connection requirement.
+    required: bool,
     /// Drawing metadata with the location capped to the component dimensions.
     gui_metadata: PortGuiMetadataWriter,
 }
@@ -33,6 +35,7 @@ impl PortWriter {
             display_name: port.display_name().clone(),
             port_type: port.port_type().into(),
             kind: port.port_type().into(),
+            required: port.required(),
             gui_metadata: PortGuiMetadataWriter {
                 location: PortLocationWriter {
                     x: location.x().min(dimensions.width()),
@@ -225,13 +228,14 @@ mod tests {
                         "Temperature".into(),
                         port_type,
                         PortGuiMetadata::new(PortLocation::new(x, y)),
+                        false,
                     );
                     let dimensions = Dimension::new(width, height);
                     let value = serde_json::to_value(PortWriter::new(&port, dimensions)).unwrap();
                     assert_eq!(
                         value,
                         json!({
-                            "id": "temperature_out1", "display_name": "Temperature", "type": name, "kind": kind,
+                            "id": "temperature_out1", "display_name": "Temperature", "required": false, "type": name, "kind": kind,
                             "gui_metadata": {"location": {"x": x, "y": y}},
                         })
                     );
@@ -279,6 +283,7 @@ mod tests {
                 "Node".into(),
                 port_type,
                 PortGuiMetadata::new(PortLocation::new(0, 25)),
+                false,
             );
             let dimensions = Dimension::new(100, 50);
             let value = serde_json::to_value(PortWriter::new(&port, dimensions)).unwrap();
@@ -298,6 +303,7 @@ mod tests {
             "Unresolved".into(),
             PortType::Unknown,
             PortGuiMetadata::new(PortLocation::new(0, 0)),
+            false,
         );
         for error in [
             serde_json::to_value(PortWriter::new(&port, Dimension::new(100, 50))).unwrap_err(),
@@ -323,6 +329,7 @@ mod tests {
                     "Temperature".into(),
                     PortType::Output(SignalKind::Scalar),
                     PortGuiMetadata::new(PortLocation::new(x, y)),
+                    false,
                 );
                 let original = port.clone();
                 let value =
@@ -331,7 +338,7 @@ mod tests {
                 assert_eq!(
                     value,
                     json!({
-                        "id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal",
+                        "id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal",
                         "gui_metadata": {"location": {"x": x.min(width), "y": y.min(height)}},
                     })
                 );

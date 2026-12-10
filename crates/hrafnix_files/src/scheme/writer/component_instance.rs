@@ -27,6 +27,8 @@ pub(crate) struct ComponentInstanceWriter {
     gui_metadata: GuiMetadataWriter,
     /// Saved functional ports and their drawing metadata.
     ports: Vec<PortWriter>,
+    /// Alternative required-port groups represented by plain-string identifiers.
+    required_port_groups: Vec<Vec<String>>,
     /// Ordered parameter definitions and expressions.
     parameters: ParameterFrozenWriter,
 }
@@ -45,6 +47,11 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
                 .ports()
                 .iter()
                 .map(|port| PortWriter::new(port, instance.gui_metadata().dimensions()))
+                .collect(),
+            required_port_groups: instance
+                .required_port_groups()
+                .iter()
+                .map(|group| group.iter().map(|key| key.as_str().to_owned()).collect())
                 .collect(),
             parameters: ParameterFrozenWriter::from(instance.parameters()),
         }
@@ -88,6 +95,7 @@ mod tests {
             ),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            Vec::new(),
         )
     }
 
@@ -110,6 +118,7 @@ mod tests {
                     "icon": {"type": "file", "path": "icon.svg"}
                 },
                 "ports": [],
+                "required_port_groups": [],
                 "parameters": []
             }),
         );

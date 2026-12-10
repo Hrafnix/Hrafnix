@@ -44,7 +44,7 @@
 //!
 //! Components and saved instances share one interface hash covering metadata
 //! (display name, description, author, and minimum version), GUI dimensions and
-//! icon, ports, and parameter definitions. A file-backed
+//! icon, ports, parameter definitions, and required-port groups. A file-backed
 //! instance whose snapshot matches its child component has the same interface hash,
 //! so a mismatch signals that the child's externally visible definition changed.
 //! Internal-only child edits and component source provenance contribute only to
@@ -82,6 +82,10 @@
 //! Instances have no separate name or description; they show the snapshot
 //! `metadata` described below, and the previous top-level `display_name` and
 //! `description` fields are rejected.
+//! A required `required_port_groups` array saves alternative required-port IDs.
+//! Connecting any member satisfies that group; an ungrouped required port must
+//! be connected individually. Readers sort group members and groups by ID, and
+//! writers emit that order.
 //! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
 //! about the center of the instance's icon bounds. Readers round to the nearest
 //! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
@@ -178,11 +182,22 @@
 //! domain `kind`, and a required `gui_metadata` object containing a `location`
 //! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
 //! cap `x` to the containing component's declared icon width and `y` to its height.
-//! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","required":false,"gui_metadata":{"location":{"x":0,"y":20}}}`.
 //! Port display names are free-form strings without identifier validation.
 //! Connections and uniqueness checks continue to use IDs, not display names.
 //! Port names contribute to snapshot hashes and, for exposed component ports,
 //! the component's external interface hash.
+//! Every port also requires a boolean `required` field, independent of whether
+//! its type has been declared. Known built-in instances replace their saved ports
+//! (IDs, display names, types, locations, and `required` flags) and dimensions
+//! with their registry definition's, using the built-in icon, and
+//! discard saved `required_port_groups` because built-in definitions have none.
+//! Discarded ports and groups must still have the documented JSON shape, but their
+//! identifiers and type/kind combinations are not validated.
+//! Registry port locations always fit the registry icon dimensions.
+//! Unknown built-ins retain their saved snapshot. File-backed snapshots copy the
+//! child's effective flags and groups; readers never open child
+//! files to obtain requirements.
 //! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
 //! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
 //! Signal roles (`input`, `output`,
@@ -388,6 +403,7 @@ mod tests {
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                Vec::new(),
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
@@ -398,6 +414,7 @@ mod tests {
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                Vec::new(),
             );
             let instances = vec![instance, duplicate];
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
@@ -469,6 +486,7 @@ mod tests {
             "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
+            false,
         );
         assert_invalid_ports_preserve_the_existing_document(
             &[port.clone(), port],
@@ -483,6 +501,7 @@ mod tests {
             "Flow".into(),
             PortType::Unknown,
             PortGuiMetadata::new(PortLocation::new(0, 0)),
+            false,
         );
         assert_invalid_ports_preserve_the_existing_document(&[port], "files_unknown_port_type");
     }
@@ -532,6 +551,7 @@ mod tests {
                     ports.clone()
                 },
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
             let errors = if target == "model-snapshot" {
@@ -599,6 +619,7 @@ mod tests {
             "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
+            false,
         );
         let source = ComponentSource::Builtin {
             key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
@@ -616,6 +637,7 @@ mod tests {
             gui_metadata.clone(),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+            Vec::new(),
         );
         let cases = [
             (

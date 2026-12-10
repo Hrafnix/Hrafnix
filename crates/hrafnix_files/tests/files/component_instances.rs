@@ -25,7 +25,7 @@ use std::{
 };
 
 /// Creates an otherwise minimal model or component document.
-fn document(root: &str, instances: Value) -> Value {
+pub(super) fn document(root: &str, instances: Value) -> Value {
     let mut document: Value = serde_json::from_str(&format!(
         "{{\"file-version\":\"1\",\"{root}\":{}}}",
         common::contents(root)
@@ -70,7 +70,7 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
                 .as_array_mut()
                 .unwrap()
                 .push(json!({
-                    "id": "auxiliary", "display_name": label, "type": "input", "kind": "signal",
+                    "id": "auxiliary", "display_name": label, "required": false, "type": "input", "kind": "signal",
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }));
             if root == "component" {
@@ -227,8 +227,8 @@ fn interface_document() -> Value {
     let mut document = document("component", instances_json());
     let component = &mut document["component"];
     component["ports"] = json!([
-        {"id": "setpoint", "display_name": "Setpoint", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
-        {"id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
+        {"id": "setpoint", "display_name": "Setpoint", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
+        {"id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
     ]);
     component["interface_components"] = json!([
         {"id": "inlet", "port": "setpoint", "position": {"x": -100, "y": 25}, "rotation": 0},
@@ -706,7 +706,7 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
     let path = directory.create_subdir("components").join(file_name);
     let mut original = interface_document();
     original["component"]["ports"].as_array_mut().unwrap().push(
-        json!({"id": "aux", "display_name": "Auxiliary", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
+        json!({"id": "aux", "display_name": "Auxiliary", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
     let file = read_component_file(&directory.path, file_name, None).unwrap();
@@ -1220,7 +1220,7 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         ] {
             let mut value = document(root, instances_json());
             value[root]["components"][0]["ports"] = json!([{
-                "id": "port_a", "display_name": "Port A", "type": role, "kind": kind,
+                "id": "port_a", "display_name": "Port A", "required": false, "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             value[root]["connections"] = json!([{
@@ -1240,11 +1240,11 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         let mut feedback = document(root, instances_json());
         feedback[root]["components"][0]["ports"] = json!([
             {
-                "id": "out_port", "display_name": "Output", "type": "output", "kind": "signal",
+                "id": "out_port", "display_name": "Output", "required": false, "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             },
             {
-                "id": "in_port", "display_name": "Input", "type": "input", "kind": "signal",
+                "id": "in_port", "display_name": "Input", "required": false, "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 10, "y": 0}}
             }
         ]);
@@ -1311,11 +1311,11 @@ fn duplicate_connections_are_rejected_except_for_input_multi_ports() {
             for reversed in [false, true] {
                 let mut value = document(root, instances_json());
                 value[root]["components"][0]["ports"] = json!([{
-                    "id": "port_a", "display_name": "Port A", "type": first_role, "kind": first_kind,
+                    "id": "port_a", "display_name": "Port A", "required": false, "type": first_role, "kind": first_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 value[root]["components"][1]["ports"] = json!([{
-                    "id": "port_b", "display_name": "Port B", "type": second_role, "kind": second_kind,
+                    "id": "port_b", "display_name": "Port B", "required": false, "type": second_role, "kind": second_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 let first = json!({
@@ -1357,11 +1357,11 @@ fn file_connection_checks_remain_pairwise_without_graph_limits() {
         let mut value = document(root, instances_json());
         value[root]["components"][0]["ports"] = json!([
             {
-                "id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal",
+                "id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 120, "y": 30}}
             },
             {
-                "id": "second_in", "display_name": "Second input", "type": "input", "kind": "signal",
+                "id": "second_in", "display_name": "Second input", "required": false, "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 30}}
             }
         ]);
@@ -1406,7 +1406,7 @@ fn port_domains_are_required_known_strings_in_definitions_and_snapshots() {
         let file_name = file_name_for(root, "port_domain_schema");
         let mut original = document(root, instances_json());
         original[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "display_name": "Flow", "type": "power", "kind": "hydraulic",
+            "id": "flow", "display_name": "Flow", "required": false, "type": "power", "kind": "hydraulic",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let mut missing = original.clone();
@@ -1458,7 +1458,7 @@ fn unsupported_port_types_are_rejected_in_definitions_and_snapshots() {
         for role in ["Unknown", "system"] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "display_name": "Port", "type": role, "kind": "signal",
+                "id": "port", "display_name": "Port", "required": false, "type": role, "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected(
@@ -1482,7 +1482,7 @@ fn unknown_port_types_are_readable_but_fail_validation_and_writing() {
         let file_name = file_name_for(root, "unknown_port_types");
         let mut value = document(root, instances_json());
         value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "display_name": "Flow", "type": "unknown", "kind": "unknown",
+            "id": "flow", "display_name": "Flow", "required": false, "type": "unknown", "kind": "unknown",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let text = serde_json::to_string(&value).unwrap();
@@ -1532,7 +1532,7 @@ fn port_types_reject_incompatible_kinds_in_definitions_and_snapshots() {
         ] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "display_name": "Port", "type": role, "kind": kind,
+                "id": "port", "display_name": "Port", "required": false, "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected_with(
@@ -1609,7 +1609,7 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
         let file_name = &file_name_for(root, stem);
         let mut value = document(root, instances_json());
         let target = value[root].pointer_mut(pointer).unwrap();
-        let port = json!({"id": "flow", "display_name": "Flow", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
+        let port = json!({"id": "flow", "display_name": "Flow", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
         target["ports"] = json!([port, port]);
         assert_loaded_with_error(
             root,
@@ -1951,6 +1951,7 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                     assert_eq!(port.display_name(), defined.display_name());
                     assert_eq!(port.port_type(), defined.port_type());
                     assert_eq!(*port.gui_metadata(), defined.gui_metadata());
+                    assert_eq!(port.required(), defined.required());
                 }
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
@@ -2602,6 +2603,7 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
             (format!("/{root}/components/0"), "id"),
             (format!("/{root}/components/0/metadata"), "description"),
             (format!("/{root}/components/0/metadata"), "author"),
+            (format!("/{root}/components/0"), "required_port_groups"),
             (format!("/{root}/components/0"), "ports"),
             (format!("/{root}/components/0"), "metadata"),
             (format!("/{root}/components/0/metadata"), "display-name"),
