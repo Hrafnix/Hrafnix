@@ -6,8 +6,10 @@ use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
+use hrafnix_built_in_registry::registry;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-use hrafnix_keys::ComponentKey;
+use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
 use serde::Deserialize;
 
@@ -34,6 +36,9 @@ pub(crate) struct ComponentInstanceReaderV1 {
     /// Saved functional ports and their drawing metadata.
     #[serde(deserialize_with = "deserialize_objects")]
     ports: Vec<PortReaderV1>,
+    /// Saved required-port groups copied from the child definition (including
+    /// single-port groups for file-backed snapshots, and empty for known built-ins).
+    required_port_groups: Vec<Vec<String>>,
     /// Ordered frozen parameters with embedded definitions.
     parameters: ParameterFrozenReaderV1,
 }
@@ -41,18 +46,42 @@ pub(crate) struct ComponentInstanceReaderV1 {
 impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     type Error = Message;
 
+    /// Known built-in sources discard their saved ports and groups, so those are
+    /// only structurally parsed; their identifiers and types are not validated.
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
+        let id = ComponentKey::new(instance.id.into())?;
+        let source: ComponentSource = instance.source.try_into()?;
         let gui_metadata: GuiMetadata = instance.gui_metadata.into();
-        let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
+        let known_builtin = matches!(
+            &source,
+            ComponentSource::Builtin { key } if registry::get(key).is_some()
+        );
+        let (ports, required_port_groups) = if known_builtin {
+            (Vec::new(), Vec::new())
+        } else {
+            let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
+            let required_port_groups = instance
+                .required_port_groups
+                .into_iter()
+                .map(|group| {
+                    group
+                        .into_iter()
+                        .map(|key| PortKey::new(key.into()))
+                        .collect()
+                })
+                .collect::<Result<Vec<Vec<PortKey>>, Message>>()?;
+            (ports, required_port_groups)
+        };
         Ok(Self::new(
-            ComponentKey::new(instance.id.into())?,
-            instance.source.try_into()?,
+            id,
+            source,
             instance.metadata.into(),
             instance.position.into(),
             instance.rotation.into(),
             gui_metadata,
             ports,
             instance.parameters.try_into()?,
+            required_port_groups,
         ))
     }
 }
@@ -89,6 +118,7 @@ mod tests {
                 "icon": {"type": "builtin"}
             },
             "ports": [],
+            "required_port_groups": [],
             "parameters": []
         })
     }

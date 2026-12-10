@@ -25,7 +25,7 @@ use std::{
 };
 
 /// Creates an otherwise minimal model or component document.
-fn document(root: &str, instances: Value) -> Value {
+pub(super) fn document(root: &str, instances: Value) -> Value {
     let mut document: Value = serde_json::from_str(&format!(
         "{{\"file-version\":\"1\",\"{root}\":{}}}",
         common::contents(root)
@@ -70,7 +70,7 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
                 .as_array_mut()
                 .unwrap()
                 .push(json!({
-                    "id": "auxiliary", "display_name": label, "type": "input", "kind": "signal",
+                    "id": "auxiliary", "display_name": label, "required": false, "type": "input", "kind": "signal",
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }));
             if root == "component" {
@@ -223,12 +223,12 @@ fn builtin_sources_round_trip_version_boundaries_without_resolution() {
 }
 
 /// A component with exposed ports wired to its nested heater and sensor.
-fn interface_document() -> Value {
+pub(super) fn interface_document() -> Value {
     let mut document = document("component", instances_json());
     let component = &mut document["component"];
     component["ports"] = json!([
-        {"id": "setpoint", "display_name": "Setpoint", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
-        {"id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
+        {"id": "setpoint", "display_name": "Setpoint", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}},
+        {"id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}}
     ]);
     component["interface_components"] = json!([
         {"id": "inlet", "port": "setpoint", "position": {"x": -100, "y": 25}, "rotation": 0},
@@ -706,7 +706,7 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
     let path = directory.create_subdir("components").join(file_name);
     let mut original = interface_document();
     original["component"]["ports"].as_array_mut().unwrap().push(
-        json!({"id": "aux", "display_name": "Auxiliary", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
+        json!({"id": "aux", "display_name": "Auxiliary", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 10}}}),
     );
     fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
     let file = read_component_file(&directory.path, file_name, None).unwrap();
@@ -775,32 +775,56 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("interface_port_types.hxc");
     let path = directory.create_subdir("components").join(file_name);
-    for (port_type, name, kind) in [
-        (PortType::Input(SignalKind::Scalar), "input", "signal"),
-        (PortType::Output(SignalKind::Scalar), "output", "signal"),
-        (PortType::Power(PowerKind::Hydraulic), "power", "hydraulic"),
+    // (exposed type, exposed role, nested role, domain)
+    for (port_type, name, nested, kind) in [
         (
-            PortType::BidirectionalSignal(SignalKind::Scalar),
-            "bidirectional-signal",
+            PortType::Input(SignalKind::Scalar),
+            "input",
+            "input",
             "signal",
         ),
         (
-            PortType::PowerMulti(PowerKind::Hydraulic),
+            PortType::Input(SignalKind::Scalar),
+            "input",
+            "input-multi",
+            "signal",
+        ),
+        (
+            PortType::Output(SignalKind::Scalar),
+            "output",
+            "output",
+            "signal",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic),
+            "power",
+            "power",
+            "hydraulic",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic),
+            "power",
             "power-multi",
             "hydraulic",
         ),
         (
-            PortType::InputMulti(SignalKind::Scalar),
-            "input-multi",
+            PortType::BidirectionalSignal(SignalKind::Scalar),
+            "bidirectional-signal",
+            "bidirectional-signal",
             "signal",
         ),
-        (PortType::PetriNet, "petri-net", "petri_net"),
-        (PortType::PetriNetMulti, "petri-net-multi", "petri_net"),
+        (PortType::PetriNet, "petri-net", "petri-net", "petri_net"),
+        (
+            PortType::PetriNet,
+            "petri-net",
+            "petri-net-multi",
+            "petri_net",
+        ),
     ] {
         let mut document = interface_document();
         document["component"]["ports"][0]["type"] = json!(name);
         document["component"]["ports"][0]["kind"] = json!(kind);
-        document["component"]["components"][1]["ports"][0]["type"] = json!(name);
+        document["component"]["components"][1]["ports"][0]["type"] = json!(nested);
         document["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
         let original = read_component_file(&directory.path, file_name, None).unwrap();
@@ -881,13 +905,20 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             };
             document[root]["components"][0]["ports"][0]["kind"] = json!(name);
             document[root]["components"][0]["ports"][0]["type"] = json!(role);
+            // Component files cannot declare multiports, so they expose the single
+            // counterpart, which attaches to the nested multiport.
+            let (exposed_type, exposed_role) = if port_type == PortType::PetriNetMulti {
+                (PortType::PetriNet, "petri-net")
+            } else {
+                (port_type, role)
+            };
             if root == "component" {
                 document[root]["ports"][0]["kind"] = json!(name);
-                document[root]["ports"][0]["type"] = json!(role);
+                document[root]["ports"][0]["type"] = json!(exposed_role);
                 document[root]["components"][1]["ports"][0]["kind"] = json!(name);
                 document[root]["components"][1]["ports"][0]["type"] = json!(role);
                 document[root]["ports"][1]["kind"] = json!(name);
-                document[root]["ports"][1]["type"] = json!(role);
+                document[root]["ports"][1]["type"] = json!(exposed_role);
             }
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
@@ -896,7 +927,7 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             instance_hashes.insert(instances[0].interface_hash());
             if root == "component" {
                 let component = read_component_file(&directory.path, &file_name, None).unwrap();
-                assert_eq!(component.ports()[0].port_type(), port_type);
+                assert_eq!(component.ports()[0].port_type(), exposed_type);
                 component_hashes.insert(component.interface_hash());
                 assert_eq!(
                     component.interface_components()[0].port(),
@@ -910,7 +941,8 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
         }
         assert_eq!(instance_hashes.len(), 13);
         if root == "component" {
-            assert_eq!(component_hashes.len(), 13);
+            // The `petri-net-multi` case exposes the same `petri-net` ports.
+            assert_eq!(component_hashes.len(), 12);
         }
     }
 }
@@ -1031,7 +1063,7 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
 }
 
 #[test]
-fn interface_connections_require_exact_port_types_at_either_end() {
+fn interface_connections_require_matching_port_types_at_either_end() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("interface_connection_types.hxc");
     for (interface_index, instance_index) in [(0, 1), (1, 0)] {
@@ -1039,25 +1071,25 @@ fn interface_connections_require_exact_port_types_at_either_end() {
             ("input", "signal", "input", "signal", true),
             ("output", "signal", "output", "signal", true),
             ("input", "signal", "output", "signal", false),
-            ("input", "signal", "input-multi", "signal", false),
-            ("input-multi", "signal", "input-multi", "signal", true),
+            ("input", "signal", "input-multi", "signal", true),
+            ("input-multi", "signal", "input-multi", "signal", false),
             ("output", "signal", "output", "signal_2d", false),
             ("power", "electric", "power", "electric", true),
-            ("power", "electric", "power-multi", "electric", false),
-            ("power-multi", "electric", "power-multi", "electric", true),
+            ("power", "electric", "power-multi", "electric", true),
+            ("power-multi", "electric", "power-multi", "electric", false),
             (
                 "petri-net",
                 "petri_net",
                 "petri-net-multi",
                 "petri_net",
-                false,
+                true,
             ),
             (
                 "petri-net-multi",
                 "petri_net",
                 "petri-net-multi",
                 "petri_net",
-                true,
+                false,
             ),
             (
                 "bidirectional-signal",
@@ -1088,6 +1120,9 @@ fn interface_connections_require_exact_port_types_at_either_end() {
                 &value,
                 if matches {
                     None
+                } else if exposed_role.ends_with("-multi") {
+                    // Equal multi types match, but component files cannot declare them.
+                    Some("files_component_multi_port")
                 } else {
                     Some("files_connection_incompatible_ports")
                 },
@@ -1118,6 +1153,61 @@ fn interface_passthrough_connections_use_compatible_port_pairs() {
 }
 
 #[test]
+fn component_files_cannot_declare_multi_ports() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("component_multi_ports.hxc");
+    for (multi, kind) in [
+        ("power-multi", "hydraulic"),
+        ("input-multi", "signal"),
+        ("petri-net-multi", "petri_net"),
+    ] {
+        let mut value = interface_document();
+        value["component"]["ports"][0]["type"] = json!(multi);
+        value["component"]["ports"][0]["kind"] = json!(kind);
+        value["component"]["components"][1]["ports"][0]["type"] = json!(multi);
+        value["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
+        assert_connection_document(
+            "component",
+            &directory,
+            file_name,
+            &value,
+            Some("files_component_multi_port"),
+        );
+        let component = read_component_file(&directory.path, file_name, None).unwrap();
+        let errors = component.validate().unwrap_err();
+        let params = errors[0].translate_data().message_params();
+        assert_eq!(params["port"], "setpoint");
+        assert_eq!(params["type"], multi);
+    }
+}
+
+#[test]
+fn exposed_single_ports_attach_to_nested_multiports_using_one_subport_each() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("exposed_single_ports.hxc");
+    for (single, multi, kind) in [
+        ("power", "power-multi", "hydraulic"),
+        ("input", "input-multi", "signal"),
+        ("petri-net", "petri-net-multi", "petri_net"),
+    ] {
+        let mut value = interface_document();
+        for port in value["component"]["ports"].as_array_mut().unwrap() {
+            port["type"] = json!(single);
+            port["kind"] = json!(kind);
+        }
+        value["component"]["components"][1]["ports"][0]["type"] = json!(multi);
+        value["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
+        value["component"]["connections"] = json!([
+            {"from_component": "inlet", "from_port": "setpoint",
+             "to_component": "heater", "to_port": "temperature_input", "line": {"midpoints": []}},
+            {"from_component": "heater", "from_port": "temperature_input",
+             "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
+        ]);
+        assert_connection_document("component", &directory, file_name, &value, None);
+    }
+}
+
+#[test]
 fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allowed() {
     let directory = TestDirectory::new();
     for root in ["model", "component"] {
@@ -1130,7 +1220,7 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         ] {
             let mut value = document(root, instances_json());
             value[root]["components"][0]["ports"] = json!([{
-                "id": "port_a", "display_name": "Port A", "type": role, "kind": kind,
+                "id": "port_a", "display_name": "Port A", "required": false, "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             value[root]["connections"] = json!([{
@@ -1150,11 +1240,11 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
         let mut feedback = document(root, instances_json());
         feedback[root]["components"][0]["ports"] = json!([
             {
-                "id": "out_port", "display_name": "Output", "type": "output", "kind": "signal",
+                "id": "out_port", "display_name": "Output", "required": false, "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             },
             {
-                "id": "in_port", "display_name": "Input", "type": "input", "kind": "signal",
+                "id": "in_port", "display_name": "Input", "required": false, "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 10, "y": 0}}
             }
         ]);
@@ -1221,11 +1311,11 @@ fn duplicate_connections_are_rejected_except_for_input_multi_ports() {
             for reversed in [false, true] {
                 let mut value = document(root, instances_json());
                 value[root]["components"][0]["ports"] = json!([{
-                    "id": "port_a", "display_name": "Port A", "type": first_role, "kind": first_kind,
+                    "id": "port_a", "display_name": "Port A", "required": false, "type": first_role, "kind": first_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 value[root]["components"][1]["ports"] = json!([{
-                    "id": "port_b", "display_name": "Port B", "type": second_role, "kind": second_kind,
+                    "id": "port_b", "display_name": "Port B", "required": false, "type": second_role, "kind": second_kind,
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 let first = json!({
@@ -1267,11 +1357,11 @@ fn file_connection_checks_remain_pairwise_without_graph_limits() {
         let mut value = document(root, instances_json());
         value[root]["components"][0]["ports"] = json!([
             {
-                "id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal",
+                "id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal",
                 "gui_metadata": {"location": {"x": 120, "y": 30}}
             },
             {
-                "id": "second_in", "display_name": "Second input", "type": "input", "kind": "signal",
+                "id": "second_in", "display_name": "Second input", "required": false, "type": "input", "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 30}}
             }
         ]);
@@ -1316,7 +1406,7 @@ fn port_domains_are_required_known_strings_in_definitions_and_snapshots() {
         let file_name = file_name_for(root, "port_domain_schema");
         let mut original = document(root, instances_json());
         original[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "display_name": "Flow", "type": "power", "kind": "hydraulic",
+            "id": "flow", "display_name": "Flow", "required": false, "type": "power", "kind": "hydraulic",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let mut missing = original.clone();
@@ -1368,7 +1458,7 @@ fn unsupported_port_types_are_rejected_in_definitions_and_snapshots() {
         for role in ["Unknown", "system"] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "display_name": "Port", "type": role, "kind": "signal",
+                "id": "port", "display_name": "Port", "required": false, "type": role, "kind": "signal",
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected(
@@ -1392,7 +1482,7 @@ fn unknown_port_types_are_readable_but_fail_validation_and_writing() {
         let file_name = file_name_for(root, "unknown_port_types");
         let mut value = document(root, instances_json());
         value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "display_name": "Flow", "type": "unknown", "kind": "unknown",
+            "id": "flow", "display_name": "Flow", "required": false, "type": "unknown", "kind": "unknown",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let text = serde_json::to_string(&value).unwrap();
@@ -1442,7 +1532,7 @@ fn port_types_reject_incompatible_kinds_in_definitions_and_snapshots() {
         ] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-                "id": "port", "display_name": "Port", "type": role, "kind": kind,
+                "id": "port", "display_name": "Port", "required": false, "type": role, "kind": kind,
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             assert_rejected_with(
@@ -1519,7 +1609,7 @@ fn duplicate_port_ids_are_reported_by_validate_and_rejected_on_write() {
         let file_name = &file_name_for(root, stem);
         let mut value = document(root, instances_json());
         let target = value[root].pointer_mut(pointer).unwrap();
-        let port = json!({"id": "flow", "display_name": "Flow", "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
+        let port = json!({"id": "flow", "display_name": "Flow", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 0}}});
         target["ports"] = json!([port, port]);
         assert_loaded_with_error(
             root,
@@ -1823,16 +1913,20 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 MinimumVersion::new(2, 0),
                 MinimumVersion::new(u16::MAX, u16::MAX),
             ] {
-                let mut value = document(root, json!([instances_json()[2]]));
-                let instance = &mut value[root]["components"][0];
-                instance["source"] = json!({
+                let mut first = instances_json()[2].clone();
+                first["source"] = json!({
                     "type": "builtin",
                     "plugin": key.plugin().as_str(),
                     "component_key": key.component_key().as_str(),
                     "version": key.version()
                 });
-                instance["metadata"]["minimum-version-major"] = json!(saved.major());
-                instance["metadata"]["minimum-version-minor"] = json!(saved.minor());
+                first["metadata"]["minimum-version-major"] = json!(saved.major());
+                first["metadata"]["minimum-version-minor"] = json!(saved.minor());
+                let mut second = first.clone();
+                second["id"] = json!("partner");
+                second["position"] = json!({"x": 200, "y": 0});
+                let mut value = document(root, json!([first, second]));
+                value[root]["connections"] = builtin_partner_connections(definition);
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
@@ -1861,6 +1955,7 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                     assert_eq!(port.display_name(), defined.display_name());
                     assert_eq!(port.port_type(), defined.port_type());
                     assert_eq!(*port.gui_metadata(), defined.gui_metadata());
+                    assert_eq!(port.required(), defined.required());
                 }
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
@@ -1893,6 +1988,51 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
             }
         }
     }
+}
+
+/// Wires each required port of `simulation_clock` and `partner`, two instances of
+/// one built-in, to a compatible port on the other instance, preferring the same port.
+fn builtin_partner_connections(
+    definition: &hrafnix_built_in_registry::BuiltInComponentDefinition,
+) -> Value {
+    let ports = definition.ports();
+    let partner = |port: &hrafnix_built_in_registry::definitions::PortDefinition| {
+        if hrafnix_common::connections::can_connect(port.port_type(), port.port_type()) {
+            port.id()
+        } else {
+            ports
+                .iter()
+                .find(|other| {
+                    hrafnix_common::connections::can_connect(port.port_type(), other.port_type())
+                })
+                .expect("built-in required ports need a compatible partner port")
+                .id()
+        }
+    };
+    let mut pairs = std::collections::BTreeSet::new();
+    for port in ports.iter().filter(|port| port.required()) {
+        let other = partner(port);
+        for (from, to) in [
+            ("simulation_clock", "partner"),
+            ("partner", "simulation_clock"),
+        ] {
+            let mut pair = [(from, port.id().as_str()), (to, other.as_str())];
+            pair.sort_unstable();
+            pairs.insert(pair);
+        }
+    }
+    Value::Array(
+        pairs
+            .into_iter()
+            .map(|[(from_component, from_port), (to_component, to_port)]| {
+                json!({
+                    "from_component": from_component, "from_port": from_port,
+                    "to_component": to_component, "to_port": to_port,
+                    "line": {"midpoints": []}
+                })
+            })
+            .collect(),
+    )
 }
 
 #[test]
@@ -1938,6 +2078,14 @@ fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() 
             });
             instance["gui_metadata"]["icon"] = json!({"type": "file", "path": "gain.svg"});
             instance["parameters"] = saved;
+            let mut partner = instance.clone();
+            partner["id"] = json!("partner");
+            partner["position"] = json!({"x": 200, "y": 0});
+            value[root]["components"]
+                .as_array_mut()
+                .unwrap()
+                .push(partner);
+            value[root]["connections"] = builtin_partner_connections(definition);
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
 
             let instances = read(root, &directory.path, &file_name).unwrap();
@@ -2512,6 +2660,7 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
             (format!("/{root}/components/0"), "id"),
             (format!("/{root}/components/0/metadata"), "description"),
             (format!("/{root}/components/0/metadata"), "author"),
+            (format!("/{root}/components/0"), "required_port_groups"),
             (format!("/{root}/components/0"), "ports"),
             (format!("/{root}/components/0"), "metadata"),
             (format!("/{root}/components/0/metadata"), "display-name"),

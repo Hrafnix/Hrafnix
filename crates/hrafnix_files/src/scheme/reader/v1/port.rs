@@ -23,6 +23,8 @@ pub(crate) struct PortReaderV1 {
     /// The node domain, represented by a plain string.
     #[serde(deserialize_with = "deserialize_unit_variant")]
     kind: PortDomainReaderV1,
+    /// Whether this port requires a connection.
+    required: bool,
     /// Drawing metadata for the port.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: PortGuiMetadataReaderV1,
@@ -40,6 +42,7 @@ impl PortReaderV1 {
                 location.x.min(dimensions.width()),
                 location.y.min(dimensions.height()),
             )),
+            self.required,
         ))
     }
 }
@@ -207,6 +210,7 @@ mod tests {
         json!({
             "id": "temperature",
             "display_name": "Temperature",
+            "required": false,
             "type": "output",
             "kind": "signal",
             "gui_metadata": {"location": {"x": 100, "y": 25}},
@@ -241,6 +245,7 @@ mod tests {
                 "Temperature".into(),
                 PortType::Output(SignalKind::Scalar),
                 PortGuiMetadata::new(PortLocation::new(100, 25)),
+                false,
             ),
         );
     }
@@ -275,7 +280,14 @@ mod tests {
         for (pointer, fields) in [
             (
                 "",
-                &["id", "display_name", "type", "kind", "gui_metadata"][..],
+                &[
+                    "id",
+                    "display_name",
+                    "type",
+                    "kind",
+                    "required",
+                    "gui_metadata",
+                ][..],
             ),
             ("/gui_metadata", &["location"][..]),
             ("/gui_metadata/location", &["x", "y"][..]),
@@ -431,7 +443,7 @@ mod tests {
         for (pointer, positional) in [
             (
                 "",
-                json!(["temperature", "Temperature", "output", "signal", {"location": {"x": 100, "y": 25}}]),
+                json!(["temperature", "Temperature", "output", "signal", false, {"location": {"x": 100, "y": 25}}]),
             ),
             ("/gui_metadata", json!([{"x": 100, "y": 25}])),
             ("/gui_metadata/location", json!([100, 25])),
@@ -476,7 +488,7 @@ mod tests {
         }
         for coordinate in ["1e1", "1.0"] {
             let text = format!(
-                r#"{{"id":"p","display_name":"Port","type":"input","kind":"signal","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
+                r#"{{"id":"p","display_name":"Port","required":false,"type":"input","kind":"signal","gui_metadata":{{"location":{{"x":{coordinate},"y":0}}}}}}"#,
             );
             assert!(serde_json::from_str::<RootObject<PortReaderV1>>(&text).is_err());
         }
@@ -513,6 +525,7 @@ mod tests {
         for (pointer, field) in [
             ("", "id"),
             ("", "display_name"),
+            ("", "required"),
             ("", "type"),
             ("", "kind"),
             ("", "gui_metadata"),

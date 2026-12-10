@@ -29,13 +29,23 @@ pub fn can_connect(first: PortType, second: PortType) -> bool {
     }
 }
 
-/// Returns whether an exposed interface port exactly matches a nested port.
+/// Returns whether an exposed interface port can be wired to a nested port.
 ///
-/// Roles, domains, and single/multi variants must all be equal.
+/// The role and domain must be equal. An exposed single port may also attach to
+/// a nested multiport of the same role and domain (`power` to `power-multi`,
+/// `input` to `input-multi`, `petri-net` to `petri-net-multi`), using one of its
+/// subports; from outside it remains a single port. The check is directional:
+/// a nested single port never matches an exposed multiport.
 /// Unknown placeholders are not valid matches.
 #[must_use]
 pub fn interface_matches(exposed: PortType, nested: PortType) -> bool {
-    !matches!(exposed, PortType::Unknown) && exposed == nested
+    match (exposed, nested) {
+        (PortType::Unknown, _) => false,
+        (PortType::Power(exposed), PortType::PowerMulti(nested)) => exposed == nested,
+        (PortType::Input(exposed), PortType::InputMulti(nested)) => exposed == nested,
+        (PortType::PetriNet, PortType::PetriNetMulti) => true,
+        _ => exposed == nested,
+    }
 }
 
 #[cfg(test)]
@@ -108,7 +118,15 @@ mod tests {
                 if expected {
                     compatible += 1;
                 }
-                let matches = first_domain != "unknown" && first == second;
+                let matches = first_domain != "unknown"
+                    && (first == second
+                        || (first_domain == second_domain
+                            && matches!(
+                                (first.as_str(), second.as_str()),
+                                ("power", "power-multi")
+                                    | ("input", "input-multi")
+                                    | ("petri-net", "petri-net-multi")
+                            )));
                 assert_eq!(
                     interface_matches(first, second),
                     matches,
@@ -120,6 +138,6 @@ mod tests {
             }
         }
         assert_eq!(compatible, 52);
-        assert_eq!(interface_matches_count, 32);
+        assert_eq!(interface_matches_count, 44);
     }
 }

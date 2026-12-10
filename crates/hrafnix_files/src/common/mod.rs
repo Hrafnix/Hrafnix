@@ -6,6 +6,8 @@ pub(crate) mod error;
 pub(crate) mod file;
 /// File, interface, and instance hashing.
 pub(crate) mod hash;
+/// Required-port inheritance and connection checks.
+pub(crate) mod required;
 /// Shared Serde serialization helpers.
 pub(crate) mod serialize;
 /// Test helpers that read documents through parsing and conversion.

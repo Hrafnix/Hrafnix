@@ -4,6 +4,66 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_required_port_expansion_limit",
+        HashMap::from([
+            ("en", "Deriving required-port groups exceeds the limit of %{limit} total port entries"),
+            ("zh", "推导必需端口组超过了总计 %{limit} 个端口条目的限制"),
+            ("de", "Das Ableiten der Pflichtport-Gruppen überschreitet die Grenze von insgesamt %{limit} Porteinträgen"),
+            ("es", "La derivación de grupos de puertos requeridos supera el límite de %{limit} entradas de puerto en total"),
+            ("fr", "La dérivation des groupes de ports requis dépasse la limite de %{limit} entrées de port au total"),
+            ("ja", "必須ポートグループの導出がポート項目の合計上限 %{limit} を超えています"),
+            ("ko", "필수 포트 그룹 파생이 총 포트 항목 한도 %{limit}개를 초과합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_component_multi_port",
+        HashMap::from([
+            ("en", "Component port '%{port}' cannot be a multiport (%{type}); expose a single port and connect it to a nested multiport instead"),
+            ("zh", "组件端口“%{port}”不能是多端口（%{type}）；请公开单端口，并将其连接到嵌套的多端口"),
+            ("de", "Komponentenport '%{port}' darf kein Mehrfachport sein (%{type}); geben Sie stattdessen einen Einzelport frei und verbinden Sie ihn mit einem verschachtelten Mehrfachport"),
+            ("es", "El puerto de componente '%{port}' no puede ser un puerto múltiple (%{type}); exponga un puerto simple y conéctelo a un puerto múltiple anidado"),
+            ("fr", "Le port de composant '%{port}' ne peut pas être un port multiple (%{type}) ; exposez plutôt un port simple et connectez-le à un port multiple imbriqué"),
+            ("ja", "コンポーネントポート '%{port}' はマルチポート（%{type}）にできません。代わりに単一ポートを公開し、入れ子のマルチポートに接続してください"),
+            ("ko", "컴포넌트 포트 '%{port}'은(는) 멀티 포트(%{type})일 수 없습니다. 대신 단일 포트를 노출하고 중첩된 멀티 포트에 연결하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_required_ports_unconnected",
+        HashMap::from([
+            ("en", "Component '%{component}' requires a connection to at least one of these ports: %{ports}"),
+            ("zh", "组件“%{component}”需要连接到以下至少一个端口：%{ports}"),
+            ("de", "Komponente '%{component}' benötigt eine Verbindung zu mindestens einem dieser Ports: %{ports}"),
+            ("es", "El componente '%{component}' requiere una conexión a al menos uno de estos puertos: %{ports}"),
+            ("fr", "Le composant '%{component}' nécessite une connexion à au moins un de ces ports : %{ports}"),
+            ("ja", "コンポーネント '%{component}' は次のポートの少なくとも1つへの接続が必要です: %{ports}"),
+            ("ko", "컴포넌트 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_required_ports_exposed_type_mismatch",
+        HashMap::from([
+            ("en", "Component '%{component}' requires a connection to at least one of these ports: %{ports}. They reach only exposed ports of an incompatible type (%{exposed}); requirements are inherited only through exposed ports of the same role and domain"),
+            ("zh", "组件“%{component}”需要连接到以下至少一个端口：%{ports}。它们只连接到类型不兼容的公开端口（%{exposed}）；要求只能通过角色和领域相同的公开端口继承"),
+            ("de", "Komponente '%{component}' benötigt eine Verbindung zu mindestens einem dieser Ports: %{ports}. Sie erreichen nur freigegebene Ports eines inkompatiblen Typs (%{exposed}); Anforderungen werden nur über freigegebene Ports mit derselben Rolle und Domäne geerbt"),
+            ("es", "El componente '%{component}' requiere una conexión a al menos uno de estos puertos: %{ports}. Solo llegan a puertos expuestos de un tipo incompatible (%{exposed}); los requisitos solo se heredan a través de puertos expuestos con el mismo rol y dominio"),
+            ("fr", "Le composant '%{component}' nécessite une connexion à au moins un de ces ports : %{ports}. Ils n'atteignent que des ports exposés d'un type incompatible (%{exposed}) ; les exigences ne sont héritées que par des ports exposés de même rôle et de même domaine"),
+            ("ja", "コンポーネント '%{component}' は次のポートの少なくとも1つへの接続が必要です: %{ports}。これらは互換性のない型の公開ポート（%{exposed}）にしか到達しません。要件は役割とドメインが同じ公開ポートを通じてのみ継承されます"),
+            ("ko", "컴포넌트 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}. 이 포트들은 호환되지 않는 유형의 노출 포트(%{exposed})에만 연결됩니다. 요구 사항은 역할과 도메인이 같은 노출 포트를 통해서만 상속됩니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_invalid_required_port_group",
+        HashMap::from([
+            ("en", "Invalid required-port group on component '%{component}': %{ports}. Groups must be nonempty, contain unique existing required ports of the same type, and not duplicate or contain another group"),
+            ("zh", "组件“%{component}”的必需端口组无效：%{ports}。组必须非空，包含唯一、已存在且类型相同的必需端口，且不能与其他组重复或相互包含"),
+            ("de", "Ungültige Pflichtport-Gruppe auf Komponente '%{component}': %{ports}. Gruppen müssen nichtleer sein, eindeutige vorhandene Pflichtports desselben Typs enthalten und dürfen keine andere Gruppe duplizieren oder enthalten"),
+            ("es", "Grupo de puertos requeridos no válido en el componente '%{component}': %{ports}. Los grupos deben ser no vacíos, contener puertos requeridos existentes, únicos y del mismo tipo, y no duplicar ni contener otro grupo"),
+            ("fr", "Groupe de ports requis invalide sur le composant '%{component}' : %{ports}. Les groupes doivent être non vides, contenir des ports requis existants, uniques et de même type, et ne pas dupliquer ni contenir un autre groupe"),
+            ("ja", "コンポーネント '%{component}' の必須ポートグループが無効です: %{ports}。グループは空でなく、同じ型の既存の必須ポートを一意に含み、他のグループと重複または包含関係にあってはなりません"),
+            ("ko", "컴포넌트 '%{component}'의 필수 포트 그룹이 잘못되었습니다: %{ports}. 그룹은 비어 있지 않아야 하며 같은 유형의 기존 필수 포트를 중복 없이 포함하고 다른 그룹과 중복되거나 포함 관계여서는 안 됩니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_component_builtin_icon",
         HashMap::from([
             ("en", "Component file icons must reference a file because component files have no built-in source"),

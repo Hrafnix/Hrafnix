@@ -19,6 +19,7 @@ use hrafnix_gui_common::constant::decoration_foreground::{
 };
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::{dimension::Dimension, position::Position, rotation::Rotation};
+use hrafnix_keys::PortKey;
 
 /// Hashes all validated component data, including its unresolved provenance.
 pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
@@ -62,6 +63,7 @@ pub(crate) fn interface_hash(
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
+    required_port_groups: &[Vec<PortKey>],
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInterface");
@@ -69,6 +71,7 @@ pub(crate) fn interface_hash(
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
+    update_port_groups_hash(&mut hasher, required_port_groups);
     *hasher.finalize().as_bytes()
 }
 
@@ -150,6 +153,7 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
     for port in ports {
         update_string_hash(hasher, port.id().as_str());
         update_string_hash(hasher, port.display_name().as_str());
+        hasher.update(&[u8::from(port.required())]);
         hasher.update(&[port_type_discriminant(port.port_type())]);
         let domain = match port.port_type() {
             PortType::Input(kind)
@@ -216,6 +220,7 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
     update_length_hash(hasher, components.len());
     for component in components {
         update_string_hash(hasher, component.id().as_str());
+        update_port_groups_hash(hasher, component.required_port_groups());
         update_source_hash(hasher, component.source());
         update_metadata_hash(hasher, component.metadata());
         update_position_hash(hasher, component.position());
@@ -224,6 +229,17 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
         update_ports_hash(hasher, component.ports());
         hasher.update(&component.parameters().definition().hash());
         hasher.update(&component.parameters().hash());
+    }
+}
+
+/// Adds saved alternative required-port groups to an interface hash.
+fn update_port_groups_hash(hasher: &mut blake3::Hasher, groups: &[Vec<PortKey>]) {
+    update_length_hash(hasher, groups.len());
+    for group in groups {
+        update_length_hash(hasher, group.len());
+        for key in group {
+            update_string_hash(hasher, key.as_str());
+        }
     }
 }
 

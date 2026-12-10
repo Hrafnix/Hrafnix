@@ -16,9 +16,22 @@ use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
 
+/// Which checks a validation pass runs.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum ValidationScope {
+    /// Every check, as reported by explicit `validate` calls.
+    Full,
+    /// Checks required to save, omitting unsatisfied required-port connections so
+    /// incompletely wired documents can still be saved while editing.
+    Write,
+}
+
 /// Checks a component file's semantic and canvas invariants, returning all errors if any exist.
-pub(crate) fn validate_component_file(component: &ComponentFile) -> Result<(), Vec<Message>> {
-    let errors = collect_component_errors(component);
+pub(crate) fn validate_component_file(
+    component: &ComponentFile,
+    scope: ValidationScope,
+) -> Result<(), Vec<Message>> {
+    let errors = collect_component_errors(component, scope);
     if errors.is_empty() {
         Ok(())
     } else {
@@ -27,8 +40,11 @@ pub(crate) fn validate_component_file(component: &ComponentFile) -> Result<(), V
 }
 
 /// Checks a model file's semantic and canvas invariants, returning all errors if any exist.
-pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>> {
-    let errors = collect_model_errors(model);
+pub(crate) fn validate_model_file(
+    model: &ModelFile,
+    scope: ValidationScope,
+) -> Result<(), Vec<Message>> {
+    let errors = collect_model_errors(model, scope);
     if errors.is_empty() {
         Ok(())
     } else {
@@ -36,8 +52,11 @@ pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>>
     }
 }
 
-/// Collects all semantic and canvas validation errors for a component file.
-pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message> {
+/// Collects semantic and canvas validation errors for a component file.
+pub(crate) fn collect_component_errors(
+    component: &ComponentFile,
+    scope: ValidationScope,
+) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_component_dimension_errors(component.gui_metadata().dimensions(), &mut errors);
     match component.gui_metadata().icon() {
@@ -61,6 +80,7 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
         component.ports(),
         &mut errors,
     );
+    collect_component_multi_port_errors(component.ports(), &mut errors);
     collect_connection_endpoint_errors(
         component.connections(),
         &connection_endpoints(
@@ -68,6 +88,14 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
             component.interface_components(),
             component.ports(),
         ),
+        &mut errors,
+    );
+    super::required::collect_required_port_errors(
+        component.components(),
+        component.interface_components(),
+        component.ports(),
+        component.connections(),
+        scope == ValidationScope::Full,
         &mut errors,
     );
     collect_canvas_overlap_errors(
@@ -80,12 +108,20 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
     errors
 }
 
-/// Collects all semantic and canvas validation errors for a model file.
-pub(crate) fn collect_model_errors(model: &ModelFile) -> Vec<Message> {
+/// Collects semantic and canvas validation errors for a model file.
+pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) -> Vec<Message> {
     let mut errors = collect_component_instance_errors(model.components());
     collect_connection_endpoint_errors(
         model.connections(),
         &connection_endpoints(model.components(), &[], &[]),
+        &mut errors,
+    );
+    super::required::collect_required_port_errors(
+        model.components(),
+        &[],
+        &[],
+        model.connections(),
+        scope == ValidationScope::Full,
         &mut errors,
     );
     collect_canvas_overlap_errors(
@@ -285,21 +321,39 @@ fn collect_component_source_path_errors(
 
 /// Type metadata for a connection endpoint.
 #[derive(Debug, Clone, Copy)]
-struct ConnectionPort {
+pub(super) struct ConnectionPort {
     /// Absent only for an interface reference already rejected by interface validation.
-    port_type: Option<PortType>,
+    pub(super) port_type: Option<PortType>,
     /// Distinguishes exposed interface ports from nested instance ports.
-    is_interface: bool,
+    pub(super) is_interface: bool,
+}
+
+impl ConnectionPort {
+    /// Checks ordinary compatibility, or interface matching with the exposed port
+    /// first, excluding unknown types.
+    pub(super) fn compatible_with(self, other: Self) -> bool {
+        let (Some(first), Some(second)) = (self.port_type, other.port_type) else {
+            return false;
+        };
+        if self.is_interface == other.is_interface {
+            can_connect(first, second)
+        } else if self.is_interface {
+            interface_matches(first, second)
+        } else {
+            interface_matches(second, first)
+        }
+    }
 }
 
 /// Registered component identifiers and the ports they expose.
-type ConnectionEndpoints<'a> = BTreeMap<&'a ComponentKey, BTreeMap<&'a PortKey, ConnectionPort>>;
+pub(super) type ConnectionEndpoints<'a> =
+    BTreeMap<&'a ComponentKey, BTreeMap<&'a PortKey, ConnectionPort>>;
 
 /// Maps each connectable component identifier to its typed port endpoints.
 ///
 /// Nested instances expose their saved snapshot ports; interface components expose
 /// only the containing component's port they reference.
-fn connection_endpoints<'a>(
+pub(super) fn connection_endpoints<'a>(
     components: &'a [ComponentInstance],
     interfaces: &'a [InterfaceComponent],
     ports: &'a [Port],
@@ -333,6 +387,36 @@ fn connection_endpoints<'a>(
         );
     }
     endpoints
+}
+
+/// Returns whether `port_type` gives each connection its own subport.
+pub(super) const fn is_multi_port(port_type: PortType) -> bool {
+    matches!(
+        port_type,
+        PortType::PowerMulti(_) | PortType::InputMulti(_) | PortType::PetriNetMulti
+    )
+}
+
+/// Appends errors for multi-type ports declared by a component file.
+///
+/// Each connection to a multiport gets its own subport, which a component file's
+/// fixed internal wiring cannot provide. Its exposed ports are therefore single;
+/// one may still attach to a nested multiport, using one subport.
+fn collect_component_multi_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
+    for port in ports {
+        if is_multi_port(port.port_type()) {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_multi_port".into(),
+                HashMap::from([
+                    ("port".into(), port.id().as_str().into()),
+                    ("type".into(), port.port_type().as_str().into()),
+                ]),
+                None,
+            ));
+        }
+    }
 }
 
 /// Checks endpoint existence and basic compatibility after port/interface validation.
@@ -384,11 +468,7 @@ fn collect_connection_endpoint_errors(
         if matches!(from_type, PortType::Unknown) || matches!(to_type, PortType::Unknown) {
             continue;
         }
-        let compatible = if from.is_interface == to.is_interface {
-            can_connect(from_type, to_type)
-        } else {
-            interface_matches(from_type, to_type)
-        };
+        let compatible = from.compatible_with(to);
         if !compatible {
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
@@ -1059,6 +1139,41 @@ mod tests {
         ] {
             assert!(!is_valid_icon_file_name(invalid.into()), "{invalid}");
         }
+    }
+
+    #[test]
+    fn component_multi_port_has_localized_diagnostic() {
+        assert_translates_everywhere(
+            &Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_multi_port".into(),
+                HashMap::from([
+                    ("port".into(), "flow".into()),
+                    ("type".into(), "power-multi".into()),
+                ]),
+                None,
+            ),
+            "Component port 'flow' cannot be a multiport (power-multi); expose a single port and connect it to a nested multiport instead",
+        );
+    }
+
+    #[test]
+    fn exposed_type_mismatch_has_localized_diagnostic() {
+        assert_translates_everywhere(
+            &Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_required_ports_exposed_type_mismatch".into(),
+                HashMap::from([
+                    ("component".into(), "pump".into()),
+                    ("ports".into(), "inlet".into()),
+                    ("exposed".into(), "flow".into()),
+                ]),
+                None,
+            ),
+            "Component 'pump' requires a connection to at least one of these ports: inlet. They reach only exposed ports of an incompatible type (flow); requirements are inherited only through exposed ports of the same role and domain",
+        );
     }
 
     #[test]

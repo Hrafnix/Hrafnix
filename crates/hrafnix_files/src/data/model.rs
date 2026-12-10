@@ -1,5 +1,5 @@
 use crate::common::hash::model_file_hash;
-use crate::common::validate::validate_model_file;
+use crate::common::validate::{ValidationScope, validate_model_file};
 use crate::data::component_instance::{ComponentInstance, lowest_minimum_version};
 use crate::data::connection::Connection;
 use crate::data::metadata_general::MetadataFile;
@@ -72,7 +72,8 @@ impl ModelFile {
 
     /// Checks semantic and canvas invariants without modifying this snapshot or accessing disk.
     ///
-    /// Uses the same validation as model file writes. Reads do not run these checks.
+    /// Uses the same validation as model file writes, plus required-port connection
+    /// checks that writes skip. Reads do not run these checks.
     ///
     /// # Errors
     ///
@@ -81,10 +82,11 @@ impl ModelFile {
     /// invalid instance icon references (built-in icons on file-backed instances or
     /// invalid icon file names),
     /// invalid component source file names, unknown or incompatible
-    /// connection endpoints, and overlapping canvas elements. Overlaps are aggregated
+    /// connection endpoints, invalid required-port groups, missing required
+    /// connections (not checked by writes), and overlapping canvas elements. Overlaps are aggregated
     /// into one error with the total pair count in [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
-        validate_model_file(self)
+        validate_model_file(self, ValidationScope::Full)
     }
 
     /// Returns descriptive information. The minimum version is the current file

@@ -74,7 +74,7 @@ impl ComponentReaderV1 {
             .into_iter()
             .map(TryInto::try_into)
             .collect::<Result<Vec<_>, _>>()?;
-        Ok(ComponentFile::new(
+        ComponentFile::new(
             self.metadata.into(),
             source,
             gui_metadata,
@@ -96,7 +96,7 @@ impl ComponentReaderV1 {
             self.translations.try_into()?,
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
-        ))
+        )
     }
 }
 
