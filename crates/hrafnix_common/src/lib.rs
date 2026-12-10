@@ -4,6 +4,8 @@
 pub mod connections;
 /// Floating-point utility functions.
 pub mod math;
+/// Minimum Hrafnix version requirements shared by files and component definitions.
+pub mod minimum_version;
 /// Project path utilities.
 pub mod paths;
 /// Connection types with role-specific node domains.
