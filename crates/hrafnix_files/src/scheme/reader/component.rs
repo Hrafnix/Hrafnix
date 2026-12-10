@@ -48,7 +48,7 @@ mod tests {
                 },
                 "gui_metadata": {
                     "dimensions": {"width": 0, "height": 0},
-                    "rotation": 0, "icon": ""
+                    "icon": {"type": "file", "path": ""}
                 },
                 "ports": [],
                 "parameter_definition": [], "variable_definition": [],

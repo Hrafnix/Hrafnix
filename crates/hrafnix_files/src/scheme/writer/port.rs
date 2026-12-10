@@ -1,8 +1,9 @@
-use crate::common::serialize::serialize_port_key;
+use crate::common::serialize::{serialize_port_key, serialize_shareable_string};
 use crate::data::port::Port;
 use hrafnix_common::port::{PortType, PowerKind, SignalKind};
 use hrafnix_gui_common::constant::dimension::Dimension;
 use hrafnix_keys::PortKey;
+use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
 
 /// The current JSON representation of a functional component port.
@@ -11,6 +12,9 @@ pub(crate) struct PortWriter {
     /// Validated identifier of the port, represented by a plain string.
     #[serde(serialize_with = "serialize_port_key")]
     id: PortKey,
+    /// Saved display name as a plain string.
+    #[serde(serialize_with = "serialize_shareable_string")]
+    display_name: ShareableString,
     /// The role of the connection.
     #[serde(rename = "type")]
     port_type: PortTypeWriter,
@@ -26,6 +30,7 @@ impl PortWriter {
         let location = port.gui_metadata().location();
         Self {
             id: port.id().clone(),
+            display_name: port.display_name().clone(),
             port_type: port.port_type().into(),
             kind: port.port_type().into(),
             gui_metadata: PortGuiMetadataWriter {
@@ -217,6 +222,7 @@ mod tests {
                 for (x, y) in [(0, 0), (width, height), (width, 0), (0, height)] {
                     let port = Port::new(
                         port_key!("temperature_out1").into(),
+                        "Temperature".into(),
                         port_type,
                         PortGuiMetadata::new(PortLocation::new(x, y)),
                     );
@@ -225,7 +231,7 @@ mod tests {
                     assert_eq!(
                         value,
                         json!({
-                            "id": "temperature_out1", "type": name, "kind": kind,
+                            "id": "temperature_out1", "display_name": "Temperature", "type": name, "kind": kind,
                             "gui_metadata": {"location": {"x": x, "y": y}},
                         })
                     );
@@ -270,6 +276,7 @@ mod tests {
         for port_type in port_types {
             let port = Port::new(
                 port_key!("node").into(),
+                "Node".into(),
                 port_type,
                 PortGuiMetadata::new(PortLocation::new(0, 25)),
             );
@@ -288,6 +295,7 @@ mod tests {
     fn unknown_ports_cannot_be_serialized() {
         let port = Port::new(
             port_key!("unresolved").into(),
+            "Unresolved".into(),
             PortType::Unknown,
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -312,6 +320,7 @@ mod tests {
             ] {
                 let port = Port::new(
                     port_key!("temperature").into(),
+                    "Temperature".into(),
                     PortType::Output(SignalKind::Scalar),
                     PortGuiMetadata::new(PortLocation::new(x, y)),
                 );
@@ -322,7 +331,7 @@ mod tests {
                 assert_eq!(
                     value,
                     json!({
-                        "id": "temperature", "type": "output", "kind": "signal",
+                        "id": "temperature", "display_name": "Temperature", "type": "output", "kind": "signal",
                         "gui_metadata": {"location": {"x": x.min(width), "y": y.min(height)}},
                     })
                 );

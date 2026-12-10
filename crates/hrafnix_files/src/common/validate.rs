@@ -1,4 +1,4 @@
-use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name};
+use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name, is_valid_icon_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
@@ -8,9 +8,9 @@ use crate::data::port::Port;
 use hrafnix_common::connections::{can_connect, interface_matches};
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_gui_common::MINIMUM_COMPONENT_SIZE;
 use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
+use hrafnix_gui_common::{Icon, MINIMUM_COMPONENT_SIZE};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -40,6 +40,21 @@ pub(crate) fn validate_model_file(model: &ModelFile) -> Result<(), Vec<Message>>
 pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_component_dimension_errors(component.gui_metadata().dimensions(), &mut errors);
+    match component.gui_metadata().icon() {
+        Icon::Builtin => errors.push(Message::error(
+            MessageCategory::File,
+            "files_component_builtin_icon",
+        )),
+        Icon::File(path) if !is_valid_icon_file_name(path) => {
+            errors.push(Message::error_with_param(
+                MessageCategory::File,
+                "files_invalid_component_icon_path",
+                "path",
+                path.as_str(),
+            ));
+        }
+        Icon::File(_) => {}
+    }
     collect_component_interface_errors(
         component.interface_components(),
         component.components(),
@@ -120,12 +135,14 @@ fn collect_component_interface_errors(
         errors,
     );
     collect_component_source_path_errors(components, errors);
+    collect_component_instance_icon_errors(components, errors);
     collect_component_instance_dimension_errors(components, errors);
 }
 
 /// Collects all semantic validation errors for component instances: repeated
 /// component identifiers, repeated port identifiers or unknown types within snapshots,
-/// structurally invalid component source paths, and undersized component dimensions.
+/// structurally invalid component source paths, built-in icons without built-in
+/// sources, and undersized component dimensions.
 fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
     let mut errors = Vec::new();
     collect_duplicate_keys(
@@ -137,8 +154,43 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
         collect_port_errors(component.ports(), &mut errors);
     }
     collect_component_source_path_errors(components, &mut errors);
+    collect_component_instance_icon_errors(components, &mut errors);
     collect_component_instance_dimension_errors(components, &mut errors);
     errors
+}
+
+/// Appends validation errors for instances whose built-in icon cannot resolve
+/// because their source is not a built-in component, or whose file icon is not a
+/// valid file name directly within `data/icons/`.
+fn collect_component_instance_icon_errors(
+    components: &[ComponentInstance],
+    errors: &mut Vec<Message>,
+) {
+    for component in components {
+        match component.gui_metadata().icon() {
+            Icon::Builtin if !matches!(component.source(), ComponentSource::Builtin { .. }) => {
+                errors.push(Message::error_with_param(
+                    MessageCategory::File,
+                    "files_component_instance_builtin_icon",
+                    "component",
+                    component.id().as_str(),
+                ));
+            }
+            Icon::File(path) if !is_valid_icon_file_name(path) => {
+                errors.push(Message::new_with_params(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_invalid_component_instance_icon_path".into(),
+                    HashMap::from([
+                        ("component".into(), component.id().as_str().into()),
+                        ("path".into(), path.as_str().into()),
+                    ]),
+                    None,
+                ));
+            }
+            Icon::Builtin | Icon::File(_) => {}
+        }
+    }
 }
 
 /// Appends duplicate-ID and unknown-type errors for one port scope.
@@ -564,7 +616,7 @@ fn collect_canvas_overlap_errors(
             CanvasBounds::rect(
                 component.position(),
                 component.gui_metadata().dimensions(),
-                component.gui_metadata().rotation(),
+                component.rotation(),
             ),
         ));
     }
@@ -936,6 +988,76 @@ mod tests {
                 &invalid_port_kind_error(port_type, kind),
                 &format!("Port type '{port_type}' does not support kind '{kind}'"),
             );
+        }
+    }
+
+    #[test]
+    fn builtin_icon_errors_have_localized_diagnostics() {
+        assert_translates_everywhere(
+            &Message::error(MessageCategory::File, "files_component_builtin_icon"),
+            "Component file icons must reference a file because component files have no built-in source",
+        );
+        assert_translates_everywhere(
+            &Message::error_with_param(
+                MessageCategory::File,
+                "files_component_instance_builtin_icon",
+                "component",
+                "pump",
+            ),
+            "Component 'pump' uses a built-in icon, but its source is not a built-in component",
+        );
+    }
+
+    #[test]
+    fn invalid_icon_path_errors_have_localized_diagnostics() {
+        assert_translates_everywhere(
+            &Message::error_with_param(
+                MessageCategory::File,
+                "files_invalid_component_icon_path",
+                "path",
+                "../pump.svg",
+            ),
+            "Component icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+        );
+        assert_translates_everywhere(
+            &Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_invalid_component_instance_icon_path".into(),
+                HashMap::from([
+                    ("component".into(), "pump".into()),
+                    ("path".into(), "../pump.svg".into()),
+                ]),
+                None,
+            ),
+            "Component 'pump' icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+        );
+    }
+
+    #[test]
+    fn icon_file_names_must_be_plain_names_in_the_icons_directory() {
+        for valid in ["pump.svg", "pump_2.png", "a.svg"] {
+            assert!(is_valid_icon_file_name(valid.into()), "{valid}");
+        }
+        for invalid in [
+            "",
+            ".svg",
+            "pump",
+            "pump.jpg",
+            "Pump.svg",
+            "pump.SVG",
+            "pump-icon.svg",
+            "pump icon.svg",
+            "../pump.svg",
+            "./pump.svg",
+            "icons/pump.svg",
+            r"icons\pump.svg",
+            "/pump.svg",
+            r"C:\pump.svg",
+            "con.svg",
+            "lpt1.png",
+        ] {
+            assert!(!is_valid_icon_file_name(invalid.into()), "{invalid}");
         }
     }
 

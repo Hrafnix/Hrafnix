@@ -1,10 +1,88 @@
-//! Built-in parameter and port descriptions use their English strings as translation keys.
+//! Built-in component, parameter, and port descriptions use English strings as translation keys.
 
 use hrafnix_shareable_string::SharedStringTranslationMap;
 use std::collections::HashMap;
 
-/// Adds simple translations for built-in parameter and port descriptions.
+/// Adds simple translations for built-in component, parameter, and port descriptions.
 pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStringTranslationMap) {
+    translation_map.set_translation_key(
+        "A stationary boundary for translational mechanical motion.",
+        HashMap::from([
+            (
+                "en",
+                "A stationary boundary for translational mechanical motion.",
+            ),
+            ("zh", "平移机械运动的固定边界。"),
+            (
+                "de",
+                "Eine ortsfeste Begrenzung für translatorische mechanische Bewegung.",
+            ),
+            (
+                "es",
+                "Un límite fijo para el movimiento mecánico de traslación.",
+            ),
+            (
+                "fr",
+                "Une limite fixe pour le mouvement mécanique de translation.",
+            ),
+            ("ja", "並進機械運動の固定境界。"),
+            ("ko", "병진 기계 운동의 고정 경계."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A linear spring connecting two translational mechanical attachment points.",
+        HashMap::from([
+            ("en", "A linear spring connecting two translational mechanical attachment points."),
+            ("zh", "连接两个平移机械连接点的线性弹簧。"),
+            ("de", "Eine lineare Feder zwischen zwei translatorischen mechanischen Anschlusspunkten."),
+            ("es", "Un resorte lineal que conecta dos puntos de conexión mecánicos de traslación."),
+            ("fr", "Un ressort linéaire reliant deux points de raccordement mécaniques en translation."),
+            ("ja", "2つの並進機械接続点をつなぐ線形ばね。"),
+            ("ko", "두 병진 기계 연결점을 연결하는 선형 스프링."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A translating mass with two mechanical attachment points.",
+        HashMap::from([
+            (
+                "en",
+                "A translating mass with two mechanical attachment points.",
+            ),
+            ("zh", "具有两个机械连接点的平移质量块。"),
+            (
+                "de",
+                "Eine translatorisch bewegte Masse mit zwei mechanischen Anschlusspunkten.",
+            ),
+            (
+                "es",
+                "Una masa en traslación con dos puntos de conexión mecánicos.",
+            ),
+            (
+                "fr",
+                "Une masse en translation avec deux points de raccordement mécaniques.",
+            ),
+            ("ja", "2つの機械接続点を持つ並進質量。"),
+            ("ko", "두 기계 연결점을 가진 병진 질량."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Multiplies a scalar input by a constant gain.",
+        HashMap::from([
+            ("en", "Multiplies a scalar input by a constant gain."),
+            ("zh", "将标量输入乘以恒定增益。"),
+            (
+                "de",
+                "Multipliziert einen skalaren Eingang mit einer konstanten Verstärkung.",
+            ),
+            (
+                "es",
+                "Multiplica una entrada escalar por una ganancia constante.",
+            ),
+            ("fr", "Multiplie une entrée scalaire par un gain constant."),
+            ("ja", "スカラー入力に一定のゲインを掛けます。"),
+            ("ko", "스칼라 입력에 일정한 이득을 곱합니다."),
+        ]),
+    );
     translation_map.set_translation_key(
         "Attachment",
         HashMap::from([

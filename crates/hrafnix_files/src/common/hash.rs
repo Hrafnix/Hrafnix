@@ -10,6 +10,7 @@ use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::decoration_background::{
     BackgroundDecoration, BackgroundDecorationKind,
 };
@@ -17,7 +18,7 @@ use hrafnix_gui_common::constant::decoration_foreground::{
     ForegroundDecoration, ForegroundDecorationKind, ImageFit,
 };
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
+use hrafnix_gui_common::constant::{dimension::Dimension, position::Position, rotation::Rotation};
 
 /// Hashes all validated component data, including its unresolved provenance.
 pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
@@ -69,18 +70,25 @@ pub(crate) fn component_interface_hash(
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's saved source, version requirement, GUI, ports, and parameters.
+/// Hashes an instance's name, description, source, version, rotation, GUI, ports, and parameters.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn instance_interface_hash(
+    display_name: &str,
+    description: &str,
     source: &ComponentSource,
     minimum_version: MinimumVersion,
+    rotation: Rotation,
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInstanceInterface");
+    update_string_hash(&mut hasher, display_name);
+    update_string_hash(&mut hasher, description);
     update_source_hash(&mut hasher, source);
     update_minimum_version_hash(&mut hasher, minimum_version);
+    hasher.update(&rotation.degrees().to_le_bytes());
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
@@ -134,8 +142,15 @@ fn update_gui_metadata_hash(hasher: &mut blake3::Hasher, metadata: &GuiMetadata)
     hasher.update(b"GuiMetadata");
     hasher.update(&metadata.dimensions().width().to_le_bytes());
     hasher.update(&metadata.dimensions().height().to_le_bytes());
-    hasher.update(&metadata.rotation().degrees().to_le_bytes());
-    update_string_hash(hasher, metadata.icon().as_str());
+    match metadata.icon() {
+        Icon::File(path) => {
+            hasher.update(&[0]);
+            update_string_hash(hasher, path.as_str());
+        }
+        Icon::Builtin => {
+            hasher.update(&[1]);
+        }
+    }
 }
 
 /// Adds ordered functional ports and their drawing metadata to a hash.
@@ -143,6 +158,7 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
     update_length_hash(hasher, ports.len());
     for port in ports {
         update_string_hash(hasher, port.id().as_str());
+        update_string_hash(hasher, port.display_name().as_str());
         hasher.update(&[port_type_discriminant(port.port_type())]);
         let domain = match port.port_type() {
             PortType::Input(kind)
@@ -209,9 +225,12 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
     update_length_hash(hasher, components.len());
     for component in components {
         update_string_hash(hasher, component.id().as_str());
+        update_string_hash(hasher, component.display_name().as_str());
+        update_string_hash(hasher, component.description().as_str());
         update_source_hash(hasher, component.source());
         update_minimum_version_hash(hasher, component.minimum_version());
         update_position_hash(hasher, component.position());
+        hasher.update(&component.rotation().degrees().to_le_bytes());
         update_gui_metadata_hash(hasher, component.gui_metadata());
         update_ports_hash(hasher, component.ports());
         hasher.update(&component.parameters().definition().hash());

@@ -27,7 +27,7 @@ pub(crate) struct ComponentWriter {
 struct ComponentDataWriter {
     /// Descriptive information about the component.
     metadata: MetadataWriter,
-    /// Drawing dimensions, rotation, and icon associated with the component.
+    /// Unrotated drawing dimensions and icon associated with the component.
     gui_metadata: GuiMetadataWriter,
     /// Ordered functional ports and their drawing metadata.
     ports: Vec<PortWriter>,
@@ -99,8 +99,8 @@ mod tests {
     use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+    use hrafnix_gui_common::constant::dimension::Dimension;
     use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-    use hrafnix_gui_common::constant::{dimension::Dimension, rotation::Rotation};
     use serde_json::json;
     use std::collections::BTreeMap;
 
@@ -118,8 +118,7 @@ mod tests {
             },
             GuiMetadata::new(
                 Dimension::new(10, 20),
-                Rotation::Degrees90,
-                "icon.svg".into(),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
             ),
             Vec::new(),
             Vec::new(),
@@ -142,7 +141,7 @@ mod tests {
                     },
                     "gui_metadata": {
                         "dimensions": {"width": 10, "height": 20},
-                        "rotation": 90, "icon": "icon.svg"
+                        "icon": {"type": "file", "path": "icon.svg"}
                     },
                     "ports": [],
                     "parameter_definition": [], "variable_definition": [],

@@ -1,26 +1,20 @@
-use super::{Dimension, Rotation};
-use camino::{Utf8Path, Utf8PathBuf};
+use super::Dimension;
+use crate::Icon;
 
-/// Drawing dimensions, rotation, and icon associated with a component.
+/// Drawing dimensions and icon associated with a component.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GuiMetadata {
     /// Dimensions in drawing coordinates.
     dimensions: Dimension,
-    /// Clockwise rotation of the icon and ports about the center of their bounds.
-    rotation: Rotation,
-    /// Icon path, stored unchanged rather than opened or resolved during file I/O.
-    icon: Utf8PathBuf,
+    /// Icon reference, retained without resolution.
+    icon: Icon,
 }
 
 impl GuiMetadata {
-    /// Creates new GUI metadata with the given dimensions, rotation, and icon path.
+    /// Creates new GUI metadata with the given dimensions and icon reference.
     #[must_use]
-    pub const fn new(dimensions: Dimension, rotation: Rotation, icon: Utf8PathBuf) -> Self {
-        Self {
-            dimensions,
-            rotation,
-            icon,
-        }
+    pub const fn new(dimensions: Dimension, icon: Icon) -> Self {
+        Self { dimensions, icon }
     }
 
     /// Returns the unrotated dimensions in drawing coordinates.
@@ -29,25 +23,15 @@ impl GuiMetadata {
         self.dimensions
     }
 
-    /// Returns the clockwise rotation about the center of the unrotated icon bounds.
+    /// Returns the unresolved icon reference.
     #[must_use]
-    pub const fn rotation(&self) -> Rotation {
-        self.rotation
-    }
-
-    /// Returns the icon path.
-    #[must_use]
-    pub fn icon(&self) -> &Utf8Path {
-        self.icon.as_path()
+    pub const fn icon(&self) -> &Icon {
+        &self.icon
     }
 }
 
 impl From<GuiMetadata> for crate::editable::GuiMetadata {
     fn from(metadata: GuiMetadata) -> Self {
-        Self::new(
-            metadata.dimensions.into(),
-            metadata.rotation.into(),
-            metadata.icon,
-        )
+        Self::new(metadata.dimensions.into(), metadata.icon)
     }
 }

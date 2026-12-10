@@ -1,7 +1,7 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
-use crate::scheme::reader::v1::graphics::PositionReaderV1;
+use crate::scheme::reader::v1::graphics::{PositionReaderV1, RotationReaderV1};
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
@@ -17,6 +17,10 @@ use serde::Deserialize;
 pub(crate) struct ComponentInstanceReaderV1 {
     /// Plain-string component identifier, validated during conversion.
     id: String,
+    /// Saved display name, retained without identifier validation.
+    display_name: String,
+    /// Saved free-form description.
+    description: String,
     /// Tagged reference to a file or built-in definition.
     #[serde(deserialize_with = "deserialize_object")]
     source: ComponentSourceReaderV1,
@@ -27,7 +31,9 @@ pub(crate) struct ComponentInstanceReaderV1 {
     /// Position in the containing drawing.
     #[serde(deserialize_with = "deserialize_object")]
     position: PositionReaderV1,
-    /// Saved dimensions, rotation, and icon path.
+    /// Clockwise unsigned integer degrees, rounded to the nearest quarter turn.
+    rotation: RotationReaderV1,
+    /// Saved dimensions and icon path.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: GuiMetadataReaderV1,
     /// Saved functional ports and their drawing metadata.
@@ -45,12 +51,15 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
         let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
         Ok(Self::new(
             ComponentKey::new(instance.id.into())?,
+            instance.display_name,
+            instance.description,
             instance.source.try_into()?,
             MinimumVersion::new(
                 instance.minimum_version_major,
                 instance.minimum_version_minor,
             ),
             instance.position.into(),
+            instance.rotation.into(),
             gui_metadata,
             ports,
             instance.parameters.try_into()?,
@@ -78,12 +87,15 @@ mod tests {
     fn instance_json() -> Value {
         json!({
             "id": "example",
+            "display_name": "Example",
+            "description": "An example component instance.",
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
             "minimum_version_major": 0, "minimum_version_minor": 0,
             "position": {"x": -10, "y": 20},
+            "rotation": 0,
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},
-                "rotation": 0, "icon": ""
+                "icon": {"type": "builtin"}
             },
             "ports": [],
             "parameters": []
@@ -95,6 +107,8 @@ mod tests {
         let instance =
             read_value::<ComponentInstanceReaderV1, ComponentInstance>(&instance_json()).unwrap();
         assert_eq!(instance.id().as_str(), "example");
+        assert_eq!(instance.display_name(), "Example");
+        assert_eq!(instance.description(), "An example component instance.");
         assert_eq!(instance.position(), Position::new(-10, 20));
     }
 

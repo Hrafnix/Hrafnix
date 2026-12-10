@@ -68,6 +68,19 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
+//! Required plain-string `display_name` and `description` fields retain the
+//! instance's saved labels independently of its ID and referenced definition.
+//! Names and descriptions may be empty, need not be unique, and are neither
+//! trimmed nor translated on read or write. Missing or non-string fields are
+//! rejected rather than filled from the registry. Both strings contribute to
+//! instance interface and parent file hashes.
+//! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
+//! about the center of the instance's icon bounds. Readers round to the nearest
+//! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
+//! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
+//! icon-local and unrotated; the instance's rotation applies to both together.
+//! Rotation contributes to instance interface and parent file hashes, and changes
+//! the instance's canvas bounds without rotating its saved position.
 //! Each instance also requires unsigned 16-bit `minimum_version_major` and
 //! `minimum_version_minor` fields containing its child definition's effective
 //! requirement, including that child's descendants. When saving a file-backed
@@ -98,7 +111,7 @@
 //! including when empty. Each entry has a plain-string component `id`, a `port`
 //! referencing a port in the containing component's `ports`, a
 //! signed 32-bit `position` object (`x` and `y`), and an unsigned 16-bit `rotation`
-//! rounded and written like GUI rotations. IDs must be unique across both
+//! rounded and written like instance rotations. IDs must be unique across both
 //! `components` and `interface_components`, and each exposed port may be
 //! referenced by at most one interface component. An interface component exposes one
 //! internal connection point using its `port` identifier. Its connection role
@@ -113,26 +126,43 @@
 //! ## GUI metadata and ports
 //!
 //! Component contents also require a `gui_metadata` object with `dimensions`
-//! (`width` and `height` as unsigned 16-bit integers) and an `icon` path string.
+//! (`width` and `height` as unsigned 16-bit integers) and a tagged `icon` object.
+//! Icons are `{"type":"file","path":"icon.svg"}` or `{"type":"builtin"}`.
+//! Built-in icons use the instance's source key to look up the registry image;
+//! unavailable definitions render as an unknown icon. No SVG data is saved.
+//! Built-in icons are valid only on instances with built-in sources; a component
+//! file's own icon, or an instance with a file-backed source, must use a file
+//! icon. Such built-in icons are retained on read and rejected by validation and writes.
+//! The previous plain-string icon representation is rejected.
 //! Component and saved component instance dimensions must be at least 10x10
 //! drawing units; smaller dimensions are retained on read and rejected by
 //! validation and writes.
-//! Icon paths are stored unchanged, without opening or resolving them.
-//! GUI metadata requires a `rotation` in unsigned 16-bit integer clockwise degrees
-//! about the center of the icon bounds. Readers round to the nearest 90 degrees,
-//! with halfway values rounded clockwise and full turns wrapped to zero.
-//! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
-//! unrotated; rotation applies to the icon and ports together and contributes
-//! to GUI interface hashes.
+//! Icon paths are stored unchanged, without opening or resolving them. A file
+//! icon path must be a file name directly within a project's `data/icons/`
+//! directory. A component file's own icon and the icons of instances with
+//! `file` or `builtin` sources refer to the project containing the saved file.
+//! Instances with `external_file` sources copy their child's icon, which refers
+//! to the source package's `data/icons/`, just as their `path` refers to that
+//! package's `components/`. File icon names use a 1-64 character stem starting
+//! with `a-z` and continuing with `a-z`, `0-9`, or `_`, followed by `.svg` or
+//! `.png`, and not a Windows reserved device name. Invalid icon paths are retained on read and rejected by
+//! validation and writes.
+//! Shared GUI metadata has no position or rotation: component definitions are
+//! unrotated, while instances own their placement and rotation. The previous
+//! `gui_metadata.rotation` field is rejected rather than migrated or defaulted.
 //!
 //! Component definitions and saved instances require a `ports` array alongside
 //! `gui_metadata`, including when empty. Port IDs must be unique within each
 //! definition or snapshot. Each port has a plain-string `id` validated as a
-//! [`hrafnix_keys::PortKey`], a plain-string role `type`, a plain-string node
+//! [`hrafnix_keys::PortKey`], a required plain-string `display_name`, a role `type`, a node
 //! domain `kind`, and a required `gui_metadata` object containing a `location`
 //! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
 //! cap `x` to the containing component's declared icon width and `y` to its height.
-//! For example, `{"id":"flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! Port display names follow the same free-form rules as instance display names.
+//! Connections and uniqueness checks continue to use IDs, not display names.
+//! Port names contribute to snapshot hashes and, for exposed component ports,
+//! the component's external interface hash.
 //! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
 //! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
 //! Signal roles (`input`, `output`,
@@ -324,23 +354,31 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
             };
-            let gui_metadata =
-                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+            let gui_metadata = GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            );
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
+                "Temperature sensor",
+                "",
                 source.clone(),
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
+                "Temperature sensor",
+                "",
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(10, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
@@ -412,6 +450,7 @@ mod tests {
     fn writing_duplicate_port_ids_preserves_the_existing_document() {
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -425,6 +464,7 @@ mod tests {
     fn writing_unknown_port_types_preserves_the_existing_document() {
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Unknown,
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
@@ -459,13 +499,18 @@ mod tests {
             let source = ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
             };
-            let gui_metadata =
-                GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+            let gui_metadata = GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            );
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
+                "Example",
+                "",
                 source,
                 MinimumVersion::new(0, 0),
                 Position::new(0, 0),
+                Rotation::Degrees0,
                 gui_metadata.clone(),
                 if target == "component" {
                     Vec::new()
@@ -537,18 +582,25 @@ mod tests {
         let original = b"{\"existing\":\"document\"}\n";
         let port = Port::new(
             port_key!("flow").into(),
+            "Flow".into(),
             PortType::Input(SignalKind::Scalar),
             PortGuiMetadata::new(PortLocation::new(0, 0)),
         );
         let source = ComponentSource::Builtin {
             key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
         };
-        let gui_metadata = GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into());
+        let gui_metadata = GuiMetadata::new(
+            Dimension::new(10, 10),
+            hrafnix_gui_common::Icon::File("icon.svg".into()),
+        );
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
+            "Heater",
+            "",
             source,
             MinimumVersion::new(0, 0),
             Position::new(100, 0),
+            Rotation::Degrees0,
             gui_metadata.clone(),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
@@ -638,7 +690,10 @@ mod tests {
         ComponentFile::new(
             MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
             source,
-            GuiMetadata::new(Dimension::new(10, 10), Rotation::Degrees0, "".into()),
+            GuiMetadata::new(
+                Dimension::new(10, 10),
+                hrafnix_gui_common::Icon::File("icon.svg".into()),
+            ),
             Vec::new(),
             Vec::new(),
             Vec::new(),

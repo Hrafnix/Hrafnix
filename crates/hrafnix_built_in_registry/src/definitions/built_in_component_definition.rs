@@ -14,8 +14,10 @@ pub type ConstraintCheckFn =
 pub struct BuiltInComponentDefinition {
     /// Plugin, component identifier, and version of this definition.
     key: ConstBuiltinComponentKey,
-    /// Human-readable description of this component version.
+    /// Human-readable name of this component version.
     display_name: &'static str,
+    /// Human-readable description of this component version.
+    description: &'static str,
     /// Minimum Hrafnix version required to use this component.
     minimum_version: MinimumVersion,
     /// Compile-time parameter schema.
@@ -37,6 +39,7 @@ impl BuiltInComponentDefinition {
     pub(crate) const fn __new(
         key: ConstBuiltinComponentKey,
         display_name: &'static str,
+        description: &'static str,
         minimum_version: MinimumVersion,
         parameters: ParameterObjectCompileTime,
         variables: VariableObjectCompileTime,
@@ -47,6 +50,7 @@ impl BuiltInComponentDefinition {
         Self {
             key,
             display_name,
+            description,
             minimum_version,
             parameters,
             variables,
@@ -66,6 +70,12 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn display_name(&self) -> &'static str {
         self.display_name
+    }
+
+    /// Returns the component description.
+    #[must_use]
+    pub const fn description(&self) -> &'static str {
+        self.description
     }
 
     /// Returns the minimum Hrafnix version required to use this component.
@@ -126,6 +136,7 @@ impl BuiltInComponentDefinition {
 /// built_in_component_definition!(
 ///     key,
 ///     display_name,
+///     description,
 ///     minimum_version,
 ///     parameters,
 ///     variables,
@@ -140,6 +151,7 @@ impl BuiltInComponentDefinition {
 /// - `key`: [`ConstBuiltinComponentKey`] containing the plugin, component identifier,
 ///   and `u32` version, constructed with `hrafnix_keys::builtin_component_key!`.
 /// - `display_name`: `&'static str` human-readable display name of this version.
+/// - `description`: `&'static str` describing this component version.
 /// - `minimum_version`: [`MinimumVersion`] required to use this component,
 ///   independent of its registry key's version.
 /// - `parameters`: [`ParameterObjectCompileTime`] schema for user-configurable values.
@@ -156,7 +168,8 @@ impl BuiltInComponentDefinition {
 /// ```text
 /// const DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
 ///     builtin_component_key!("builtin", "adder", 1),
-///     "Adds two input values",
+///     "Adder",
+///     "Adds two scalar input values.",
 ///     MinimumVersion::new(0, 1),
 ///     const_parameter_object!(&[]),
 ///     const_variable_object!([]),
@@ -171,13 +184,15 @@ impl BuiltInComponentDefinition {
 /// );
 ///
 /// assert_eq!(DEFINITION.key(), builtin_component_key!("builtin", "adder", 1));
-/// assert_eq!(DEFINITION.display_name(), "Adds two input values");
+/// assert_eq!(DEFINITION.display_name(), "Adder");
+/// assert_eq!(DEFINITION.description(), "Adds two scalar input values.");
 /// assert_eq!(DEFINITION.ports().len(), 1);
 /// ```
 macro_rules! built_in_component_definition {
     (
         $key:expr,
         $display_name:expr,
+        $description:expr,
         $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
@@ -188,6 +203,7 @@ macro_rules! built_in_component_definition {
         built_in_component_definition!(
             $key,
             $display_name,
+            $description,
             $minimum_version,
             $parameters,
             $variables,
@@ -199,6 +215,7 @@ macro_rules! built_in_component_definition {
     (
         $key:expr,
         $display_name:expr,
+        $description:expr,
         $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
@@ -256,6 +273,7 @@ macro_rules! built_in_component_definition {
             $crate::BuiltInComponentDefinition::__new(
                 $key,
                 $display_name,
+                $description,
                 $minimum_version,
                 $parameters,
                 $variables,
@@ -296,6 +314,7 @@ mod tests {
     static V1_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
         builtin_component_key!("builtin", "example", 1),
         "Version one",
+        "An example built-in component.",
         MinimumVersion::new(0, 1),
         hrafnix_datastore::const_parameter_object!(&[]),
         hrafnix_datastore::const_variable_object!([]),
@@ -312,6 +331,7 @@ mod tests {
             builtin_component_key!("builtin", "example", 1)
         );
         assert_eq!(definition.display_name(), "Version one");
+        assert_eq!(definition.description(), "An example built-in component.");
         assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
         assert_eq!(definition.parameters().count(), 0);
         assert_eq!(definition.variables().count(), 0);
@@ -324,6 +344,7 @@ mod tests {
         static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", u32::MAX),
             "Latest",
+            "A component with a full-width version.",
             MinimumVersion::new(u16::MAX, u16::MAX),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),
@@ -386,6 +407,7 @@ mod tests {
         static CHECKED_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("builtin", "checked", 1),
             "Checked",
+            "Checks relationships between evaluated values.",
             MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([
                 (

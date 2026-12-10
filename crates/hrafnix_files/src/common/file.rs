@@ -59,7 +59,10 @@ pub(crate) const MODEL_EXTENSION: &str = "hxm";
 /// Required extension for component file names.
 pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
 
-/// Maximum length of a model or component file stem, in bytes.
+/// Allowed extensions for icon file names.
+pub(crate) const ICON_EXTENSIONS: [&str; 2] = ["svg", "png"];
+
+/// Maximum length of a model, component, or icon file stem, in bytes.
 const MAX_FILE_STEM_LENGTH: usize = 64;
 
 /// Returns whether a lowercase `stem` is a Windows reserved device name.
@@ -111,6 +114,15 @@ pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<
         ));
     }
     Ok(())
+}
+
+/// Returns whether `file_name` is a valid icon file name directly within a
+/// project's `data/icons/` directory, using the [`ensure_file_name`] stem rules
+/// and one of [`ICON_EXTENSIONS`].
+pub(crate) fn is_valid_icon_file_name(file_name: &Utf8Path) -> bool {
+    ICON_EXTENSIONS
+        .iter()
+        .any(|extension| ensure_file_name(file_name, extension).is_ok())
 }
 
 /// Reads a regular file as UTF-8 from an absolute path.

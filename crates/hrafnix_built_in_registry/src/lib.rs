@@ -7,6 +7,8 @@
 //! directory paths only to generate references to the statics; it never reads
 //! or parses Rust source. Keys come directly from the compiled definitions, so
 //! versions support arbitrary `u32` const expressions.
+//! Each definition provides an English display name and description, used as
+//! translation keys by the built-in translation catalog.
 //!
 //! Nested ordered maps are initialized once on first access with
 //! [`std::sync::LazyLock`]. Browsing is ordered by plugin, component identifier,

@@ -104,7 +104,7 @@ impl PortDefinition {
 /// - `required`: `bool` indicating whether the port is required.
 ///
 /// [`PortType::Unknown`] is not permitted in static built-in definitions. Ports have no
-/// individual rotation; component rotation applies to all of its ports together. Bounds
+/// individual rotation; instance rotation applies to all of its ports together. Bounds
 /// against the component's icon dimensions are checked in [`built_in_component_definition!`].
 ///
 /// # Examples

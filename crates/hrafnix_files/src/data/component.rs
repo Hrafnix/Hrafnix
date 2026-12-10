@@ -21,7 +21,7 @@ pub struct ComponentFile {
     metadata: MetadataFile,
     /// Unresolved provenance of the loaded component file.
     source: ComponentSource,
-    /// Drawing dimensions, rotation, and icon associated with the component.
+    /// Unrotated drawing dimensions and icon associated with the component.
     gui_metadata: GuiMetadata,
     /// Ordered functional ports and their drawing metadata.
     ports: Vec<Port>,
@@ -103,6 +103,8 @@ impl ComponentFile {
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
     /// unknown port types, undersized component or instance dimensions (below 10x10),
+    /// invalid icon references (built-in icons on component files or file-backed
+    /// instances, or invalid icon file names),
     /// invalid component source file names, unknown or duplicate
     /// interface port references, unknown or incompatible connection endpoints, and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
@@ -124,7 +126,7 @@ impl ComponentFile {
         &self.source
     }
 
-    /// Returns the drawing dimensions, rotation, and icon associated with the component.
+    /// Returns the unrotated drawing dimensions and icon associated with the component.
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata

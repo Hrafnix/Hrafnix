@@ -25,7 +25,7 @@ pub(crate) struct ComponentReaderV1 {
     /// Descriptive information about the component.
     #[serde(deserialize_with = "deserialize_object")]
     metadata: MetadataReaderV1,
-    /// Drawing dimensions, rotation, and icon associated with the component.
+    /// Unrotated drawing dimensions and icon associated with the component.
     #[serde(deserialize_with = "deserialize_object")]
     gui_metadata: GuiMetadataReaderV1,
     /// Ordered functional port definitions and their drawing metadata.
@@ -116,7 +116,7 @@ mod tests {
             },
             "gui_metadata": {
                 "dimensions": {"width": 10, "height": 20},
-                "rotation": 0, "icon": ""
+                "icon": {"type": "file", "path": "icon.svg"}
             },
             "ports": [],
             "parameter_definition": [], "variable_definition": [],

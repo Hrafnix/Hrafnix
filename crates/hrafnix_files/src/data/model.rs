@@ -78,6 +78,8 @@ impl ModelFile {
     ///
     /// Returns all localized errors for duplicate component or port identifiers,
     /// unknown port types, undersized component instance dimensions (below 10x10),
+    /// invalid instance icon references (built-in icons on file-backed instances or
+    /// invalid icon file names),
     /// invalid component source file names, unknown or incompatible
     /// connection endpoints, and overlapping canvas elements. Overlaps are aggregated
     /// into one error with the total pair count in [`Message::occurrence_count`].

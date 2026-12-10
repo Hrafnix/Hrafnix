@@ -15,6 +15,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("mechanical", "
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Fixed support",
+    "A stationary boundary for translational mechanical motion.",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_position",
