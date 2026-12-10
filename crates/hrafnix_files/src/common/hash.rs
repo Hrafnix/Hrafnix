@@ -70,13 +70,10 @@ pub(crate) fn component_interface_hash(
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's name, description, source, version, rotation, GUI, ports, and parameters.
-#[allow(clippy::too_many_arguments)]
+/// Hashes an instance's metadata, source, rotation, GUI, ports, and parameters.
 pub(crate) fn instance_interface_hash(
-    display_name: &str,
-    description: &str,
+    metadata: &MetadataFile,
     source: &ComponentSource,
-    minimum_version: MinimumVersion,
     rotation: Rotation,
     gui_metadata: &GuiMetadata,
     ports: &[Port],
@@ -84,10 +81,8 @@ pub(crate) fn instance_interface_hash(
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInstanceInterface");
-    update_string_hash(&mut hasher, display_name);
-    update_string_hash(&mut hasher, description);
+    update_metadata_hash(&mut hasher, metadata);
     update_source_hash(&mut hasher, source);
-    update_minimum_version_hash(&mut hasher, minimum_version);
     hasher.update(&rotation.degrees().to_le_bytes());
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
@@ -225,10 +220,8 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
     update_length_hash(hasher, components.len());
     for component in components {
         update_string_hash(hasher, component.id().as_str());
-        update_string_hash(hasher, component.display_name().as_str());
-        update_string_hash(hasher, component.description().as_str());
         update_source_hash(hasher, component.source());
-        update_minimum_version_hash(hasher, component.minimum_version());
+        update_metadata_hash(hasher, component.metadata());
         update_position_hash(hasher, component.position());
         hasher.update(&component.rotation().degrees().to_le_bytes());
         update_gui_metadata_hash(hasher, component.gui_metadata());

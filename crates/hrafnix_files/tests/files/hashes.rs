@@ -72,9 +72,9 @@ fn document(root: &str) -> Value {
          "dimensions": {"width": 70, "height": 80}, "kind": "Frame"}
     ]);
     data["components"] = json!([
-        {"id": "first", "display_name": "First component", "description": "The first component.",
+        {"id": "first",
          "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
-         "minimum_version_major": 0, "minimum_version_minor": 0,
+         "metadata": {"display-name": "First component", "description": "The first component.", "author": "", "minimum-version-major": 0, "minimum-version-minor": 0},
          "position": {"x": 200, "y": 8},
          "rotation": 0,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "clock.svg"}},
@@ -86,10 +86,10 @@ fn document(root: &str) -> Value {
              {"key": "p_second", "type": "number",
               "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
               "value": "4"}]},
-        {"id": "second", "display_name": "Second component", "description": "The second component.",
+        {"id": "second",
          "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
-         "minimum_version_major": 0, "minimum_version_minor": 0,
+         "metadata": {"display-name": "Second component", "description": "The second component.", "author": "", "minimum-version-major": 0, "minimum-version-minor": 0},
          "position": {"x": 400, "y": 10},
          "rotation": 90,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "sensor.svg"}},
@@ -157,8 +157,9 @@ fn assert_interned_sections(
     }
     for component in components {
         assert_interned(component.id().as_shareable_string(), store);
-        assert_interned(component.display_name(), store);
-        assert_interned(component.description(), store);
+        assert_interned(component.metadata().display_name(), store);
+        assert_interned(component.metadata().description(), store);
+        assert_interned(component.metadata().author(), store);
         match component.source() {
             ComponentSource::Builtin { key } => {
                 assert_interned(key.plugin().as_shareable_string(), store);
@@ -363,7 +364,7 @@ fn saved_parent_minimum_versions_do_not_affect_hashes() {
             .create_subdir(common::format_subdir(root))
             .join(file_name);
         let mut value = document(root);
-        value[root]["components"][0]["minimum_version_minor"] = json!(1);
+        value[root]["components"][0]["metadata"]["minimum-version-minor"] = json!(1);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let derived = read_hashes(root, &directory.path, file_name);
         for (major, minor) in [(0, 0), (0, 1), (9, 9), (u16::MAX, u16::MAX)] {
@@ -390,9 +391,9 @@ fn child_minimum_versions_affect_file_hashes_even_below_the_format_requirement()
         // Children at or below the format requirement leave the parent's requirement unchanged.
         for (major, minor) in [(0, 1), (0, 0)] {
             let mut changed = original.clone();
-            changed[root]["components"][0]["minimum_version_major"] = json!(major);
-            changed[root]["components"][0]["minimum_version_minor"] = json!(minor);
-            changed[root]["components"][1]["minimum_version_minor"] = json!(1);
+            changed[root]["components"][0]["metadata"]["minimum-version-major"] = json!(major);
+            changed[root]["components"][0]["metadata"]["minimum-version-minor"] = json!(minor);
+            changed[root]["components"][1]["metadata"]["minimum-version-minor"] = json!(1);
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
             let actual = read_hashes(root, &directory.path, file_name);
             assert_ne!(actual.0, expected.0);
@@ -473,8 +474,12 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/background_decorations/0/dimensions/width", json!(71)),
             ("/background_decorations/0/dimensions/height", json!(81)),
             ("/components/0/id", json!("other")),
-            ("/components/0/display_name", json!("Changed name")),
-            ("/components/0/description", json!("Changed description")),
+            ("/components/0/metadata/display-name", json!("Changed name")),
+            (
+                "/components/0/metadata/description",
+                json!("Changed description"),
+            ),
+            ("/components/0/metadata/author", json!("Changed author")),
             ("/components/0/source/plugin", json!("other")),
             ("/components/0/source/component_key", json!("other")),
             ("/components/0/source/version", json!(2)),

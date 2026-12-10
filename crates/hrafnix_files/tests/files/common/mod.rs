@@ -67,9 +67,7 @@ pub(super) fn instances_json() -> Value {
     json!([
         {
             "id": "temperature_sensor",
-            "display_name": "Temperature sensor",
-            "description": "Measures temperature.",
-            "minimum_version_major": 0, "minimum_version_minor": 0,
+            "metadata": {"display-name": "Temperature sensor", "description": "Measures temperature.", "author": "", "minimum-version-major": 0, "minimum-version-minor": 0},
             "source": {
                 "type": "external_file",
                 "package": {
@@ -104,9 +102,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "heater",
-            "display_name": "Heater",
-            "description": "Heats the system.",
-            "minimum_version_major": 0, "minimum_version_minor": 0,
+            "metadata": {"display-name": "Heater", "description": "Heats the system.", "author": "", "minimum-version-major": 0, "minimum-version-minor": 0},
             "source": {
                 "type": "file",
                 "path": "heater.hxc"
@@ -137,9 +133,7 @@ pub(super) fn instances_json() -> Value {
         },
         {
             "id": "simulation_clock",
-            "display_name": "Simulation clock",
-            "description": "Provides simulation time.",
-            "minimum_version_major": 0, "minimum_version_minor": 0,
+            "metadata": {"display-name": "Simulation clock", "description": "Provides simulation time.", "author": "", "minimum-version-major": 0, "minimum-version-minor": 0},
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "clock", "version": 1},
             "position": {"x": 0, "y": 0},
             "rotation": 180,

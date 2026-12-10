@@ -59,8 +59,8 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
                 value
             };
             for instance in value[root]["components"].as_array_mut().unwrap() {
-                instance["display_name"] = json!(label);
-                instance["description"] = json!(label);
+                instance["metadata"]["display-name"] = json!(label);
+                instance["metadata"]["description"] = json!(label);
                 for port in instance["ports"].as_array_mut().unwrap() {
                     port["display_name"] = json!(label);
                 }
@@ -80,8 +80,8 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
             for instance in &instances {
-                assert_eq!(instance.display_name(), label);
-                assert_eq!(instance.description(), label);
+                assert_eq!(instance.metadata().display_name(), label);
+                assert_eq!(instance.metadata().description(), label);
                 for port in instance.ports() {
                     assert_eq!(port.display_name(), label);
                 }
@@ -108,8 +108,9 @@ fn saved_names_and_descriptions_require_explicit_strings() {
             document(root, instances_json())
         };
         let mut fields = vec![
-            ("/components/0", "display_name"),
-            ("/components/0", "description"),
+            ("/components/0/metadata", "display-name"),
+            ("/components/0/metadata", "description"),
+            ("/components/0/metadata", "author"),
             ("/components/0/ports/0", "display_name"),
         ];
         if root == "component" {
@@ -1646,9 +1647,10 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_h
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (pointer, replacement) in [
-            ("/display_name", json!("Changed name")),
-            ("/description", json!("Changed description")),
-            ("/minimum_version_minor", json!(1)),
+            ("/metadata/display-name", json!("Changed name")),
+            ("/metadata/description", json!("Changed description")),
+            ("/metadata/author", json!("Changed author")),
+            ("/metadata/minimum-version-minor", json!(1)),
             ("/ports/0/id", json!("renamed")),
             ("/ports/0/display_name", json!("Changed port")),
             ("/ports/0/type", json!("input")),
@@ -1720,7 +1722,7 @@ fn parents_use_the_lowest_version_able_to_open_them() {
             value[root]["metadata"]["minimum-version-major"] = json!(own.major());
             value[root]["metadata"]["minimum-version-minor"] = json!(own.minor());
             if raise_child {
-                value[root]["components"][1]["minimum_version_minor"] = json!(1);
+                value[root]["components"][1]["metadata"]["minimum-version-minor"] = json!(1);
             }
             for reverse in [false, true] {
                 if reverse {
@@ -1777,9 +1779,9 @@ fn children_requiring_a_newer_hrafnix_are_rejected_after_loading() {
         ] {
             let mut value = document(root, instances_json());
             for (index, child) in children.iter().enumerate() {
-                let instance = &mut value[root]["components"][index];
-                instance["minimum_version_major"] = json!(child.major());
-                instance["minimum_version_minor"] = json!(child.minor());
+                let metadata = &mut value[root]["components"][index]["metadata"];
+                metadata["minimum-version-major"] = json!(child.major());
+                metadata["minimum-version-minor"] = json!(child.minor());
             }
             let text = serde_json::to_string(&value).unwrap();
             fs::write(&path, &text).unwrap();
@@ -1823,14 +1825,17 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                     "component_key": key.component_key().as_str(),
                     "version": key.version()
                 });
-                instance["minimum_version_major"] = json!(saved.major());
-                instance["minimum_version_minor"] = json!(saved.minor());
+                instance["metadata"]["minimum-version-major"] = json!(saved.major());
+                instance["metadata"]["minimum-version-minor"] = json!(saved.minor());
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
-                assert_eq!(instances[0].minimum_version(), expected);
-                assert_eq!(instances[0].display_name(), "Simulation clock");
-                assert_eq!(instances[0].description(), "Provides simulation time.");
+                assert_eq!(instances[0].metadata().minimum_version(), expected);
+                assert_eq!(instances[0].metadata().display_name(), "Simulation clock");
+                assert_eq!(
+                    instances[0].metadata().description(),
+                    "Provides simulation time."
+                );
                 assert_eq!(instances[0].ports()[0].display_name(), "Time");
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
@@ -1838,8 +1843,10 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 );
                 write(root, &directory.path, &file_name).unwrap();
                 assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
-                value[root]["components"][0]["minimum_version_major"] = json!(expected.major());
-                value[root]["components"][0]["minimum_version_minor"] = json!(expected.minor());
+                value[root]["components"][0]["metadata"]["minimum-version-major"] =
+                    json!(expected.major());
+                value[root]["components"][0]["metadata"]["minimum-version-minor"] =
+                    json!(expected.minor());
                 value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
                 value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
                 let written: Value =
@@ -1857,8 +1864,10 @@ fn file_child_snapshots_preserve_transitive_requirements_without_resolving_sourc
     let child_name = Utf8Path::new("child.hxc");
     let child_path = directory.create_subdir("components").join(child_name);
     let mut child = document("component", json!([instances_json()[0]]));
-    child["component"]["components"][0]["minimum_version_major"] = json!(requirement.major());
-    child["component"]["components"][0]["minimum_version_minor"] = json!(requirement.minor());
+    child["component"]["components"][0]["metadata"]["minimum-version-major"] =
+        json!(requirement.major());
+    child["component"]["components"][0]["metadata"]["minimum-version-minor"] =
+        json!(requirement.minor());
     fs::write(&child_path, serde_json::to_string(&child).unwrap()).unwrap();
     let error = read_component_file(&directory.path, child_name, None).unwrap_err();
     assert_eq!(
@@ -1875,8 +1884,8 @@ fn file_child_snapshots_preserve_transitive_requirements_without_resolving_sourc
         let mut parent = document(root, json!([instances_json()[0]]));
         let instance = &mut parent[root]["components"][0];
         instance["source"] = json!({"type": "file", "path": child_name.as_str()});
-        instance["minimum_version_major"] = json!(requirement.major());
-        instance["minimum_version_minor"] = json!(requirement.minor());
+        instance["metadata"]["minimum-version-major"] = json!(requirement.major());
+        instance["metadata"]["minimum-version-minor"] = json!(requirement.minor());
         fs::write(&path, serde_json::to_string(&parent).unwrap()).unwrap();
         let error = read(root, &directory.path, &file_name).unwrap_err();
         assert_eq!(
@@ -1895,9 +1904,9 @@ fn snapshot_minimum_versions_require_both_unsigned_integer_parts() {
     let directory = TestDirectory::new();
     for root in ["model", "component"] {
         let file_name = file_name_for(root, "invalid_minimum_versions");
-        for field in ["minimum_version_major", "minimum_version_minor"] {
+        for field in ["minimum-version-major", "minimum-version-minor"] {
             let mut missing = document(root, instances_json());
-            missing[root]["components"][0]
+            missing[root]["components"][0]["metadata"]
                 .as_object_mut()
                 .unwrap()
                 .remove(field);
@@ -1909,7 +1918,7 @@ fn snapshot_minimum_versions_require_both_unsigned_integer_parts() {
             );
             for invalid in [json!(-1), json!(65536), json!("1"), Value::Null] {
                 let mut value = document(root, instances_json());
-                value[root]["components"][0][field] = invalid;
+                value[root]["components"][0]["metadata"][field] = invalid;
                 assert_rejected(
                     root,
                     &directory,
@@ -2387,11 +2396,19 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
         for (pointer, field) in [
             (format!("/{root}"), "components"),
             (format!("/{root}/components/0"), "id"),
-            (format!("/{root}/components/0"), "display_name"),
-            (format!("/{root}/components/0"), "description"),
+            (format!("/{root}/components/0/metadata"), "description"),
+            (format!("/{root}/components/0/metadata"), "author"),
             (format!("/{root}/components/0"), "ports"),
-            (format!("/{root}/components/0"), "minimum_version_major"),
-            (format!("/{root}/components/0"), "minimum_version_minor"),
+            (format!("/{root}/components/0"), "metadata"),
+            (format!("/{root}/components/0/metadata"), "display-name"),
+            (
+                format!("/{root}/components/0/metadata"),
+                "minimum-version-major",
+            ),
+            (
+                format!("/{root}/components/0/metadata"),
+                "minimum-version-minor",
+            ),
             (format!("/{root}/components/0"), "rotation"),
         ] {
             let object = value.pointer(&pointer).unwrap();

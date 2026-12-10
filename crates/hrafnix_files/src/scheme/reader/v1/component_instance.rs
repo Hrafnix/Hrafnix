@@ -2,10 +2,11 @@ use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::data::component_instance::ComponentInstance;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
 use crate::scheme::reader::v1::graphics::{PositionReaderV1, RotationReaderV1};
+use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_common::source::ComponentSource;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
@@ -17,17 +18,12 @@ use serde::Deserialize;
 pub(crate) struct ComponentInstanceReaderV1 {
     /// Plain-string component identifier, validated during conversion.
     id: String,
-    /// Saved display name, retained without identifier validation.
-    display_name: String,
-    /// Saved free-form description.
-    description: String,
     /// Tagged reference to a file or built-in definition.
     #[serde(deserialize_with = "deserialize_object")]
     source: ComponentSourceReaderV1,
-    /// Saved major part of the child's minimum Hrafnix version.
-    minimum_version_major: u16,
-    /// Saved minor part of the child's minimum Hrafnix version.
-    minimum_version_minor: u16,
+    /// Saved child metadata, using the same schema as file metadata.
+    #[serde(deserialize_with = "deserialize_object")]
+    metadata: MetadataReaderV1,
     /// Position in the containing drawing.
     #[serde(deserialize_with = "deserialize_object")]
     position: PositionReaderV1,
@@ -47,17 +43,14 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     type Error = Message;
 
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
+        let id = ComponentKey::new(instance.id.into())?;
+        let source: ComponentSource = instance.source.try_into()?;
         let gui_metadata: GuiMetadata = instance.gui_metadata.into();
         let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
         Ok(Self::new(
-            ComponentKey::new(instance.id.into())?,
-            instance.display_name,
-            instance.description,
-            instance.source.try_into()?,
-            MinimumVersion::new(
-                instance.minimum_version_major,
-                instance.minimum_version_minor,
-            ),
+            id,
+            source,
+            instance.metadata.into(),
             instance.position.into(),
             instance.rotation.into(),
             gui_metadata,
@@ -87,10 +80,11 @@ mod tests {
     fn instance_json() -> Value {
         json!({
             "id": "example",
-            "display_name": "Example",
-            "description": "An example component instance.",
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
-            "minimum_version_major": 0, "minimum_version_minor": 0,
+            "metadata": {
+                "display-name": "Example", "description": "", "author": "",
+                "minimum-version-major": 0, "minimum-version-minor": 0
+            },
             "position": {"x": -10, "y": 20},
             "rotation": 0,
             "gui_metadata": {
@@ -107,8 +101,7 @@ mod tests {
         let instance =
             read_value::<ComponentInstanceReaderV1, ComponentInstance>(&instance_json()).unwrap();
         assert_eq!(instance.id().as_str(), "example");
-        assert_eq!(instance.display_name(), "Example");
-        assert_eq!(instance.description(), "An example component instance.");
+        assert_eq!(instance.metadata().display_name(), "Example");
         assert_eq!(instance.position(), Position::new(-10, 20));
     }
 
