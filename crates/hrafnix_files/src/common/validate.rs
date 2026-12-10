@@ -292,6 +292,23 @@ struct ConnectionPort {
     is_interface: bool,
 }
 
+impl ConnectionPort {
+    /// Checks ordinary compatibility, or interface matching with the exposed port
+    /// first, excluding unknown types.
+    fn compatible_with(self, other: Self) -> bool {
+        let (Some(first), Some(second)) = (self.port_type, other.port_type) else {
+            return false;
+        };
+        if self.is_interface == other.is_interface {
+            can_connect(first, second)
+        } else if self.is_interface {
+            interface_matches(first, second)
+        } else {
+            interface_matches(second, first)
+        }
+    }
+}
+
 /// Registered component identifiers and the ports they expose.
 type ConnectionEndpoints<'a> = BTreeMap<&'a ComponentKey, BTreeMap<&'a PortKey, ConnectionPort>>;
 
@@ -384,11 +401,7 @@ fn collect_connection_endpoint_errors(
         if matches!(from_type, PortType::Unknown) || matches!(to_type, PortType::Unknown) {
             continue;
         }
-        let compatible = if from.is_interface == to.is_interface {
-            can_connect(from_type, to_type)
-        } else {
-            interface_matches(from_type, to_type)
-        };
+        let compatible = from.compatible_with(to);
         if !compatible {
             errors.push(Message::new_with_params(
                 MessageLevel::Error,

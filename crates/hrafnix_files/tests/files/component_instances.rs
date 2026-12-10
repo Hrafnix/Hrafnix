@@ -775,32 +775,74 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("interface_port_types.hxc");
     let path = directory.create_subdir("components").join(file_name);
-    for (port_type, name, kind) in [
-        (PortType::Input(SignalKind::Scalar), "input", "signal"),
-        (PortType::Output(SignalKind::Scalar), "output", "signal"),
-        (PortType::Power(PowerKind::Hydraulic), "power", "hydraulic"),
+    // (exposed type, exposed role, nested role, domain)
+    for (port_type, name, nested, kind) in [
         (
-            PortType::BidirectionalSignal(SignalKind::Scalar),
-            "bidirectional-signal",
+            PortType::Input(SignalKind::Scalar),
+            "input",
+            "input",
             "signal",
         ),
         (
-            PortType::PowerMulti(PowerKind::Hydraulic),
-            "power-multi",
-            "hydraulic",
+            PortType::Input(SignalKind::Scalar),
+            "input",
+            "input-multi",
+            "signal",
         ),
         (
             PortType::InputMulti(SignalKind::Scalar),
             "input-multi",
+            "input-multi",
             "signal",
         ),
-        (PortType::PetriNet, "petri-net", "petri_net"),
-        (PortType::PetriNetMulti, "petri-net-multi", "petri_net"),
+        (
+            PortType::Output(SignalKind::Scalar),
+            "output",
+            "output",
+            "signal",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic),
+            "power",
+            "power",
+            "hydraulic",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic),
+            "power",
+            "power-multi",
+            "hydraulic",
+        ),
+        (
+            PortType::PowerMulti(PowerKind::Hydraulic),
+            "power-multi",
+            "power-multi",
+            "hydraulic",
+        ),
+        (
+            PortType::BidirectionalSignal(SignalKind::Scalar),
+            "bidirectional-signal",
+            "bidirectional-signal",
+            "signal",
+        ),
+        (PortType::PetriNet, "petri-net", "petri-net", "petri_net"),
+        (
+            PortType::PetriNet,
+            "petri-net",
+            "petri-net-multi",
+            "petri_net",
+        ),
+        (
+            PortType::PetriNetMulti,
+            "petri-net-multi",
+            "petri-net-multi",
+            "petri_net",
+        ),
     ] {
         let mut document = interface_document();
         document["component"]["ports"][0]["type"] = json!(name);
         document["component"]["ports"][0]["kind"] = json!(kind);
-        document["component"]["components"][1]["ports"][0]["type"] = json!(name);
+        document["component"]["components"][1]["ports"][0]["type"] = json!(nested);
         document["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
         let original = read_component_file(&directory.path, file_name, None).unwrap();
@@ -1031,7 +1073,7 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
 }
 
 #[test]
-fn interface_connections_require_exact_port_types_at_either_end() {
+fn interface_connections_require_matching_port_types_at_either_end() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("interface_connection_types.hxc");
     for (interface_index, instance_index) in [(0, 1), (1, 0)] {
@@ -1039,18 +1081,18 @@ fn interface_connections_require_exact_port_types_at_either_end() {
             ("input", "signal", "input", "signal", true),
             ("output", "signal", "output", "signal", true),
             ("input", "signal", "output", "signal", false),
-            ("input", "signal", "input-multi", "signal", false),
+            ("input", "signal", "input-multi", "signal", true),
             ("input-multi", "signal", "input-multi", "signal", true),
             ("output", "signal", "output", "signal_2d", false),
             ("power", "electric", "power", "electric", true),
-            ("power", "electric", "power-multi", "electric", false),
+            ("power", "electric", "power-multi", "electric", true),
             ("power-multi", "electric", "power-multi", "electric", true),
             (
                 "petri-net",
                 "petri_net",
                 "petri-net-multi",
                 "petri_net",
-                false,
+                true,
             ),
             (
                 "petri-net-multi",
@@ -1115,6 +1157,32 @@ fn interface_passthrough_connections_use_compatible_port_pairs() {
         &value,
         Some("files_connection_incompatible_ports"),
     );
+}
+
+#[test]
+fn exposed_single_ports_attach_to_nested_multiports_using_one_subport_each() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("exposed_single_ports.hxc");
+    for (single, multi, kind) in [
+        ("power", "power-multi", "hydraulic"),
+        ("input", "input-multi", "signal"),
+        ("petri-net", "petri-net-multi", "petri_net"),
+    ] {
+        let mut value = interface_document();
+        for port in value["component"]["ports"].as_array_mut().unwrap() {
+            port["type"] = json!(single);
+            port["kind"] = json!(kind);
+        }
+        value["component"]["components"][1]["ports"][0]["type"] = json!(multi);
+        value["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
+        value["component"]["connections"] = json!([
+            {"from_component": "inlet", "from_port": "setpoint",
+             "to_component": "heater", "to_port": "temperature_input", "line": {"midpoints": []}},
+            {"from_component": "heater", "from_port": "temperature_input",
+             "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
+        ]);
+        assert_connection_document("component", &directory, file_name, &value, None);
+    }
 }
 
 #[test]

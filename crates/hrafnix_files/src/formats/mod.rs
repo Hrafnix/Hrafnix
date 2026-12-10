@@ -134,8 +134,11 @@
 //! can be connected with `from_component: "inlet"` and `from_port: "flow"`
 //! (or the corresponding `to_` fields). Interface placement and wiring affect
 //! the file hash but not the external interface hash. Models have no interface components.
-//! Interface-to-instance connections require exactly equal port types, including
-//! the role, domain, and single/multi variant.
+//! Interface-to-instance connections require the same role and domain.
+//! An exposed single port may attach to a
+//! nested multiport of the same role and domain (`power` to `power-multi`, `input`
+//! to `input-multi`, or `petri-net` to `petri-net-multi`), using one subport, and
+//! stays a single port from outside. Otherwise the types must be exactly equal.
 //!
 //! ## GUI metadata and ports
 //!
