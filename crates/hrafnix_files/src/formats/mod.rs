@@ -40,6 +40,17 @@
 //! which happens when a saved child instance needs a newer Hrafnix. Unsupported
 //! formats are already rejected by the `file-version` tag before loading.
 //!
+//! ## Interface and instance hashes
+//!
+//! Components and saved instances share one interface hash covering metadata
+//! (display name, description, author, and minimum version), GUI dimensions and
+//! icon, ports, and parameter definitions. A file-backed
+//! instance whose snapshot matches its child component has the same interface hash,
+//! so a mismatch signals that the child's externally visible definition changed.
+//! Internal-only child edits and component source provenance contribute only to
+//! the component file hash. Each instance also has an instance hash combining its
+//! interface hash with its source and rotation.
+//!
 //! ## Decorations and text
 //!
 //! Model and component contents require `foreground_decorations` and
@@ -68,28 +79,31 @@
 //! empty. Each instance has a unique plain-string component `id`, a `position`
 //! in signed 32-bit drawing coordinates, `gui_metadata`, `ports`, and an ordered
 //! `parameters` array with embedded definitions and frozen expression values.
-//! Required plain-string `display_name` and `description` fields retain the
-//! instance's saved labels independently of its ID and referenced definition.
-//! Names and descriptions may be empty, need not be unique, and are neither
-//! trimmed nor translated on read or write. Missing or non-string fields are
-//! rejected rather than filled from the registry. Both strings contribute to
-//! instance interface and parent file hashes.
+//! Instances have no separate name or description; they show the snapshot
+//! `metadata` described below, and the previous top-level `display_name` and
+//! `description` fields are rejected.
 //! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
 //! about the center of the instance's icon bounds. Readers round to the nearest
 //! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
 //! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
 //! icon-local and unrotated; the instance's rotation applies to both together.
-//! Rotation contributes to instance interface and parent file hashes, and changes
+//! Rotation contributes to instance and parent file hashes, not the interface hash, and changes
 //! the instance's canvas bounds without rotating its saved position.
-//! Each instance also requires unsigned 16-bit `minimum_version_major` and
-//! `minimum_version_minor` fields containing its child definition's effective
-//! requirement, including that child's descendants. When saving a file-backed
-//! instance, copy this requirement from the child file's metadata.
-//! Known built-ins use the exact requirement declared by their registry definition,
-//! replacing any saved value, even a higher one. Unknown built-ins and file-backed
+//! Each instance also requires a `metadata` object with the same schema and
+//! kebab-case fields as file metadata (`display-name`, `description`, `author`,
+//! `minimum-version-major`, `minimum-version-minor`), containing a snapshot of
+//! its child definition's metadata. The minimum version is the child's effective
+//! requirement, including its descendants. When saving a file-backed instance,
+//! copy this object from the child file's metadata. Known built-ins replace any
+//! saved metadata with their registry definition's display name, description,
+//! and minimum version, and an empty author. They also replace saved dimensions,
+//! icon (always `{"type":"builtin"}`), ports, and parameter definitions from the
+//! definition. Saved parameter values are merged into the definition's defaults
+//! where the saved and registry item definitions are merge compatible; other saved
+//! values are dropped. Unknown built-ins and file-backed
 //! sources retain the explicitly supplied snapshot; referenced files are not opened.
-//! Missing version fields are rejected rather than defaulted. Instance version
-//! requirements contribute to instance interface and parent file hashes.
+//! Missing or unknown metadata fields are rejected rather than defaulted. Instance
+//! metadata contributes to interface, instance, and parent file hashes.
 //! Its `source` is tagged with `"type": "file"` (string `path`),
 //! `"type": "external_file"` (string `path` and required `package` object with
 //! required string `name` and `version` object containing unsigned 16-bit `major`,
@@ -159,7 +173,7 @@
 //! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
 //! cap `x` to the containing component's declared icon width and `y` to its height.
 //! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":20}}}`.
-//! Port display names follow the same free-form rules as instance display names.
+//! Port display names are free-form strings without identifier validation.
 //! Connections and uniqueness checks continue to use IDs, not display names.
 //! Port names contribute to snapshot hashes and, for exposed component ports,
 //! the component's external interface hash.
@@ -361,10 +375,8 @@ mod tests {
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
-                "Temperature sensor",
-                "",
                 source.clone(),
-                MinimumVersion::new(0, 0),
+                MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
                 Position::new(0, 0),
                 Rotation::Degrees0,
                 gui_metadata.clone(),
@@ -373,10 +385,8 @@ mod tests {
             );
             let duplicate = ComponentInstance::new(
                 component_key!("temperature_sensor").into(),
-                "Temperature sensor",
-                "",
                 source,
-                MinimumVersion::new(0, 0),
+                MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
                 Position::new(10, 0),
                 Rotation::Degrees0,
                 gui_metadata.clone(),
@@ -505,10 +515,8 @@ mod tests {
             );
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
-                "Example",
-                "",
                 source,
-                MinimumVersion::new(0, 0),
+                MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
                 Position::new(0, 0),
                 Rotation::Degrees0,
                 gui_metadata.clone(),
@@ -595,10 +603,8 @@ mod tests {
         );
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
-            "Heater",
-            "",
             source,
-            MinimumVersion::new(0, 0),
+            MetadataFile::new("".into(), "".into(), "".into(), MinimumVersion::new(0, 0)),
             Position::new(100, 0),
             Rotation::Degrees0,
             gui_metadata.clone(),

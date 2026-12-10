@@ -623,9 +623,10 @@ fn component_provenance_mismatch_replaces_cached_snapshot() {
         assert!(external.is_current());
         assert!(!previous.is_current());
         assert_ne!(previous.file().file_hash(), external.file().file_hash());
-        assert_ne!(
+        assert_eq!(
             previous.file().interface_hash(),
-            external.file().interface_hash()
+            external.file().interface_hash(),
+            "provenance is excluded from the shared interface hash"
         );
         previous = external;
     }

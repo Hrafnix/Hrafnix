@@ -1,4 +1,5 @@
-use crate::common::hash::instance_interface_hash;
+use crate::common::hash::{instance_hash, interface_hash};
+use crate::data::metadata_general::MetadataFile;
 use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
 use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
@@ -7,6 +8,7 @@ use hrafnix_common::minimum_version::MinimumVersion;
 pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::position::Position;
 use hrafnix_gui_common::constant::rotation::Rotation;
@@ -18,14 +20,10 @@ use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 pub struct ComponentInstance {
     /// Identifier unique within the containing model or component.
     id: ComponentKey,
-    /// Saved name shown to users, independent of the instance identifier.
-    display_name: ShareableString,
-    /// Saved free-form description of this instance.
-    description: ShareableString,
+    /// Saved child metadata, or a known built-in definition's exact metadata.
+    metadata: MetadataFile,
     /// Unresolved reference to the instance's component definition.
     source: ComponentSource,
-    /// Saved child requirement, or a known built-in definition's exact requirement.
-    minimum_version: MinimumVersion,
     /// Position in the containing drawing.
     position: Position,
     /// Clockwise rotation of the instance's icon and ports about the center of their bounds.
@@ -36,56 +34,74 @@ pub struct ComponentInstance {
     ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the saved interface metadata and parameter definitions.
+    /// BLAKE3 hash of the external interface shared with the child component.
     interface_hash: [u8; 32],
+    /// BLAKE3 hash of the interface, source, and rotation.
+    instance_hash: [u8; 32],
 }
 
 impl ComponentInstance {
-    /// Creates a new component instance and computes its interface hash.
+    /// Creates a new component instance and computes its interface and instance hashes.
+    ///
+    /// Known built-in sources are rebuilt from their registry definition, replacing
+    /// saved metadata, GUI metadata, ports, and parameter definitions. Built-in metadata
+    /// uses the definition's display name, description, and minimum version with an
+    /// empty author, and the icon is always [`Icon::Builtin`]. Saved parameter values
+    /// are merged into a frozen object built from the registry's parameter definitions
+    /// (see [`ParameterObjectFrozen::merge_from`]); values for removed or incompatible
+    /// parameters are dropped. Unknown built-ins and file-backed sources keep their snapshot.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
-    pub(crate) fn new<S1: Into<ShareableString>, S2: Into<ShareableString>>(
+    pub(crate) fn new(
         id: ComponentKey,
-        display_name: S1,
-        description: S2,
         source: ComponentSource,
-        minimum_version: MinimumVersion,
+        mut metadata: MetadataFile,
         position: Position,
         rotation: Rotation,
-        gui_metadata: GuiMetadata,
-        ports: Vec<Port>,
-        parameters: ParameterObjectFrozen,
+        mut gui_metadata: GuiMetadata,
+        mut ports: Vec<Port>,
+        mut parameters: ParameterObjectFrozen,
     ) -> Self {
-        let display_name = display_name.into();
-        let description = description.into();
-        let mut minimum_version = minimum_version;
         if let ComponentSource::Builtin { key } = &source
             && let Some(definition) = registry::get(key)
         {
-            minimum_version = definition.minimum_version();
+            metadata = MetadataFile::new(
+                definition.display_name().into(),
+                definition.description().into(),
+                ShareableString::default(),
+                definition.minimum_version(),
+            );
+            gui_metadata = GuiMetadata::new(definition.icon().dimensions(), Icon::Builtin);
+            ports = definition
+                .ports()
+                .iter()
+                .map(|defined| {
+                    Port::new(
+                        defined.id().into(),
+                        defined.display_name().into(),
+                        defined.port_type(),
+                        defined.gui_metadata(),
+                    )
+                })
+                .collect();
+            let mut rebuilt = ParameterObjectFrozen::new(definition.parameters().into_definition());
+            rebuilt.merge_from(&parameters);
+            parameters = rebuilt;
         }
-        let interface_hash = instance_interface_hash(
-            display_name.as_str(),
-            description.as_str(),
-            &source,
-            minimum_version,
-            rotation,
-            &gui_metadata,
-            &ports,
-            parameters.definition(),
-        );
+        let interface_hash =
+            interface_hash(&metadata, &gui_metadata, &ports, parameters.definition());
+        let instance_hash = instance_hash(interface_hash, &source, rotation);
         Self {
             id,
-            display_name,
-            description,
+            metadata,
             source,
-            minimum_version,
             position,
             rotation,
             gui_metadata,
             ports,
             parameters,
             interface_hash,
+            instance_hash,
         }
     }
 
@@ -95,32 +111,21 @@ impl ComponentInstance {
         &self.id
     }
 
-    /// Returns the saved name shown to users.
-    #[must_use]
-    pub const fn display_name(&self) -> &ShareableString {
-        &self.display_name
-    }
-
-    /// Returns the saved free-form description of this instance.
-    #[must_use]
-    pub const fn description(&self) -> &ShareableString {
-        &self.description
-    }
-
     /// Returns the unresolved reference to the instance's component definition.
     #[must_use]
     pub const fn source(&self) -> &ComponentSource {
         &self.source
     }
 
-    /// Returns the saved minimum Hrafnix version required by this child.
+    /// Returns the saved metadata of the child definition, including its minimum
+    /// Hrafnix version requirement.
     ///
-    /// Known built-ins use their registry definition's exact requirement.
+    /// Known built-ins use their registry definition's exact metadata.
     /// File-backed and unknown built-in sources retain their supplied snapshot
-    /// requirement without resolving external files.
+    /// without resolving external files.
     #[must_use]
-    pub const fn minimum_version(&self) -> MinimumVersion {
-        self.minimum_version
+    pub const fn metadata(&self) -> &MetadataFile {
+        &self.metadata
     }
 
     /// Returns the position in the containing drawing.
@@ -136,35 +141,54 @@ impl ComponentInstance {
     }
 
     /// Returns the saved dimensions and icon.
+    ///
+    /// Known built-ins use their registry icon's dimensions with [`Icon::Builtin`].
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata
     }
 
     /// Returns the saved functional ports and their drawing metadata.
+    ///
+    /// Known built-ins use their registry definition's ports exactly, in definition order.
     #[must_use]
     pub fn ports(&self) -> &[Port] {
         &self.ports
     }
 
     /// Returns the ordered parameter definitions and current unevaluated expressions.
+    ///
+    /// Known built-ins use their registry definition's parameter definitions, with
+    /// compatible saved values merged in.
     #[must_use]
     pub const fn parameters(&self) -> &ParameterObjectFrozen {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the saved interface metadata and parameter definitions.
+    /// Returns the BLAKE3 hash of the external interface: child metadata, GUI
+    /// metadata, ports, and parameter definitions.
+    ///
+    /// Equals the child [`ComponentFile::interface_hash`](crate::data::component::ComponentFile::interface_hash)
+    /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
     }
 
+    /// Returns the BLAKE3 hash of [`Self::interface_hash`] combined with the
+    /// instance's source and rotation.
+    ///
+    /// Excludes the identifier, position, and current parameter values.
+    #[must_use]
+    pub const fn instance_hash(&self) -> [u8; 32] {
+        self.instance_hash
+    }
+
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
-        self.display_name = store.launder(&self.display_name);
-        self.description = store.launder(&self.description);
         self.source.launder(store);
+        self.metadata.launder(store);
         for port in &mut self.ports {
             port.launder(store);
         }
@@ -174,12 +198,10 @@ impl ComponentInstance {
 
 impl PartialEq for ComponentInstance {
     fn eq(&self, other: &Self) -> bool {
-        self.interface_hash == other.interface_hash
+        self.instance_hash == other.instance_hash
             && self.id == other.id
-            && self.display_name == other.display_name
-            && self.description == other.description
             && self.source == other.source
-            && self.minimum_version == other.minimum_version
+            && self.metadata == other.metadata
             && self.position == other.position
             && self.rotation == other.rotation
             && self.gui_metadata == other.gui_metadata
@@ -193,13 +215,14 @@ impl PartialEq for ComponentInstance {
 pub(crate) fn lowest_minimum_version(components: &[ComponentInstance]) -> MinimumVersion {
     components
         .iter()
-        .map(ComponentInstance::minimum_version)
+        .map(|component| component.metadata().minimum_version())
         .fold(FORMAT_MINIMUM_VERSION, Ord::max)
 }
 
 #[cfg(test)]
 pub(crate) mod tests {
     use super::{ComponentInstance, lowest_minimum_version};
+    use crate::data::metadata_general::MetadataFile;
     use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
     use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::source::ComponentSource;
@@ -215,12 +238,10 @@ pub(crate) mod tests {
     pub(crate) fn instance_requiring(version: MinimumVersion) -> ComponentInstance {
         ComponentInstance::new(
             component_key!("child").into(),
-            "Child",
-            "",
             ComponentSource::File {
                 path: "child.hxc".into(),
             },
-            version,
+            MetadataFile::new("Child".into(), "".into(), "".into(), version),
             Position::new(0, 0),
             Rotation::Degrees0,
             GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),

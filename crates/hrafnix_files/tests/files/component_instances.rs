@@ -13,6 +13,7 @@ use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen,
 use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
@@ -59,8 +60,8 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
                 value
             };
             for instance in value[root]["components"].as_array_mut().unwrap() {
-                instance["display_name"] = json!(label);
-                instance["description"] = json!(label);
+                instance["metadata"]["display-name"] = json!(label);
+                instance["metadata"]["description"] = json!(label);
                 for port in instance["ports"].as_array_mut().unwrap() {
                     port["display_name"] = json!(label);
                 }
@@ -80,8 +81,8 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
             for instance in &instances {
-                assert_eq!(instance.display_name(), label);
-                assert_eq!(instance.description(), label);
+                assert_eq!(instance.metadata().display_name(), label);
+                assert_eq!(instance.metadata().description(), label);
                 for port in instance.ports() {
                     assert_eq!(port.display_name(), label);
                 }
@@ -108,8 +109,9 @@ fn saved_names_and_descriptions_require_explicit_strings() {
             document(root, instances_json())
         };
         let mut fields = vec![
-            ("/components/0", "display_name"),
-            ("/components/0", "description"),
+            ("/components/0/metadata", "display-name"),
+            ("/components/0/metadata", "description"),
+            ("/components/0/metadata", "author"),
             ("/components/0/ports/0", "display_name"),
         ];
         if root == "component" {
@@ -1630,7 +1632,7 @@ fn component_instance_dimensions_must_be_at_least_10x10() {
 }
 
 #[test]
-fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_hashes() {
+fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_and_interface_hashes() {
     let directory = TestDirectory::new();
     let stem = "snapshot_port_hashes";
     for root in ["model", "component"] {
@@ -1646,9 +1648,10 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_h
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (pointer, replacement) in [
-            ("/display_name", json!("Changed name")),
-            ("/description", json!("Changed description")),
-            ("/minimum_version_minor", json!(1)),
+            ("/metadata/display-name", json!("Changed name")),
+            ("/metadata/description", json!("Changed description")),
+            ("/metadata/author", json!("Changed author")),
+            ("/metadata/minimum-version-minor", json!(1)),
             ("/ports/0/id", json!("renamed")),
             ("/ports/0/display_name", json!("Changed port")),
             ("/ports/0/type", json!("input")),
@@ -1665,6 +1668,11 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_h
             assert_ne!(
                 instance.interface_hash(),
                 original.interface_hash(),
+                "{root}{pointer}"
+            );
+            assert_ne!(
+                instance.instance_hash(),
+                original.instance_hash(),
                 "{root}{pointer}"
             );
             assert_ne!(instance, original);
@@ -1720,7 +1728,7 @@ fn parents_use_the_lowest_version_able_to_open_them() {
             value[root]["metadata"]["minimum-version-major"] = json!(own.major());
             value[root]["metadata"]["minimum-version-minor"] = json!(own.minor());
             if raise_child {
-                value[root]["components"][1]["minimum_version_minor"] = json!(1);
+                value[root]["components"][1]["metadata"]["minimum-version-minor"] = json!(1);
             }
             for reverse in [false, true] {
                 if reverse {
@@ -1777,9 +1785,9 @@ fn children_requiring_a_newer_hrafnix_are_rejected_after_loading() {
         ] {
             let mut value = document(root, instances_json());
             for (index, child) in children.iter().enumerate() {
-                let instance = &mut value[root]["components"][index];
-                instance["minimum_version_major"] = json!(child.major());
-                instance["minimum_version_minor"] = json!(child.minor());
+                let metadata = &mut value[root]["components"][index]["metadata"];
+                metadata["minimum-version-major"] = json!(child.major());
+                metadata["minimum-version-minor"] = json!(child.minor());
             }
             let text = serde_json::to_string(&value).unwrap();
             fs::write(&path, &text).unwrap();
@@ -1823,29 +1831,141 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                     "component_key": key.component_key().as_str(),
                     "version": key.version()
                 });
-                instance["minimum_version_major"] = json!(saved.major());
-                instance["minimum_version_minor"] = json!(saved.minor());
+                instance["metadata"]["minimum-version-major"] = json!(saved.major());
+                instance["metadata"]["minimum-version-minor"] = json!(saved.minor());
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
-                assert_eq!(instances[0].minimum_version(), expected);
-                assert_eq!(instances[0].display_name(), "Simulation clock");
-                assert_eq!(instances[0].description(), "Provides simulation time.");
-                assert_eq!(instances[0].ports()[0].display_name(), "Time");
+                assert_eq!(instances[0].metadata().minimum_version(), expected);
+                assert_eq!(
+                    instances[0].metadata().display_name(),
+                    definition.display_name()
+                );
+                assert_eq!(
+                    instances[0].metadata().description(),
+                    definition.description()
+                );
+                assert_eq!(instances[0].metadata().author(), "");
+                assert_eq!(
+                    instances[0].gui_metadata().dimensions(),
+                    definition.icon().dimensions()
+                );
+                assert_eq!(instances[0].gui_metadata().icon(), &Icon::Builtin);
+                assert_eq!(
+                    *instances[0].parameters().definition(),
+                    definition.parameters().into_definition()
+                );
+                assert_eq!(instances[0].ports().len(), definition.ports().len());
+                for (port, defined) in instances[0].ports().iter().zip(definition.ports()) {
+                    assert_eq!(*port.id(), defined.id());
+                    assert_eq!(port.display_name(), defined.display_name());
+                    assert_eq!(port.port_type(), defined.port_type());
+                    assert_eq!(*port.gui_metadata(), defined.gui_metadata());
+                }
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
                     expected
                 );
                 write(root, &directory.path, &file_name).unwrap();
                 assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
-                value[root]["components"][0]["minimum_version_major"] = json!(expected.major());
-                value[root]["components"][0]["minimum_version_minor"] = json!(expected.minor());
+                for instance in value[root]["components"].as_array_mut().unwrap() {
+                    instance["metadata"] = json!({
+                        "display-name": definition.display_name(),
+                        "description": definition.description(),
+                        "author": "",
+                        "minimum-version-major": expected.major(),
+                        "minimum-version-minor": expected.minor()
+                    });
+                }
                 value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
                 value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
-                let written: Value =
+                let mut written: Value =
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+                // Rebuilt GUI metadata, ports, and parameters are checked against the registry above.
+                for document in [&mut written, &mut value] {
+                    for instance in document[root]["components"].as_array_mut().unwrap() {
+                        instance["ports"] = Value::Null;
+                        instance["gui_metadata"] = Value::Null;
+                        instance["parameters"] = Value::Null;
+                    }
+                }
                 assert_eq!(written, value);
             }
+        }
+    }
+}
+
+#[test]
+fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() {
+    let directory = TestDirectory::new();
+    let definition =
+        registry::get(&hrafnix_keys::builtin_component_key!("signal", "gain", 1).into()).unwrap();
+    let number = |description: &str, value: &str| {
+        json!({
+            "key": "p_gain",
+            "type": "number",
+            "definition": {"description": description, "default": "0", "constraint": {"type": "none"}},
+            "value": value
+        })
+    };
+    let string = json!({
+        "key": "p_gain",
+        "type": "string",
+        "definition": {"description": "Gain", "default": ""},
+        "value": "2.5"
+    });
+    let extra = json!({
+        "key": "p_extra",
+        "type": "number",
+        "definition": {"description": "Extra", "default": "0", "constraint": {"type": "none"}},
+        "value": "7"
+    });
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "builtin_parameters");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for (saved, expected) in [
+            // Compatible saved values replace registry defaults; stale definitions do not.
+            (json!([number("Stale", "2.5"), extra.clone()]), "2.5"),
+            (json!([string.clone()]), "1.0"),
+            (json!([]), "1.0"),
+        ] {
+            let mut value = document(root, json!([instances_json()[2]]));
+            let instance = &mut value[root]["components"][0];
+            instance["source"] = json!({
+                "type": "builtin", "plugin": "signal", "component_key": "gain", "version": 1
+            });
+            instance["gui_metadata"]["icon"] = json!({"type": "file", "path": "gain.svg"});
+            instance["parameters"] = saved;
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+
+            let instances = read(root, &directory.path, &file_name).unwrap();
+            let parameters = instances[0].parameters();
+            assert_eq!(
+                *parameters.definition(),
+                definition.parameters().into_definition(),
+                "{root}"
+            );
+            assert_eq!(parameters.iter().count(), 1, "{root}");
+            let Some(ItemFrozen::Number(gain)) = parameters.get("p_gain") else {
+                panic!("{root}: missing p_gain");
+            };
+            assert_eq!(gain.value(), expected, "{root}");
+            assert_eq!(instances[0].gui_metadata().icon(), &Icon::Builtin, "{root}");
+
+            write(root, &directory.path, &file_name).unwrap();
+            let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            let written = &written[root]["components"][0];
+            assert_eq!(written["gui_metadata"]["icon"], json!({"type": "builtin"}));
+            assert_eq!(written["parameters"].as_array().unwrap().len(), 1);
+            assert_eq!(written["parameters"][0]["key"], json!("p_gain"));
+            assert_eq!(
+                written["parameters"][0]["definition"]["description"],
+                json!("Gain")
+            );
+            assert_eq!(written["parameters"][0]["value"], json!(expected));
+            assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
         }
     }
 }
@@ -1857,8 +1977,10 @@ fn file_child_snapshots_preserve_transitive_requirements_without_resolving_sourc
     let child_name = Utf8Path::new("child.hxc");
     let child_path = directory.create_subdir("components").join(child_name);
     let mut child = document("component", json!([instances_json()[0]]));
-    child["component"]["components"][0]["minimum_version_major"] = json!(requirement.major());
-    child["component"]["components"][0]["minimum_version_minor"] = json!(requirement.minor());
+    child["component"]["components"][0]["metadata"]["minimum-version-major"] =
+        json!(requirement.major());
+    child["component"]["components"][0]["metadata"]["minimum-version-minor"] =
+        json!(requirement.minor());
     fs::write(&child_path, serde_json::to_string(&child).unwrap()).unwrap();
     let error = read_component_file(&directory.path, child_name, None).unwrap_err();
     assert_eq!(
@@ -1875,8 +1997,8 @@ fn file_child_snapshots_preserve_transitive_requirements_without_resolving_sourc
         let mut parent = document(root, json!([instances_json()[0]]));
         let instance = &mut parent[root]["components"][0];
         instance["source"] = json!({"type": "file", "path": child_name.as_str()});
-        instance["minimum_version_major"] = json!(requirement.major());
-        instance["minimum_version_minor"] = json!(requirement.minor());
+        instance["metadata"]["minimum-version-major"] = json!(requirement.major());
+        instance["metadata"]["minimum-version-minor"] = json!(requirement.minor());
         fs::write(&path, serde_json::to_string(&parent).unwrap()).unwrap();
         let error = read(root, &directory.path, &file_name).unwrap_err();
         assert_eq!(
@@ -1895,9 +2017,9 @@ fn snapshot_minimum_versions_require_both_unsigned_integer_parts() {
     let directory = TestDirectory::new();
     for root in ["model", "component"] {
         let file_name = file_name_for(root, "invalid_minimum_versions");
-        for field in ["minimum_version_major", "minimum_version_minor"] {
+        for field in ["minimum-version-major", "minimum-version-minor"] {
             let mut missing = document(root, instances_json());
-            missing[root]["components"][0]
+            missing[root]["components"][0]["metadata"]
                 .as_object_mut()
                 .unwrap()
                 .remove(field);
@@ -1909,7 +2031,7 @@ fn snapshot_minimum_versions_require_both_unsigned_integer_parts() {
             );
             for invalid in [json!(-1), json!(65536), json!("1"), Value::Null] {
                 let mut value = document(root, instances_json());
-                value[root]["components"][0][field] = invalid;
+                value[root]["components"][0]["metadata"][field] = invalid;
                 assert_rejected(
                     root,
                     &directory,
@@ -2185,8 +2307,9 @@ fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
                 original.gui_metadata().icon()
             );
             assert_eq!(instance.ports(), original.ports());
+            assert_eq!(instance.interface_hash(), original.interface_hash());
             assert_eq!(
-                instance.interface_hash() == original.interface_hash(),
+                instance.instance_hash() == original.instance_hash(),
                 rotation == original.rotation(),
             );
             assert_eq!(instance == &original, rotation == original.rotation(),);
@@ -2387,11 +2510,19 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
         for (pointer, field) in [
             (format!("/{root}"), "components"),
             (format!("/{root}/components/0"), "id"),
-            (format!("/{root}/components/0"), "display_name"),
-            (format!("/{root}/components/0"), "description"),
+            (format!("/{root}/components/0/metadata"), "description"),
+            (format!("/{root}/components/0/metadata"), "author"),
             (format!("/{root}/components/0"), "ports"),
-            (format!("/{root}/components/0"), "minimum_version_major"),
-            (format!("/{root}/components/0"), "minimum_version_minor"),
+            (format!("/{root}/components/0"), "metadata"),
+            (format!("/{root}/components/0/metadata"), "display-name"),
+            (
+                format!("/{root}/components/0/metadata"),
+                "minimum-version-major",
+            ),
+            (
+                format!("/{root}/components/0/metadata"),
+                "minimum-version-minor",
+            ),
             (format!("/{root}/components/0"), "rotation"),
         ] {
             let object = value.pointer(&pointer).unwrap();

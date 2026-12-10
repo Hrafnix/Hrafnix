@@ -1,4 +1,4 @@
-use crate::common::hash::{component_file_hash, component_interface_hash};
+use crate::common::hash::{component_file_hash, interface_hash};
 use crate::common::validate::validate_component_file;
 use crate::data::component_instance::{ComponentInstance, lowest_minimum_version};
 use crate::data::connection::Connection;
@@ -43,7 +43,7 @@ pub struct ComponentFile {
     variable_definition: VariableObjectDefinition,
     /// BLAKE3 hash of all validated component data, including source provenance.
     file_hash: [u8; 32],
-    /// BLAKE3 hash of the component's metadata, source, GUI, ports, and parameter interface.
+    /// BLAKE3 hash of the external interface shared with matching saved instances.
     interface_hash: [u8; 32],
 }
 
@@ -68,13 +68,8 @@ impl ComponentFile {
     ) -> Self {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
-        let interface_hash = component_interface_hash(
-            &metadata,
-            &source,
-            &gui_metadata,
-            &ports,
-            &parameter_definition,
-        );
+        let interface_hash =
+            interface_hash(&metadata, &gui_metadata, &ports, &parameter_definition);
         let mut component = Self {
             metadata,
             source,
@@ -192,7 +187,11 @@ impl ComponentFile {
         self.file_hash
     }
 
-    /// Returns the BLAKE3 hash of the component's metadata, source, GUI, ports, and parameter interface.
+    /// Returns the BLAKE3 hash of the external interface: metadata, GUI metadata,
+    /// ports, and parameter definitions.
+    ///
+    /// Equals [`ComponentInstance::interface_hash`] for an instance whose snapshot
+    /// matches this component. Source provenance affects only [`Self::file_hash`].
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
