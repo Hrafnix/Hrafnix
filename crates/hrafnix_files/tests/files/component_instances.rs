@@ -1632,7 +1632,7 @@ fn component_instance_dimensions_must_be_at_least_10x10() {
 }
 
 #[test]
-fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_hashes() {
+fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_and_interface_hashes() {
     let directory = TestDirectory::new();
     let stem = "snapshot_port_hashes";
     for root in ["model", "component"] {
@@ -1668,6 +1668,11 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_interface_h
             assert_ne!(
                 instance.interface_hash(),
                 original.interface_hash(),
+                "{root}{pointer}"
+            );
+            assert_ne!(
+                instance.instance_hash(),
+                original.instance_hash(),
                 "{root}{pointer}"
             );
             assert_ne!(instance, original);
@@ -2302,8 +2307,9 @@ fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
                 original.gui_metadata().icon()
             );
             assert_eq!(instance.ports(), original.ports());
+            assert_eq!(instance.interface_hash(), original.interface_hash());
             assert_eq!(
-                instance.interface_hash() == original.interface_hash(),
+                instance.instance_hash() == original.instance_hash(),
                 rotation == original.rotation(),
             );
             assert_eq!(instance == &original, rotation == original.rotation(),);

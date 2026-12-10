@@ -40,6 +40,17 @@
 //! which happens when a saved child instance needs a newer Hrafnix. Unsupported
 //! formats are already rejected by the `file-version` tag before loading.
 //!
+//! ## Interface and instance hashes
+//!
+//! Components and saved instances share one interface hash covering metadata
+//! (display name, description, author, and minimum version), GUI dimensions and
+//! icon, ports, and parameter definitions. A file-backed
+//! instance whose snapshot matches its child component has the same interface hash,
+//! so a mismatch signals that the child's externally visible definition changed.
+//! Internal-only child edits and component source provenance contribute only to
+//! the component file hash. Each instance also has an instance hash combining its
+//! interface hash with its source and rotation.
+//!
 //! ## Decorations and text
 //!
 //! Model and component contents require `foreground_decorations` and
@@ -76,7 +87,7 @@
 //! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
 //! Writers emit only 0, 90, 180, or 270. Dimensions and port locations remain
 //! icon-local and unrotated; the instance's rotation applies to both together.
-//! Rotation contributes to instance interface and parent file hashes, and changes
+//! Rotation contributes to instance and parent file hashes, not the interface hash, and changes
 //! the instance's canvas bounds without rotating its saved position.
 //! Each instance also requires a `metadata` object with the same schema and
 //! kebab-case fields as file metadata (`display-name`, `description`, `author`,
@@ -92,7 +103,7 @@
 //! values are dropped. Unknown built-ins and file-backed
 //! sources retain the explicitly supplied snapshot; referenced files are not opened.
 //! Missing or unknown metadata fields are rejected rather than defaulted. Instance
-//! metadata contributes to instance interface and parent file hashes.
+//! metadata contributes to interface, instance, and parent file hashes.
 //! Its `source` is tagged with `"type": "file"` (string `path`),
 //! `"type": "external_file"` (string `path` and required `package` object with
 //! required string `name` and `version` object containing unsigned 16-bit `major`,

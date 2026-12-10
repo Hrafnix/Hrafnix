@@ -16,7 +16,8 @@
 //! Model and component readers compute `file_hash` from all loaded data using
 //! field-by-field BLAKE3 encoding, not from JSON bytes. Whitespace, object key order, and a
 //! leading BOM do not affect these hashes; ordered arrays retain their order.
-//! Component hashes include the loaded source provenance, like `interface_hash`.
+//! Component file hashes include the loaded source provenance; `interface_hash`
+//! excludes it so matching instance snapshots share the same interface hash.
 //! Hashes are read-time snapshots and are not serialized.
 
 /// Component definitions and their data hashes.

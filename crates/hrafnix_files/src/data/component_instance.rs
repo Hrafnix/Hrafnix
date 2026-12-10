@@ -1,4 +1,4 @@
-use crate::common::hash::instance_interface_hash;
+use crate::common::hash::{instance_hash, interface_hash};
 use crate::data::metadata_general::MetadataFile;
 use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
@@ -34,12 +34,14 @@ pub struct ComponentInstance {
     ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the saved interface metadata and parameter definitions.
+    /// BLAKE3 hash of the external interface shared with the child component.
     interface_hash: [u8; 32],
+    /// BLAKE3 hash of the interface, source, and rotation.
+    instance_hash: [u8; 32],
 }
 
 impl ComponentInstance {
-    /// Creates a new component instance and computes its interface hash.
+    /// Creates a new component instance and computes its interface and instance hashes.
     ///
     /// Known built-in sources are rebuilt from their registry definition, replacing
     /// saved metadata, GUI metadata, ports, and parameter definitions. Built-in metadata
@@ -86,14 +88,9 @@ impl ComponentInstance {
             rebuilt.merge_from(&parameters);
             parameters = rebuilt;
         }
-        let interface_hash = instance_interface_hash(
-            &metadata,
-            &source,
-            rotation,
-            &gui_metadata,
-            &ports,
-            parameters.definition(),
-        );
+        let interface_hash =
+            interface_hash(&metadata, &gui_metadata, &ports, parameters.definition());
+        let instance_hash = instance_hash(interface_hash, &source, rotation);
         Self {
             id,
             metadata,
@@ -104,6 +101,7 @@ impl ComponentInstance {
             ports,
             parameters,
             interface_hash,
+            instance_hash,
         }
     }
 
@@ -167,10 +165,23 @@ impl ComponentInstance {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the saved interface metadata and parameter definitions.
+    /// Returns the BLAKE3 hash of the external interface: child metadata, GUI
+    /// metadata, ports, and parameter definitions.
+    ///
+    /// Equals the child [`ComponentFile::interface_hash`](crate::data::component::ComponentFile::interface_hash)
+    /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
+    }
+
+    /// Returns the BLAKE3 hash of [`Self::interface_hash`] combined with the
+    /// instance's source and rotation.
+    ///
+    /// Excludes the identifier, position, and current parameter values.
+    #[must_use]
+    pub const fn instance_hash(&self) -> [u8; 32] {
+        self.instance_hash
     }
 
     /// Interns this value's strings in `store` in place, preserving its contents.
@@ -187,7 +198,7 @@ impl ComponentInstance {
 
 impl PartialEq for ComponentInstance {
     fn eq(&self, other: &Self) -> bool {
-        self.interface_hash == other.interface_hash
+        self.instance_hash == other.instance_hash
             && self.id == other.id
             && self.source == other.source
             && self.metadata == other.metadata

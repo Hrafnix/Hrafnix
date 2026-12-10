@@ -7,6 +7,7 @@ use super::common::{self, TestDirectory};
 use camino::Utf8Path;
 use hrafnix_datastore::definition::ItemDefinitionType;
 use hrafnix_datastore::frozen::ItemFrozen;
+use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
 use hrafnix_message::message::Message;
@@ -594,7 +595,10 @@ fn file_hashes_cover_interface_fields() {
         ];
         if root == "component" {
             mutations.extend([
-                ("/gui_metadata/icon", json!({"type": "file", "path": "other.svg"})),
+                (
+                    "/gui_metadata/icon",
+                    json!({"type": "file", "path": "other.svg"}),
+                ),
                 ("/gui_metadata/icon", json!({"type": "builtin"})),
                 ("/gui_metadata/dimensions/width", json!(101)),
                 ("/gui_metadata/dimensions/height", json!(51)),
@@ -788,5 +792,130 @@ fn file_hashes_cover_table_parameter_references() {
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }
+    }
+}
+
+/// Builds a model instance snapshot copying a component's interface fields.
+fn matching_snapshot(document: &Value, component: &ComponentFile) -> Value {
+    let data = &document["component"];
+    let metadata = component.metadata();
+    let version = metadata.minimum_version();
+    json!({
+        "id": "child",
+        "source": {"type": "file", "path": "child.hxc"},
+        "metadata": {
+            "display-name": metadata.display_name().as_str(),
+            "description": metadata.description().as_str(),
+            "author": metadata.author().as_str(),
+            "minimum-version-major": version.major(),
+            "minimum-version-minor": version.minor()
+        },
+        "position": {"x": 0, "y": 0}, "rotation": 0,
+        "gui_metadata": data["gui_metadata"],
+        "ports": data["ports"],
+        "parameters": data["parameter_definition"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|definition| {
+                let mut body = definition.clone();
+                let body_object = body.as_object_mut().unwrap();
+                let key = body_object.remove("key").unwrap();
+                let kind = body_object.remove("type").unwrap();
+                let value = body_object["default"].clone();
+                json!({"key": key, "type": kind, "definition": body, "value": value})
+            })
+            .collect::<Vec<_>>(),
+    })
+}
+
+#[test]
+fn matching_instance_snapshots_share_the_component_interface_hash() {
+    let directory = TestDirectory::new();
+    let child_path = directory.create_subdir("components").join("child.hxc");
+    let model_path = directory.create_subdir("models").join("parent.hxm");
+    let read_instance = |instance: &Value| {
+        let mut model = document("model");
+        model["model"]["components"] = json!([instance]);
+        model["model"]["connections"] = json!([]);
+        fs::write(&model_path, serde_json::to_string(&model).unwrap()).unwrap();
+        read_model_file(&directory.path, Utf8Path::new("parent.hxm"))
+            .unwrap()
+            .components()[0]
+            .clone()
+    };
+    let child = document("component");
+    fs::write(&child_path, serde_json::to_string(&child).unwrap()).unwrap();
+    let component = read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
+    let snapshot = matching_snapshot(&child, &component);
+    let original = read_instance(&snapshot);
+    assert_eq!(original.interface_hash(), component.interface_hash());
+
+    for (pointer, value, instance_changes) in [
+        ("/source/path", json!("moved.hxc"), true),
+        ("/rotation", json!(90), true),
+        ("/id", json!("renamed"), false),
+        ("/position/x", json!(500), false),
+        ("/parameters/0/value", json!("9"), false),
+    ] {
+        let mut changed = snapshot.clone();
+        *changed.pointer_mut(pointer).unwrap() = value;
+        let instance = read_instance(&changed);
+        assert_eq!(
+            instance.interface_hash(),
+            component.interface_hash(),
+            "{pointer}"
+        );
+        assert_eq!(
+            instance.instance_hash() != original.instance_hash(),
+            instance_changes,
+            "{pointer}"
+        );
+    }
+
+    for (pointer, value) in [
+        ("/metadata/display-name", json!("Renamed")),
+        ("/metadata/description", json!("Changed")),
+        ("/metadata/author", json!("Changed")),
+    ] {
+        let mut changed = child.clone();
+        *changed["component"].pointer_mut(pointer).unwrap() = value;
+        fs::write(&child_path, serde_json::to_string(&changed).unwrap()).unwrap();
+        let relabeled =
+            read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
+        assert_ne!(
+            relabeled.interface_hash(),
+            original.interface_hash(),
+            "{pointer}"
+        );
+        assert_ne!(relabeled.file_hash(), component.file_hash(), "{pointer}");
+    }
+
+    let mut moved = child;
+    moved["component"]["foreground_decorations"]
+        .as_array_mut()
+        .unwrap()
+        .reverse();
+    fs::write(&child_path, serde_json::to_string(&moved).unwrap()).unwrap();
+    let internal = read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
+    assert_eq!(internal.interface_hash(), original.interface_hash());
+    assert_ne!(internal.file_hash(), component.file_hash());
+
+    for (pointer, value) in [
+        ("/metadata/minimum-version-minor", json!(0)),
+        ("/metadata/display-name", json!("Stale")),
+        ("/metadata/description", json!("Stale")),
+        ("/metadata/author", json!("Stale")),
+        ("/gui_metadata/dimensions/width", json!(200)),
+        ("/ports/0/display_name", json!("Stale")),
+        ("/parameters/0/definition/default", json!("7")),
+    ] {
+        let mut stale = snapshot.clone();
+        *stale.pointer_mut(pointer).unwrap() = value;
+        assert_ne!(
+            read_instance(&stale).interface_hash(),
+            component.interface_hash(),
+            "{pointer}"
+        );
     }
 }

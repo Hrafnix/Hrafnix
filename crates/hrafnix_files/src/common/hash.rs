@@ -25,6 +25,7 @@ pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentFile");
     hasher.update(&component.interface_hash());
+    update_source_hash(&mut hasher, component.source());
     hasher.update(&component.variable_definition().hash());
     update_foreground_decorations_hash(&mut hasher, component.foreground_decorations());
     update_background_decorations_hash(&mut hasher, component.background_decorations());
@@ -52,10 +53,12 @@ pub(crate) fn model_file_hash(model: &ModelFile) -> [u8; 32] {
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes a component's externally visible metadata, source, GUI, ports, and parameters.
-pub(crate) fn component_interface_hash(
+/// Hashes the external interface shared by a component definition and its saved instances.
+///
+/// A file-backed instance whose snapshot matches its child component has an equal
+/// hash. Instance provenance and placement are excluded.
+pub(crate) fn interface_hash(
     metadata: &MetadataFile,
-    source: &ComponentSource,
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
@@ -63,30 +66,23 @@ pub(crate) fn component_interface_hash(
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInterface");
     update_metadata_hash(&mut hasher, metadata);
-    update_source_hash(&mut hasher, source);
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's metadata, source, rotation, GUI, ports, and parameters.
-pub(crate) fn instance_interface_hash(
-    metadata: &MetadataFile,
+/// Hashes an instance's shared interface together with its source and rotation.
+pub(crate) fn instance_hash(
+    interface_hash: [u8; 32],
     source: &ComponentSource,
     rotation: Rotation,
-    gui_metadata: &GuiMetadata,
-    ports: &[Port],
-    parameter_definition: &ParameterObjectDefinition,
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
-    hasher.update(b"ComponentInstanceInterface");
-    update_metadata_hash(&mut hasher, metadata);
+    hasher.update(b"ComponentInstance");
+    hasher.update(&interface_hash);
     update_source_hash(&mut hasher, source);
     hasher.update(&rotation.degrees().to_le_bytes());
-    update_gui_metadata_hash(&mut hasher, gui_metadata);
-    update_ports_hash(&mut hasher, ports);
-    hasher.update(&parameter_definition.hash());
     *hasher.finalize().as_bytes()
 }
 
