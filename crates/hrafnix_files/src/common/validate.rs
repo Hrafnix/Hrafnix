@@ -61,6 +61,7 @@ pub(crate) fn collect_component_errors(component: &ComponentFile) -> Vec<Message
         component.ports(),
         &mut errors,
     );
+    collect_component_multi_port_errors(component.ports(), &mut errors);
     collect_connection_endpoint_errors(
         component.connections(),
         &connection_endpoints(
@@ -350,6 +351,36 @@ fn connection_endpoints<'a>(
         );
     }
     endpoints
+}
+
+/// Returns whether `port_type` gives each connection its own subport.
+const fn is_multi_port(port_type: PortType) -> bool {
+    matches!(
+        port_type,
+        PortType::PowerMulti(_) | PortType::InputMulti(_) | PortType::PetriNetMulti
+    )
+}
+
+/// Appends errors for multi-type ports declared by a component file.
+///
+/// Each connection to a multiport gets its own subport, which a component file's
+/// fixed internal wiring cannot provide. Its exposed ports are therefore single;
+/// one may still attach to a nested multiport, using one subport.
+fn collect_component_multi_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
+    for port in ports {
+        if is_multi_port(port.port_type()) {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_multi_port".into(),
+                HashMap::from([
+                    ("port".into(), port.id().as_str().into()),
+                    ("type".into(), port.port_type().as_str().into()),
+                ]),
+                None,
+            ));
+        }
+    }
 }
 
 /// Checks endpoint existence and basic compatibility after port/interface validation.
@@ -1072,6 +1103,23 @@ mod tests {
         ] {
             assert!(!is_valid_icon_file_name(invalid.into()), "{invalid}");
         }
+    }
+
+    #[test]
+    fn component_multi_port_has_localized_diagnostic() {
+        assert_translates_everywhere(
+            &Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_multi_port".into(),
+                HashMap::from([
+                    ("port".into(), "flow".into()),
+                    ("type".into(), "power-multi".into()),
+                ]),
+                None,
+            ),
+            "Component port 'flow' cannot be a multiport (power-multi); expose a single port and connect it to a nested multiport instead",
+        );
     }
 
     #[test]

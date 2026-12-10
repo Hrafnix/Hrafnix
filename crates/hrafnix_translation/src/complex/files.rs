@@ -4,6 +4,18 @@ use std::collections::HashMap;
 /// Adds translations for file diagnostics to the provided translation map.
 pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "files_component_multi_port",
+        HashMap::from([
+            ("en", "Component port '%{port}' cannot be a multiport (%{type}); expose a single port and connect it to a nested multiport instead"),
+            ("zh", "组件端口“%{port}”不能是多端口（%{type}）；请公开单端口，并将其连接到嵌套的多端口"),
+            ("de", "Komponentenport '%{port}' darf kein Mehrfachport sein (%{type}); geben Sie stattdessen einen Einzelport frei und verbinden Sie ihn mit einem verschachtelten Mehrfachport"),
+            ("es", "El puerto de componente '%{port}' no puede ser un puerto múltiple (%{type}); exponga un puerto simple y conéctelo a un puerto múltiple anidado"),
+            ("fr", "Le port de composant '%{port}' ne peut pas être un port multiple (%{type}) ; exposez plutôt un port simple et connectez-le à un port multiple imbriqué"),
+            ("ja", "コンポーネントポート '%{port}' はマルチポート（%{type}）にできません。代わりに単一ポートを公開し、入れ子のマルチポートに接続してください"),
+            ("ko", "컴포넌트 포트 '%{port}'은(는) 멀티 포트(%{type})일 수 없습니다. 대신 단일 포트를 노출하고 중첩된 멀티 포트에 연결하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_component_builtin_icon",
         HashMap::from([
             ("en", "Component file icons must reference a file because component files have no built-in source"),

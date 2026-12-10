@@ -790,12 +790,6 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             "signal",
         ),
         (
-            PortType::InputMulti(SignalKind::Scalar),
-            "input-multi",
-            "input-multi",
-            "signal",
-        ),
-        (
             PortType::Output(SignalKind::Scalar),
             "output",
             "output",
@@ -814,12 +808,6 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             "hydraulic",
         ),
         (
-            PortType::PowerMulti(PowerKind::Hydraulic),
-            "power-multi",
-            "power-multi",
-            "hydraulic",
-        ),
-        (
             PortType::BidirectionalSignal(SignalKind::Scalar),
             "bidirectional-signal",
             "bidirectional-signal",
@@ -829,12 +817,6 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
         (
             PortType::PetriNet,
             "petri-net",
-            "petri-net-multi",
-            "petri_net",
-        ),
-        (
-            PortType::PetriNetMulti,
-            "petri-net-multi",
             "petri-net-multi",
             "petri_net",
         ),
@@ -923,13 +905,20 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             };
             document[root]["components"][0]["ports"][0]["kind"] = json!(name);
             document[root]["components"][0]["ports"][0]["type"] = json!(role);
+            // Component files cannot declare multiports, so they expose the single
+            // counterpart, which attaches to the nested multiport.
+            let (exposed_type, exposed_role) = if port_type == PortType::PetriNetMulti {
+                (PortType::PetriNet, "petri-net")
+            } else {
+                (port_type, role)
+            };
             if root == "component" {
                 document[root]["ports"][0]["kind"] = json!(name);
-                document[root]["ports"][0]["type"] = json!(role);
+                document[root]["ports"][0]["type"] = json!(exposed_role);
                 document[root]["components"][1]["ports"][0]["kind"] = json!(name);
                 document[root]["components"][1]["ports"][0]["type"] = json!(role);
                 document[root]["ports"][1]["kind"] = json!(name);
-                document[root]["ports"][1]["type"] = json!(role);
+                document[root]["ports"][1]["type"] = json!(exposed_role);
             }
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
@@ -938,7 +927,7 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             instance_hashes.insert(instances[0].interface_hash());
             if root == "component" {
                 let component = read_component_file(&directory.path, &file_name, None).unwrap();
-                assert_eq!(component.ports()[0].port_type(), port_type);
+                assert_eq!(component.ports()[0].port_type(), exposed_type);
                 component_hashes.insert(component.interface_hash());
                 assert_eq!(
                     component.interface_components()[0].port(),
@@ -952,7 +941,8 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
         }
         assert_eq!(instance_hashes.len(), 13);
         if root == "component" {
-            assert_eq!(component_hashes.len(), 13);
+            // The `petri-net-multi` case exposes the same `petri-net` ports.
+            assert_eq!(component_hashes.len(), 12);
         }
     }
 }
@@ -1082,11 +1072,11 @@ fn interface_connections_require_matching_port_types_at_either_end() {
             ("output", "signal", "output", "signal", true),
             ("input", "signal", "output", "signal", false),
             ("input", "signal", "input-multi", "signal", true),
-            ("input-multi", "signal", "input-multi", "signal", true),
+            ("input-multi", "signal", "input-multi", "signal", false),
             ("output", "signal", "output", "signal_2d", false),
             ("power", "electric", "power", "electric", true),
             ("power", "electric", "power-multi", "electric", true),
-            ("power-multi", "electric", "power-multi", "electric", true),
+            ("power-multi", "electric", "power-multi", "electric", false),
             (
                 "petri-net",
                 "petri_net",
@@ -1099,7 +1089,7 @@ fn interface_connections_require_matching_port_types_at_either_end() {
                 "petri_net",
                 "petri-net-multi",
                 "petri_net",
-                true,
+                false,
             ),
             (
                 "bidirectional-signal",
@@ -1130,6 +1120,9 @@ fn interface_connections_require_matching_port_types_at_either_end() {
                 &value,
                 if matches {
                     None
+                } else if exposed_role.ends_with("-multi") {
+                    // Equal multi types match, but component files cannot declare them.
+                    Some("files_component_multi_port")
                 } else {
                     Some("files_connection_incompatible_ports")
                 },
@@ -1157,6 +1150,35 @@ fn interface_passthrough_connections_use_compatible_port_pairs() {
         &value,
         Some("files_connection_incompatible_ports"),
     );
+}
+
+#[test]
+fn component_files_cannot_declare_multi_ports() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("component_multi_ports.hxc");
+    for (multi, kind) in [
+        ("power-multi", "hydraulic"),
+        ("input-multi", "signal"),
+        ("petri-net-multi", "petri_net"),
+    ] {
+        let mut value = interface_document();
+        value["component"]["ports"][0]["type"] = json!(multi);
+        value["component"]["ports"][0]["kind"] = json!(kind);
+        value["component"]["components"][1]["ports"][0]["type"] = json!(multi);
+        value["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
+        assert_connection_document(
+            "component",
+            &directory,
+            file_name,
+            &value,
+            Some("files_component_multi_port"),
+        );
+        let component = read_component_file(&directory.path, file_name, None).unwrap();
+        let errors = component.validate().unwrap_err();
+        let params = errors[0].translate_data().message_params();
+        assert_eq!(params["port"], "setpoint");
+        assert_eq!(params["type"], multi);
+    }
 }
 
 #[test]

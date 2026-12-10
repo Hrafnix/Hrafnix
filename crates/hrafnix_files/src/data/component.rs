@@ -101,7 +101,8 @@ impl ComponentFile {
     /// invalid icon references (built-in icons on component files or file-backed
     /// instances, or invalid icon file names),
     /// invalid component source file names, unknown or duplicate
-    /// interface port references, unknown or incompatible connection endpoints, and
+    /// interface port references, unknown or incompatible connection endpoints,
+    /// declared multi ports, and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
     /// [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
