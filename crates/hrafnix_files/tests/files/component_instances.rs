@@ -13,6 +13,7 @@ use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen,
 use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
@@ -1831,28 +1832,135 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
                 assert_eq!(instances[0].metadata().minimum_version(), expected);
-                assert_eq!(instances[0].metadata().display_name(), "Simulation clock");
+                assert_eq!(
+                    instances[0].metadata().display_name(),
+                    definition.display_name()
+                );
                 assert_eq!(
                     instances[0].metadata().description(),
-                    "Provides simulation time."
+                    definition.description()
                 );
-                assert_eq!(instances[0].ports()[0].display_name(), "Time");
+                assert_eq!(instances[0].metadata().author(), "");
+                assert_eq!(
+                    instances[0].gui_metadata().dimensions(),
+                    definition.icon().dimensions()
+                );
+                assert_eq!(instances[0].gui_metadata().icon(), &Icon::Builtin);
+                assert_eq!(
+                    *instances[0].parameters().definition(),
+                    definition.parameters().into_definition()
+                );
+                assert_eq!(instances[0].ports().len(), definition.ports().len());
+                for (port, defined) in instances[0].ports().iter().zip(definition.ports()) {
+                    assert_eq!(*port.id(), defined.id());
+                    assert_eq!(port.display_name(), defined.display_name());
+                    assert_eq!(port.port_type(), defined.port_type());
+                    assert_eq!(*port.gui_metadata(), defined.gui_metadata());
+                }
                 assert_eq!(
                     parent_minimum_version(root, &directory.path, &file_name),
                     expected
                 );
                 write(root, &directory.path, &file_name).unwrap();
                 assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
-                value[root]["components"][0]["metadata"]["minimum-version-major"] =
-                    json!(expected.major());
-                value[root]["components"][0]["metadata"]["minimum-version-minor"] =
-                    json!(expected.minor());
+                for instance in value[root]["components"].as_array_mut().unwrap() {
+                    instance["metadata"] = json!({
+                        "display-name": definition.display_name(),
+                        "description": definition.description(),
+                        "author": "",
+                        "minimum-version-major": expected.major(),
+                        "minimum-version-minor": expected.minor()
+                    });
+                }
                 value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
                 value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
-                let written: Value =
+                let mut written: Value =
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+                // Rebuilt GUI metadata, ports, and parameters are checked against the registry above.
+                for document in [&mut written, &mut value] {
+                    for instance in document[root]["components"].as_array_mut().unwrap() {
+                        instance["ports"] = Value::Null;
+                        instance["gui_metadata"] = Value::Null;
+                        instance["parameters"] = Value::Null;
+                    }
+                }
                 assert_eq!(written, value);
             }
+        }
+    }
+}
+
+#[test]
+fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() {
+    let directory = TestDirectory::new();
+    let definition =
+        registry::get(&hrafnix_keys::builtin_component_key!("signal", "gain", 1).into()).unwrap();
+    let number = |description: &str, value: &str| {
+        json!({
+            "key": "p_gain",
+            "type": "number",
+            "definition": {"description": description, "default": "0", "constraint": {"type": "none"}},
+            "value": value
+        })
+    };
+    let string = json!({
+        "key": "p_gain",
+        "type": "string",
+        "definition": {"description": "Gain", "default": ""},
+        "value": "2.5"
+    });
+    let extra = json!({
+        "key": "p_extra",
+        "type": "number",
+        "definition": {"description": "Extra", "default": "0", "constraint": {"type": "none"}},
+        "value": "7"
+    });
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "builtin_parameters");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for (saved, expected) in [
+            // Compatible saved values replace registry defaults; stale definitions do not.
+            (json!([number("Stale", "2.5"), extra.clone()]), "2.5"),
+            (json!([string.clone()]), "1.0"),
+            (json!([]), "1.0"),
+        ] {
+            let mut value = document(root, json!([instances_json()[2]]));
+            let instance = &mut value[root]["components"][0];
+            instance["source"] = json!({
+                "type": "builtin", "plugin": "signal", "component_key": "gain", "version": 1
+            });
+            instance["gui_metadata"]["icon"] = json!({"type": "file", "path": "gain.svg"});
+            instance["parameters"] = saved;
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+
+            let instances = read(root, &directory.path, &file_name).unwrap();
+            let parameters = instances[0].parameters();
+            assert_eq!(
+                *parameters.definition(),
+                definition.parameters().into_definition(),
+                "{root}"
+            );
+            assert_eq!(parameters.iter().count(), 1, "{root}");
+            let Some(ItemFrozen::Number(gain)) = parameters.get("p_gain") else {
+                panic!("{root}: missing p_gain");
+            };
+            assert_eq!(gain.value(), expected, "{root}");
+            assert_eq!(instances[0].gui_metadata().icon(), &Icon::Builtin, "{root}");
+
+            write(root, &directory.path, &file_name).unwrap();
+            let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+            let written = &written[root]["components"][0];
+            assert_eq!(written["gui_metadata"]["icon"], json!({"type": "builtin"}));
+            assert_eq!(written["parameters"].as_array().unwrap().len(), 1);
+            assert_eq!(written["parameters"][0]["key"], json!("p_gain"));
+            assert_eq!(
+                written["parameters"][0]["definition"]["description"],
+                json!("Gain")
+            );
+            assert_eq!(written["parameters"][0]["value"], json!(expected));
+            assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
         }
     }
 }

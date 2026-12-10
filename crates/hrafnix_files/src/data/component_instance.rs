@@ -8,18 +8,19 @@ use hrafnix_common::minimum_version::MinimumVersion;
 pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
+use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_gui_common::constant::position::Position;
 use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::ComponentKey;
-use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// A saved instance of a file-defined or built-in component.
 #[derive(Debug, Clone)]
 pub struct ComponentInstance {
     /// Identifier unique within the containing model or component.
     id: ComponentKey,
-    /// Saved child metadata, including its minimum version requirement.
+    /// Saved child metadata, or a known built-in definition's exact metadata.
     metadata: MetadataFile,
     /// Unresolved reference to the instance's component definition.
     source: ComponentSource,
@@ -40,8 +41,13 @@ pub struct ComponentInstance {
 impl ComponentInstance {
     /// Creates a new component instance and computes its interface hash.
     ///
-    /// Known built-in sources use their registry definition's exact minimum version.
-    /// Other metadata and all file-backed snapshots are retained.
+    /// Known built-in sources are rebuilt from their registry definition, replacing
+    /// saved metadata, GUI metadata, ports, and parameter definitions. Built-in metadata
+    /// uses the definition's display name, description, and minimum version with an
+    /// empty author, and the icon is always [`Icon::Builtin`]. Saved parameter values
+    /// are merged into a frozen object built from the registry's parameter definitions
+    /// (see [`ParameterObjectFrozen::merge_from`]); values for removed or incompatible
+    /// parameters are dropped. Unknown built-ins and file-backed sources keep their snapshot.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -50,14 +56,35 @@ impl ComponentInstance {
         mut metadata: MetadataFile,
         position: Position,
         rotation: Rotation,
-        gui_metadata: GuiMetadata,
-        ports: Vec<Port>,
-        parameters: ParameterObjectFrozen,
+        mut gui_metadata: GuiMetadata,
+        mut ports: Vec<Port>,
+        mut parameters: ParameterObjectFrozen,
     ) -> Self {
         if let ComponentSource::Builtin { key } = &source
             && let Some(definition) = registry::get(key)
         {
-            metadata.set_minimum_version(definition.minimum_version());
+            metadata = MetadataFile::new(
+                definition.display_name().into(),
+                definition.description().into(),
+                ShareableString::default(),
+                definition.minimum_version(),
+            );
+            gui_metadata = GuiMetadata::new(definition.icon().dimensions(), Icon::Builtin);
+            ports = definition
+                .ports()
+                .iter()
+                .map(|defined| {
+                    Port::new(
+                        defined.id().into(),
+                        defined.display_name().into(),
+                        defined.port_type(),
+                        defined.gui_metadata(),
+                    )
+                })
+                .collect();
+            let mut rebuilt = ParameterObjectFrozen::new(definition.parameters().into_definition());
+            rebuilt.merge_from(&parameters);
+            parameters = rebuilt;
         }
         let interface_hash = instance_interface_hash(
             &metadata,
@@ -95,7 +122,7 @@ impl ComponentInstance {
     /// Returns the saved metadata of the child definition, including its minimum
     /// Hrafnix version requirement.
     ///
-    /// Known built-ins use their registry definition's exact minimum version.
+    /// Known built-ins use their registry definition's exact metadata.
     /// File-backed and unknown built-in sources retain their supplied snapshot
     /// without resolving external files.
     #[must_use]
@@ -116,18 +143,25 @@ impl ComponentInstance {
     }
 
     /// Returns the saved dimensions and icon.
+    ///
+    /// Known built-ins use their registry icon's dimensions with [`Icon::Builtin`].
     #[must_use]
     pub const fn gui_metadata(&self) -> &GuiMetadata {
         &self.gui_metadata
     }
 
     /// Returns the saved functional ports and their drawing metadata.
+    ///
+    /// Known built-ins use their registry definition's ports exactly, in definition order.
     #[must_use]
     pub fn ports(&self) -> &[Port] {
         &self.ports
     }
 
     /// Returns the ordered parameter definitions and current unevaluated expressions.
+    ///
+    /// Known built-ins use their registry definition's parameter definitions, with
+    /// compatible saved values merged in.
     #[must_use]
     pub const fn parameters(&self) -> &ParameterObjectFrozen {
         &self.parameters

@@ -83,10 +83,13 @@
 //! `minimum-version-major`, `minimum-version-minor`), containing a snapshot of
 //! its child definition's metadata. The minimum version is the child's effective
 //! requirement, including its descendants. When saving a file-backed instance,
-//! copy this object from the child file's metadata. Known built-ins replace the
-//! saved minimum version with their registry definition's exact requirement,
-//! even when the saved version is higher. Other metadata is retained.
-//! Unknown built-ins and file-backed
+//! copy this object from the child file's metadata. Known built-ins replace any
+//! saved metadata with their registry definition's display name, description,
+//! and minimum version, and an empty author. They also replace saved dimensions,
+//! icon (always `{"type":"builtin"}`), ports, and parameter definitions from the
+//! definition. Saved parameter values are merged into the definition's defaults
+//! where the saved and registry item definitions are merge compatible; other saved
+//! values are dropped. Unknown built-ins and file-backed
 //! sources retain the explicitly supplied snapshot; referenced files are not opened.
 //! Missing or unknown metadata fields are rejected rather than defaulted. Instance
 //! metadata contributes to instance interface and parent file hashes.

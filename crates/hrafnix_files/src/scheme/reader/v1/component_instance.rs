@@ -6,7 +6,6 @@ use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
-use hrafnix_common::source::ComponentSource;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
@@ -43,13 +42,11 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     type Error = Message;
 
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
-        let id = ComponentKey::new(instance.id.into())?;
-        let source: ComponentSource = instance.source.try_into()?;
         let gui_metadata: GuiMetadata = instance.gui_metadata.into();
         let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
         Ok(Self::new(
-            id,
-            source,
+            ComponentKey::new(instance.id.into())?,
+            instance.source.try_into()?,
             instance.metadata.into(),
             instance.position.into(),
             instance.rotation.into(),
