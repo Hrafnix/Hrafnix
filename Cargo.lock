@@ -412,6 +412,7 @@ dependencies = [
  "blake3",
  "camino",
  "hotpath",
+ "hrafnix_built_in_registry",
  "hrafnix_common",
  "hrafnix_datastore",
  "hrafnix_gui_common",

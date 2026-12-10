@@ -28,8 +28,8 @@ impl From<&MetadataFile> for MetadataWriter {
             display_name: metadata.display_name().clone(),
             description: metadata.description().clone(),
             author: metadata.author().clone(),
-            minimum_version_major: metadata.minimum_version_major(),
-            minimum_version_minor: metadata.minimum_version_minor(),
+            minimum_version_major: metadata.minimum_version().major(),
+            minimum_version_minor: metadata.minimum_version().minor(),
         }
     }
 }
@@ -38,6 +38,7 @@ impl From<&MetadataFile> for MetadataWriter {
 mod tests {
     use super::MetadataWriter;
     use crate::data::metadata_general::MetadataFile;
+    use hrafnix_common::minimum_version::MinimumVersion;
     use serde_json::json;
 
     #[test]
@@ -46,8 +47,7 @@ mod tests {
             "Example".into(),
             "Description".into(),
             "Author".into(),
-            1,
-            2,
+            MinimumVersion::new(1, 2),
         );
         assert_eq!(
             serde_json::to_value(MetadataWriter::from(&metadata)).unwrap(),

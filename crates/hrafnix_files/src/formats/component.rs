@@ -4,6 +4,7 @@ use crate::common::file::{
     COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
     write_string_to_file,
 };
+use crate::common::version::ensure_version_supported;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
@@ -55,8 +56,9 @@ fn ensure_source_matches_destination(
 ///
 /// Returns a localized error if `root` is relative, `file_name` is invalid, the file
 /// cannot be read, exceeds the size limit, contains invalid UTF-8, does not match a
-/// supported component JSON format, or has invalid identifiers or instance parameter
-/// values that do not match their embedded definitions.
+/// supported component JSON format, has invalid identifiers or instance parameter
+/// values that do not match their embedded definitions, or has a saved child
+/// instance requiring a newer Hrafnix than this build.
 pub fn read_component_file(
     root: &Utf8Path,
     file_name: &Utf8Path,
@@ -78,9 +80,11 @@ pub fn read_component_file(
             path: file_name.to_owned(),
         },
     };
-    component_deserialized
+    let component = component_deserialized
         .document
-        .try_into_component_file(source)
+        .try_into_component_file(source)?;
+    ensure_version_supported(&path, component.metadata().minimum_version())?;
+    Ok(component)
 }
 
 /// Writes a component file to `<root>/components/<file_name>` as pretty-printed JSON

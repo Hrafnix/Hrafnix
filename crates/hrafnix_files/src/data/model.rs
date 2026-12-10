@@ -1,6 +1,6 @@
 use crate::common::hash::model_file_hash;
 use crate::common::validate::validate_model_file;
-use crate::data::component_instance::ComponentInstance;
+use crate::data::component_instance::{ComponentInstance, lowest_minimum_version};
 use crate::data::connection::Connection;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
@@ -37,7 +37,8 @@ pub struct ModelFile {
 }
 
 impl ModelFile {
-    /// Creates a new model file and computes its file hash.
+    /// Creates a model, replaces its minimum version with the lowest one able to open
+    /// it, and computes its file hash.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -51,6 +52,8 @@ impl ModelFile {
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
     ) -> Self {
+        let mut metadata = metadata;
+        metadata.set_minimum_version(lowest_minimum_version(&components));
         let mut model = Self {
             metadata,
             foreground_decorations,
@@ -82,7 +85,8 @@ impl ModelFile {
         validate_model_file(self)
     }
 
-    /// Returns descriptive information about the model.
+    /// Returns descriptive information. The minimum version is the current file
+    /// format's requirement, raised only to the highest saved child requirement.
     #[must_use]
     pub const fn metadata(&self) -> &MetadataFile {
         &self.metadata
@@ -176,5 +180,53 @@ impl PartialEq for ModelFile {
             && self.translations == other.translations
             && self.parameter_definition == other.parameter_definition
             && self.variable_definition == other.variable_definition
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ModelFile;
+    use crate::data::component_instance::tests::instance_requiring;
+    use crate::data::metadata_general::MetadataFile;
+    use crate::data::translations::TranslationsFile;
+    use hrafnix_common::minimum_version::MinimumVersion;
+    use hrafnix_datastore::definition::{
+        GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    };
+    use hrafnix_datastore::frozen::GlobalObjectFrozen;
+    use std::collections::BTreeMap;
+
+    fn model(saved: MinimumVersion, children: &[MinimumVersion]) -> ModelFile {
+        ModelFile::new(
+            MetadataFile::new("".into(), "".into(), "".into(), saved),
+            Vec::new(),
+            Vec::new(),
+            GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
+            children.iter().copied().map(instance_requiring).collect(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::builder().finish(),
+            VariableObjectDefinition::builder().finish(),
+        )
+    }
+
+    #[test]
+    fn saved_versions_are_replaced_and_lower_again_when_children_are_removed() {
+        let raised = model(MinimumVersion::new(0, 0), &[MinimumVersion::new(2, 0)]);
+        assert_eq!(
+            raised.metadata().minimum_version(),
+            MinimumVersion::new(2, 0)
+        );
+        let removed = model(raised.metadata().minimum_version(), &[]);
+        assert_eq!(
+            removed.metadata().minimum_version(),
+            MinimumVersion::new(0, 1)
+        );
+        let higher_saved = model(MinimumVersion::new(9, 9), &[MinimumVersion::new(2, 0)]);
+        assert_eq!(
+            higher_saved.metadata().minimum_version(),
+            MinimumVersion::new(2, 0)
+        );
+        assert_eq!(higher_saved.file_hash(), raised.file_hash());
     }
 }

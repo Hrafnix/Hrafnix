@@ -4,6 +4,7 @@ use crate::common::file::{
     MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
     write_string_to_file,
 };
+use crate::common::version::ensure_version_supported;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
 use crate::scheme::writer::model::ModelWriter;
@@ -23,8 +24,9 @@ use hrafnix_message::message::Message;
 ///
 /// Returns a localized error if `root` is relative, `file_name` is invalid, the file
 /// cannot be read, exceeds the size limit, contains invalid UTF-8, does not match a
-/// supported model JSON format, or has invalid identifiers or global or instance
-/// parameter values that do not match their embedded definitions.
+/// supported model JSON format, has invalid identifiers or global or instance
+/// parameter values that do not match their embedded definitions, or has a saved
+/// child instance requiring a newer Hrafnix than this build.
 pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFile, Message> {
     ensure_absolute_path(root)?;
     ensure_file_name(file_name, MODEL_EXTENSION)?;
@@ -33,7 +35,9 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 
     let model_deserialized: RootObject<ModelReader> =
         serde_json::from_str(&model_string).map_err(|error| json_error(&path, error))?;
-    model_deserialized.document.try_into_model_file()
+    let model = model_deserialized.document.try_into_model_file()?;
+    ensure_version_supported(&path, model.metadata().minimum_version())?;
+    Ok(model)
 }
 
 /// Writes a model file to `<root>/models/<file_name>` as pretty-printed JSON without

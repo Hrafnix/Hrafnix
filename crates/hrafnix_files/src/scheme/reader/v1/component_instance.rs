@@ -5,6 +5,7 @@ use crate::scheme::reader::v1::graphics::PositionReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
@@ -19,6 +20,10 @@ pub(crate) struct ComponentInstanceReaderV1 {
     /// Tagged reference to a file or built-in definition.
     #[serde(deserialize_with = "deserialize_object")]
     source: ComponentSourceReaderV1,
+    /// Saved major part of the child's minimum Hrafnix version.
+    minimum_version_major: u16,
+    /// Saved minor part of the child's minimum Hrafnix version.
+    minimum_version_minor: u16,
     /// Position in the containing drawing.
     #[serde(deserialize_with = "deserialize_object")]
     position: PositionReaderV1,
@@ -41,6 +46,10 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
         Ok(Self::new(
             ComponentKey::new(instance.id.into())?,
             instance.source.try_into()?,
+            MinimumVersion::new(
+                instance.minimum_version_major,
+                instance.minimum_version_minor,
+            ),
             instance.position.into(),
             gui_metadata,
             ports,
@@ -70,6 +79,7 @@ mod tests {
         json!({
             "id": "example",
             "source": {"type": "builtin", "plugin": "builtin", "component_key": "example", "version": 1},
+            "minimum_version_major": 0, "minimum_version_minor": 0,
             "position": {"x": -10, "y": 20},
             "gui_metadata": {
                 "dimensions": {"width": 0, "height": 0},

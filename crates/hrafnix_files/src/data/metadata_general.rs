@@ -1,3 +1,4 @@
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// Descriptive information shared by model and component files.
@@ -9,10 +10,10 @@ pub struct MetadataFile {
     description: ShareableString,
     /// Author of the file.
     author: ShareableString,
-    /// Major part of the minimum Hrafnix version required to open the file.
-    minimum_version_major: u16,
-    /// Minor part of the minimum Hrafnix version required to open the file.
-    minimum_version_minor: u16,
+    /// Minimum Hrafnix version required by the file and its saved child instances.
+    ///
+    /// Model and component files derive this value; instance snapshots keep the child's.
+    minimum_version: MinimumVersion,
 }
 
 impl MetadataFile {
@@ -22,15 +23,13 @@ impl MetadataFile {
         display_name: ShareableString,
         description: ShareableString,
         author: ShareableString,
-        minimum_version_major: u16,
-        minimum_version_minor: u16,
+        minimum_version: MinimumVersion,
     ) -> Self {
         Self {
             display_name,
             description,
             author,
-            minimum_version_major,
-            minimum_version_minor,
+            minimum_version,
         }
     }
 
@@ -52,16 +51,15 @@ impl MetadataFile {
         &self.author
     }
 
-    /// Returns the major part of the minimum Hrafnix version required to open the file.
+    /// Returns the minimum Hrafnix version required by the file and its saved children.
     #[must_use]
-    pub const fn minimum_version_major(&self) -> u16 {
-        self.minimum_version_major
+    pub const fn minimum_version(&self) -> MinimumVersion {
+        self.minimum_version
     }
 
-    /// Returns the minor part of the minimum Hrafnix version required to open the file.
-    #[must_use]
-    pub const fn minimum_version_minor(&self) -> u16 {
-        self.minimum_version_minor
+    /// Replaces the minimum Hrafnix version with a derived requirement.
+    pub(crate) const fn set_minimum_version(&mut self, minimum_version: MinimumVersion) {
+        self.minimum_version = minimum_version;
     }
 
     /// Interns this value's strings in `store` in place, preserving its contents.

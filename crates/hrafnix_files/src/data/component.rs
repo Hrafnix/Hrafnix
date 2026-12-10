@@ -1,6 +1,6 @@
 use crate::common::hash::{component_file_hash, component_interface_hash};
 use crate::common::validate::validate_component_file;
-use crate::data::component_instance::ComponentInstance;
+use crate::data::component_instance::{ComponentInstance, lowest_minimum_version};
 use crate::data::connection::Connection;
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
@@ -48,7 +48,8 @@ pub struct ComponentFile {
 }
 
 impl ComponentFile {
-    /// Creates a new component file and computes its file and interface hashes.
+    /// Creates a component, replaces its minimum version with the lowest one able to
+    /// open it, and computes its hashes.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
@@ -65,6 +66,8 @@ impl ComponentFile {
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
     ) -> Self {
+        let mut metadata = metadata;
+        metadata.set_minimum_version(lowest_minimum_version(&components));
         let interface_hash = component_interface_hash(
             &metadata,
             &source,
@@ -108,7 +111,8 @@ impl ComponentFile {
         validate_component_file(self)
     }
 
-    /// Returns descriptive information about the component.
+    /// Returns descriptive information. The minimum version is the current file
+    /// format's requirement, raised only to the highest saved child requirement.
     #[must_use]
     pub const fn metadata(&self) -> &MetadataFile {
         &self.metadata

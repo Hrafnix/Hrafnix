@@ -1,6 +1,9 @@
 use crate::common::hash::instance_interface_hash;
 use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
+use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
+use hrafnix_built_in_registry::registry;
+use hrafnix_common::minimum_version::MinimumVersion;
 pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
@@ -16,6 +19,8 @@ pub struct ComponentInstance {
     id: ComponentKey,
     /// Unresolved reference to the instance's component definition.
     source: ComponentSource,
+    /// Saved child requirement, or a known built-in definition's exact requirement.
+    minimum_version: MinimumVersion,
     /// Position in the containing drawing.
     position: Position,
     /// Saved dimensions, rotation, and icon.
@@ -24,7 +29,7 @@ pub struct ComponentInstance {
     ports: Vec<Port>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
-    /// BLAKE3 hash of the saved source, GUI, ports, and parameter interface.
+    /// BLAKE3 hash of the saved source, version requirement, GUI, ports, and parameter interface.
     interface_hash: [u8; 32],
 }
 
@@ -34,16 +39,29 @@ impl ComponentInstance {
     pub(crate) fn new(
         id: ComponentKey,
         source: ComponentSource,
+        minimum_version: MinimumVersion,
         position: Position,
         gui_metadata: GuiMetadata,
         ports: Vec<Port>,
         parameters: ParameterObjectFrozen,
     ) -> Self {
-        let interface_hash =
-            instance_interface_hash(&source, &gui_metadata, &ports, parameters.definition());
+        let mut minimum_version = minimum_version;
+        if let ComponentSource::Builtin { key } = &source
+            && let Some(definition) = registry::get(key)
+        {
+            minimum_version = definition.minimum_version();
+        }
+        let interface_hash = instance_interface_hash(
+            &source,
+            minimum_version,
+            &gui_metadata,
+            &ports,
+            parameters.definition(),
+        );
         Self {
             id,
             source,
+            minimum_version,
             position,
             gui_metadata,
             ports,
@@ -62,6 +80,16 @@ impl ComponentInstance {
     #[must_use]
     pub const fn source(&self) -> &ComponentSource {
         &self.source
+    }
+
+    /// Returns the saved minimum Hrafnix version required by this child.
+    ///
+    /// Known built-ins use their registry definition's exact requirement.
+    /// File-backed and unknown built-in sources retain their supplied snapshot
+    /// requirement without resolving external files.
+    #[must_use]
+    pub const fn minimum_version(&self) -> MinimumVersion {
+        self.minimum_version
     }
 
     /// Returns the position in the containing drawing.
@@ -88,7 +116,7 @@ impl ComponentInstance {
         &self.parameters
     }
 
-    /// Returns the BLAKE3 hash of the saved source, GUI, ports, and parameter interface.
+    /// Returns the BLAKE3 hash of the source, version requirement, GUI, ports, and parameters.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
         self.interface_hash
@@ -110,9 +138,83 @@ impl PartialEq for ComponentInstance {
         self.interface_hash == other.interface_hash
             && self.id == other.id
             && self.source == other.source
+            && self.minimum_version == other.minimum_version
             && self.position == other.position
             && self.gui_metadata == other.gui_metadata
             && self.ports == other.ports
             && self.parameters == other.parameters
+    }
+}
+
+/// Returns the lowest Hrafnix version able to open a file in the current format
+/// containing `components`: the format's requirement, raised only by saved children.
+pub(crate) fn lowest_minimum_version(components: &[ComponentInstance]) -> MinimumVersion {
+    components
+        .iter()
+        .map(ComponentInstance::minimum_version)
+        .fold(FORMAT_MINIMUM_VERSION, Ord::max)
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::{ComponentInstance, lowest_minimum_version};
+    use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
+    use hrafnix_common::minimum_version::MinimumVersion;
+    use hrafnix_common::source::ComponentSource;
+    use hrafnix_datastore::definition::ParameterObjectDefinition;
+    use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_gui_common::constant::{
+        dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
+    };
+    use hrafnix_keys::component_key;
+
+    /// A file-backed instance whose snapshot requires `version`.
+    pub(crate) fn instance_requiring(version: MinimumVersion) -> ComponentInstance {
+        ComponentInstance::new(
+            component_key!("child").into(),
+            ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            version,
+            Position::new(0, 0),
+            GuiMetadata::new(
+                Dimension::new(10, 10),
+                Rotation::Degrees0,
+                "child.svg".into(),
+            ),
+            Vec::new(),
+            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+        )
+    }
+
+    #[test]
+    fn lowest_version_is_the_format_requirement_raised_only_by_children() {
+        assert_eq!(lowest_minimum_version(&[]), FORMAT_MINIMUM_VERSION);
+        for (children, expected) in [
+            (vec![MinimumVersion::new(0, 0)], FORMAT_MINIMUM_VERSION),
+            (
+                vec![MinimumVersion::new(1, u16::MAX), MinimumVersion::new(2, 0)],
+                MinimumVersion::new(2, 0),
+            ),
+            (
+                vec![MinimumVersion::new(2, 1), MinimumVersion::new(0, 0)],
+                MinimumVersion::new(2, 1),
+            ),
+        ] {
+            let instances: Vec<_> = children.into_iter().map(instance_requiring).collect();
+            assert_eq!(lowest_minimum_version(&instances), expected);
+        }
+    }
+
+    #[test]
+    fn both_version_parts_contribute_to_interface_hashes() {
+        let base = instance_requiring(MinimumVersion::new(0, 0)).interface_hash();
+        for version in [MinimumVersion::new(1, 0), MinimumVersion::new(0, 1)] {
+            assert_ne!(
+                instance_requiring(version).interface_hash(),
+                base,
+                "{version}"
+            );
+        }
     }
 }

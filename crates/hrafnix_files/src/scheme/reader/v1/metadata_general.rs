@@ -1,4 +1,5 @@
 use crate::data::metadata_general::MetadataFile;
+use hrafnix_common::minimum_version::MinimumVersion;
 use serde::Deserialize;
 
 /// The version 1 JSON representation of the `metadata` entry, separate from the
@@ -27,8 +28,10 @@ impl From<MetadataReaderV1> for MetadataFile {
             metadata.display_name.into(),
             metadata.description.into(),
             metadata.author.into(),
-            metadata.minimum_version_major,
-            metadata.minimum_version_minor,
+            MinimumVersion::new(
+                metadata.minimum_version_major,
+                metadata.minimum_version_minor,
+            ),
         )
     }
 }
@@ -55,8 +58,7 @@ mod tests {
         assert_eq!(metadata.display_name(), "Example");
         assert_eq!(metadata.description(), "Description");
         assert_eq!(metadata.author(), "Author");
-        assert_eq!(metadata.minimum_version_major(), 1);
-        assert_eq!(metadata.minimum_version_minor(), 2);
+        assert_eq!(metadata.minimum_version(), super::MinimumVersion::new(1, 2));
     }
 
     #[test]

@@ -13,3 +13,5 @@ pub(crate) mod serialize;
 pub(crate) mod test_support;
 /// Localized data conversion checks and explicit file validation.
 pub(crate) mod validate;
+/// Checks that loaded files do not require a newer Hrafnix than this build.
+pub(crate) mod version;

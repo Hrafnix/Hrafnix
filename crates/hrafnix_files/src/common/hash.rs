@@ -6,6 +6,7 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
@@ -68,9 +69,10 @@ pub(crate) fn component_interface_hash(
     *hasher.finalize().as_bytes()
 }
 
-/// Hashes an instance's saved source, GUI, ports, and embedded parameter interface.
+/// Hashes an instance's saved source, version requirement, GUI, ports, and parameters.
 pub(crate) fn instance_interface_hash(
     source: &ComponentSource,
+    minimum_version: MinimumVersion,
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
@@ -78,6 +80,7 @@ pub(crate) fn instance_interface_hash(
     let mut hasher = blake3::Hasher::new();
     hasher.update(b"ComponentInstanceInterface");
     update_source_hash(&mut hasher, source);
+    update_minimum_version_hash(&mut hasher, minimum_version);
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
@@ -90,8 +93,13 @@ fn update_metadata_hash(hasher: &mut blake3::Hasher, metadata: &MetadataFile) {
     update_string_hash(hasher, metadata.display_name().as_str());
     update_string_hash(hasher, metadata.description().as_str());
     update_string_hash(hasher, metadata.author().as_str());
-    hasher.update(&metadata.minimum_version_major().to_le_bytes());
-    hasher.update(&metadata.minimum_version_minor().to_le_bytes());
+    update_minimum_version_hash(hasher, metadata.minimum_version());
+}
+
+/// Adds both parts of a minimum Hrafnix version to a hash.
+fn update_minimum_version_hash(hasher: &mut blake3::Hasher, minimum_version: MinimumVersion) {
+    hasher.update(&minimum_version.major().to_le_bytes());
+    hasher.update(&minimum_version.minor().to_le_bytes());
 }
 
 /// Adds unresolved component provenance to a hash.
@@ -202,6 +210,7 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
     for component in components {
         update_string_hash(hasher, component.id().as_str());
         update_source_hash(hasher, component.source());
+        update_minimum_version_hash(hasher, component.minimum_version());
         update_position_hash(hasher, component.position());
         update_gui_metadata_hash(hasher, component.gui_metadata());
         update_ports_hash(hasher, component.ports());

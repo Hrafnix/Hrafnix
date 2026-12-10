@@ -3,6 +3,8 @@
 use super::common::{self, TestDirectory, instances_json};
 
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_built_in_registry::registry;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_common::port::{PortType, PowerKind, SignalKind};
 use hrafnix_common::project::{PackageVersion, ProjectPackage};
 use hrafnix_common::source::ComponentSource;
@@ -1519,7 +1521,7 @@ fn component_instance_dimensions_must_be_at_least_10x10() {
 }
 
 #[test]
-fn snapshot_ports_contribute_to_instance_interface_hashes() {
+fn snapshot_ports_and_minimum_versions_contribute_to_instance_interface_hashes() {
     let directory = TestDirectory::new();
     let stem = "snapshot_port_hashes";
     for root in ["model", "component"] {
@@ -1535,6 +1537,7 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let original = read(root, &directory.path, file_name).unwrap().remove(0);
         for (pointer, replacement) in [
+            ("/minimum_version_minor", json!(1)),
             ("/ports/0/id", json!("renamed")),
             ("/ports/0/type", json!("input")),
             ("/ports/0/kind", json!("signal_nd")),
@@ -1555,6 +1558,250 @@ fn snapshot_ports_contribute_to_instance_interface_hashes() {
             assert_ne!(instance, original);
             assert_eq!(instance.gui_metadata(), original.gui_metadata());
             assert_eq!(instance.parameters(), original.parameters());
+        }
+    }
+}
+
+/// Reads the parent file's effective minimum Hrafnix version.
+fn parent_minimum_version(
+    root: &str,
+    project_root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> MinimumVersion {
+    if root == "model" {
+        read_model_file(project_root, file_name)
+            .unwrap()
+            .metadata()
+            .minimum_version()
+    } else {
+        read_component_file(project_root, file_name, None)
+            .unwrap()
+            .metadata()
+            .minimum_version()
+    }
+}
+
+#[test]
+fn parents_use_the_lowest_version_able_to_open_them() {
+    let directory = TestDirectory::new();
+    let format = MinimumVersion::new(0, 1);
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "minimum_versions");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for (has_children, raise_child, own) in [
+            (false, false, MinimumVersion::new(0, 0)),
+            (false, false, format),
+            (true, false, MinimumVersion::new(0, 0)),
+            (true, true, MinimumVersion::new(0, 0)),
+            (true, true, format),
+        ] {
+            let mut value = document(
+                root,
+                if has_children {
+                    instances_json()
+                } else {
+                    json!([])
+                },
+            );
+            value[root]["metadata"]["minimum-version-major"] = json!(own.major());
+            value[root]["metadata"]["minimum-version-minor"] = json!(own.minor());
+            if raise_child {
+                value[root]["components"][1]["minimum_version_minor"] = json!(1);
+            }
+            for reverse in [false, true] {
+                if reverse {
+                    value[root]["components"].as_array_mut().unwrap().reverse();
+                }
+                fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+                assert_eq!(
+                    parent_minimum_version(root, &directory.path, &file_name),
+                    format
+                );
+                let instances = read(root, &directory.path, &file_name).unwrap();
+                write(root, &directory.path, &file_name).unwrap();
+                assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
+                let mut canonical = value.clone();
+                canonical[root]["metadata"]["minimum-version-major"] = json!(format.major());
+                canonical[root]["metadata"]["minimum-version-minor"] = json!(format.minor());
+                let written: Value =
+                    serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+                assert_eq!(written, canonical);
+            }
+        }
+    }
+}
+
+#[test]
+fn children_requiring_a_newer_hrafnix_are_rejected_after_loading() {
+    let directory = TestDirectory::new();
+    let next_minor = MinimumVersion::new(
+        MinimumVersion::CURRENT.major(),
+        MinimumVersion::CURRENT.minor() + 1,
+    );
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "newer_minimum_versions");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        // Saved file-level versions, even newer ones, are replaced by the derived one.
+        for own in [next_minor, MinimumVersion::new(u16::MAX, u16::MAX)] {
+            let mut value = document(root, instances_json());
+            value[root]["metadata"]["minimum-version-major"] = json!(own.major());
+            value[root]["metadata"]["minimum-version-minor"] = json!(own.minor());
+            fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+            assert_eq!(
+                parent_minimum_version(root, &directory.path, &file_name),
+                MinimumVersion::new(0, 1)
+            );
+        }
+        for (children, expected) in [
+            ([next_minor, MinimumVersion::new(0, 0)], next_minor),
+            (
+                [MinimumVersion::new(1, u16::MAX), MinimumVersion::new(2, 0)],
+                MinimumVersion::new(2, 0),
+            ),
+        ] {
+            let mut value = document(root, instances_json());
+            for (index, child) in children.iter().enumerate() {
+                let instance = &mut value[root]["components"][index];
+                instance["minimum_version_major"] = json!(child.major());
+                instance["minimum_version_minor"] = json!(child.minor());
+            }
+            let text = serde_json::to_string(&value).unwrap();
+            fs::write(&path, &text).unwrap();
+            let error = read(root, &directory.path, &file_name).unwrap_err();
+            let data = error.translate_data();
+            assert_eq!(data.message_key(), "files_requires_newer_hrafnix");
+            assert_eq!(data.message_params()["required"], expected.to_string());
+            assert_eq!(
+                data.message_params()["current"],
+                MinimumVersion::CURRENT.to_string()
+            );
+            assert_eq!(data.message_params()["path"], path.as_str());
+            assert!(write(root, &directory.path, &file_name).is_err());
+            assert_eq!(fs::read_to_string(&path).unwrap(), text);
+        }
+    }
+}
+
+#[test]
+fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_parents() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "builtin_minimum_versions");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        for definition in registry::definitions() {
+            let key = definition.key();
+            for saved in [
+                MinimumVersion::new(0, 0),
+                MinimumVersion::new(0, 1),
+                MinimumVersion::new(0, 2),
+                MinimumVersion::new(2, 0),
+                MinimumVersion::new(u16::MAX, u16::MAX),
+            ] {
+                let mut value = document(root, json!([instances_json()[2]]));
+                let instance = &mut value[root]["components"][0];
+                instance["source"] = json!({
+                    "type": "builtin",
+                    "plugin": key.plugin().as_str(),
+                    "component_key": key.component_key().as_str(),
+                    "version": key.version()
+                });
+                instance["minimum_version_major"] = json!(saved.major());
+                instance["minimum_version_minor"] = json!(saved.minor());
+                fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+                let expected = definition.minimum_version();
+                let instances = read(root, &directory.path, &file_name).unwrap();
+                assert_eq!(instances[0].minimum_version(), expected);
+                assert_eq!(
+                    parent_minimum_version(root, &directory.path, &file_name),
+                    expected
+                );
+                write(root, &directory.path, &file_name).unwrap();
+                assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
+                value[root]["components"][0]["minimum_version_major"] = json!(expected.major());
+                value[root]["components"][0]["minimum_version_minor"] = json!(expected.minor());
+                value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
+                value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
+                let written: Value =
+                    serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+                assert_eq!(written, value);
+            }
+        }
+    }
+}
+
+#[test]
+fn file_child_snapshots_preserve_transitive_requirements_without_resolving_sources() {
+    let directory = TestDirectory::new();
+    let requirement = MinimumVersion::new(3, 4);
+    let child_name = Utf8Path::new("child.hxc");
+    let child_path = directory.create_subdir("components").join(child_name);
+    let mut child = document("component", json!([instances_json()[0]]));
+    child["component"]["components"][0]["minimum_version_major"] = json!(requirement.major());
+    child["component"]["components"][0]["minimum_version_minor"] = json!(requirement.minor());
+    fs::write(&child_path, serde_json::to_string(&child).unwrap()).unwrap();
+    let error = read_component_file(&directory.path, child_name, None).unwrap_err();
+    assert_eq!(
+        error.translate_data().message_params()["required"],
+        requirement.to_string()
+    );
+    fs::remove_file(&child_path).unwrap();
+
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "transitive_minimum_version");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        let mut parent = document(root, json!([instances_json()[0]]));
+        let instance = &mut parent[root]["components"][0];
+        instance["source"] = json!({"type": "file", "path": child_name.as_str()});
+        instance["minimum_version_major"] = json!(requirement.major());
+        instance["minimum_version_minor"] = json!(requirement.minor());
+        fs::write(&path, serde_json::to_string(&parent).unwrap()).unwrap();
+        let error = read(root, &directory.path, &file_name).unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key(),
+            "files_requires_newer_hrafnix"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["required"],
+            requirement.to_string()
+        );
+    }
+}
+
+#[test]
+fn snapshot_minimum_versions_require_both_unsigned_integer_parts() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "invalid_minimum_versions");
+        for field in ["minimum_version_major", "minimum_version_minor"] {
+            let mut missing = document(root, instances_json());
+            missing[root]["components"][0]
+                .as_object_mut()
+                .unwrap()
+                .remove(field);
+            assert_rejected(
+                root,
+                &directory,
+                &file_name,
+                &serde_json::to_string(&missing).unwrap(),
+            );
+            for invalid in [json!(-1), json!(65536), json!("1"), Value::Null] {
+                let mut value = document(root, instances_json());
+                value[root]["components"][0][field] = invalid;
+                assert_rejected(
+                    root,
+                    &directory,
+                    &file_name,
+                    &serde_json::to_string(&value).unwrap(),
+                );
+            }
         }
     }
 }
@@ -1902,6 +2149,8 @@ fn duplicate_fields_are_rejected_without_losing_raw_json_entries() {
             (format!("/{root}"), "components"),
             (format!("/{root}/components/0"), "id"),
             (format!("/{root}/components/0"), "ports"),
+            (format!("/{root}/components/0"), "minimum_version_major"),
+            (format!("/{root}/components/0"), "minimum_version_minor"),
         ] {
             let object = value.pointer(&pointer).unwrap();
             let original = serde_json::to_string(object).unwrap();

@@ -463,6 +463,18 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_requires_newer_hrafnix",
+        HashMap::from([
+            ("en", "'%{path}' requires Hrafnix %{required} or newer, but this is Hrafnix %{current}"),
+            ("zh", "“%{path}”需要 Hrafnix %{required} 或更高版本，但当前为 Hrafnix %{current}"),
+            ("de", "'%{path}' erfordert Hrafnix %{required} oder neuer, dies ist jedoch Hrafnix %{current}"),
+            ("es", "'%{path}' requiere Hrafnix %{required} o posterior, pero esta es Hrafnix %{current}"),
+            ("fr", "'%{path}' nécessite Hrafnix %{required} ou une version ultérieure, mais il s'agit de Hrafnix %{current}"),
+            ("ja", "'%{path}' には Hrafnix %{required} 以降が必要ですが、これは Hrafnix %{current} です"),
+            ("ko", "'%{path}'에는 Hrafnix %{required} 이상이 필요하지만 현재 Hrafnix %{current}입니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_io_error",
         HashMap::from([
             ("en", "File I/O error for '%{path}'"),

@@ -1,8 +1,24 @@
 use camino::Utf8Path;
+use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use serde_json::error::Category;
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
+
+/// Creates a localized error for a file that requires a newer Hrafnix than this build.
+pub(crate) fn newer_hrafnix_required_error(path: &Utf8Path, required: MinimumVersion) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_requires_newer_hrafnix".into(),
+        HashMap::from([
+            ("path".into(), path.as_str().into()),
+            ("required".into(), required.to_string().into()),
+            ("current".into(), MinimumVersion::CURRENT.to_string().into()),
+        ]),
+        None,
+    )
+}
 
 /// Creates a localized I/O error with the OS diagnostic as extra detail.
 pub(crate) fn file_io_error(path: &Utf8Path, error: &io::Error) -> Message {
@@ -187,6 +203,22 @@ mod tests {
                 assert_ne!(translated.as_str(), english, "{key}: {language}");
             }
         }
+    }
+
+    #[test]
+    fn newer_hrafnix_requirements_have_localized_diagnostics() {
+        let message = super::newer_hrafnix_required_error(
+            Utf8Path::new("models/example.hxm"),
+            hrafnix_common::minimum_version::MinimumVersion::new(12, 3),
+        );
+        assert_eq!(param(&message, "required"), Some("12.3"));
+        assert_translates_everywhere(
+            &message,
+            &format!(
+                "'models/example.hxm' requires Hrafnix 12.3 or newer, but this is Hrafnix {}",
+                hrafnix_common::minimum_version::MinimumVersion::CURRENT
+            ),
+        );
     }
 
     #[test]
