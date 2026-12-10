@@ -68,6 +68,11 @@ impl Port {
         self.required
     }
 
+    /// Replaces the connection requirement, as derived from a component's wiring.
+    pub(crate) const fn set_required(&mut self, required: bool) {
+        self.required = required;
+    }
+
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);

@@ -10,6 +10,7 @@ use hrafnix_datastore::frozen::ItemFrozen;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_keys::PortKey;
 use hrafnix_message::message::Message;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use serde_json::{Value, json};
@@ -814,7 +815,11 @@ fn matching_snapshot(document: &Value, component: &ComponentFile) -> Value {
         "position": {"x": 0, "y": 0}, "rotation": 0,
         "gui_metadata": data["gui_metadata"],
         "ports": data["ports"],
-        "required_port_groups": [],
+        "required_port_groups": component
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(PortKey::as_str).collect::<Vec<_>>())
+            .collect::<Vec<_>>(),
         "parameters": data["parameter_definition"]
             .as_array()
             .unwrap()

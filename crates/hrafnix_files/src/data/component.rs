@@ -1,5 +1,5 @@
 use crate::common::hash::{component_file_hash, interface_hash};
-use crate::common::validate::validate_component_file;
+use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::data::component_instance::{ComponentInstance, lowest_minimum_version};
 use crate::data::connection::Connection;
 use crate::data::interface_component::InterfaceComponent;
@@ -11,8 +11,10 @@ use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDef
 use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
 use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_keys::PortKey;
 use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
+use std::collections::BTreeSet;
 
 /// Represents User component data from a Hrafnix component file.
 #[derive(Debug, Clone)]
@@ -25,6 +27,8 @@ pub struct ComponentFile {
     gui_metadata: GuiMetadata,
     /// Ordered functional ports and their drawing metadata.
     ports: Vec<Port>,
+    /// Required exposed-port alternatives derived from the saved internal connections.
+    required_port_groups: Vec<Vec<PortKey>>,
     /// Text and images drawn in front of the component's contents.
     foreground_decorations: Vec<ForegroundDecoration>,
     /// Shapes drawn behind the component's contents.
@@ -49,8 +53,12 @@ pub struct ComponentFile {
 
 impl ComponentFile {
     /// Creates a component, replaces its minimum version with the lowest one able to
-    /// open it, and computes its hashes.
-    #[must_use]
+    /// open it, derives its required-port groups and port `required` flags from the
+    /// internal wiring (replacing saved flags), and computes its hashes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if deriving required groups exceeds the fixed expansion limit.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn new(
         metadata: MetadataFile,
@@ -65,16 +73,33 @@ impl ComponentFile {
         translations: TranslationsFile,
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
-    ) -> Self {
+    ) -> Result<Self, Message> {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
-        let interface_hash =
-            interface_hash(&metadata, &gui_metadata, &ports, &parameter_definition, &[]);
+        let required_port_groups = crate::common::required::derive_required_port_groups(
+            &components,
+            &interface_components,
+            &ports,
+            &connections,
+        )?;
+        let mut ports = ports;
+        let required: BTreeSet<_> = required_port_groups.iter().flatten().collect();
+        for port in &mut ports {
+            port.set_required(required.contains(port.id()));
+        }
+        let interface_hash = interface_hash(
+            &metadata,
+            &gui_metadata,
+            &ports,
+            &parameter_definition,
+            &required_port_groups,
+        );
         let mut component = Self {
             metadata,
             source,
             gui_metadata,
             ports,
+            required_port_groups,
             foreground_decorations,
             background_decorations,
             components,
@@ -87,12 +112,13 @@ impl ComponentFile {
             interface_hash,
         };
         component.file_hash = component_file_hash(&component);
-        component
+        Ok(component)
     }
 
     /// Checks semantic and canvas invariants without modifying this snapshot or accessing disk.
     ///
-    /// Uses the same validation as component file writes. Reads do not run these checks.
+    /// Uses the same validation as component file writes, plus required-port connection
+    /// checks that writes skip. Reads do not run these checks.
     ///
     /// # Errors
     ///
@@ -102,11 +128,13 @@ impl ComponentFile {
     /// instances, or invalid icon file names),
     /// invalid component source file names, unknown or duplicate
     /// interface port references, unknown or incompatible connection endpoints,
-    /// declared multi ports, and
+    /// declared multi ports,
+    /// invalid required-port groups, missing required connections (not checked by
+    /// writes), and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
     /// [`Message::occurrence_count`].
     pub fn validate(&self) -> Result<(), Vec<Message>> {
-        validate_component_file(self)
+        validate_component_file(self, ValidationScope::Full)
     }
 
     /// Returns descriptive information. The minimum version is the current file
@@ -129,9 +157,19 @@ impl ComponentFile {
     }
 
     /// Returns the ordered functional ports and their drawing metadata.
+    ///
+    /// Each port's `required` flag is derived on construction from membership in
+    /// [`Self::required_port_groups`]; saved flags are replaced, never preserved.
     #[must_use]
     pub fn ports(&self) -> &[Port] {
         &self.ports
+    }
+
+    /// Returns derived external requirements (including single-port groups);
+    /// connecting any group member satisfies it.
+    #[must_use]
+    pub fn required_port_groups(&self) -> &[Vec<PortKey>] {
+        &self.required_port_groups
     }
 
     /// Returns the text and images drawn in front of the component's contents.
@@ -189,7 +227,7 @@ impl ComponentFile {
     }
 
     /// Returns the BLAKE3 hash of the external interface: metadata, GUI metadata,
-    /// ports, and parameter definitions.
+    /// ports, parameter definitions, and derived required-port groups.
     ///
     /// Equals [`ComponentInstance::interface_hash`] for an instance whose snapshot
     /// matches this component. Source provenance affects only [`Self::file_hash`].
@@ -200,6 +238,11 @@ impl ComponentFile {
 
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
+        for group in &mut self.required_port_groups {
+            for key in group {
+                key.launder(store);
+            }
+        }
         self.metadata.launder(store);
         self.source.launder(store);
         for port in &mut self.ports {
@@ -234,6 +277,7 @@ impl PartialEq for ComponentFile {
             && self.source == other.source
             && self.gui_metadata == other.gui_metadata
             && self.ports == other.ports
+            && self.required_port_groups == other.required_port_groups
             && self.foreground_decorations == other.foreground_decorations
             && self.background_decorations == other.background_decorations
             && self.components == other.components

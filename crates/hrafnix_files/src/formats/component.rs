@@ -4,6 +4,7 @@ use crate::common::file::{
     COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
     write_string_to_file,
 };
+use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::common::version::ensure_version_supported;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::component::ComponentReader;
@@ -50,7 +51,8 @@ fn ensure_source_matches_destination(
 /// Stores `<file_name>` in [`ComponentFile::source`].
 /// Returns the loaded component without running semantic or canvas validation.
 /// Call [`ComponentFile::validate`] explicitly to collect those diagnostics.
-/// Writing still rejects files with validation errors.
+/// Writing still rejects files with validation errors, except unsatisfied
+/// required-port connections.
 ///
 /// # Errors
 ///
@@ -58,7 +60,8 @@ fn ensure_source_matches_destination(
 /// cannot be read, exceeds the size limit, contains invalid UTF-8, does not match a
 /// supported component JSON format, has invalid identifiers or instance parameter
 /// values that do not match their embedded definitions, or has a saved child
-/// instance requiring a newer Hrafnix than this build.
+/// instance requiring a newer Hrafnix than this build. Also rejects derived
+/// required-port expansion exceeding 1,000,000 total candidate port entries.
 pub fn read_component_file(
     root: &Utf8Path,
     file_name: &Utf8Path,
@@ -102,7 +105,7 @@ pub fn read_component_file(
 /// dimensions (must be at least 10x10), component
 /// source paths or interface port references are invalid, connection endpoints
 /// are missing or have incompatible types, any declared port is a multiport or
-/// has an unknown type,
+/// has an unknown type, saved required-port groups are invalid,
 /// canvas elements overlap, serialization fails, or atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
@@ -126,7 +129,7 @@ pub(crate) fn write_component(
     let path = get_components_dir(root).join(file_name);
     ensure_source_matches_destination(component_file, file_name, &path)
         .map_err(|error| vec![error])?;
-    component_file.validate()?;
+    validate_component_file(component_file, ValidationScope::Write)?;
     let component_writer = ComponentWriter::from(component_file);
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)

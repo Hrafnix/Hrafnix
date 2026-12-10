@@ -84,8 +84,14 @@
 //! `description` fields are rejected.
 //! A required `required_port_groups` array saves alternative required-port IDs.
 //! Connecting any member satisfies that group; an ungrouped required port must
-//! be connected individually. Readers sort group members and groups by ID, and
-//! writers emit that order.
+//! be connected individually. Groups must be nonempty, contain unique existing
+//! required ports of exactly the same type, and not duplicate or contain another
+//! group (overlapping non-subset groups are valid). Each repeated copy of a
+//! group is reported once; the first copy still applies. Groups that contain or
+//! are contained by another group are each reported, but only the contained
+//! group applies, because it implies the larger one; members of redundant groups
+//! are never required individually. Readers sort group members
+//! and groups by ID, matching derived component groups, and writers emit that order.
 //! A required sibling `rotation` field stores unsigned 16-bit clockwise degrees
 //! about the center of the instance's icon bounds. Readers round to the nearest
 //! 90 degrees, with halfway values rounded clockwise and full turns wrapped to zero.
@@ -136,8 +142,9 @@
 //! and node domain come from the referenced port definition; neither is saved separately.
 //! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`
 //! can be connected with `from_component: "inlet"` and `from_port: "flow"`
-//! (or the corresponding `to_` fields). Interface placement and wiring affect
-//! the file hash but not the external interface hash. Models have no interface components.
+//! (or the corresponding `to_` fields). Interface placement affects only the file
+//! hash. Wiring also affects the external interface hash when it changes derived
+//! connection requirements. Models have no interface components.
 //! Interface-to-instance connections require the same role and domain. Component
 //! files cannot declare multi ports (`power-multi`, `input-multi`, or
 //! `petri-net-multi`), because each connection to a multiport gets its own subport
@@ -196,8 +203,33 @@
 //! identifiers and type/kind combinations are not validated.
 //! Registry port locations always fit the registry icon dimensions.
 //! Unknown built-ins retain their saved snapshot. File-backed snapshots copy the
-//! child's effective flags and groups; readers never open child
+//! child's effective flags and `required_port_groups()`; readers never open child
 //! files to obtain requirements.
+//! Component files derive alternative groups from their saved child requirements
+//! and valid internal connections before computing hashes. Each exposed port's
+//! `required` flag is derived from whether it belongs to a derived group; saved
+//! component port flags are replaced on read, never preserved.
+//! A compatible ordinary internal port on another instance can satisfy a
+//! requirement; loopback wiring between ports of the same instance cannot. An interface
+//! alone defers it to the parent. Multiple exposed aliases form one alternative
+//! group, so connecting any one is sufficient. Only exposed ports that could be
+//! wired directly to the requiring port (the same type, or a single port for a
+//! nested multiport) inherit a child's requirement; a requirement reaching only
+//! other exposed ports is reported with a dedicated diagnostic naming those ports.
+//! Exposed multiports, already invalid on component files, never inherit
+//! requirements.
+//! Virtual alias links do not count as actual connections, and invalid wires
+//! cannot satisfy requirements.
+//! Multiport attachments are traced separately: physical networks are not joined
+//! through the multiport. Its own requirement may be satisfied or inherited
+//! through any of its attachment networks.
+//! Explicit validation reports unsatisfied requirements, while reads and writes
+//! accept them so incompletely wired documents can be saved while editing.
+//! Invalid groups still block writes. Unknown port types remain editing
+//! placeholders, not an unknown-requiredness state.
+//! Derivation permits at most 1,000,000 total candidate port entries before
+//! redundant groups are removed. Reads return a localized error before expanding
+//! aliases beyond this fixed limit; the saved group format is unchanged.
 //! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
 //! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
 //! Signal roles (`input`, `output`,
@@ -449,7 +481,8 @@ mod tests {
                         translations,
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
-                    ),
+                    )
+                    .unwrap(),
                     &directory.path,
                     &directory.file_name(subdir),
                 )
@@ -586,7 +619,8 @@ mod tests {
                     translations,
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
-                );
+                )
+                .unwrap();
                 assert_eq!(
                     component.validate().unwrap_err().len(),
                     expected_error_count
@@ -695,7 +729,8 @@ mod tests {
                     TranslationsFile::new("en".into(), BTreeMap::new()),
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
-                ),
+                )
+                .unwrap(),
                 &directory.path,
                 &directory.file_name("components"),
             )
@@ -738,6 +773,7 @@ mod tests {
             ParameterObjectDefinition::default(),
             VariableObjectDefinition::default(),
         )
+        .unwrap()
     }
 
     #[test]

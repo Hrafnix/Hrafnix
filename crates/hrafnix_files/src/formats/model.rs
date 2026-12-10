@@ -4,6 +4,7 @@ use crate::common::file::{
     MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
     write_string_to_file,
 };
+use crate::common::validate::{ValidationScope, validate_model_file};
 use crate::common::version::ensure_version_supported;
 use crate::data::model::ModelFile;
 use crate::scheme::reader::model::ModelReader;
@@ -18,7 +19,8 @@ use hrafnix_message::message::Message;
 ///
 /// Returns the loaded model without running semantic or canvas validation.
 /// Call [`ModelFile::validate`] explicitly to collect those diagnostics.
-/// Writing still rejects files with validation errors.
+/// Writing still rejects files with validation errors, except unsatisfied
+/// required-port connections.
 ///
 /// # Errors
 ///
@@ -50,7 +52,8 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 /// Returns localized errors if `root` is relative, `file_name` is invalid, component
 /// or port identifiers are duplicated, component instance dimensions are smaller
 /// than 10x10, component source paths or connection endpoints
-/// are invalid or incompatible, any port has an unknown type, canvas elements
+/// are invalid or incompatible, any port has an unknown type, saved required-port
+/// groups are invalid, canvas elements
 /// overlap, serialization fails, or atomic file replacement fails.
 /// Canvas overlaps produce one error with the total pair count in [`Message::occurrence_count`]
 /// and the first overlapping pair as translation parameters.
@@ -72,7 +75,7 @@ pub(crate) fn write_model(
     ensure_absolute_path(root).map_err(|error| vec![error])?;
     ensure_file_name(file_name, MODEL_EXTENSION).map_err(|error| vec![error])?;
     let path = get_models_dir(root).join(file_name);
-    model_file.validate()?;
+    validate_model_file(model_file, ValidationScope::Write)?;
     let model_writer = ModelWriter::from(model_file);
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)

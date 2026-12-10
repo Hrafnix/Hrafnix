@@ -129,7 +129,8 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::builder().finish(),
             VariableObjectDefinition::builder().finish(),
-        );
+        )
+        .unwrap();
         assert_eq!(
             serde_json::to_value(ComponentWriter::from(&component)).unwrap(),
             json!({

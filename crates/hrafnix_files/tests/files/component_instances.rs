@@ -223,7 +223,7 @@ fn builtin_sources_round_trip_version_boundaries_without_resolution() {
 }
 
 /// A component with exposed ports wired to its nested heater and sensor.
-fn interface_document() -> Value {
+pub(super) fn interface_document() -> Value {
     let mut document = document("component", instances_json());
     let component = &mut document["component"];
     component["ports"] = json!([
@@ -1913,16 +1913,20 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 MinimumVersion::new(2, 0),
                 MinimumVersion::new(u16::MAX, u16::MAX),
             ] {
-                let mut value = document(root, json!([instances_json()[2]]));
-                let instance = &mut value[root]["components"][0];
-                instance["source"] = json!({
+                let mut first = instances_json()[2].clone();
+                first["source"] = json!({
                     "type": "builtin",
                     "plugin": key.plugin().as_str(),
                     "component_key": key.component_key().as_str(),
                     "version": key.version()
                 });
-                instance["metadata"]["minimum-version-major"] = json!(saved.major());
-                instance["metadata"]["minimum-version-minor"] = json!(saved.minor());
+                first["metadata"]["minimum-version-major"] = json!(saved.major());
+                first["metadata"]["minimum-version-minor"] = json!(saved.minor());
+                let mut second = first.clone();
+                second["id"] = json!("partner");
+                second["position"] = json!({"x": 200, "y": 0});
+                let mut value = document(root, json!([first, second]));
+                value[root]["connections"] = builtin_partner_connections(definition);
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
@@ -1986,6 +1990,51 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
     }
 }
 
+/// Wires each required port of `simulation_clock` and `partner`, two instances of
+/// one built-in, to a compatible port on the other instance, preferring the same port.
+fn builtin_partner_connections(
+    definition: &hrafnix_built_in_registry::BuiltInComponentDefinition,
+) -> Value {
+    let ports = definition.ports();
+    let partner = |port: &hrafnix_built_in_registry::definitions::PortDefinition| {
+        if hrafnix_common::connections::can_connect(port.port_type(), port.port_type()) {
+            port.id()
+        } else {
+            ports
+                .iter()
+                .find(|other| {
+                    hrafnix_common::connections::can_connect(port.port_type(), other.port_type())
+                })
+                .expect("built-in required ports need a compatible partner port")
+                .id()
+        }
+    };
+    let mut pairs = std::collections::BTreeSet::new();
+    for port in ports.iter().filter(|port| port.required()) {
+        let other = partner(port);
+        for (from, to) in [
+            ("simulation_clock", "partner"),
+            ("partner", "simulation_clock"),
+        ] {
+            let mut pair = [(from, port.id().as_str()), (to, other.as_str())];
+            pair.sort_unstable();
+            pairs.insert(pair);
+        }
+    }
+    Value::Array(
+        pairs
+            .into_iter()
+            .map(|[(from_component, from_port), (to_component, to_port)]| {
+                json!({
+                    "from_component": from_component, "from_port": from_port,
+                    "to_component": to_component, "to_port": to_port,
+                    "line": {"midpoints": []}
+                })
+            })
+            .collect(),
+    )
+}
+
 #[test]
 fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() {
     let directory = TestDirectory::new();
@@ -2029,6 +2078,14 @@ fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() 
             });
             instance["gui_metadata"]["icon"] = json!({"type": "file", "path": "gain.svg"});
             instance["parameters"] = saved;
+            let mut partner = instance.clone();
+            partner["id"] = json!("partner");
+            partner["position"] = json!({"x": 200, "y": 0});
+            value[root]["components"]
+                .as_array_mut()
+                .unwrap()
+                .push(partner);
+            value[root]["connections"] = builtin_partner_connections(definition);
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
 
             let instances = read(root, &directory.path, &file_name).unwrap();
