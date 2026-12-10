@@ -1,4 +1,5 @@
 use crate::common::hash::{instance_hash, interface_hash};
+use crate::data::component::ComponentFile;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
@@ -7,6 +8,7 @@ use hrafnix_built_in_registry::registry;
 use hrafnix_common::minimum_version::MinimumVersion;
 pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
+use hrafnix_datastore::definition::ParameterObjectDefinition;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_gui_common::Icon;
 use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
@@ -122,6 +124,105 @@ impl ComponentInstance {
             interface_hash,
             instance_hash,
         }
+    }
+
+    /// Creates an instance whose snapshot copies `child`'s external interface:
+    /// metadata, GUI metadata, ports (with their derived `required` flags),
+    /// required-port groups, and parameter definitions with default values.
+    ///
+    /// The resulting [`Self::interface_hash`] equals
+    /// [`ComponentFile::interface_hash`]. The source is `child`'s
+    /// [`ComponentFile::source`] provenance, so the instance references the file
+    /// it was created from.
+    #[must_use]
+    pub fn from_component_file(
+        id: ComponentKey,
+        position: Position,
+        rotation: Rotation,
+        child: &ComponentFile,
+    ) -> Self {
+        Self::new(
+            id,
+            child.source().clone(),
+            child.metadata().clone(),
+            position,
+            rotation,
+            child.gui_metadata().clone(),
+            child.ports().to_vec(),
+            ParameterObjectFrozen::new(child.parameter_definition().clone()),
+            child.required_port_groups().to_vec(),
+        )
+    }
+
+    /// Replaces this snapshot with `child`'s external interface, as
+    /// [`Self::from_component_file`] does, keeping the identifier, source,
+    /// position, and rotation.
+    ///
+    /// Like [`ParameterObjectFrozen::merge_from`], leaves this instance unchanged
+    /// when `child` is not its definition: its [`ComponentFile::source`] must equal
+    /// [`Self::source`].
+    ///
+    /// Current parameter values are merged into the child's parameter definitions
+    /// (see [`ParameterObjectFrozen::merge_from`]); values for removed or
+    /// incompatible parameters are dropped.
+    pub fn merge_from_component_file(&mut self, child: &ComponentFile) {
+        if self.source != *child.source() {
+            return;
+        }
+        self.merge_snapshot(
+            child.metadata(),
+            child.gui_metadata(),
+            child.ports(),
+            child.parameter_definition(),
+            child.required_port_groups(),
+        );
+    }
+
+    /// Replaces this snapshot with `other`'s metadata, GUI metadata, ports,
+    /// required-port groups, and parameter definitions, keeping the identifier,
+    /// source, position, and rotation.
+    ///
+    /// Like [`ParameterObjectFrozen::merge_from`], leaves this instance unchanged
+    /// unless both instances have the same [`Self::source`].
+    ///
+    /// Current parameter values are merged into `other`'s parameter definitions
+    /// (see [`ParameterObjectFrozen::merge_from`]); values for removed or
+    /// incompatible parameters are dropped, and `other`'s values are ignored.
+    pub fn merge_from_component_instance(&mut self, other: &Self) {
+        if self.source != other.source {
+            return;
+        }
+        self.merge_snapshot(
+            &other.metadata,
+            &other.gui_metadata,
+            &other.ports,
+            other.parameters.definition(),
+            &other.required_port_groups,
+        );
+    }
+
+    /// Rebuilds this instance from a new snapshot, merging current parameter values.
+    fn merge_snapshot(
+        &mut self,
+        metadata: &MetadataFile,
+        gui_metadata: &GuiMetadata,
+        ports: &[Port],
+        parameter_definition: &ParameterObjectDefinition,
+        required_port_groups: &[Vec<PortKey>],
+    ) {
+        let mut parameters = ParameterObjectFrozen::new(parameter_definition.clone());
+        parameters.merge_from(&self.parameters);
+        *self = Self::new(
+            self.id.clone(),
+            self.source.clone(),
+            metadata.clone(),
+            self.position,
+            self.rotation,
+            gui_metadata.clone(),
+            ports.to_vec(),
+            parameters,
+            required_port_groups.to_vec(),
+        );
     }
 
     /// Returns the identifier unique within the containing model or component.
@@ -256,17 +357,29 @@ pub(crate) fn lowest_minimum_version(components: &[ComponentInstance]) -> Minimu
 #[cfg(test)]
 pub(crate) mod tests {
     use super::{ComponentInstance, lowest_minimum_version};
+    use crate::data::component::ComponentFile;
+    use crate::data::connection::Connection;
+    use crate::data::interface_component::InterfaceComponent;
     use crate::data::metadata_general::MetadataFile;
+    use crate::data::port::Port;
+    use crate::data::translations::TranslationsFile;
     use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
     use hrafnix_common::minimum_version::MinimumVersion;
+    use hrafnix_common::port::{PortType, PowerKind};
     use hrafnix_common::source::ComponentSource;
-    use hrafnix_datastore::definition::ParameterObjectDefinition;
+    use hrafnix_datastore::definition::{
+        ParameterObjectDefinition, StringDefinition, VariableObjectDefinition,
+    };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
     use hrafnix_gui_common::Icon;
+    use hrafnix_gui_common::constant::PortGuiMetadata;
+    use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+    use hrafnix_gui_common::constant::port_location::PortLocation;
     use hrafnix_gui_common::constant::{
         dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
     };
-    use hrafnix_keys::component_key;
+    use hrafnix_keys::{ParameterKey, PortKey, component_key, port_key};
+    use std::collections::BTreeMap;
 
     /// A file-backed instance whose snapshot requires `version`.
     pub(crate) fn instance_requiring(version: MinimumVersion) -> ComponentInstance {
@@ -302,6 +415,258 @@ pub(crate) mod tests {
             let instances: Vec<_> = children.into_iter().map(instance_requiring).collect();
             assert_eq!(lowest_minimum_version(&instances), expected);
         }
+    }
+
+    fn power_port(id: PortKey, required: bool) -> Port {
+        Port::new(
+            id,
+            "Flow".into(),
+            PortType::Power(PowerKind::Hydraulic),
+            PortGuiMetadata::new(PortLocation::new(0, 5)),
+            required,
+        )
+    }
+
+    /// A component exposing `flow`, which inherits the requirement of a nested
+    /// pump's `inlet`, with string parameter `p_s` (default `a`) and `p_new`.
+    fn child_component() -> ComponentFile {
+        let pump = ComponentInstance::new(
+            component_key!("pump").into(),
+            ComponentSource::File {
+                path: "pump.hxc".into(),
+            },
+            MetadataFile::new(
+                "Pump".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 3),
+            ),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("pump.svg".into())),
+            vec![power_port(port_key!("inlet").into(), true)],
+            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            Vec::new(),
+        );
+        ComponentFile::new(
+            MetadataFile::new(
+                "Child".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 0),
+            ),
+            ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
+            vec![power_port(port_key!("flow").into(), false)],
+            Vec::new(),
+            Vec::new(),
+            vec![pump],
+            vec![InterfaceComponent::new(
+                component_key!("flow_point").into(),
+                port_key!("flow").into(),
+                Position::new(40, 0),
+                Rotation::Degrees0,
+            )],
+            vec![Connection::new(
+                component_key!("pump").into(),
+                port_key!("inlet").into(),
+                component_key!("flow_point").into(),
+                port_key!("flow").into(),
+                ConnectionLine::new(Vec::new()),
+            )],
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_s".into()).unwrap(),
+                    StringDefinition::new_with_default("New string", "a"),
+                )
+                .with(
+                    ParameterKey::new("p_new".into()).unwrap(),
+                    StringDefinition::new_with_default("Added", "x"),
+                )
+                .finish(),
+            VariableObjectDefinition::builder().finish(),
+        )
+        .unwrap()
+    }
+
+    #[test]
+    fn instances_from_component_files_copy_the_external_interface() {
+        let child = child_component();
+        let source = ComponentSource::File {
+            path: "child.hxc".into(),
+        };
+        let instance = ComponentInstance::from_component_file(
+            component_key!("composite").into(),
+            Position::new(20, 30),
+            Rotation::Degrees90,
+            &child,
+        );
+        assert_eq!(instance.interface_hash(), child.interface_hash());
+        assert_eq!(instance.id().as_str(), "composite");
+        assert_eq!(instance.source(), &source);
+        assert_eq!(instance.position(), Position::new(20, 30));
+        assert_eq!(instance.rotation(), Rotation::Degrees90);
+        assert_eq!(instance.metadata(), child.metadata());
+        assert_eq!(
+            instance.metadata().minimum_version(),
+            MinimumVersion::new(0, 3)
+        );
+        assert_eq!(instance.gui_metadata(), child.gui_metadata());
+        assert_eq!(instance.ports(), child.ports());
+        assert!(instance.ports().iter().all(Port::required));
+        assert_eq!(
+            instance.required_port_groups(),
+            child.required_port_groups()
+        );
+        assert_eq!(
+            instance.required_port_groups(),
+            [vec![PortKey::from(port_key!("flow"))]]
+        );
+        assert_eq!(
+            instance.parameters(),
+            &ParameterObjectFrozen::new(child.parameter_definition().clone())
+        );
+    }
+
+    /// An outdated snapshot from `source` whose `p_s` value is `b`.
+    fn stale_instance(source: ComponentSource) -> ComponentInstance {
+        ComponentInstance::new(
+            component_key!("composite").into(),
+            source,
+            MetadataFile::new(
+                "Stale".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 0),
+            ),
+            Position::new(20, 30),
+            Rotation::Degrees180,
+            GuiMetadata::new(Dimension::new(20, 20), Icon::File("stale.svg".into())),
+            vec![power_port(port_key!("stale").into(), false)],
+            ParameterObjectFrozen::new(
+                ParameterObjectDefinition::builder()
+                    .with(
+                        ParameterKey::new("p_s".into()).unwrap(),
+                        StringDefinition::new_with_default("Old string", "b"),
+                    )
+                    .with(
+                        ParameterKey::new("p_removed".into()).unwrap(),
+                        StringDefinition::new_with_default("Removed", "r"),
+                    )
+                    .finish(),
+            ),
+            vec![vec![port_key!("stale").into()]],
+        )
+    }
+
+    #[test]
+    fn merging_component_files_refreshes_snapshots_and_keeps_parameter_values() {
+        let child = child_component();
+        let mut instance = stale_instance(ComponentSource::File {
+            path: "child.hxc".into(),
+        });
+        assert_ne!(instance.interface_hash(), child.interface_hash());
+        let expected = ComponentInstance::from_component_file(
+            component_key!("composite").into(),
+            instance.position(),
+            instance.rotation(),
+            &child,
+        );
+
+        instance.merge_from_component_file(&child);
+
+        assert_eq!(instance.interface_hash(), child.interface_hash());
+        assert_eq!(instance.instance_hash(), expected.instance_hash());
+        assert_eq!(instance.id().as_str(), "composite");
+        assert_eq!(instance.position(), Position::new(20, 30));
+        assert_eq!(instance.rotation(), Rotation::Degrees180);
+        assert_eq!(instance.metadata(), child.metadata());
+        assert_eq!(instance.gui_metadata(), child.gui_metadata());
+        assert_eq!(instance.ports(), child.ports());
+        assert_eq!(
+            instance.required_port_groups(),
+            child.required_port_groups()
+        );
+        let parameters = instance.parameters();
+        assert_eq!(parameters.definition(), child.parameter_definition());
+        let kept = parameters.get("p_s").unwrap().get_string().unwrap();
+        assert_eq!(kept.value(), "b");
+        assert_eq!(kept.definition().description(), "New string");
+        let added = parameters.get("p_new").unwrap().get_string().unwrap();
+        assert_eq!(added.value(), "x");
+        assert!(parameters.get("p_removed").is_none());
+    }
+
+    #[test]
+    fn merging_component_files_from_other_sources_changes_nothing() {
+        let child = child_component();
+        for source in [
+            ComponentSource::File {
+                path: "other.hxc".into(),
+            },
+            ComponentSource::Builtin {
+                key: hrafnix_keys::builtin_component_key!("builtin", "unknown", 1).into(),
+            },
+        ] {
+            let mut instance = stale_instance(source);
+            let original = instance.clone();
+            instance.merge_from_component_file(&child);
+            assert_eq!(instance, original);
+            assert_eq!(instance.interface_hash(), original.interface_hash());
+        }
+    }
+
+    #[test]
+    fn merging_component_instances_copies_snapshots_and_keeps_parameter_values() {
+        let child = child_component();
+        let source = ComponentSource::File {
+            path: "child.hxc".into(),
+        };
+        let mut expected = stale_instance(source.clone());
+        expected.merge_from_component_file(&child);
+        let updated = ComponentInstance::from_component_file(
+            component_key!("updated").into(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+            &child,
+        );
+
+        let mut instance = stale_instance(source);
+        instance.merge_from_component_instance(&updated);
+
+        assert_eq!(instance, expected);
+        assert_eq!(instance.interface_hash(), updated.interface_hash());
+        assert_eq!(instance.id().as_str(), "composite");
+        assert_eq!(instance.position(), Position::new(20, 30));
+        assert_eq!(instance.rotation(), Rotation::Degrees180);
+        let kept = instance
+            .parameters()
+            .get("p_s")
+            .unwrap()
+            .get_string()
+            .unwrap();
+        assert_eq!(kept.value(), "b");
+        assert!(instance.parameters().get("p_removed").is_none());
+    }
+
+    #[test]
+    fn merging_component_instances_from_other_sources_changes_nothing() {
+        let updated = ComponentInstance::from_component_file(
+            component_key!("updated").into(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+            &child_component(),
+        );
+        let mut instance = stale_instance(ComponentSource::File {
+            path: "other.hxc".into(),
+        });
+        let original = instance.clone();
+        instance.merge_from_component_instance(&updated);
+        assert_eq!(instance, original);
+        assert_eq!(instance.interface_hash(), original.interface_hash());
     }
 
     #[test]
