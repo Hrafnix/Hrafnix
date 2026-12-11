@@ -60,7 +60,7 @@ pub(crate) struct History<C> {
     revision: u64,
     /// Identity of the current editing state.
     state: u64,
-    /// Identity of the last successfully saved state, or none for an unsaved fork.
+    /// Identity of the last successfully saved state, or none for an unsaved copy.
     saved: Option<u64>,
     /// Most recent undoable edits.
     undo: VecDeque<Entry<C>>,
@@ -91,7 +91,7 @@ impl<C> History<C> {
         }
     }
 
-    /// Distinguishes first-save exclusive creation from replacing a bound document.
+    /// Returns whether this document has a successfully saved editing state.
     pub(crate) const fn has_saved_state(&self) -> bool {
         self.saved.is_some()
     }

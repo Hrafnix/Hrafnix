@@ -49,11 +49,13 @@ enum ModelChange {
 pub(crate) struct ModelData {
     /// Serializes edits, coherent snapshots, history, and saves across clones.
     history: Arc<Mutex<History<ModelChange>>>,
+    /// Forks must exclusively create their destination until the first successful save.
+    exclusive_first_save: bool,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Shared project resources.
     project_data: ProjectData,
-    /// Absolute destination path; it may not exist yet for an unsaved fork.
+    /// Absolute destination path; it may not exist yet for an unsaved copy.
     file_path: Arc<Utf8PathBuf>,
     /// Hash of the source snapshot, unaffected by in-memory edits.
     source_hash: [u8; 32],
@@ -90,6 +92,7 @@ impl ModelData {
         let file = cached.file();
         let data = Self {
             history: Arc::new(Mutex::new(History::new())),
+            exclusive_first_save: false,
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: file.file_hash(),
@@ -122,6 +125,7 @@ impl ModelData {
         let _history = self.history.lock();
         Ok(Self {
             history: Arc::new(Mutex::new(History::unsaved())),
+            exclusive_first_save: true,
             file_name: Arc::new(file_name.to_owned()),
             project_data: self.project_data.clone(),
             file_path: Arc::new(self.project_data.models_dir().join(file_name)),
@@ -135,6 +139,42 @@ impl ModelData {
             translations: Arc::new(RwLock::new(self.translations())),
             parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+        })
+    }
+
+    /// Copies only document data into the target project, without reading or writing files.
+    ///
+    /// # Errors
+    ///
+    /// Returns the standard localized error for an invalid destination filename.
+    pub(crate) fn copy_to_project(
+        &self,
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        hrafnix_files::formats::model::validate_file_name(file_name)?;
+        let mut snapshot = self.snapshot_with_status().1;
+        snapshot.launder(project_data.shared_string_store());
+        Ok(Self {
+            history: Arc::new(Mutex::new(History::unsaved())),
+            exclusive_first_save: false,
+            file_name: Arc::new(file_name.to_owned()),
+            file_path: Arc::new(project_data.models_dir().join(file_name)),
+            source_hash: self.source_hash,
+            metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
+            foreground_decorations: Arc::new(RwLock::new(
+                snapshot.foreground_decorations().to_vec(),
+            )),
+            background_decorations: Arc::new(RwLock::new(
+                snapshot.background_decorations().to_vec(),
+            )),
+            global_settings: Arc::new(RwLock::new(snapshot.global_settings().clone())),
+            components: Arc::new(RwLock::new(snapshot.components().to_vec())),
+            connections: Arc::new(RwLock::new(snapshot.connections().to_vec())),
+            translations: Arc::new(RwLock::new(snapshot.translations().clone())),
+            parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
+            variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
+            project_data,
         })
     }
 
@@ -587,16 +627,18 @@ impl ModelData {
     pub(crate) fn save(&self) -> Result<(), Vec<Message>> {
         let mut history = self.history.lock();
         let file = ModelFile::from(&self.snapshot_locked());
-        if history.has_saved_state() {
-            self.project_data.file_cache().write_model_file(
+        if !history.has_saved_state() {
+            common::create_document_directory(&self.project_data.models_dir())
+                .map_err(|error| vec![error])?;
+        }
+        if self.exclusive_first_save && !history.has_saved_state() {
+            self.project_data.file_cache().create_model_file(
                 file,
                 self.project_data.working_directory(),
                 &self.file_name,
             )?;
         } else {
-            common::create_document_directory(&self.project_data.models_dir())
-                .map_err(|error| vec![error])?;
-            self.project_data.file_cache().create_model_file(
+            self.project_data.file_cache().write_model_file(
                 file,
                 self.project_data.working_directory(),
                 &self.file_name,
@@ -675,6 +717,44 @@ pub struct Model {
 }
 
 impl Model {
+    /// Copies current document data into an independent handle owned by `project`.
+    ///
+    /// Does no file/cache I/O and does not inspect or merge an existing destination.
+    /// Strings are interned through the target project's store. The copy starts dirty
+    /// at revision zero with empty history; project metadata is not copied.
+    ///
+    /// [`Self::save`] creates or replaces the target file outright. Nested component
+    /// references and expressions stay unchanged; dependencies, assets, and other
+    /// project files are not copied. Original source hashes remain origin information.
+    ///
+    /// ```
+    /// use camino::Utf8Path;
+    /// use hrafnix_design::{model::Model, project::Project};
+    /// use hrafnix_message::message::Message;
+    ///
+    /// fn copy(source: &Model, target: &Project) -> Result<Model, Vec<Message>> {
+    ///     let copy = source.copy_to_project(target, Utf8Path::new("example.hxm"))
+    ///         .map_err(|error| vec![error])?;
+    ///     copy.save()?;
+    ///     Ok(copy)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for an invalid single `.hxm` destination filename.
+    pub fn copy_to_project(
+        &self,
+        project: &Project,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        Ok(Self {
+            data: self
+                .data
+                .copy_to_project(project.data().clone(), file_name)?,
+        })
+    }
+
     /// Copies coherent current state into an independently editable, unsaved model.
     ///
     /// Requires a different single `.hxm` filename in the same project. Does not
@@ -768,6 +848,8 @@ impl Model {
     /// may have changed disk and are still returned as errors.
     /// Unsaved forks exclusively create their destination on first save. If that
     /// creation publishes the file but reports an error, reopen it to resume saving.
+    /// Copies made with [`Self::copy_to_project`] use replacement semantics even
+    /// on their first save.
     ///
     /// # Errors
     ///
@@ -819,7 +901,7 @@ impl Model {
         Ok(Self { data })
     }
 
-    /// Returns the absolute destination, which may not exist yet for an unsaved fork.
+    /// Returns the absolute destination, which may not exist yet for an unsaved copy.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
@@ -2864,5 +2946,120 @@ mod tests {
             }
         });
         assert_eq!(fs::read_dir(project.models_dir()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn copying_to_another_project_defers_full_replacement_until_save() {
+        let source_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let source = Model::open(&source_project, Utf8Path::new("example.hxm")).unwrap();
+        source.set_name("Source current data");
+        source.set_components(vec![test_component(
+            &source,
+            component_key!("source_child").into(),
+            Position::new(0, 0),
+        )]);
+        let target_directory = TestDirectory::new();
+        let target_project =
+            Project::create(target_directory.path.clone(), "target-project").unwrap();
+        let name = Utf8Path::new("example.hxm");
+        let old_target = Model::create(
+            &target_project,
+            name,
+            Metadata::new(
+                "Old target".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 1),
+            ),
+        )
+        .unwrap();
+        old_target
+            .add_component(test_component(
+                &old_target,
+                component_key!("target_child").into(),
+                Position::new(40, 0),
+            ))
+            .unwrap();
+        old_target.save().unwrap();
+        let old_bytes = fs::read(old_target.file_path()).unwrap();
+        let source_bytes = fs::read(source.file_path()).unwrap();
+        let source_status = source.status();
+        let target_status = old_target.status();
+        let cached_target = target_project
+            .data()
+            .file_cache()
+            .read_model_file(target_project.working_directory(), name)
+            .unwrap();
+        let target_name = target_project
+            .shared_string_store()
+            .get("Source current data".to_owned());
+        assert!(!source.name().ptr_eq(&target_name));
+        let copy = source.copy_to_project(&target_project, name).unwrap();
+        assert_eq!(copy.snapshot(), source.snapshot());
+        assert_eq!(copy.file_path(), target_project.models_dir().join(name));
+        assert_eq!(copy.status().revision(), 0);
+        assert!(copy.status().is_dirty());
+        assert_eq!(copy.status().undo_count(), 0);
+        assert_eq!(copy.status().redo_count(), 0);
+        assert!(copy.name().ptr_eq(&target_name));
+        assert_eq!(source.status(), source_status);
+        assert_eq!(old_target.status(), target_status);
+        assert_eq!(fs::read(copy.file_path()).unwrap(), old_bytes);
+        assert!(cached_target.is_current());
+        copy.save().unwrap();
+        assert!(!cached_target.is_current());
+        assert!(!copy.status().is_dirty());
+        let reopened = Model::open(&target_project, name).unwrap();
+        assert_eq!(reopened.snapshot(), copy.snapshot());
+        assert!(
+            reopened
+                .component(&component_key!("target_child").into())
+                .is_err()
+        );
+        assert_eq!(reopened.components().len(), 1);
+        assert_eq!(fs::read(source.file_path()).unwrap(), source_bytes);
+        assert_eq!(source.status(), source_status);
+        assert_eq!(target_project.name(), "target-project");
+        assert_eq!(old_target.name(), "Old target");
+        copy.set_description("Copied document only");
+        assert_eq!(copy.description(), "Copied document only");
+        assert_ne!(source.description(), copy.description());
+        assert!(copy.undo());
+        assert!(!copy.status().is_dirty());
+    }
+
+    #[test]
+    fn raw_cross_project_copies_do_not_require_source_files_or_target_directories() {
+        let source_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let source = Model::open(&source_project, Utf8Path::new("example.hxm")).unwrap();
+        source.set_name("Unsaved current state");
+        fs::remove_file(source.file_path()).unwrap();
+        let target_directory = TestDirectory::new();
+        let target_project =
+            Project::create(target_directory.path.clone(), "target-project").unwrap();
+        let before = source.status();
+        assert!(!target_project.models_dir().exists());
+        assert!(
+            source
+                .copy_to_project(&target_project, Utf8Path::new("../bad.hxm"))
+                .is_err()
+        );
+        let copy = source
+            .copy_to_project(&target_project, Utf8Path::new("copy.hxm"))
+            .unwrap();
+        assert_eq!(copy.snapshot(), source.snapshot());
+        assert!(!target_project.models_dir().exists());
+        assert_eq!(source.status(), before);
+        copy.save().unwrap();
+        assert_eq!(
+            Model::open(&target_project, Utf8Path::new("copy.hxm"))
+                .unwrap()
+                .name(),
+            "Unsaved current state"
+        );
+        assert!(!source.file_path().exists());
+        assert!(source.status().is_dirty());
     }
 }

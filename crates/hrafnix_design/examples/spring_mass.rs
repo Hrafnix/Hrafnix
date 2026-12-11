@@ -342,10 +342,49 @@ fn create_and_save(root: &Utf8Path, snapshot: &constant::Model) -> ExampleResult
         .snapshot(),
         alternative_model.snapshot(),
     );
+    let other_project = Project::create(root.join("other_project"), "other-project")
+        .map_err(|message| format!("Could not create copy destination: {message:?}"))?;
+    api(&other_project, other_project.save())?;
+    let copied_definition = api(
+        &other_project,
+        definition.copy_to_project(&other_project, Utf8Path::new("oscillator.hxc")),
+    )?;
+    assert!(!other_project.components_dir().exists());
+    document_api(&other_project, copied_definition.save())?;
+    let placeholder = document_api(
+        &other_project,
+        Model::create(
+            &other_project,
+            Utf8Path::new("spring_mass.hxm"),
+            constant::Metadata::new(
+                "Old destination".into(),
+                "".into(),
+                "".into(),
+                model.minimum_version(),
+            ),
+        ),
+    )?;
+    let copied_model = api(
+        &other_project,
+        model.copy_to_project(&other_project, Utf8Path::new("spring_mass.hxm")),
+    )?;
+    assert_eq!(copied_model.status().revision(), 0);
+    assert!(copied_model.status().is_dirty());
+    assert_eq!(placeholder.name(), "Old destination");
+    document_api(&other_project, copied_model.save())?;
+    assert_eq!(
+        api(
+            &other_project,
+            Model::open(&other_project, Utf8Path::new("spring_mass.hxm")),
+        )?
+        .snapshot(),
+        model.snapshot(),
+    );
     println!("Created, validated, saved, and reopened a temporary .hxc/.hxm project");
     println!(
         "Forked independent model/component alternatives without changing the source documents"
     );
+    println!("Copied document data to another project; explicit save replaced the destination");
     Ok(())
 }
 
