@@ -11,6 +11,7 @@ camino.workspace = true
 parking_lot.workspace = true
 
 hrafnix_common.workspace = true
+hrafnix_datastore.workspace = true
 hrafnix_domain.workspace = true
 hrafnix_files.workspace = true
 hrafnix_keys.workspace = true

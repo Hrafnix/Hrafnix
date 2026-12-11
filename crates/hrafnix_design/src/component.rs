@@ -1,0 +1,2312 @@
+use crate::DocumentStatus;
+use crate::common;
+use crate::history::{self, History};
+use crate::project::{Project, ProjectData};
+use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_domain::constant;
+use hrafnix_domain::constant::{
+    BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
+    GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
+};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::source::ComponentSource;
+use hrafnix_files::data::component::ComponentFile;
+use hrafnix_keys::{ComponentKey, PortKey};
+use hrafnix_message::message::Message;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use parking_lot::{Mutex, RwLock};
+use std::sync::Arc;
+
+/// Values swapped by one component command.
+#[derive(Debug)]
+enum ComponentChange {
+    /// Descriptive metadata.
+    Metadata(Metadata),
+    /// External drawing metadata.
+    Gui(GuiMetadata),
+    /// Exposed ports.
+    Ports(Vec<Port>),
+    /// Foreground decorations.
+    Foreground(Vec<ForegroundDecoration>),
+    /// Background decorations.
+    Background(Vec<BackgroundDecoration>),
+    /// Nested instances.
+    Components(Vec<ComponentInstance>),
+    /// Exposed-port interface nodes.
+    Interfaces(Vec<InterfaceComponent>),
+    /// Internal connections.
+    Connections(Vec<Connection>),
+    /// Source text and translations.
+    Translations(Translations),
+    /// Parameter definitions.
+    Parameters(ParameterObjectDefinition),
+    /// Variable definitions.
+    Variables(VariableObjectDefinition),
+    /// An instance removal and its connection cleanup.
+    Topology(Vec<ComponentInstance>, Vec<Connection>),
+}
+
+/// Shared user-component snapshots, with an independent lock for each editable field.
+#[derive(Debug, Clone)]
+pub(crate) struct ComponentData {
+    /// Serializes edits, coherent snapshots, history, and saves across clones.
+    history: Arc<Mutex<History<ComponentChange>>>,
+    /// Validated local filename used for persistence.
+    file_name: Arc<Utf8PathBuf>,
+    /// Resources owned by the containing project.
+    project_data: ProjectData,
+    /// Absolute path of the loaded local component.
+    file_path: Arc<Utf8PathBuf>,
+    /// Unresolved provenance of the loaded file.
+    source: Arc<ComponentSource>,
+    /// Original file hash, unaffected by edits.
+    source_hash: [u8; 32],
+    /// Original external-interface hash, unaffected by edits.
+    source_interface_hash: [u8; 32],
+    /// Original derived port requirements, not live editing-state requirements.
+    source_required_port_groups: Arc<Vec<Vec<PortKey>>>,
+    /// Descriptive metadata.
+    metadata: Arc<RwLock<Metadata>>,
+    /// Drawing dimensions and unresolved icon.
+    gui_metadata: Arc<RwLock<GuiMetadata>>,
+    /// Exposed functional ports.
+    ports: Arc<RwLock<Vec<Port>>>,
+    /// Text and images in front of the component contents.
+    foreground_decorations: Arc<RwLock<Vec<ForegroundDecoration>>>,
+    /// Shapes behind the component contents.
+    background_decorations: Arc<RwLock<Vec<BackgroundDecoration>>>,
+    /// Ordered nested component instances.
+    components: Arc<RwLock<Vec<ComponentInstance>>>,
+    /// Internal connection points for exposed ports.
+    interface_components: Arc<RwLock<Vec<InterfaceComponent>>>,
+    /// Ordered internal connections.
+    connections: Arc<RwLock<Vec<Connection>>>,
+    /// Source language and translated text.
+    translations: Arc<RwLock<Translations>>,
+    /// Parameter definitions, defaults, and descriptions.
+    parameter_definition: Arc<RwLock<ParameterObjectDefinition>>,
+    /// Variable definitions, defaults, and descriptions.
+    variable_definition: Arc<RwLock<VariableObjectDefinition>>,
+}
+
+impl ComponentData {
+    /// Loads a local component through the project's file cache.
+    ///
+    /// # Errors
+    ///
+    /// Propagates localized filename, I/O, or schema errors from the cache.
+    pub(crate) fn open(project_data: ProjectData, file_name: &Utf8Path) -> Result<Self, Message> {
+        let cached = project_data.file_cache().read_component_file(
+            project_data.working_directory(),
+            file_name,
+            None,
+        )?;
+        let file = cached.file();
+        Ok(Self {
+            history: Arc::new(Mutex::new(History::new())),
+            file_name: Arc::new(file_name.to_owned()),
+            file_path: Arc::new(project_data.components_dir().join(file_name)),
+            source: Arc::new(file.source().clone()),
+            source_hash: file.file_hash(),
+            source_interface_hash: file.interface_hash(),
+            source_required_port_groups: Arc::new(file.required_port_groups().to_vec()),
+            metadata: Arc::new(RwLock::new(file.metadata().into())),
+            gui_metadata: Arc::new(RwLock::new(file.gui_metadata().clone())),
+            ports: Arc::new(RwLock::new(file.ports().iter().map(Into::into).collect())),
+            foreground_decorations: Arc::new(RwLock::new(file.foreground_decorations().to_vec())),
+            background_decorations: Arc::new(RwLock::new(file.background_decorations().to_vec())),
+            components: Arc::new(RwLock::new(
+                file.components().iter().map(Into::into).collect(),
+            )),
+            interface_components: Arc::new(RwLock::new(
+                file.interface_components().iter().map(Into::into).collect(),
+            )),
+            connections: Arc::new(RwLock::new(
+                file.connections().iter().map(Into::into).collect(),
+            )),
+            translations: Arc::new(RwLock::new(file.translations().into())),
+            parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
+            variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
+            project_data,
+        })
+    }
+
+    /// Returns the absolute source path.
+    pub(crate) fn file_path(&self) -> &Utf8Path {
+        self.file_path.as_path()
+    }
+
+    /// Returns the loaded file's provenance.
+    pub(crate) fn source(&self) -> &ComponentSource {
+        &self.source
+    }
+
+    /// Returns the loaded file's hash.
+    pub(crate) const fn source_hash(&self) -> [u8; 32] {
+        self.source_hash
+    }
+
+    /// Returns the loaded file's external-interface hash.
+    pub(crate) const fn source_interface_hash(&self) -> [u8; 32] {
+        self.source_interface_hash
+    }
+
+    /// Returns a detached copy of the loaded file's derived requirements.
+    pub(crate) fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
+        self.source_required_port_groups.as_ref().clone()
+    }
+
+    /// Returns the containing project's interned-string store.
+    pub(crate) const fn shared_string_store(&self) -> &SharedStringStore {
+        self.project_data.shared_string_store()
+    }
+
+    /// Returns detached descriptive metadata.
+    pub(crate) fn metadata(&self) -> Metadata {
+        self.metadata.read().clone()
+    }
+
+    /// Publishes an interned constant metadata snapshot.
+    pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
+        metadata.launder(self.shared_string_store());
+        self.history.lock().edit(
+            &self.metadata,
+            |value| *value = metadata,
+            ComponentChange::Metadata,
+        );
+    }
+
+    /// Returns the display name.
+    pub(crate) fn name(&self) -> ShareableString {
+        self.metadata.read().display_name().clone()
+    }
+
+    /// Updates the name without overwriting other metadata fields.
+    pub(crate) fn set_name<S: Into<ShareableString>>(&self, name: S) {
+        let name = name.into();
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_display_name(name);
+                });
+            },
+            ComponentChange::Metadata,
+        );
+    }
+
+    /// Returns the description.
+    pub(crate) fn description(&self) -> ShareableString {
+        self.metadata.read().description().clone()
+    }
+
+    /// Updates the description without overwriting other metadata fields.
+    pub(crate) fn set_description<S: Into<ShareableString>>(&self, description: S) {
+        let description = description.into();
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_description(description);
+                });
+            },
+            ComponentChange::Metadata,
+        );
+    }
+
+    /// Returns the author.
+    pub(crate) fn author(&self) -> ShareableString {
+        self.metadata.read().author().clone()
+    }
+
+    /// Updates the author without overwriting other metadata fields.
+    pub(crate) fn set_author<S: Into<ShareableString>>(&self, author: S) {
+        let author = author.into();
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_author(author);
+                });
+            },
+            ComponentChange::Metadata,
+        );
+    }
+
+    /// Returns the metadata snapshot's minimum version.
+    pub(crate) fn minimum_version(&self) -> MinimumVersion {
+        self.metadata.read().minimum_version()
+    }
+
+    /// Returns detached GUI metadata.
+    pub(crate) fn gui_metadata(&self) -> GuiMetadata {
+        self.gui_metadata.read().clone()
+    }
+
+    /// Publishes constant GUI metadata.
+    pub(crate) fn set_gui_metadata(&self, metadata: GuiMetadata) {
+        self.history.lock().edit(
+            &self.gui_metadata,
+            |value| *value = metadata,
+            ComponentChange::Gui,
+        );
+    }
+
+    /// Returns detached exposed ports.
+    pub(crate) fn ports(&self) -> Vec<Port> {
+        self.ports.read().clone()
+    }
+
+    /// Publishes interned constant exposed-port snapshots.
+    pub(crate) fn set_ports(&self, mut ports: Vec<Port>) {
+        for port in &mut ports {
+            port.launder(self.shared_string_store());
+        }
+        self.history
+            .lock()
+            .edit(&self.ports, |value| *value = ports, ComponentChange::Ports);
+    }
+
+    /// Returns one detached exposed port.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous port identifiers.
+    pub(crate) fn port(&self, id: &PortKey) -> Result<Port, Message> {
+        let ports = self.ports.read();
+        let index = common::port_index(&ports, id)?;
+        ports
+            .get(index)
+            .cloned()
+            .ok_or_else(|| common::port_not_found(id))
+    }
+
+    /// Updates only the exposed port matching the constant snapshot's identifier.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous identifiers without modifying state.
+    pub(crate) fn update_port(&self, mut port: Port) -> Result<(), Message> {
+        self.history.lock().try_edit(
+            &self.ports,
+            |ports| {
+                let index = common::port_index(ports, port.id())?;
+                let existing = ports
+                    .get_mut(index)
+                    .ok_or_else(|| common::port_not_found(port.id()))?;
+                port.launder(self.shared_string_store());
+                *existing = port;
+                Ok(())
+            },
+            ComponentChange::Ports,
+        )
+    }
+
+    /// Returns detached foreground decorations.
+    pub(crate) fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+        self.foreground_decorations.read().clone()
+    }
+
+    /// Publishes interned constant foreground decorations.
+    pub(crate) fn set_foreground_decorations(&self, mut decorations: Vec<ForegroundDecoration>) {
+        for decoration in &mut decorations {
+            decoration.launder(self.shared_string_store());
+        }
+        self.history.lock().edit(
+            &self.foreground_decorations,
+            |value| *value = decorations,
+            ComponentChange::Foreground,
+        );
+    }
+
+    /// Returns detached background decorations.
+    pub(crate) fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+        self.background_decorations.read().clone()
+    }
+
+    /// Publishes interned constant background decorations.
+    pub(crate) fn set_background_decorations(&self, mut decorations: Vec<BackgroundDecoration>) {
+        for decoration in &mut decorations {
+            decoration.launder(self.shared_string_store());
+        }
+        self.history.lock().edit(
+            &self.background_decorations,
+            |value| *value = decorations,
+            ComponentChange::Background,
+        );
+    }
+
+    /// Returns detached nested instances.
+    pub(crate) fn components(&self) -> Vec<ComponentInstance> {
+        self.components.read().clone()
+    }
+
+    /// Publishes interned constant nested instances.
+    pub(crate) fn set_components(&self, mut components: Vec<ComponentInstance>) {
+        for component in &mut components {
+            component.launder(self.shared_string_store());
+        }
+        self.history.lock().edit(
+            &self.components,
+            |value| *value = components,
+            ComponentChange::Components,
+        );
+    }
+
+    /// Returns one detached nested instance.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous instance identifiers.
+    pub(crate) fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
+        let components = self.components.read();
+        let index = common::component_index(&components, id, "component_instance_not_found")?;
+        components
+            .get(index)
+            .cloned()
+            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))
+    }
+
+    /// Updates only the nested instance matching the constant snapshot's identifier.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous identifiers without modifying state.
+    pub(crate) fn update_component(&self, mut component: ComponentInstance) -> Result<(), Message> {
+        self.history.lock().try_edit(
+            &self.components,
+            |components| {
+                let index = common::component_index(
+                    components,
+                    component.id(),
+                    "component_instance_not_found",
+                )?;
+                let existing = components.get_mut(index).ok_or_else(|| {
+                    common::component_not_found(component.id(), "component_instance_not_found")
+                })?;
+                component.launder(self.shared_string_store());
+                *existing = component;
+                Ok(())
+            },
+            ComponentChange::Components,
+        )
+    }
+
+    /// Returns detached exposed-port interface nodes.
+    pub(crate) fn interface_components(&self) -> Vec<InterfaceComponent> {
+        self.interface_components.read().clone()
+    }
+
+    /// Publishes interned constant interface nodes.
+    pub(crate) fn set_interface_components(&self, mut interfaces: Vec<InterfaceComponent>) {
+        for interface in &mut interfaces {
+            interface.launder(self.shared_string_store());
+        }
+        self.history.lock().edit(
+            &self.interface_components,
+            |value| *value = interfaces,
+            ComponentChange::Interfaces,
+        );
+    }
+
+    /// Returns one detached interface node.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous interface identifiers.
+    pub(crate) fn interface_component(
+        &self,
+        id: &ComponentKey,
+    ) -> Result<InterfaceComponent, Message> {
+        let interfaces = self.interface_components.read();
+        let index = common::interface_component_index(&interfaces, id)?;
+        interfaces
+            .get(index)
+            .cloned()
+            .ok_or_else(|| common::interface_component_not_found(id))
+    }
+
+    /// Updates only the interface node matching the constant snapshot's identifier.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous identifiers without modifying state.
+    pub(crate) fn update_interface_component(
+        &self,
+        mut interface: InterfaceComponent,
+    ) -> Result<(), Message> {
+        self.history.lock().try_edit(
+            &self.interface_components,
+            |interfaces| {
+                let index = common::interface_component_index(interfaces, interface.id())?;
+                let existing = interfaces
+                    .get_mut(index)
+                    .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
+                interface.launder(self.shared_string_store());
+                *existing = interface;
+                Ok(())
+            },
+            ComponentChange::Interfaces,
+        )
+    }
+
+    /// Returns detached internal connections.
+    pub(crate) fn connections(&self) -> Vec<Connection> {
+        self.connections.read().clone()
+    }
+
+    /// Publishes interned constant internal connections.
+    pub(crate) fn set_connections(&self, mut connections: Vec<Connection>) {
+        for connection in &mut connections {
+            connection.launder(self.shared_string_store());
+        }
+        self.history.lock().edit(
+            &self.connections,
+            |value| *value = connections,
+            ComponentChange::Connections,
+        );
+    }
+
+    /// Resolves endpoint types and atomically appends a non-duplicate connection.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous endpoints and duplicate pairs, except input multiports.
+    pub(crate) fn add_connection(
+        &self,
+        from_component: ComponentKey,
+        from_port: PortKey,
+        to_component: ComponentKey,
+        to_port: PortKey,
+    ) -> Result<usize, Message> {
+        let mut history = self.history.lock();
+        let components = self.components.read();
+        let interfaces = self.interface_components.read();
+        let ports = self.ports.read();
+        let from_type = common::connection_port_type(
+            &components,
+            &interfaces,
+            &ports,
+            &from_component,
+            &from_port,
+            "component_instance_not_found",
+        )?;
+        let to_type = common::connection_port_type(
+            &components,
+            &interfaces,
+            &ports,
+            &to_component,
+            &to_port,
+            "component_instance_not_found",
+        )?;
+        let connection = Connection::new(
+            from_component,
+            from_port,
+            to_component,
+            to_port,
+            ConnectionLine::new(Vec::new()),
+        );
+        history.try_edit(
+            &self.connections,
+            |connections| {
+                common::add_connection(
+                    connections,
+                    connection,
+                    from_type,
+                    to_type,
+                    self.shared_string_store(),
+                )
+            },
+            ComponentChange::Connections,
+        )
+    }
+
+    /// Removes and returns only the first directed endpoint match.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing connections without modifying state.
+    pub(crate) fn remove_connection(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+    ) -> Result<Connection, Message> {
+        self.history.lock().try_edit(
+            &self.connections,
+            |connections| {
+                common::remove_connection(
+                    connections,
+                    from_component,
+                    from_port,
+                    to_component,
+                    to_port,
+                    "component_connection_not_found",
+                )
+            },
+            ComponentChange::Connections,
+        )
+    }
+
+    /// Returns one detached internal connection by its current list index.
+    ///
+    /// # Errors
+    ///
+    /// Rejects out-of-bounds indices.
+    pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
+        self.connections.read().get(index).cloned().ok_or_else(|| {
+            common::connection_index_out_of_bounds(
+                index,
+                "component_connection_index_out_of_bounds",
+            )
+        })
+    }
+
+    /// Returns detached source-language and translation data.
+    pub(crate) fn translations(&self) -> Translations {
+        self.translations.read().clone()
+    }
+
+    /// Publishes interned constant translations.
+    pub(crate) fn set_translations(&self, mut translations: Translations) {
+        translations.launder(self.shared_string_store());
+        self.history.lock().edit(
+            &self.translations,
+            |value| *value = translations,
+            ComponentChange::Translations,
+        );
+    }
+
+    /// Returns a detached parameter-definition snapshot.
+    pub(crate) fn parameter_definition(&self) -> ParameterObjectDefinition {
+        self.parameter_definition.read().clone()
+    }
+
+    /// Publishes an interned parameter-definition snapshot.
+    pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
+        definition.launder(self.shared_string_store());
+        self.history.lock().edit(
+            &self.parameter_definition,
+            |value| *value = definition,
+            ComponentChange::Parameters,
+        );
+    }
+
+    /// Returns a detached variable-definition snapshot.
+    pub(crate) fn variable_definition(&self) -> VariableObjectDefinition {
+        self.variable_definition.read().clone()
+    }
+
+    /// Publishes an interned variable-definition snapshot.
+    pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
+        definition.launder(self.shared_string_store());
+        self.history.lock().edit(
+            &self.variable_definition,
+            |value| *value = definition,
+            ComponentChange::Variables,
+        );
+    }
+
+    /// Captures all fields; callers hold the history lock.
+    fn snapshot_locked(&self) -> constant::Component {
+        constant::Component::new(
+            self.metadata(),
+            self.source().clone(),
+            self.gui_metadata(),
+            self.ports(),
+            self.foreground_decorations(),
+            self.background_decorations(),
+            self.components(),
+            self.interface_components(),
+            self.connections(),
+            self.translations(),
+            self.parameter_definition(),
+            self.variable_definition(),
+        )
+    }
+
+    /// Returns a coherent snapshot paired with its frontend-visible status.
+    pub(crate) fn snapshot_with_status(&self) -> (DocumentStatus, constant::Component) {
+        let history = self.history.lock();
+        (history.status(), self.snapshot_locked())
+    }
+
+    /// Swaps one retained change without recording another command.
+    fn swap_change(&self, change: ComponentChange) -> ComponentChange {
+        match change {
+            ComponentChange::Metadata(value) => {
+                ComponentChange::Metadata(history::swap(&self.metadata, value))
+            }
+            ComponentChange::Gui(value) => {
+                ComponentChange::Gui(history::swap(&self.gui_metadata, value))
+            }
+            ComponentChange::Ports(value) => {
+                ComponentChange::Ports(history::swap(&self.ports, value))
+            }
+            ComponentChange::Foreground(value) => {
+                ComponentChange::Foreground(history::swap(&self.foreground_decorations, value))
+            }
+            ComponentChange::Background(value) => {
+                ComponentChange::Background(history::swap(&self.background_decorations, value))
+            }
+            ComponentChange::Components(value) => {
+                ComponentChange::Components(history::swap(&self.components, value))
+            }
+            ComponentChange::Interfaces(value) => {
+                ComponentChange::Interfaces(history::swap(&self.interface_components, value))
+            }
+            ComponentChange::Connections(value) => {
+                ComponentChange::Connections(history::swap(&self.connections, value))
+            }
+            ComponentChange::Translations(value) => {
+                ComponentChange::Translations(history::swap(&self.translations, value))
+            }
+            ComponentChange::Parameters(value) => {
+                ComponentChange::Parameters(history::swap(&self.parameter_definition, value))
+            }
+            ComponentChange::Variables(value) => {
+                ComponentChange::Variables(history::swap(&self.variable_definition, value))
+            }
+            ComponentChange::Topology(components, connections) => {
+                let mut current_components = self.components.write();
+                let mut current_connections = self.connections.write();
+                ComponentChange::Topology(
+                    std::mem::replace(&mut *current_components, components),
+                    std::mem::replace(&mut *current_connections, connections),
+                )
+            }
+        }
+    }
+
+    /// Returns frontend-visible revision and history status.
+    pub(crate) fn status(&self) -> DocumentStatus {
+        self.history.lock().status()
+    }
+
+    /// Undoes one retained command.
+    pub(crate) fn undo(&self) -> bool {
+        self.history.lock().undo(|change| self.swap_change(change))
+    }
+
+    /// Redoes one retained command.
+    pub(crate) fn redo(&self) -> bool {
+        self.history.lock().redo(|change| self.swap_change(change))
+    }
+
+    /// Saves a coherent current snapshot, deriving current required flags/groups.
+    pub(crate) fn save(&self) -> Result<(), Vec<Message>> {
+        let mut history = self.history.lock();
+        let file = ComponentFile::try_from(&self.snapshot_locked()).map_err(|error| vec![error])?;
+        self.project_data.file_cache().write_component_file(
+            file,
+            self.project_data.working_directory(),
+            &self.file_name,
+        )?;
+        history.mark_saved();
+        Ok(())
+    }
+
+    /// Inserts one nested instance, respecting the shared instance/interface namespace.
+    pub(crate) fn add_component(&self, mut component: ComponentInstance) -> Result<(), Message> {
+        let mut history = self.history.lock();
+        let interfaces = self.interface_components.read();
+        history.try_edit(
+            &self.components,
+            |components| {
+                common::ensure_component_id_available(components, &interfaces, component.id())?;
+                component.launder(self.shared_string_store());
+                components.push(component);
+                Ok(())
+            },
+            ComponentChange::Components,
+        )
+    }
+
+    /// Removes one nested instance and its incident connections as one history entry.
+    pub(crate) fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
+        let mut history = self.history.lock();
+        let interfaces = self.interface_components.read();
+        let mut components = self.components.write();
+        let index = common::component_index(&components, id, "component_instance_not_found")?;
+        common::ensure_component_id_available(&[], &interfaces, id)?;
+        let mut connections = self.connections.write();
+        let before = ComponentChange::Topology(components.clone(), connections.clone());
+        let removed = components.remove(index);
+        connections.retain(|connection| {
+            connection.from_component() != id && connection.to_component() != id
+        });
+        history.record(before);
+        Ok(removed)
+    }
+}
+
+/// Authoring interface to a local `.hxc` component definition.
+///
+/// Clones share edits; each editable field has its own lock. Reads return detached
+/// constant snapshots, never lock guards. Commands and coherent snapshots are serialized;
+/// separate getter calls are not a transaction. Clones also share revisions and up to
+/// 100 undoable commands.
+/// Edit a detached value and convert it
+/// back to constant before applying it:
+///
+/// ```
+/// use hrafnix_design::component::Component;
+/// use hrafnix_domain::editable;
+/// use hrafnix_keys::ComponentKey;
+/// use hrafnix_message::message::Message;
+///
+/// fn move_interface(component: &Component, id: &ComponentKey) -> Result<(), Message> {
+///     let mut interface: editable::InterfaceComponent =
+///         component.interface_component(id)?.into();
+///     interface.set_position(editable::Position::new(20, 40));
+///     component.update_interface_component(interface.into())
+/// }
+/// ```
+///
+/// Source hashes and derived requirements describe the original loaded file.
+/// File conversion, validation, and saving derive current required-port flags/groups.
+/// Editing alone does not recalculate the raw stored flags or resolve nested sources.
+///
+/// Editable values cannot be applied directly:
+///
+/// ```compile_fail
+/// use hrafnix_design::component::Component;
+/// use hrafnix_domain::editable;
+///
+/// fn apply(component: &Component, interface: editable::InterfaceComponent) {
+///     component.update_interface_component(interface);
+/// }
+/// ```
+#[derive(Debug, Clone)]
+pub struct Component {
+    /// Shared, independently lockable component data.
+    data: ComponentData,
+}
+
+impl Component {
+    /// Creates and persists an empty local component, refusing to overwrite an existing path.
+    ///
+    /// Creates `components/` when needed. The returned document starts clean with empty history.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, validation, or I/O errors.
+    pub fn create(
+        project: &Project,
+        file_name: &Utf8Path,
+        metadata: Metadata,
+        gui_metadata: GuiMetadata,
+    ) -> Result<Self, Vec<Message>> {
+        hrafnix_files::formats::component::validate_file_name(file_name)
+            .map_err(|error| vec![error])?;
+        let snapshot = constant::Component::empty(
+            metadata,
+            ComponentSource::File {
+                path: file_name.to_owned(),
+            },
+            gui_metadata,
+        );
+        let file = ComponentFile::try_from(&snapshot).map_err(|error| vec![error])?;
+        common::create_document_directory(&project.components_dir())
+            .map_err(|error| vec![error])?;
+        project.data().file_cache().create_component_file(
+            file,
+            project.working_directory(),
+            file_name,
+        )?;
+        Self::open(project, file_name).map_err(|error| vec![error])
+    }
+
+    /// Returns the current revision, dirty flag, and available history lengths.
+    #[must_use]
+    pub fn status(&self) -> DocumentStatus {
+        self.data.status()
+    }
+
+    /// Returns a coherent immutable snapshot of the current editing state.
+    #[must_use]
+    pub fn snapshot(&self) -> constant::Component {
+        self.data.snapshot_with_status().1
+    }
+
+    /// Returns a coherent snapshot paired with status for frontend polling.
+    #[must_use]
+    pub fn snapshot_with_status(&self) -> (DocumentStatus, constant::Component) {
+        self.data.snapshot_with_status()
+    }
+
+    /// Derives current required-port groups from the current editing state.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if required-group derivation exceeds its expansion limit.
+    pub fn required_port_groups(&self) -> Result<Vec<Vec<PortKey>>, Message> {
+        Ok(ComponentFile::try_from(&self.snapshot())?
+            .required_port_groups()
+            .to_vec())
+    }
+
+    /// Validates current state, including required connections, without touching disk.
+    ///
+    /// # Errors
+    ///
+    /// Returns derivation, semantic, and canvas errors from the file layer.
+    pub fn validate(&self) -> Result<(), Vec<Message>> {
+        ComponentFile::try_from(&self.snapshot())
+            .map_err(|error| vec![error])?
+            .validate()
+    }
+
+    /// Atomically writes current state and refreshes the project's cache.
+    ///
+    /// Derives required flags/groups and minimum versions. Keeps history and original
+    /// source hashes. Like file writers, allows unsatisfied required connections.
+    /// A failed save never clears dirty state; post-replacement durability failures
+    /// may have changed disk and are still returned as errors.
+    ///
+    /// # Errors
+    ///
+    /// Returns derivation, write-scope validation, or I/O errors.
+    pub fn save(&self) -> Result<(), Vec<Message>> {
+        self.data.save()
+    }
+
+    /// Undoes one edit; empty history does not change the revision.
+    #[must_use]
+    pub fn undo(&self) -> bool {
+        self.data.undo()
+    }
+
+    /// Redoes one edit; a new effective edit clears redo history.
+    #[must_use]
+    pub fn redo(&self) -> bool {
+        self.data.redo()
+    }
+
+    /// Creates a detached instance of the current external interface with default parameters.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if deriving required groups exceeds its expansion limit.
+    pub fn instantiate(
+        &self,
+        id: ComponentKey,
+        position: constant::Position,
+        rotation: constant::Rotation,
+    ) -> Result<ComponentInstance, Message> {
+        let file = ComponentFile::try_from(&self.snapshot())?;
+        let mut instance: ComponentInstance =
+            (&hrafnix_files::data::component_instance::ComponentInstance::from_component_file(
+                id, position, rotation, &file,
+            ))
+                .into();
+        instance.launder(self.shared_string_store());
+        Ok(instance)
+    }
+
+    /// Inserts a constant nested instance as one undoable command.
+    ///
+    /// # Errors
+    ///
+    /// Rejects IDs already used by a nested instance or interface node.
+    pub fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
+        self.data.add_component(component)
+    }
+
+    /// Removes a nested instance and its incident connections as one undoable command.
+    ///
+    /// # Errors
+    ///
+    /// Rejects missing or ambiguous instance identifiers without modifying state.
+    pub fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
+        self.data.remove_component(id)
+    }
+    /// Opens a local component through the project's shared file cache.
+    ///
+    /// `file_name` must be a single `snake_case` `.hxc` filename under `components/`.
+    /// Like file reads, this does not perform full semantic or canvas validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, I/O, or schema errors from the file cache.
+    pub fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
+        Ok(Self {
+            data: ComponentData::open(project.data().clone(), file_name)?,
+        })
+    }
+
+    /// Returns the absolute source path.
+    #[must_use]
+    pub fn file_path(&self) -> &Utf8Path {
+        self.data.file_path()
+    }
+
+    /// Returns the original file's unresolved provenance.
+    #[must_use]
+    pub fn source(&self) -> &ComponentSource {
+        self.data.source()
+    }
+
+    /// Returns the original file hash, unaffected by edits.
+    #[must_use]
+    pub const fn source_hash(&self) -> [u8; 32] {
+        self.data.source_hash()
+    }
+
+    /// Returns the original external-interface hash, unaffected by edits.
+    #[must_use]
+    pub const fn source_interface_hash(&self) -> [u8; 32] {
+        self.data.source_interface_hash()
+    }
+
+    /// Returns original derived requirements, not requirements recalculated from edits.
+    #[must_use]
+    pub fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
+        self.data.source_required_port_groups()
+    }
+
+    /// Returns the owning project's shared string store.
+    #[must_use]
+    pub const fn shared_string_store(&self) -> &SharedStringStore {
+        self.data.shared_string_store()
+    }
+
+    /// Returns detached descriptive metadata.
+    #[must_use]
+    pub fn metadata(&self) -> Metadata {
+        self.data.metadata()
+    }
+
+    /// Replaces descriptive metadata with an interned constant snapshot.
+    pub fn set_metadata(&self, metadata: Metadata) {
+        self.data.set_metadata(metadata);
+    }
+
+    /// Returns the display name.
+    #[must_use]
+    pub fn name(&self) -> ShareableString {
+        self.data.name()
+    }
+
+    /// Updates the display name without renaming the source file.
+    pub fn set_name<S: Into<ShareableString>>(&self, name: S) {
+        self.data.set_name(name);
+    }
+
+    /// Returns the description.
+    #[must_use]
+    pub fn description(&self) -> ShareableString {
+        self.data.description()
+    }
+
+    /// Updates only the description.
+    pub fn set_description<S: Into<ShareableString>>(&self, description: S) {
+        self.data.set_description(description);
+    }
+
+    /// Returns the author.
+    #[must_use]
+    pub fn author(&self) -> ShareableString {
+        self.data.author()
+    }
+
+    /// Updates only the author.
+    pub fn set_author<S: Into<ShareableString>>(&self, author: S) {
+        self.data.set_author(author);
+    }
+
+    /// Returns the metadata snapshot's minimum version.
+    #[must_use]
+    pub fn minimum_version(&self) -> MinimumVersion {
+        self.data.minimum_version()
+    }
+
+    /// Returns detached drawing dimensions and icon data.
+    #[must_use]
+    pub fn gui_metadata(&self) -> GuiMetadata {
+        self.data.gui_metadata()
+    }
+
+    /// Replaces GUI metadata with a constant snapshot.
+    pub fn set_gui_metadata(&self, metadata: GuiMetadata) {
+        self.data.set_gui_metadata(metadata);
+    }
+
+    /// Returns detached exposed-port snapshots.
+    #[must_use]
+    pub fn ports(&self) -> Vec<Port> {
+        self.data.ports()
+    }
+
+    /// Replaces exposed ports with interned constant snapshots.
+    pub fn set_ports(&self, ports: Vec<Port>) {
+        self.data.set_ports(ports);
+    }
+
+    /// Returns one detached exposed port.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if its identifier is missing or ambiguous.
+    pub fn port(&self, id: &PortKey) -> Result<Port, Message> {
+        self.data.port(id)
+    }
+
+    /// Updates only the exposed port matching the constant snapshot's identifier.
+    ///
+    /// Does not insert a port or rename an existing identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for missing or ambiguous identifiers, without modifying state.
+    pub fn update_port(&self, port: Port) -> Result<(), Message> {
+        self.data.update_port(port)
+    }
+
+    /// Returns detached foreground decorations.
+    #[must_use]
+    pub fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+        self.data.foreground_decorations()
+    }
+
+    /// Replaces foreground decorations with interned constant snapshots.
+    pub fn set_foreground_decorations(&self, decorations: Vec<ForegroundDecoration>) {
+        self.data.set_foreground_decorations(decorations);
+    }
+
+    /// Returns detached background decorations.
+    #[must_use]
+    pub fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+        self.data.background_decorations()
+    }
+
+    /// Replaces background decorations with interned constant snapshots.
+    pub fn set_background_decorations(&self, decorations: Vec<BackgroundDecoration>) {
+        self.data.set_background_decorations(decorations);
+    }
+
+    /// Returns detached nested-instance snapshots.
+    #[must_use]
+    pub fn components(&self) -> Vec<ComponentInstance> {
+        self.data.components()
+    }
+
+    /// Replaces nested instances with interned constant snapshots.
+    pub fn set_components(&self, components: Vec<ComponentInstance>) {
+        self.data.set_components(components);
+    }
+
+    /// Returns one detached nested instance.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if its identifier is missing or ambiguous.
+    pub fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
+        self.data.component(id)
+    }
+
+    /// Updates only the nested instance matching the constant snapshot's identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for missing or ambiguous identifiers, without modifying state.
+    pub fn update_component(&self, component: ComponentInstance) -> Result<(), Message> {
+        self.data.update_component(component)
+    }
+
+    /// Returns detached exposed-port interface nodes.
+    #[must_use]
+    pub fn interface_components(&self) -> Vec<InterfaceComponent> {
+        self.data.interface_components()
+    }
+
+    /// Replaces interface nodes with interned constant snapshots.
+    pub fn set_interface_components(&self, interfaces: Vec<InterfaceComponent>) {
+        self.data.set_interface_components(interfaces);
+    }
+
+    /// Returns one detached exposed-port interface node.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if its identifier is missing or ambiguous.
+    pub fn interface_component(&self, id: &ComponentKey) -> Result<InterfaceComponent, Message> {
+        self.data.interface_component(id)
+    }
+
+    /// Updates only the interface node matching the constant snapshot's identifier.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for missing or ambiguous identifiers, without modifying state.
+    pub fn update_interface_component(&self, interface: InterfaceComponent) -> Result<(), Message> {
+        self.data.update_interface_component(interface)
+    }
+
+    /// Returns detached internal connections.
+    #[must_use]
+    pub fn connections(&self) -> Vec<Connection> {
+        self.data.connections()
+    }
+
+    /// Replaces internal connections with interned constant snapshots.
+    pub fn set_connections(&self, connections: Vec<Connection>) {
+        self.data.set_connections(connections);
+    }
+
+    /// Appends a connection between nested instances or exposed-port interface nodes.
+    ///
+    /// Returns its current list index. Duplicate endpoint pairs are rejected in either
+    /// direction unless either saved port type is `InputMulti`. New routes have no bend
+    /// points. This does not perform full port compatibility or canvas validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized missing/ambiguous endpoint or duplicate errors, without modifying state.
+    pub fn add_connection(
+        &self,
+        from_component: ComponentKey,
+        from_port: PortKey,
+        to_component: ComponentKey,
+        to_port: PortKey,
+    ) -> Result<usize, Message> {
+        self.data
+            .add_connection(from_component, from_port, to_component, to_port)
+    }
+
+    /// Removes and returns the first connection matching all four directed endpoint IDs.
+    ///
+    /// Other connections retain their order; subsequent list indices shift.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, without modifying state.
+    pub fn remove_connection(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+    ) -> Result<Connection, Message> {
+        self.data
+            .remove_connection(from_component, from_port, to_component, to_port)
+    }
+
+    /// Returns one detached connection by its current, non-stable list index.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the index is out of bounds.
+    pub fn connection(&self, index: usize) -> Result<Connection, Message> {
+        self.data.connection(index)
+    }
+
+    /// Returns detached source-language and translation data.
+    #[must_use]
+    pub fn translations(&self) -> Translations {
+        self.data.translations()
+    }
+
+    /// Replaces translations with an interned constant snapshot.
+    pub fn set_translations(&self, translations: Translations) {
+        self.data.set_translations(translations);
+    }
+
+    /// Returns a detached parameter-definition snapshot.
+    #[must_use]
+    pub fn parameter_definition(&self) -> ParameterObjectDefinition {
+        self.data.parameter_definition()
+    }
+
+    /// Replaces parameter definitions with an interned snapshot.
+    pub fn set_parameter_definition(&self, definition: ParameterObjectDefinition) {
+        self.data.set_parameter_definition(definition);
+    }
+
+    /// Returns a detached variable-definition snapshot.
+    #[must_use]
+    pub fn variable_definition(&self) -> VariableObjectDefinition {
+        self.data.variable_definition()
+    }
+
+    /// Replaces variable definitions with an interned snapshot.
+    pub fn set_variable_definition(&self, definition: VariableObjectDefinition) {
+        self.data.set_variable_definition(definition);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hrafnix_datastore::definition::StringDefinition;
+    use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_domain::constant::{
+        BackgroundDecorationKind, Dimension, FontSize, ForegroundDecorationKind, PortGuiMetadata,
+        PortLocation, Position, Rotation, TextDecoration,
+    };
+    use hrafnix_domain::port::{PortType, SignalKind};
+    use hrafnix_domain::{Icon, editable};
+    use hrafnix_keys::{ParameterKey, VariableKey, component_key, port_key};
+    use hrafnix_message::message::MessageCategory;
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Local component with two exposed ports and their internal connection points.
+    const COMPONENT: &str = r#"{
+        "file-version": "1",
+        "component": {
+            "metadata": {
+                "display-name": "Example", "description": "A component", "author": "Hrafnix",
+                "minimum-version-major": 0, "minimum-version-minor": 1
+            },
+            "gui_metadata": {
+                "dimensions": {"width": 10, "height": 10},
+                "icon": {"type": "file", "path": "component.svg"}
+            },
+            "ports": [
+                {
+                    "id": "in", "display_name": "Input", "type": "input", "kind": "signal",
+                    "required": false, "gui_metadata": {"location": {"x": 0, "y": 5}}
+                },
+                {
+                    "id": "out", "display_name": "Output", "type": "output", "kind": "signal",
+                    "required": false, "gui_metadata": {"location": {"x": 10, "y": 5}}
+                }
+            ],
+            "foreground_decorations": [], "background_decorations": [],
+            "components": [],
+            "interface_components": [
+                {"id": "entry", "port": "in", "position": {"x": 10, "y": 20}, "rotation": 0},
+                {"id": "exit", "port": "out", "position": {"x": 40, "y": 20}, "rotation": 90}
+            ],
+            "connections": [],
+            "translations": {"language": "en", "translations": {}},
+            "parameter_definition": [], "variable_definition": []
+        }
+    }"#;
+
+    /// Isolated temporary project for component lifecycle tests.
+    struct TestDirectory {
+        /// Directory owned by this fixture.
+        path: Utf8PathBuf,
+    }
+
+    impl TestDirectory {
+        /// Creates a uniquely named fixture directory.
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let path = Utf8PathBuf::try_from(std::env::temp_dir())
+                .unwrap()
+                .join(format!(
+                    "hrafnix-design-component-{}-{}",
+                    std::process::id(),
+                    NEXT_ID.fetch_add(1, Ordering::Relaxed),
+                ));
+            fs::create_dir(&path).unwrap();
+            Self { path }
+        }
+
+        /// Creates a local project containing the component fixture.
+        fn project(&self) -> Project {
+            let project = Project::create(self.path.clone(), "test-project").unwrap();
+            fs::create_dir(project.components_dir()).unwrap();
+            fs::write(project.components_dir().join("example.hxc"), COMPONENT).unwrap();
+            project
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.path).unwrap();
+        }
+    }
+
+    /// Creates a nested instance with ordinary input/output snapshots.
+    fn nested(component: &Component, id: ComponentKey) -> ComponentInstance {
+        ComponentInstance::new(
+            id,
+            ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            component.metadata(),
+            Position::new(80, 40),
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
+            vec![
+                Port::new(
+                    port_key!("in").into(),
+                    "Input".into(),
+                    PortType::Input(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(0, 5)),
+                    false,
+                ),
+                Port::new(
+                    port_key!("out").into(),
+                    "Output".into(),
+                    PortType::Output(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(10, 5)),
+                    false,
+                ),
+            ],
+            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            Vec::new(),
+        )
+    }
+
+    #[test]
+    fn opening_loads_all_fields_and_preserves_original_source_context() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(
+                project.working_directory(),
+                Utf8Path::new("example.hxc"),
+                None,
+            )
+            .unwrap();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let source = cached.file();
+        assert_eq!(
+            component.file_path(),
+            project.components_dir().join("example.hxc")
+        );
+        assert_eq!(component.source(), source.source());
+        assert_eq!(component.source_hash(), source.file_hash());
+        assert_eq!(component.source_interface_hash(), source.interface_hash());
+        assert_eq!(
+            component.source_required_port_groups(),
+            source.required_port_groups()
+        );
+        assert_eq!(component.metadata(), Metadata::from(source.metadata()));
+        assert_eq!(component.gui_metadata(), *source.gui_metadata());
+        assert_eq!(
+            component.ports(),
+            source.ports().iter().map(Port::from).collect::<Vec<_>>()
+        );
+        assert_eq!(
+            component.foreground_decorations(),
+            source.foreground_decorations()
+        );
+        assert_eq!(
+            component.background_decorations(),
+            source.background_decorations()
+        );
+        assert_eq!(component.components(), Vec::<ComponentInstance>::new());
+        assert_eq!(
+            component.interface_components(),
+            source
+                .interface_components()
+                .iter()
+                .map(InterfaceComponent::from)
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(component.connections(), Vec::<Connection>::new());
+        assert_eq!(
+            component.translations(),
+            Translations::from(source.translations())
+        );
+        assert_eq!(
+            component.parameter_definition(),
+            *source.parameter_definition()
+        );
+        assert_eq!(
+            component.variable_definition(),
+            *source.variable_definition()
+        );
+    }
+
+    #[test]
+    fn clones_share_independent_fields_and_reads_release_their_locks() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let clone = component.clone();
+        for shared in [
+            Arc::ptr_eq(&component.data.metadata, &clone.data.metadata),
+            Arc::ptr_eq(&component.data.gui_metadata, &clone.data.gui_metadata),
+            Arc::ptr_eq(&component.data.ports, &clone.data.ports),
+            Arc::ptr_eq(
+                &component.data.foreground_decorations,
+                &clone.data.foreground_decorations,
+            ),
+            Arc::ptr_eq(
+                &component.data.background_decorations,
+                &clone.data.background_decorations,
+            ),
+            Arc::ptr_eq(&component.data.components, &clone.data.components),
+            Arc::ptr_eq(
+                &component.data.interface_components,
+                &clone.data.interface_components,
+            ),
+            Arc::ptr_eq(&component.data.connections, &clone.data.connections),
+            Arc::ptr_eq(&component.data.translations, &clone.data.translations),
+            Arc::ptr_eq(
+                &component.data.parameter_definition,
+                &clone.data.parameter_definition,
+            ),
+            Arc::ptr_eq(
+                &component.data.variable_definition,
+                &clone.data.variable_definition,
+            ),
+        ] {
+            assert!(shared);
+        }
+        let metadata = component.metadata();
+        let gui = component.gui_metadata();
+        let ports = component.ports();
+        let foreground = component.foreground_decorations();
+        let background = component.background_decorations();
+        let instances = component.components();
+        let interfaces = component.interface_components();
+        let connections = component.connections();
+        let translations = component.translations();
+        let parameters = component.parameter_definition();
+        let variables = component.variable_definition();
+        assert!(component.data.metadata.try_write().is_some());
+        assert!(component.data.gui_metadata.try_write().is_some());
+        assert!(component.data.ports.try_write().is_some());
+        assert!(component.data.foreground_decorations.try_write().is_some());
+        assert!(component.data.background_decorations.try_write().is_some());
+        assert!(component.data.components.try_write().is_some());
+        assert!(component.data.interface_components.try_write().is_some());
+        assert!(component.data.connections.try_write().is_some());
+        assert!(component.data.translations.try_write().is_some());
+        assert!(component.data.parameter_definition.try_write().is_some());
+        assert!(component.data.variable_definition.try_write().is_some());
+        {
+            let _instances = component.data.components.write();
+            component.set_name("Edited");
+            component.set_gui_metadata(GuiMetadata::new(
+                Dimension::new(20, 30),
+                Icon::File("new.svg".into()),
+            ));
+        }
+        assert_eq!(clone.name(), "Edited");
+        assert_eq!(metadata.display_name(), "Example");
+        assert_eq!(gui.dimensions(), Dimension::new(10, 10));
+        assert_eq!(clone.gui_metadata().dimensions(), Dimension::new(20, 30));
+        assert_eq!(ports.len(), 2);
+        assert_eq!(foreground, Vec::<ForegroundDecoration>::new());
+        assert_eq!(background, Vec::<BackgroundDecoration>::new());
+        assert_eq!(instances, Vec::<ComponentInstance>::new());
+        assert_eq!(interfaces.len(), 2);
+        assert_eq!(connections, Vec::<Connection>::new());
+        assert_eq!(translations.language(), "en");
+        assert_eq!(parameters.count(), 0);
+        assert_eq!(variables.count(), 0);
+    }
+
+    #[test]
+    fn individual_edits_publish_only_constant_snapshots_and_intern_values() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let clone = component.clone();
+        let input = component.port(&port_key!("in").into()).unwrap();
+        let output = component.port(&port_key!("out").into()).unwrap();
+        let entry = component
+            .interface_component(&component_key!("entry").into())
+            .unwrap();
+        let exit = component
+            .interface_component(&component_key!("exit").into())
+            .unwrap();
+        let child = nested(&component, component_key!("child").into());
+        let other = nested(&component, component_key!("other").into());
+        component.set_components(vec![child.clone(), other.clone()]);
+        let mut port: editable::Port = input.clone().into();
+        port.set_display_name("Updated Input".into());
+        assert_eq!(clone.port(input.id()).unwrap(), input);
+        component.update_port(port.into()).unwrap();
+        assert_eq!(clone.ports(), vec![clone.port(input.id()).unwrap(), output]);
+        assert!(
+            clone
+                .port(input.id())
+                .unwrap()
+                .display_name()
+                .ptr_eq(&project.shared_string_store().get("Updated Input"))
+        );
+
+        let mut interface: editable::InterfaceComponent = entry.clone().into();
+        interface.set_position(editable::Position::new(20, 40));
+        interface.set_port(PortKey::new("out".to_owned().into()).unwrap());
+        assert_eq!(clone.interface_component(entry.id()).unwrap(), entry);
+        component
+            .update_interface_component(interface.into())
+            .unwrap();
+        let updated = clone.interface_component(entry.id()).unwrap();
+        assert_eq!(updated.position(), Position::new(20, 40));
+        assert_eq!(clone.interface_components(), vec![updated.clone(), exit]);
+        assert!(
+            updated
+                .port()
+                .as_shareable_string()
+                .ptr_eq(&project.shared_string_store().get("out"))
+        );
+
+        let mut instance: editable::ComponentInstance = child.clone().into();
+        instance.set_position(editable::Position::new(100, 100));
+        instance
+            .metadata_mut()
+            .set_display_name("Updated child".into());
+        assert_eq!(clone.component(child.id()).unwrap(), child);
+        component.update_component(instance.into()).unwrap();
+        let updated = clone.component(child.id()).unwrap();
+        assert_eq!(updated.position(), Position::new(100, 100));
+        assert_eq!(clone.components(), vec![updated.clone(), other]);
+        assert!(
+            updated
+                .metadata()
+                .display_name()
+                .ptr_eq(&project.shared_string_store().get("Updated child"))
+        );
+    }
+
+    #[test]
+    fn bulk_edits_share_state_without_modifying_cached_or_source_snapshots() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let clone = component.clone();
+        let source_hash = component.source_hash();
+        let interface_hash = component.source_interface_hash();
+        let requirements = component.source_required_port_groups();
+        let mut metadata: editable::Metadata = component.metadata().into();
+        metadata.set_display_name("Bulk edit".into());
+        component.set_metadata(metadata.into());
+        component.set_description("Updated description");
+        component.set_author("Updated author");
+        component.set_ports(Vec::new());
+        component.set_interface_components(Vec::new());
+        component.set_foreground_decorations(vec![ForegroundDecoration::new(
+            "label".into(),
+            Position::new(0, 0),
+            Dimension::new(10, 10),
+            ForegroundDecorationKind::Text(TextDecoration::new(
+                "Label".into(),
+                FontSize::new(1000),
+            )),
+        )]);
+        component.set_background_decorations(vec![BackgroundDecoration::new(
+            "frame".into(),
+            Position::new(20, 20),
+            Dimension::new(10, 10),
+            BackgroundDecorationKind::Frame,
+        )]);
+        let mut translations: editable::Translations = component.translations().into();
+        translations.set_language("de".into());
+        component.set_translations(translations.into());
+        component.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_label".into()).unwrap(),
+                    StringDefinition::new("Parameter"),
+                )
+                .finish(),
+        );
+        component.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    VariableKey::new("v_label".into()).unwrap(),
+                    StringDefinition::new("Variable"),
+                )
+                .finish(),
+        );
+        assert_eq!(clone.name(), "Bulk edit");
+        assert_eq!(clone.description(), "Updated description");
+        assert_eq!(clone.author(), "Updated author");
+        assert_eq!(clone.ports(), Vec::<Port>::new());
+        assert_eq!(
+            clone.interface_components(),
+            Vec::<InterfaceComponent>::new()
+        );
+        assert_eq!(clone.foreground_decorations().len(), 1);
+        assert_eq!(clone.background_decorations().len(), 1);
+        assert_eq!(clone.translations().language(), "de");
+        assert_eq!(clone.parameter_definition().count(), 1);
+        assert_eq!(clone.variable_definition().count(), 1);
+        assert_eq!(clone.source_hash(), source_hash);
+        assert_eq!(clone.source_interface_hash(), interface_hash);
+        assert_eq!(clone.source_required_port_groups(), requirements);
+        let reopened = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        assert_eq!(reopened.name(), "Example");
+        assert_eq!(reopened.ports().len(), 2);
+        assert!(
+            clone
+                .name()
+                .ptr_eq(&project.shared_string_store().get("Bulk edit"))
+        );
+    }
+
+    #[test]
+    fn connections_resolve_interface_nodes_and_preserve_duplicate_rules() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        component.set_components(vec![nested(&component, component_key!("child").into())]);
+        let add = || {
+            component.add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+        };
+        assert_eq!(add().unwrap(), 0);
+        let original = component.connection(0).unwrap();
+        assert_eq!(original.line().midpoints(), &[]);
+        let mut routed: editable::Connection = original.into();
+        routed
+            .line_mut()
+            .set_midpoints(vec![editable::Position::new(20, 40)]);
+        let original: Connection = routed.into();
+        component.set_connections(vec![original.clone()]);
+        assert!(
+            original
+                .from_component()
+                .as_shareable_string()
+                .ptr_eq(&project.shared_string_store().get("entry"))
+        );
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        let error = component
+            .add_connection(
+                component_key!("child").into(),
+                port_key!("in").into(),
+                component_key!("entry").into(),
+                port_key!("in").into(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        assert_eq!(component.connections(), vec![original.clone()]);
+        let mut child: editable::ComponentInstance = component
+            .component(&component_key!("child").into())
+            .unwrap()
+            .into();
+        child
+            .ports_mut()
+            .iter_mut()
+            .find(|port| port.id().as_str() == "in")
+            .unwrap()
+            .set_port_type(PortType::InputMulti(SignalKind::Scalar));
+        component.update_component(child.into()).unwrap();
+        assert_eq!(add().unwrap(), 1);
+        let second = component.connection(1).unwrap();
+        let removed = component
+            .remove_connection(
+                original.from_component(),
+                original.from_port(),
+                original.to_component(),
+                original.to_port(),
+            )
+            .unwrap();
+        assert_eq!(removed, original);
+        assert_eq!(component.connections(), vec![second]);
+        let missing = component.connection(usize::MAX).unwrap_err();
+        assert_eq!(
+            missing.translate_data().message_key().as_str(),
+            "component_connection_index_out_of_bounds"
+        );
+    }
+
+    #[test]
+    fn connection_endpoint_errors_reject_ambiguous_namespaces_and_wrong_interface_ports() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let child = nested(&component, component_key!("child").into());
+        component.set_components(vec![child.clone()]);
+        let error = component
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("out").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_unknown_port"
+        );
+        let add = || {
+            component.add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+        };
+        let ports = component.ports();
+        component.set_ports(Vec::new());
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_connection_unknown_port"
+        );
+        component.set_ports(ports);
+        let restored_ports = component.ports();
+        let input = component.port(&port_key!("in").into()).unwrap();
+        component.set_ports(vec![input.clone(), input]);
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_duplicate_port_id"
+        );
+        component.set_ports(restored_ports);
+        let collision = nested(&component, component_key!("entry").into());
+        component.set_components(vec![child.clone(), collision]);
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_duplicate_component_id"
+        );
+        component.set_components(vec![child]);
+        let entry = component
+            .interface_component(&component_key!("entry").into())
+            .unwrap();
+        component.set_interface_components(vec![entry.clone(), entry]);
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_duplicate_component_id"
+        );
+        assert_eq!(component.connections(), Vec::<Connection>::new());
+    }
+
+    #[test]
+    fn single_item_selection_errors_do_not_modify_component_state() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let missing_id: ComponentKey = component_key!("missing").into();
+        let missing_port: PortKey = port_key!("missing").into();
+        assert_eq!(
+            component
+                .component(&missing_id)
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_instance_not_found"
+        );
+        assert_eq!(
+            component
+                .interface_component(&missing_id)
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_interface_component_not_found"
+        );
+        assert_eq!(
+            component
+                .port(&missing_port)
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_port_not_found"
+        );
+        let ports = component.ports();
+        let interfaces = component.interface_components();
+        let mut port: editable::Port = component.port(&port_key!("in").into()).unwrap().into();
+        port.set_id(missing_port.clone());
+        assert_eq!(
+            component
+                .update_port(port.into())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_port_not_found"
+        );
+        assert_eq!(component.ports(), ports);
+        let mut interface: editable::InterfaceComponent = component
+            .interface_component(&component_key!("entry").into())
+            .unwrap()
+            .into();
+        interface.set_id(missing_id.clone());
+        assert_eq!(
+            component
+                .update_interface_component(interface.into())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_interface_component_not_found"
+        );
+        assert_eq!(component.interface_components(), interfaces);
+        assert_eq!(
+            component
+                .update_component(nested(&component, missing_id.clone()))
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "component_instance_not_found"
+        );
+        assert_eq!(component.components(), Vec::<ComponentInstance>::new());
+        let input = component.port(&port_key!("in").into()).unwrap();
+        component.set_ports(vec![input.clone(), input.clone()]);
+        assert_eq!(
+            component
+                .update_port(input.clone())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_duplicate_port_id"
+        );
+        assert_eq!(component.ports(), vec![input.clone(), input]);
+        let entry = component
+            .interface_component(&component_key!("entry").into())
+            .unwrap();
+        component.set_interface_components(vec![entry.clone(), entry.clone()]);
+        assert_eq!(
+            component
+                .update_interface_component(entry.clone())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_duplicate_component_id"
+        );
+        assert_eq!(component.interface_components(), vec![entry.clone(), entry]);
+        let child = nested(&component, component_key!("child").into());
+        component.set_components(vec![child.clone(), child.clone()]);
+        assert_eq!(
+            component
+                .update_component(child.clone())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_duplicate_component_id"
+        );
+        assert_eq!(component.components(), vec![child.clone(), child]);
+        let error = component
+            .remove_connection(
+                &missing_id,
+                &missing_port,
+                &component_key!("other").into(),
+                &port_key!("out").into(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "component_connection_not_found"
+        );
+        assert_eq!(component.connections(), Vec::<Connection>::new());
+    }
+
+    #[test]
+    fn concurrent_edits_preserve_metadata_fields_and_reject_duplicate_connections_atomically() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        component.set_components(vec![nested(&component, component_key!("child").into())]);
+        let barrier = Barrier::new(4);
+        std::thread::scope(|scope| {
+            let name_component = component.clone();
+            let name_barrier = &barrier;
+            scope.spawn(move || {
+                name_barrier.wait();
+                name_component.set_name("Concurrent name");
+            });
+            let description_component = component.clone();
+            let description_barrier = &barrier;
+            scope.spawn(move || {
+                description_barrier.wait();
+                description_component.set_description("Concurrent description");
+            });
+            let mut handles = Vec::new();
+            for _ in 0..2 {
+                let component = component.clone();
+                let barrier = &barrier;
+                handles.push(scope.spawn(move || {
+                    barrier.wait();
+                    component.add_connection(
+                        component_key!("entry").into(),
+                        port_key!("in").into(),
+                        component_key!("child").into(),
+                        port_key!("in").into(),
+                    )
+                }));
+            }
+            let results: Vec<_> = handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .collect();
+            assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+            for error in results.into_iter().filter_map(Result::err) {
+                assert_eq!(
+                    error.translate_data().message_key().as_str(),
+                    "files_connection_duplicate"
+                );
+            }
+        });
+        assert_eq!(component.name(), "Concurrent name");
+        assert_eq!(component.description(), "Concurrent description");
+        assert_eq!(component.author(), "Hrafnix");
+        assert_eq!(component.connections().len(), 1);
+    }
+
+    #[test]
+    fn opening_rejects_invalid_names_and_missing_files_with_localized_errors() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        for name in [
+            "../example.hxc",
+            "nested/example.hxc",
+            "example.hxm",
+            "missing.hxc",
+        ] {
+            let error = Component::open(&project, Utf8Path::new(name)).unwrap_err();
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_ne!(error.translate_data().message_key().as_str(), "");
+        }
+    }
+
+    #[test]
+    fn create_save_reopen_and_instantiate_use_current_definition_snapshots() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let name = Utf8Path::new("created.hxc");
+        let metadata = Metadata::new(
+            "Created".into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::new(0, 1),
+        );
+        let gui = GuiMetadata::new(Dimension::new(20, 20), Icon::File("created.svg".into()));
+        let component = Component::create(&project, name, metadata.clone(), gui.clone()).unwrap();
+        assert_eq!(component.validate(), Ok(()));
+        assert!(!component.status().is_dirty());
+        let original_bytes = fs::read(component.file_path()).unwrap();
+        assert!(Component::create(&project, name, metadata, gui).is_err());
+        assert_eq!(fs::read(component.file_path()).unwrap(), original_bytes);
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(project.working_directory(), name, None)
+            .unwrap();
+        let original_hash = component.source_hash();
+        component.set_name("Saved component");
+        component.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_label".into()).unwrap(),
+                    StringDefinition::new_with_default("Label", "Default label"),
+                )
+                .finish(),
+        );
+        component.save().unwrap();
+        assert!(!component.status().is_dirty());
+        assert!(!cached.is_current());
+        assert_eq!(component.source_hash(), original_hash);
+        let reopened = Component::open(&project, name).unwrap();
+        assert_eq!(reopened.snapshot(), component.snapshot());
+        let instance = component
+            .instantiate(
+                component_key!("instance").into(),
+                Position::new(80, 20),
+                Rotation::Degrees90,
+            )
+            .unwrap();
+        assert_eq!(instance.source(), component.source());
+        assert_eq!(instance.metadata().display_name(), "Saved component");
+        assert_eq!(instance.position(), Position::new(80, 20));
+        assert_eq!(instance.rotation(), Rotation::Degrees90);
+        assert_eq!(
+            instance.parameters().definition(),
+            &component.parameter_definition()
+        );
+        assert!(
+            instance
+                .metadata()
+                .display_name()
+                .ptr_eq(&project.shared_string_store().get("Saved component"))
+        );
+        assert!(component.undo());
+        assert!(component.status().is_dirty());
+        assert!(component.redo());
+        assert!(!component.status().is_dirty());
+    }
+
+    /// Checks that one effective edit is exactly reversible and visible through clones.
+    fn assert_undoable(component: &Component, edit: impl FnOnce()) {
+        let before = component.snapshot();
+        let revision = component.status().revision();
+        edit();
+        let after = component.snapshot();
+        assert_ne!(before, after);
+        assert_eq!(component.status().revision(), revision + 1);
+        assert!(component.clone().undo());
+        assert_eq!(component.snapshot(), before);
+        assert!(component.redo());
+        assert_eq!(component.snapshot(), after);
+    }
+
+    #[test]
+    fn every_editable_component_field_participates_in_undo_and_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        assert_undoable(&component, || component.set_name("Edited"));
+        assert_undoable(&component, || {
+            component.set_description("Edited description");
+        });
+        assert_undoable(&component, || component.set_author("Edited author"));
+        assert_undoable(&component, || {
+            component.set_gui_metadata(GuiMetadata::new(
+                Dimension::new(40, 40),
+                Icon::File("edited.svg".into()),
+            ));
+        });
+        assert_undoable(&component, || component.set_ports(Vec::new()));
+        assert_undoable(&component, || {
+            component.set_foreground_decorations(vec![ForegroundDecoration::new(
+                "label".into(),
+                Position::new(0, 0),
+                Dimension::new(10, 10),
+                ForegroundDecorationKind::Text(TextDecoration::new(
+                    "Label".into(),
+                    FontSize::new(1000),
+                )),
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_background_decorations(vec![BackgroundDecoration::new(
+                "frame".into(),
+                Position::new(20, 20),
+                Dimension::new(10, 10),
+                BackgroundDecorationKind::Frame,
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_components(vec![nested(&component, component_key!("child").into())]);
+        });
+        assert_undoable(&component, || {
+            component.set_interface_components(Vec::new());
+        });
+        assert_undoable(&component, || {
+            component.set_connections(vec![Connection::new(
+                component_key!("child").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("out").into(),
+                ConnectionLine::new(Vec::new()),
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_translations(Translations::new(
+                "de".into(),
+                std::collections::BTreeMap::new(),
+            ));
+        });
+        assert_undoable(&component, || {
+            component.set_parameter_definition(
+                ParameterObjectDefinition::builder()
+                    .with(
+                        ParameterKey::new("p_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+        assert_undoable(&component, || {
+            component.set_variable_definition(
+                VariableObjectDefinition::builder()
+                    .with(
+                        VariableKey::new("v_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+    }
+
+    #[test]
+    fn required_port_groups_are_derived_from_current_wiring_when_saved_or_instantiated() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = Component::open(&project, name).unwrap();
+        let mut child: editable::ComponentInstance =
+            nested(&component, component_key!("child").into()).into();
+        child
+            .ports_mut()
+            .iter_mut()
+            .find(|port| port.id().as_str() == "in")
+            .unwrap()
+            .set_required(true);
+        component.add_component(child.into()).unwrap();
+        component
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        assert_eq!(
+            component.source_required_port_groups(),
+            Vec::<Vec<PortKey>>::new()
+        );
+        assert_eq!(
+            component.required_port_groups().unwrap(),
+            vec![vec![PortKey::from(port_key!("in"))]]
+        );
+        let instance = component
+            .instantiate(
+                component_key!("instance").into(),
+                Position::new(200, 200),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        assert_eq!(
+            instance.required_port_groups(),
+            &[vec![PortKey::from(port_key!("in"))]]
+        );
+        assert!(
+            instance
+                .ports()
+                .iter()
+                .find(|port| port.id().as_str() == "in")
+                .unwrap()
+                .required()
+        );
+        assert_eq!(component.validate(), Ok(()));
+        component.save().unwrap();
+        let reopened = Component::open(&project, name).unwrap();
+        assert_eq!(
+            reopened.source_required_port_groups(),
+            vec![vec![PortKey::from(port_key!("in"))]]
+        );
+        assert!(reopened.port(&port_key!("in").into()).unwrap().required());
+        assert!(component.undo());
+        assert_eq!(
+            component.required_port_groups().unwrap(),
+            Vec::<Vec<PortKey>>::new()
+        );
+        assert!(component.status().is_dirty());
+    }
+
+    #[test]
+    fn removing_an_instance_restores_its_order_and_incident_connections_in_one_undo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let first = nested(&component, component_key!("first").into());
+        let second = nested(&component, component_key!("second").into());
+        component.add_component(first.clone()).unwrap();
+        component.add_component(second.clone()).unwrap();
+        let before = component.status();
+        assert!(component.add_component(first.clone()).is_err());
+        assert!(
+            component
+                .add_component(nested(&component, component_key!("entry").into()))
+                .is_err()
+        );
+        assert_eq!(component.status(), before);
+        component
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                first.id().clone(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        component
+            .add_connection(
+                first.id().clone(),
+                port_key!("out").into(),
+                second.id().clone(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        component
+            .add_connection(
+                second.id().clone(),
+                port_key!("out").into(),
+                component_key!("exit").into(),
+                port_key!("out").into(),
+            )
+            .unwrap();
+        let (before, snapshot) = component.snapshot_with_status();
+        assert_eq!(component.remove_component(first.id()).unwrap(), first);
+        assert_eq!(component.status().revision(), before.revision() + 1);
+        assert_eq!(component.components(), vec![second.clone()]);
+        assert_eq!(component.connections().len(), 1);
+        assert_eq!(
+            component.connection(0).unwrap().from_component(),
+            second.id()
+        );
+        assert!(component.undo());
+        assert_eq!(component.snapshot(), snapshot);
+        assert!(component.redo());
+        assert_eq!(component.connections().len(), 1);
+        let before = component.status();
+        assert!(component.remove_component(first.id()).is_err());
+        assert_eq!(component.status(), before);
+    }
+
+    #[test]
+    fn invalid_component_save_keeps_dirty_state_history_and_last_saved_bytes() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = Component::open(&project, name).unwrap();
+        let bytes = fs::read(component.file_path()).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(project.working_directory(), name, None)
+            .unwrap();
+        component.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("component.svg".into()),
+        ));
+        let before = component.status();
+        assert!(component.validate().is_err());
+        assert!(component.save().is_err());
+        assert_eq!(component.status(), before);
+        assert!(component.status().is_dirty());
+        assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
+        assert!(cached.is_current());
+        assert!(component.undo());
+        assert!(!component.status().is_dirty());
+    }
+
+    #[test]
+    fn component_history_has_a_hundred_step_limit_and_noop_setters_preserve_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        for edit in 1..=101 {
+            component.set_name(format!("Edit {edit}"));
+        }
+        assert_eq!(component.status().undo_count(), crate::HISTORY_LIMIT);
+        for _ in 0..crate::HISTORY_LIMIT {
+            assert!(component.undo());
+        }
+        assert_eq!(component.name(), "Edit 1");
+        let before = component.status();
+        component.set_name(component.name());
+        assert!(
+            component
+                .remove_component(&component_key!("missing").into())
+                .is_err()
+        );
+        assert!(!component.undo());
+        assert_eq!(component.status(), before);
+        component.set_author("New branch");
+        assert!(!component.redo());
+    }
+}

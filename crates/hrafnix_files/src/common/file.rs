@@ -244,6 +244,23 @@ pub(crate) fn write_string_to_file(
     contents: &str,
     path: &Utf8Path,
 ) -> Result<(), WriteFailure<Message>> {
+    write_contents(contents, path, true)
+}
+
+/// Atomically publishes a new file without replacing an existing path, including symlinks.
+pub(crate) fn create_string_to_file(
+    contents: &str,
+    path: &Utf8Path,
+) -> Result<(), WriteFailure<Message>> {
+    write_contents(contents, path, false)
+}
+
+/// Writes a synced temporary file and installs it using replace or exclusive-create semantics.
+fn write_contents(
+    contents: &str,
+    path: &Utf8Path,
+    replace: bool,
+) -> Result<(), WriteFailure<Message>> {
     if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
         return Err(WriteFailure::from(Message::new_with_params(
             MessageLevel::Error,
@@ -263,7 +280,7 @@ pub(crate) fn write_string_to_file(
     check_parent_directory(path).map_err(|error| file_io_error(path, &error))?;
 
     let (temporary_path, file) = create_temporary_file(path)?;
-    if let Err(error) = write_and_replace(file, &temporary_path, path, contents) {
+    if let Err(error) = write_and_install(file, &temporary_path, path, contents, replace) {
         // The file handle has been closed, including when writing or syncing failed.
         if let Err(cleanup_error) = fs::remove_file(&temporary_path) {
             return Err(WriteFailure::from(file_io_error(
@@ -275,6 +292,12 @@ pub(crate) fn write_string_to_file(
             )));
         }
         return Err(WriteFailure::from(file_io_error(path, &error)));
+    }
+    if !replace {
+        fs::remove_file(&temporary_path).map_err(|error| WriteFailure {
+            error: file_io_error(path, &error),
+            replaced: true,
+        })?;
     }
 
     #[cfg(unix)]
@@ -371,14 +394,15 @@ fn temporary_file_mode(path: &Utf8Path) -> u32 {
     }
 }
 
-/// Writes and syncs `contents`, then closes the file and renames it over `path`.
+/// Writes and syncs `contents`, then replaces or exclusively links it at `path`.
 ///
 /// On Unix, regular-file permission bits are copied before writing, without special bits.
-fn write_and_replace(
+fn write_and_install(
     mut file: File,
     temporary_path: &Utf8Path,
     path: &Utf8Path,
     contents: &str,
+    replace: bool,
 ) -> io::Result<()> {
     #[cfg(unix)]
     {
@@ -396,7 +420,11 @@ fn write_and_replace(
     file.write_all(contents.as_bytes())?;
     sync_best_effort(&file)?;
     drop(file);
-    fs::rename(temporary_path, path)
+    if replace {
+        fs::rename(temporary_path, path)
+    } else {
+        fs::hard_link(temporary_path, path)
+    }
 }
 
 /// Syncs a file or directory, treating unsupported syncing as best-effort.
@@ -547,6 +575,56 @@ mod tests {
     #[derive(Debug)]
     struct TestDirectory {
         path: Utf8PathBuf,
+    }
+
+    #[test]
+    fn exclusive_creation_refuses_existing_destinations_and_cleans_temporary_files() {
+        let directory = TestDirectory::new();
+        let path = directory.path.join("example.hxm");
+        create_string_to_file("original", &path).unwrap();
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
+        let failure = create_string_to_file("replacement", &path).unwrap_err();
+        assert!(!failure.replaced);
+        assert_eq!(fs::read_to_string(&path).unwrap(), "original");
+        assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn concurrent_exclusive_creates_publish_exactly_one_complete_file() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let path = directory.path.join("example.hxm");
+        let barrier = Barrier::new(2);
+        let results = std::thread::scope(|scope| {
+            let first = scope.spawn(|| {
+                barrier.wait();
+                create_string_to_file("first", &path)
+            });
+            let second = scope.spawn(|| {
+                barrier.wait();
+                create_string_to_file("second", &path)
+            });
+            [first.join().unwrap(), second.join().unwrap()]
+        });
+        assert_eq!(results.iter().filter(|result| result.is_ok()).count(), 1);
+        let contents = fs::read_to_string(&path).unwrap();
+        assert!(contents == "first" || contents == "second");
+        assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn exclusive_creation_does_not_replace_a_dangling_symlink() {
+        let directory = TestDirectory::new();
+        let path = directory.path.join("example.hxm");
+        let target = directory.path.join("missing");
+        std::os::unix::fs::symlink(&target, &path).unwrap();
+        let failure = create_string_to_file("replacement", &path).unwrap_err();
+        assert!(!failure.replaced);
+        assert_eq!(fs::read_link(&path).unwrap(), target.as_std_path());
+        assert!(!target.exists());
+        assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
     }
 
     impl TestDirectory {

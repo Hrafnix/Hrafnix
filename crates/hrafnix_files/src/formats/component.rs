@@ -1,8 +1,8 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
-    write_string_to_file,
+    COMPONENT_EXTENSION, WriteFailure, create_string_to_file, ensure_absolute_path,
+    ensure_file_name, read_file_to_string, write_string_to_file,
 };
 use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::common::version::ensure_version_supported;
@@ -117,12 +117,40 @@ pub fn write_component_file(
     write_component(component_file, root, file_name).map_err(|failure| failure.error)
 }
 
+/// Checks a component filename without touching disk or cache state.
+///
+/// # Errors
+///
+/// Returns the standard localized filename error for an invalid single `.hxc` filename.
+pub fn validate_file_name(file_name: &Utf8Path) -> Result<(), Message> {
+    ensure_file_name(file_name, COMPONENT_EXTENSION)
+}
+
+/// Creates a new component file, refusing to replace any existing destination.
+pub(crate) fn create_component(
+    component_file: &ComponentFile,
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(), WriteFailure<MessageCollector>> {
+    write_component_mode(component_file, root, file_name, true)
+}
+
 /// Writes a borrowed component file as [`write_component_file`] does, reporting
 /// whether the destination was replaced on failure.
 pub(crate) fn write_component(
     component_file: &ComponentFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
+) -> Result<(), WriteFailure<MessageCollector>> {
+    write_component_mode(component_file, root, file_name, false)
+}
+
+/// Serializes a validated component using atomic replace or exclusive-create semantics.
+fn write_component_mode(
+    component_file: &ComponentFile,
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+    create: bool,
 ) -> Result<(), WriteFailure<MessageCollector>> {
     ensure_absolute_path(root).map_err(MessageCollector::from)?;
     ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
@@ -134,6 +162,11 @@ pub(crate) fn write_component(
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)
         .map_err(|error| MessageCollector::from(json_serialization_error(&path, error)))?;
-    write_string_to_file(component_serialized.as_str(), &path)
+    let write = if create {
+        create_string_to_file
+    } else {
+        write_string_to_file
+    };
+    write(component_serialized.as_str(), &path)
         .map_err(|failure| failure.map(MessageCollector::from))
 }

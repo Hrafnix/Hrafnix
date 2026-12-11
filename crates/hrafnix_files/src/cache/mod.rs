@@ -363,9 +363,34 @@ impl FileCache {
     /// or propagates validation and write errors from [`model::write_model_file`].
     pub fn write_model_file(
         &self,
+        model_file: ModelFile,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
+    ) -> Result<(), MessageCollector> {
+        self.write_model_file_mode(model_file, root, file_name, false)
+    }
+
+    /// Atomically creates and caches a model without overwriting an existing path.
+    ///
+    /// # Errors
+    ///
+    /// Returns filename, validation, or I/O errors, including an existing destination.
+    pub fn create_model_file(
+        &self,
+        model_file: ModelFile,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
+    ) -> Result<(), MessageCollector> {
+        self.write_model_file_mode(model_file, root, file_name, true)
+    }
+
+    /// Writes and updates the cache with the chosen destination policy.
+    fn write_model_file_mode(
+        &self,
         mut model_file: ModelFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
+        create: bool,
     ) -> Result<(), MessageCollector> {
         ensure_absolute_path(root)?;
         ensure_file_name(file_name, MODEL_EXTENSION)?;
@@ -374,7 +399,11 @@ impl FileCache {
         finish_write(
             &mut cache.models,
             &path,
-            model::write_model(&model_file, root, file_name),
+            if create {
+                model::create_model(&model_file, root, file_name)
+            } else {
+                model::write_model(&model_file, root, file_name)
+            },
         )?;
         model_file.launder(&self.shared_string_store);
         cache
@@ -400,9 +429,34 @@ impl FileCache {
     /// write errors from [`component::write_component_file`].
     pub fn write_component_file(
         &self,
+        component_file: ComponentFile,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
+    ) -> Result<(), MessageCollector> {
+        self.write_component_file_mode(component_file, root, file_name, false)
+    }
+
+    /// Atomically creates and caches a component without overwriting an existing path.
+    ///
+    /// # Errors
+    ///
+    /// Returns filename, validation, source-provenance, or I/O errors, including an existing destination.
+    pub fn create_component_file(
+        &self,
+        component_file: ComponentFile,
+        root: &Utf8Path,
+        file_name: &Utf8Path,
+    ) -> Result<(), MessageCollector> {
+        self.write_component_file_mode(component_file, root, file_name, true)
+    }
+
+    /// Writes and updates the cache with the chosen destination policy.
+    fn write_component_file_mode(
+        &self,
         mut component_file: ComponentFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
+        create: bool,
     ) -> Result<(), MessageCollector> {
         ensure_absolute_path(root)?;
         ensure_file_name(file_name, COMPONENT_EXTENSION)?;
@@ -411,7 +465,11 @@ impl FileCache {
         finish_write(
             &mut cache.components,
             &path,
-            component::write_component(&component_file, root, file_name),
+            if create {
+                component::create_component(&component_file, root, file_name)
+            } else {
+                component::write_component(&component_file, root, file_name)
+            },
         )?;
         component_file.launder(&self.shared_string_store);
         cache
