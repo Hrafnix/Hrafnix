@@ -1,8 +1,9 @@
 //! Shared file snapshots with explicit invalidation.
 
 use crate::common::file::{
-    COMPONENT_EXTENSION, MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name,
+    COMPONENT_EXTENSION, MODEL_EXTENSION, ensure_absolute_path, ensure_file_name,
 };
+pub use crate::common::file::{FileVersion, FileWriteMode, WriteFailure};
 use crate::data::component::ComponentFile;
 use crate::data::model::ModelFile;
 use crate::data::project::ProjectFile;
@@ -30,15 +31,18 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct CachedFile<T> {
     /// Loaded file data.
     file: T,
+    /// Version of the exact bytes read or written for this snapshot.
+    version: FileVersion,
     /// Whether this snapshot has not been explicitly invalidated.
     current: AtomicBool,
 }
 
 impl<T> CachedFile<T> {
     /// Wraps a freshly loaded snapshot.
-    const fn new(file: T) -> Self {
+    const fn new(file: T, version: FileVersion) -> Self {
         Self {
             file,
+            version,
             current: AtomicBool::new(true),
         }
     }
@@ -47,6 +51,12 @@ impl<T> CachedFile<T> {
     #[must_use]
     pub const fn file(&self) -> &T {
         &self.file
+    }
+
+    /// Returns the version associated with this snapshot, even after invalidation.
+    #[must_use]
+    pub const fn version(&self) -> FileVersion {
+        self.version
     }
 
     /// Returns whether this snapshot has not been explicitly invalidated.
@@ -117,20 +127,12 @@ fn remove_entry<T>(files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>, path: &
 fn finish_write<T, E>(
     files: &mut HashMap<Utf8PathBuf, Arc<CachedFile<T>>>,
     path: &Utf8Path,
-    result: Result<(), WriteFailure<E>>,
-) -> Result<(), E> {
-    match result {
-        Ok(()) => {
-            remove_entry(files, path);
-            Ok(())
-        }
-        Err(failure) => {
-            if failure.replaced {
-                remove_entry(files, path);
-            }
-            Err(failure.error)
-        }
+    result: Result<FileVersion, WriteFailure<E>>,
+) -> Result<FileVersion, WriteFailure<E>> {
+    if result.is_ok() || matches!(&result, Err(failure) if failure.published_version.is_some()) {
+        remove_entry(files, path);
     }
+    result
 }
 
 /// Thread-safe project, model, and component snapshots shared by cloned handles.
@@ -211,9 +213,9 @@ impl FileCache {
             );
             return Ok(Arc::clone(file));
         }
-        let mut project_file = project::read_project_file(root)?;
+        let (mut project_file, version) = project::read_versioned_project(root)?;
         project_file.launder(&self.shared_string_store);
-        let file = Arc::new(CachedFile::new(project_file));
+        let file = Arc::new(CachedFile::new(project_file, version));
         cache.projects.insert(path, Arc::clone(&file));
         Ok(file)
     }
@@ -250,9 +252,9 @@ impl FileCache {
             );
             return Ok(Arc::clone(file));
         }
-        let mut model_file = model::read_model_file(root, file_name)?;
+        let (mut model_file, version) = model::read_versioned_model(root, file_name)?;
         model_file.launder(&self.shared_string_store);
-        let file = Arc::new(CachedFile::new(model_file));
+        let file = Arc::new(CachedFile::new(model_file, version));
         cache.models.insert(path, Arc::clone(&file));
         Ok(file)
     }
@@ -304,14 +306,14 @@ impl FileCache {
             );
             return Ok(Arc::clone(file));
         }
-        let mut component_file =
-            component::read_component_file(root, file_name, package_information)?;
+        let (mut component_file, version) =
+            component::read_versioned_component(root, file_name, package_information)?;
         debug_assert!(matches_package_information(
             &component_file,
             package_information
         ));
         component_file.launder(&self.shared_string_store);
-        let file = Arc::new(CachedFile::new(component_file));
+        let file = Arc::new(CachedFile::new(component_file, version));
         if let Some(previous) = cache.components.insert(path, Arc::clone(&file)) {
             previous.invalidate();
         }
@@ -337,15 +339,16 @@ impl FileCache {
         ensure_absolute_path(root)?;
         let path = get_manifest_file(root);
         let mut cache = self.cache.write();
-        finish_write(
+        let version = finish_write(
             &mut cache.projects,
             &path,
             project::write_project(&project_file, root),
-        )?;
+        )
+        .map_err(|failure| *failure.error)?;
         project_file.launder(&self.shared_string_store);
         cache
             .projects
-            .insert(path, Arc::new(CachedFile::new(project_file)));
+            .insert(path, Arc::new(CachedFile::new(project_file, version)));
         Ok(())
     }
 
@@ -367,7 +370,9 @@ impl FileCache {
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), MessageCollector> {
-        self.write_model_file_mode(model_file, root, file_name, false)
+        self.write_model_file_mode(model_file, root, file_name, FileWriteMode::Replace)
+            .map(|_| ())
+            .map_err(|failure| failure.error)
     }
 
     /// Atomically creates and caches a model without overwriting an existing path.
@@ -381,35 +386,42 @@ impl FileCache {
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), MessageCollector> {
-        self.write_model_file_mode(model_file, root, file_name, true)
+        self.write_model_file_mode(model_file, root, file_name, FileWriteMode::Create)
+            .map(|_| ())
+            .map_err(|failure| failure.error)
     }
 
     /// Writes and updates the cache with the chosen destination policy.
-    fn write_model_file_mode(
+    ///
+    /// The version check uses disk, not the cache, and is serialized with
+    /// publication by all library writers in this process. External writers can
+    /// still modify the destination between the check and the atomic replacement.
+    ///
+    /// # Errors
+    ///
+    /// Returns validation, conflict, or I/O diagnostics. A failure after
+    /// publication includes the published version and invalidates the cache entry.
+    pub fn write_model_file_mode(
         &self,
         mut model_file: ModelFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
-        create: bool,
-    ) -> Result<(), MessageCollector> {
-        ensure_absolute_path(root)?;
-        ensure_file_name(file_name, MODEL_EXTENSION)?;
+        mode: FileWriteMode,
+    ) -> Result<FileVersion, WriteFailure<MessageCollector>> {
+        ensure_absolute_path(root).map_err(MessageCollector::from)?;
+        ensure_file_name(file_name, MODEL_EXTENSION).map_err(MessageCollector::from)?;
         let path = get_models_dir(root).join(file_name);
         let mut cache = self.cache.write();
-        finish_write(
+        let version = finish_write(
             &mut cache.models,
             &path,
-            if create {
-                model::create_model(&model_file, root, file_name)
-            } else {
-                model::write_model(&model_file, root, file_name)
-            },
+            model::write_model(&model_file, root, file_name, mode),
         )?;
         model_file.launder(&self.shared_string_store);
         cache
             .models
-            .insert(path, Arc::new(CachedFile::new(model_file)));
-        Ok(())
+            .insert(path, Arc::new(CachedFile::new(model_file, version)));
+        Ok(version)
     }
 
     /// Writes a component file to `<root>/components/<file_name>` and caches the
@@ -433,7 +445,9 @@ impl FileCache {
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), MessageCollector> {
-        self.write_component_file_mode(component_file, root, file_name, false)
+        self.write_component_file_mode(component_file, root, file_name, FileWriteMode::Replace)
+            .map(|_| ())
+            .map_err(|failure| failure.error)
     }
 
     /// Atomically creates and caches a component without overwriting an existing path.
@@ -447,35 +461,39 @@ impl FileCache {
         root: &Utf8Path,
         file_name: &Utf8Path,
     ) -> Result<(), MessageCollector> {
-        self.write_component_file_mode(component_file, root, file_name, true)
+        self.write_component_file_mode(component_file, root, file_name, FileWriteMode::Create)
+            .map(|_| ())
+            .map_err(|failure| failure.error)
     }
 
     /// Writes and updates the cache with the chosen destination policy.
-    fn write_component_file_mode(
+    ///
+    /// See [`Self::write_model_file_mode`] for version checks and publication behavior.
+    ///
+    /// # Errors
+    ///
+    /// Returns validation, conflict, or I/O diagnostics, including source mismatch.
+    pub fn write_component_file_mode(
         &self,
         mut component_file: ComponentFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
-        create: bool,
-    ) -> Result<(), MessageCollector> {
-        ensure_absolute_path(root)?;
-        ensure_file_name(file_name, COMPONENT_EXTENSION)?;
+        mode: FileWriteMode,
+    ) -> Result<FileVersion, WriteFailure<MessageCollector>> {
+        ensure_absolute_path(root).map_err(MessageCollector::from)?;
+        ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
         let path = get_components_dir(root).join(file_name);
         let mut cache = self.cache.write();
-        finish_write(
+        let version = finish_write(
             &mut cache.components,
             &path,
-            if create {
-                component::create_component(&component_file, root, file_name)
-            } else {
-                component::write_component(&component_file, root, file_name)
-            },
+            component::write_component(&component_file, root, file_name, mode),
         )?;
         component_file.launder(&self.shared_string_store);
         cache
             .components
-            .insert(path, Arc::new(CachedFile::new(component_file)));
-        Ok(())
+            .insert(path, Arc::new(CachedFile::new(component_file, version)));
+        Ok(version)
     }
 
     /// Removes the cached project manifest at `<root>/hrafnix.toml`.
@@ -629,8 +647,9 @@ mod tests {
         let root = &directory.0;
         let path = get_manifest_file(root);
         let sibling_path = root.join("other/hrafnix.toml");
-        let previous = Arc::new(CachedFile::new(project::read_project_file(root).unwrap()));
-        let sibling = Arc::new(CachedFile::new(previous.file().clone()));
+        let (file, version) = project::read_versioned_project(root).unwrap();
+        let previous = Arc::new(CachedFile::new(file, version));
+        let sibling = Arc::new(CachedFile::new(previous.file().clone(), version));
         let mut projects = HashMap::from([
             (path.clone(), Arc::clone(&previous)),
             (sibling_path.clone(), Arc::clone(&sibling)),
@@ -645,9 +664,9 @@ mod tests {
             finish_write(
                 &mut projects,
                 &path,
-                Err(WriteFailure::from(before_replacement.clone())),
+                Err(WriteFailure::<Message>::from(before_replacement.clone())),
             ),
-            Err(before_replacement)
+            Err(WriteFailure::from(before_replacement))
         );
         assert!(previous.is_current());
         assert!(Arc::ptr_eq(projects.get(&path).unwrap(), &previous));
@@ -664,10 +683,13 @@ mod tests {
                 &path,
                 Err(WriteFailure {
                     error: after_replacement.clone(),
-                    replaced: true,
+                    published_version: Some(version),
                 }),
             ),
-            Err(after_replacement)
+            Err(WriteFailure {
+                error: after_replacement,
+                published_version: Some(version),
+            })
         );
         assert!(!previous.is_current());
         assert!(!projects.contains_key(&path));

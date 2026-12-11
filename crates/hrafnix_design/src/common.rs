@@ -131,14 +131,27 @@ pub(super) fn port_index(ports: &[Port], id: &PortKey) -> Result<usize, Message>
     let mut matches = ports.iter().enumerate().filter(|(_, port)| port.id() == id);
     let (index, _) = matches.next().ok_or_else(|| port_not_found(id))?;
     if matches.next().is_some() {
-        return Err(Message::error_with_param(
-            MessageCategory::Component,
-            "files_duplicate_port_id",
-            "key",
-            id.as_str(),
-        ));
+        return Err(duplicate_port_id(id));
     }
     Ok(index)
+}
+
+/// Rejects an already occupied exposed-port ID.
+pub(super) fn ensure_port_id_available(ports: &[Port], id: &PortKey) -> Result<(), Message> {
+    if ports.iter().any(|port| port.id() == id) {
+        return Err(duplicate_port_id(id));
+    }
+    Ok(())
+}
+
+/// Builds a localized duplicate-port diagnostic.
+fn duplicate_port_id(id: &PortKey) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        "files_duplicate_port_id",
+        "key",
+        id.as_str(),
+    )
 }
 
 /// Creates a diagnostic for an unknown port on an internal endpoint.
@@ -261,23 +274,48 @@ pub(super) fn remove_connection(
     to_port: &PortKey,
     missing_message_key: &'static str,
 ) -> Result<Connection, Message> {
-    let index = connections
-        .iter()
-        .position(|connection| {
-            connection_matches(
-                connection,
-                (from_component, from_port),
-                (to_component, to_port),
-            )
-        })
-        .ok_or_else(|| {
-            connection_endpoint_error(
-                (from_component, from_port),
-                (to_component, to_port),
-                missing_message_key,
-            )
-        })?;
+    let index = first_connection_index(
+        connections,
+        (from_component, from_port),
+        (to_component, to_port),
+        missing_message_key,
+    )?;
     Ok(connections.remove(index))
+}
+
+/// Resolves the first connection matching the directed endpoints.
+pub(super) fn first_connection_index(
+    connections: &[Connection],
+    from: (&ComponentKey, &PortKey),
+    to: (&ComponentKey, &PortKey),
+    missing_message_key: &'static str,
+) -> Result<usize, Message> {
+    connections
+        .iter()
+        .position(|connection| connection_matches(connection, from, to))
+        .ok_or_else(|| connection_endpoint_error(from, to, missing_message_key))
+}
+
+/// Rewrites both directed endpoints referencing the renamed internal node.
+pub(super) fn rename_connection_node(
+    connections: &mut [Connection],
+    id: &ComponentKey,
+    new_id: &ComponentKey,
+) {
+    for wire in connections {
+        let rename_from = wire.from_component() == id;
+        let rename_to = wire.to_component() == id;
+        if rename_from || rename_to {
+            let mut edited: editable::Connection = wire.clone().into();
+            if rename_from {
+                edited.set_from_component(new_id.clone());
+            }
+            if rename_to {
+                edited.set_to_component(new_id.clone());
+            }
+            *wire = edited.into();
+        }
+    }
 }
 
 /// Builds a localized diagnostic identifying a directed endpoint pair.

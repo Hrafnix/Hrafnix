@@ -6,7 +6,12 @@
 
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::{editable::ItemEditable, frozen::ItemFrozen};
-use hrafnix_design::{component::Component, model::Model, project::Project};
+use hrafnix_design::{
+    ConnectionSelection,
+    component::{Component, ComponentEdit, ComponentOperation},
+    model::{Model, ModelEdit, ModelOperation},
+    project::Project,
+};
 use hrafnix_domain::{constant, editable};
 use hrafnix_keys::{ComponentKey, ParameterKey, component_key, parameter_key, port_key};
 use hrafnix_message::message::Message;
@@ -190,6 +195,46 @@ fn run() -> ExampleResult<()> {
     assert_eq!(clone.connections().len(), 2);
     println!("Removed and re-added spring.b -> mass.a using four endpoint IDs");
 
+    let (status, before_move) = model.snapshot_with_status();
+    let mut moved: editable::ComponentInstance = before_move
+        .components()
+        .iter()
+        .find(|instance| instance.id().as_str() == "mass")
+        .ok_or("Missing mass in the pre-edit snapshot")?
+        .clone()
+        .into();
+    let position = constant::Position::new(200, 40);
+    let bend = constant::Position::new(160, 24);
+    moved.set_position(position.into());
+    assert!(api(
+        &project,
+        model.apply_edit(
+            status.revision(),
+            ModelEdit::new(
+                "spring_mass_move_and_reroute",
+                vec![
+                    ModelOperation::UpdateComponent(moved.into()),
+                    ModelOperation::RerouteConnection {
+                        selection: ConnectionSelection::new(status, index),
+                        corner_points: vec![bend],
+                    },
+                ],
+            ),
+        ),
+    )?);
+    assert_eq!(
+        api(&project, model.component(&component_key!("mass").into()))?.position(),
+        position
+    );
+    assert_eq!(
+        api(&project, model.connection(index))?.line().midpoints(),
+        &[bend]
+    );
+    assert!(clone.undo());
+    assert_eq!(model.snapshot(), before_move);
+    assert!(clone.redo());
+    println!("Moved mass and rerouted its wire in one revision-checked, undoable edit");
+
     let (before, snapshot) = model.snapshot_with_status();
     let removed = api(
         &project,
@@ -269,20 +314,27 @@ fn create_and_save(root: &Utf8Path, snapshot: &constant::Model) -> ExampleResult
             ),
         ),
     )?;
-    for instance in snapshot.components() {
-        api(&project, definition.add_component(instance.clone()))?;
-    }
-    for connection in snapshot.connections() {
-        api(
-            &project,
-            definition.add_connection(
-                connection.from_component().clone(),
-                connection.from_port().clone(),
-                connection.to_component().clone(),
-                connection.to_port().clone(),
-            ),
-        )?;
-    }
+    let operations = snapshot
+        .components()
+        .iter()
+        .cloned()
+        .map(ComponentOperation::AddComponent)
+        .chain(
+            snapshot
+                .connections()
+                .iter()
+                .cloned()
+                .map(ComponentOperation::AddConnection),
+        )
+        .collect();
+    api(
+        &project,
+        definition.apply_edit(
+            definition.status().revision(),
+            ComponentEdit::new("model_history_paste_selection", operations),
+        ),
+    )?;
+    assert_eq!(definition.connections(), snapshot.connections());
     document_api(&project, definition.validate())?;
     document_api(&project, definition.save())?;
     assert!(!definition.status().is_dirty());

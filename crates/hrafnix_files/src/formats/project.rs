@@ -30,7 +30,7 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{toml_error, toml_serialization_error};
 use crate::common::file::{
-    WriteFailure, ensure_absolute_path, read_file_to_string, write_string_to_file,
+    FileVersion, WriteFailure, ensure_absolute_path, read_versioned_string, write_string_to_file,
 };
 use crate::data::project::ProjectFile;
 use crate::scheme::reader::project::ProjectReader;
@@ -49,12 +49,19 @@ use hrafnix_message::message::Message;
 /// exceeds the size limit, contains invalid UTF-8, does not match a supported
 /// project TOML format, or contains an invalid package or dependency name or version.
 pub fn read_project_file(root: &Utf8Path) -> Result<ProjectFile, Message> {
+    read_versioned_project(root).map(|(file, _)| file)
+}
+
+/// Reads a project manifest with the version of the bytes it was parsed from.
+pub(crate) fn read_versioned_project(
+    root: &Utf8Path,
+) -> Result<(ProjectFile, FileVersion), Message> {
     ensure_absolute_path(root)?;
     let path = get_manifest_file(root);
-    let contents = read_file_to_string(&path)?;
+    let (contents, version) = read_versioned_string(&path)?;
     let reader: RootObject<ProjectReader> =
         toml::from_str(&contents).map_err(|error| toml_error(&path, &error))?;
-    reader.document.try_into()
+    Ok((reader.document.try_into()?, version))
 }
 
 /// Atomically writes a project manifest to `<root>/hrafnix.toml` as pretty-printed TOML
@@ -65,7 +72,9 @@ pub fn read_project_file(root: &Utf8Path) -> Result<ProjectFile, Message> {
 /// Returns a localized error if `root` is relative, serialization fails, or
 /// atomic file replacement fails.
 pub fn write_project_file(project_file: &ProjectFile, root: &Utf8Path) -> Result<(), Message> {
-    write_project(project_file, root).map_err(|failure| failure.error)
+    write_project(project_file, root)
+        .map(|_| ())
+        .map_err(|failure| *failure.error)
 }
 
 /// Writes a borrowed project manifest as [`write_project_file`] does, reporting
@@ -73,7 +82,7 @@ pub fn write_project_file(project_file: &ProjectFile, root: &Utf8Path) -> Result
 pub(crate) fn write_project(
     project_file: &ProjectFile,
     root: &Utf8Path,
-) -> Result<(), WriteFailure<Message>> {
+) -> Result<FileVersion, WriteFailure<Box<Message>>> {
     ensure_absolute_path(root)?;
     let path = get_manifest_file(root);
     let writer = ProjectWriter::from(project_file);
