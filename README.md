@@ -13,7 +13,8 @@ It's a Cargo workspace with these crates:
 
 - `hrafnix` – the command-line application.
 - `hrafnix_common` – shared utilities, including floating-point helpers and project filesystem paths.
-- `hrafnix_domain` – shared port types and connection rules, component sources, package metadata and versions, and immutable and editable drawing values.
+- `hrafnix_domain` – shared connection rules, component sources, package metadata and versions, and immutable/editable values for metadata, ports, connections, component instances, interface nodes, translations, and drawings.
+- `hrafnix_design` – project, model, and user-component interfaces backed by independently lockable data. Documents support creation, coherent constant snapshots, validation, atomic saving, revisions, dirty status, and 100-edit undo/redo shared by cloned handles. Instance removal also removes attached connections in one undoable command. Connections use four directed endpoint IDs (first-match removal); duplicate pairs are rejected unless either port is an input multiport. Components also expose GUI, port, interface-node editing, and current required-port derivation.
 - `hrafnix_shareable_string` – interned, thread-safe strings and translation maps.
 - `hrafnix_keys` – strongly typed identifiers for stores, components, globals, parameters, variables, ports, and units.
 - `hrafnix_message` – messages, object paths, and source spans used for diagnostics.
@@ -29,6 +30,31 @@ It's a Cargo workspace with these crates:
 This is a personal playground project.
 
 Don't expect much. This may not be stable anytime soon.
+
+## Spring-mass API example
+
+The project in `crates/hrafnix_design/examples/spring_mass` connects a fixed support,
+a 100 N/m spring, and a 1 kg mass initially displaced by 0.1 m.
+
+```sh
+cargo run -p hrafnix_design --example spring_mass
+```
+
+The example demonstrates frozen parameter edits, detached snapshots, shared handles,
+interning, duplicate rejection, topology commands, revisions, and undo/redo. It also
+creates a temporary reusable `.hxc` definition and containing `.hxm`, validates and
+saves both, then reopens them and cleans up. Checked-in project files are unchanged;
+it does not run a solver.
+
+Frontend adapters can poll `status().revision()` or use `snapshot_with_status()` for
+a coherent snapshot and revision together. Failed/no-op commands leave revisions
+and redo history unchanged. Effective edits, undo/redo, and saves that clear dirty
+state advance the revision. History is session-local and retains affected field
+snapshots, not files; reopening a document starts fresh history. `create` persists
+an empty document without replacing existing paths. `save` uses the file layer's
+write-scope validation (allowing incomplete required connections); `validate`
+checks full current-state requirements. Source hashes/groups still describe the
+original opened file; conversions derive current versions, flags, groups, and hashes.
 
 ## Running the tests
 

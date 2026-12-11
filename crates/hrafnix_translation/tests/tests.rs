@@ -6,7 +6,15 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 244] = [
+const TRANSLATION_KEYS: [&str; 252] = [
+    "component_instance_not_found",
+    "component_interface_component_not_found",
+    "component_port_not_found",
+    "component_connection_not_found",
+    "component_connection_index_out_of_bounds",
+    "model_component_not_found",
+    "model_connection_index_out_of_bounds",
+    "model_connection_not_found",
     "files_required_port_expansion_limit",
     "files_component_multi_port",
     "files_requires_newer_hrafnix",

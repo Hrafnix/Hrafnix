@@ -169,6 +169,11 @@ pub struct Project {
 }
 
 impl Project {
+    /// Returns the shared project context for open design objects.
+    pub(crate) const fn data(&self) -> &ProjectData {
+        &self.data
+    }
+
     /// Opens a project using package metadata and dependencies from
     /// `<working_directory>/hrafnix.toml`.
     ///

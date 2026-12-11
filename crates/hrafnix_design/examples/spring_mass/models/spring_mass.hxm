@@ -1,0 +1,124 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Spring-mass oscillator",
+      "description": "A 1 kg mass on a 100 N/m spring, initially displaced by 0.1 m.",
+      "author": "Hrafnix example",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [],
+    "components": [
+      {
+        "id": "support",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "fixed_support",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Fixed support",
+          "description": "A stationary boundary for translational mechanical motion.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {"x": 0, "y": 0},
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {"width": 32, "height": 32},
+          "icon": {"type": "builtin"}
+        },
+        "ports": [],
+        "required_port_groups": [],
+        "parameters": []
+      },
+      {
+        "id": "spring",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "linear_spring",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Linear spring",
+          "description": "A linear spring connecting two translational mechanical attachment points.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {"x": 80, "y": 0},
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {"width": 32, "height": 32},
+          "icon": {"type": "builtin"}
+        },
+        "ports": [],
+        "required_port_groups": [],
+        "parameters": []
+      },
+      {
+        "id": "mass",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "mass",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Mass",
+          "description": "A translating mass with two mechanical attachment points.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {"x": 160, "y": 0},
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {"width": 32, "height": 32},
+          "icon": {"type": "builtin"}
+        },
+        "ports": [],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_initial_position",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Initial position",
+              "default": "0.0",
+              "constraint": {"type": "none"},
+              "preferred_unit": "length_meter"
+            },
+            "value": "0.1",
+            "units": "length_meter"
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "from_component": "support",
+        "from_port": "mechanical",
+        "to_component": "spring",
+        "to_port": "a",
+        "line": {"midpoints": []}
+      },
+      {
+        "from_component": "spring",
+        "from_port": "b",
+        "to_component": "mass",
+        "to_port": "a",
+        "line": {"midpoints": []}
+      }
+    ],
+    "translations": {"language": "en", "translations": {}},
+    "parameter_definition": [],
+    "variable_definition": []
+  }
+}

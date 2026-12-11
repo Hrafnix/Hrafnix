@@ -1,0 +1,286 @@
+use camino::Utf8Path;
+use hrafnix_domain::constant::{ComponentInstance, Connection, InterfaceComponent, Metadata, Port};
+use hrafnix_domain::editable;
+use hrafnix_domain::port::PortType;
+use hrafnix_keys::{ComponentKey, PortKey};
+use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_shareable_string::SharedStringStore;
+
+/// Creates the one known document directory, reporting standard localized I/O errors.
+pub(super) fn create_document_directory(path: &Utf8Path) -> Result<(), Message> {
+    std::fs::create_dir_all(path).map_err(|error| {
+        Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_error".into(),
+            [("path".into(), path.as_str().into())].into(),
+            Some(error.to_string().into()),
+        )
+    })
+}
+
+/// Rejects identifiers already used by an instance or exposed-port interface node.
+pub(super) fn ensure_component_id_available(
+    components: &[ComponentInstance],
+    interfaces: &[InterfaceComponent],
+    id: &ComponentKey,
+) -> Result<(), Message> {
+    if components.iter().any(|component| component.id() == id)
+        || interfaces.iter().any(|interface| interface.id() == id)
+    {
+        return Err(duplicate_component_id(id));
+    }
+    Ok(())
+}
+
+/// Creates a missing-instance diagnostic for the containing document.
+pub(super) fn component_not_found(id: &ComponentKey, message_key: &'static str) -> Message {
+    Message::error_with_param(MessageCategory::Component, message_key, "id", id.as_str())
+}
+
+/// Creates a missing-interface diagnostic.
+pub(super) fn interface_component_not_found(id: &ComponentKey) -> Message {
+    component_not_found(id, "component_interface_component_not_found")
+}
+
+/// Creates a missing-exposed-port diagnostic.
+pub(super) fn port_not_found(id: &PortKey) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        "component_port_not_found",
+        "id",
+        id.as_str(),
+    )
+}
+
+/// Creates an invalid-index diagnostic for the containing document.
+pub(super) fn connection_index_out_of_bounds(index: usize, message_key: &'static str) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        message_key,
+        "index",
+        index.to_string(),
+    )
+}
+
+/// Creates a diagnostic for an ambiguous internal component identifier.
+fn duplicate_component_id(id: &ComponentKey) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        "files_duplicate_component_id",
+        "key",
+        id.as_str(),
+    )
+}
+
+/// Resolves one nested instance without selecting an ambiguous identifier.
+pub(super) fn component_index(
+    components: &[ComponentInstance],
+    id: &ComponentKey,
+    missing_message_key: &'static str,
+) -> Result<usize, Message> {
+    let mut matches = components
+        .iter()
+        .enumerate()
+        .filter(|(_, component)| component.id() == id);
+    let (index, _) = matches
+        .next()
+        .ok_or_else(|| component_not_found(id, missing_message_key))?;
+    if matches.next().is_some() {
+        return Err(duplicate_component_id(id));
+    }
+    Ok(index)
+}
+
+/// Resolves one interface node without selecting an ambiguous identifier.
+pub(super) fn interface_component_index(
+    interfaces: &[InterfaceComponent],
+    id: &ComponentKey,
+) -> Result<usize, Message> {
+    let mut matches = interfaces
+        .iter()
+        .enumerate()
+        .filter(|(_, interface)| interface.id() == id);
+    let (index, _) = matches
+        .next()
+        .ok_or_else(|| interface_component_not_found(id))?;
+    if matches.next().is_some() {
+        return Err(duplicate_component_id(id));
+    }
+    Ok(index)
+}
+
+/// Resolves one exposed port without selecting an ambiguous identifier.
+pub(super) fn port_index(ports: &[Port], id: &PortKey) -> Result<usize, Message> {
+    let mut matches = ports.iter().enumerate().filter(|(_, port)| port.id() == id);
+    let (index, _) = matches.next().ok_or_else(|| port_not_found(id))?;
+    if matches.next().is_some() {
+        return Err(Message::error_with_param(
+            MessageCategory::Component,
+            "files_duplicate_port_id",
+            "key",
+            id.as_str(),
+        ));
+    }
+    Ok(index)
+}
+
+/// Creates a diagnostic for an unknown port on an internal endpoint.
+fn connection_port_not_found(component: &ComponentKey, port: &PortKey) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::Component,
+        "files_connection_unknown_port".into(),
+        [
+            ("component".into(), component.as_str().into()),
+            ("port".into(), port.as_str().into()),
+        ]
+        .into(),
+        None,
+    )
+}
+
+/// Resolves a saved port type across the shared instance/interface namespace.
+pub(super) fn connection_port_type(
+    components: &[ComponentInstance],
+    interfaces: &[InterfaceComponent],
+    exposed_ports: &[Port],
+    component: &ComponentKey,
+    port: &PortKey,
+    missing_message_key: &'static str,
+) -> Result<PortType, Message> {
+    let mut instances = components.iter().filter(|value| value.id() == component);
+    let mut interface_nodes = interfaces.iter().filter(|value| value.id() == component);
+    let instance = instances.next();
+    let interface = interface_nodes.next();
+    if instances.next().is_some()
+        || interface_nodes.next().is_some()
+        || (instance.is_some() && interface.is_some())
+    {
+        return Err(duplicate_component_id(component));
+    }
+    let ports = if let Some(instance) = instance {
+        instance.ports()
+    } else if let Some(interface) = interface {
+        if interface.port() != port {
+            return Err(connection_port_not_found(component, port));
+        }
+        exposed_ports
+    } else {
+        return Err(component_not_found(component, missing_message_key));
+    };
+    let mut matches = ports.iter().filter(|value| value.id() == port);
+    let value = matches
+        .next()
+        .ok_or_else(|| connection_port_not_found(component, port))?;
+    if matches.next().is_some() {
+        return Err(Message::error_with_param(
+            MessageCategory::Component,
+            "files_duplicate_port_id",
+            "key",
+            port.as_str(),
+        ));
+    }
+    Ok(value.port_type())
+}
+
+/// Checks a connection's directed endpoint pair.
+fn connection_matches(
+    connection: &Connection,
+    from: (&ComponentKey, &PortKey),
+    to: (&ComponentKey, &PortKey),
+) -> bool {
+    (connection.from_component(), connection.from_port()) == from
+        && (connection.to_component(), connection.to_port()) == to
+}
+
+/// Checks duplicate rules, interns a constant connection, and appends it.
+pub(super) fn add_connection(
+    connections: &mut Vec<Connection>,
+    mut connection: Connection,
+    from_type: PortType,
+    to_type: PortType,
+    store: &SharedStringStore,
+) -> Result<usize, Message> {
+    let from = (connection.from_component(), connection.from_port());
+    let to = (connection.to_component(), connection.to_port());
+    if !matches!(from_type, PortType::InputMulti(_))
+        && !matches!(to_type, PortType::InputMulti(_))
+        && connections
+            .iter()
+            .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
+    {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::Component,
+            "files_connection_duplicate".into(),
+            [
+                (
+                    "from_component".into(),
+                    connection.from_component().as_str().into(),
+                ),
+                ("from_port".into(), connection.from_port().as_str().into()),
+                (
+                    "to_component".into(),
+                    connection.to_component().as_str().into(),
+                ),
+                ("to_port".into(), connection.to_port().as_str().into()),
+            ]
+            .into(),
+            None,
+        ));
+    }
+    connection.launder(store);
+    let index = connections.len();
+    connections.push(connection);
+    Ok(index)
+}
+
+/// Removes the first directed match, preserving the remaining entries' order.
+pub(super) fn remove_connection(
+    connections: &mut Vec<Connection>,
+    from_component: &ComponentKey,
+    from_port: &PortKey,
+    to_component: &ComponentKey,
+    to_port: &PortKey,
+    missing_message_key: &'static str,
+) -> Result<Connection, Message> {
+    let index = connections
+        .iter()
+        .position(|connection| {
+            connection_matches(
+                connection,
+                (from_component, from_port),
+                (to_component, to_port),
+            )
+        })
+        .ok_or_else(|| {
+            Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                missing_message_key.into(),
+                [
+                    ("from_component".into(), from_component.as_str().into()),
+                    ("from_port".into(), from_port.as_str().into()),
+                    ("to_component".into(), to_component.as_str().into()),
+                    ("to_port".into(), to_port.as_str().into()),
+                ]
+                .into(),
+                None,
+            )
+        })?;
+    Ok(connections.remove(index))
+}
+
+/// Edits and interns metadata while the owning data object holds its write lock.
+pub(super) fn update_metadata(
+    metadata: &mut Metadata,
+    store: &SharedStringStore,
+    update: impl FnOnce(&mut editable::Metadata),
+) {
+    let mut edited: editable::Metadata = metadata.clone().into();
+    update(&mut edited);
+    let mut snapshot: Metadata = edited.into();
+    snapshot.launder(store);
+    *metadata = snapshot;
+}
