@@ -6,6 +6,22 @@ use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::SharedStringStore;
 
+/// Rejects a fork that retains the source document's destination filename.
+pub(super) fn ensure_fork_destination(
+    source: &Utf8Path,
+    destination: &Utf8Path,
+) -> Result<(), Message> {
+    if source == destination {
+        return Err(Message::error_with_param(
+            MessageCategory::File,
+            "design_fork_same_destination",
+            "path",
+            destination.as_str(),
+        ));
+    }
+    Ok(())
+}
+
 /// Creates the one known document directory, reporting standard localized I/O errors.
 pub(super) fn create_document_directory(path: &Utf8Path) -> Result<(), Message> {
     std::fs::create_dir_all(path).map_err(|error| {

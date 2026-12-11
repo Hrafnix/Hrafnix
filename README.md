@@ -43,8 +43,8 @@ cargo run -p hrafnix_design --example spring_mass
 The example demonstrates frozen parameter edits, detached snapshots, shared handles,
 interning, duplicate rejection, topology commands, revisions, and undo/redo. It also
 creates a temporary reusable `.hxc` definition and containing `.hxm`, validates and
-saves both, then reopens them and cleans up. Checked-in project files are unchanged;
-it does not run a solver.
+saves both, then reopens and forks independent alternatives before cleaning up.
+Checked-in project files are unchanged; it does not run a solver.
 
 Frontend adapters can poll `status().revision()` or use `snapshot_with_status()` for
 a coherent snapshot and revision together. Failed/no-op commands leave revisions
@@ -55,6 +55,15 @@ an empty document without replacing existing paths. `save` uses the file layer's
 write-scope validation (allowing incomplete required connections); `validate`
 checks full current-state requirements. Source hashes/groups still describe the
 original opened file; conversions derive current versions, flags, groups, and hashes.
+
+`clone()` remains a shared document handle. Use `fork(new_filename)` to copy current
+state into independent field locks with revision zero, empty history, and dirty
+(unsaved) status. Forking does no file/cache I/O and requires a different filename
+in the same project. Its first `save()` exclusively creates that destination,
+refusing to overwrite an existing path; later saves update it. Component forks
+rebind their root provenance so generated instances reference the new `.hxc`;
+nested references stay unchanged. Project resources and immutable backing values
+remain safely shared, and original source hashes/groups remain origin information.
 
 ## Running the tests
 

@@ -317,7 +317,35 @@ fn create_and_save(root: &Utf8Path, snapshot: &constant::Model) -> ExampleResult
         Component::open(&reopened_project, Utf8Path::new("oscillator.hxc")),
     )?;
     assert_eq!(reopened_definition.snapshot(), definition.snapshot());
+    let alternative_definition = api(
+        &project,
+        definition.fork(Utf8Path::new("alternative_oscillator.hxc")),
+    )?;
+    assert!(alternative_definition.status().is_dirty());
+    assert_eq!(alternative_definition.status().revision(), 0);
+    alternative_definition.set_name("Alternative oscillator");
+    document_api(&project, alternative_definition.save())?;
+    assert_eq!(&definition.name(), snapshot.metadata().display_name());
+    let alternative_model = api(
+        &project,
+        model.fork(Utf8Path::new("alternative_spring_mass.hxm")),
+    )?;
+    alternative_model.set_name("Alternative model");
+    document_api(&project, alternative_model.save())?;
+    assert_eq!(&model.name(), snapshot.metadata().display_name());
+    assert!(!alternative_model.status().is_dirty());
+    assert_eq!(
+        api(
+            &project,
+            Model::open(&project, Utf8Path::new("alternative_spring_mass.hxm")),
+        )?
+        .snapshot(),
+        alternative_model.snapshot(),
+    );
     println!("Created, validated, saved, and reopened a temporary .hxc/.hxm project");
+    println!(
+        "Forked independent model/component alternatives without changing the source documents"
+    );
     Ok(())
 }
 

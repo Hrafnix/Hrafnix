@@ -53,7 +53,7 @@ pub(crate) struct ModelData {
     file_name: Arc<Utf8PathBuf>,
     /// Shared project resources.
     project_data: ProjectData,
-    /// Absolute path of the source model.
+    /// Absolute destination path; it may not exist yet for an unsaved fork.
     file_path: Arc<Utf8PathBuf>,
     /// Hash of the source snapshot, unaffected by in-memory edits.
     source_hash: [u8; 32],
@@ -111,7 +111,34 @@ impl ModelData {
         Ok(data)
     }
 
-    /// Returns the absolute path of the source model.
+    /// Detaches all document locks and history while sharing project resources.
+    ///
+    /// # Errors
+    ///
+    /// Rejects invalid filenames or the source document's destination without touching disk.
+    pub(crate) fn fork(&self, file_name: &Utf8Path) -> Result<Self, Message> {
+        hrafnix_files::formats::model::validate_file_name(file_name)?;
+        common::ensure_fork_destination(&self.file_name, file_name)?;
+        let _history = self.history.lock();
+        Ok(Self {
+            history: Arc::new(Mutex::new(History::unsaved())),
+            file_name: Arc::new(file_name.to_owned()),
+            project_data: self.project_data.clone(),
+            file_path: Arc::new(self.project_data.models_dir().join(file_name)),
+            source_hash: self.source_hash,
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            global_settings: Arc::new(RwLock::new(self.global_settings())),
+            components: Arc::new(RwLock::new(self.components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+        })
+    }
+
+    /// Returns the absolute document destination.
     #[must_use]
     pub(crate) fn file_path(&self) -> &Utf8Path {
         self.file_path.as_path()
@@ -560,11 +587,21 @@ impl ModelData {
     pub(crate) fn save(&self) -> Result<(), Vec<Message>> {
         let mut history = self.history.lock();
         let file = ModelFile::from(&self.snapshot_locked());
-        self.project_data.file_cache().write_model_file(
-            file,
-            self.project_data.working_directory(),
-            &self.file_name,
-        )?;
+        if history.has_saved_state() {
+            self.project_data.file_cache().write_model_file(
+                file,
+                self.project_data.working_directory(),
+                &self.file_name,
+            )?;
+        } else {
+            common::create_document_directory(&self.project_data.models_dir())
+                .map_err(|error| vec![error])?;
+            self.project_data.file_cache().create_model_file(
+                file,
+                self.project_data.working_directory(),
+                &self.file_name,
+            )?;
+        }
         history.mark_saved();
         Ok(())
     }
@@ -605,6 +642,7 @@ impl ModelData {
 /// Fields have independent read locks; commands and coherent snapshots are serialized.
 /// Separate getter calls are not a transaction; use [`Self::snapshot_with_status`]
 /// for a coherent frontend view. No lock guards escape this interface.
+/// Use [`Self::fork`] instead of [`Clone::clone`] for independent editing state.
 ///
 /// Stored values are constant snapshots. Edit a separate copy, convert it back,
 /// and apply it through a setter:
@@ -637,6 +675,40 @@ pub struct Model {
 }
 
 impl Model {
+    /// Copies coherent current state into an independently editable, unsaved model.
+    ///
+    /// Requires a different single `.hxm` filename in the same project. Does not
+    /// access disk or the file cache. The fork starts dirty at revision zero with
+    /// no undo/redo history. Project resources and immutable backing values may
+    /// remain shared; all document locks and history are independent.
+    /// Original source hashes remain available as origin information.
+    ///
+    /// The first [`Self::save`] exclusively creates the destination and never
+    /// overwrites an existing path; subsequent saves update that destination.
+    ///
+    /// ```
+    /// use camino::Utf8Path;
+    /// use hrafnix_design::model::Model;
+    /// use hrafnix_message::message::Message;
+    ///
+    /// fn alternative(model: &Model) -> Result<Model, Vec<Message>> {
+    ///     let copy = model.fork(Utf8Path::new("alternative.hxm"))
+    ///         .map_err(|error| vec![error])?;
+    ///     copy.set_name("Independent alternative");
+    ///     copy.save()?;
+    ///     Ok(copy)
+    /// }
+    /// ```
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for invalid filenames or the source document's destination.
+    pub fn fork(&self, file_name: &Utf8Path) -> Result<Self, Message> {
+        Ok(Self {
+            data: self.data.fork(file_name)?,
+        })
+    }
+
     /// Creates and persists an empty model, refusing to overwrite an existing path.
     ///
     /// Creates `models/` when needed. The returned document starts clean with empty history.
@@ -694,6 +766,8 @@ impl Model {
     /// unsatisfied required connections so incomplete drafts can be saved.
     /// A failed save never clears dirty state; post-replacement durability failures
     /// may have changed disk and are still returned as errors.
+    /// Unsaved forks exclusively create their destination on first save. If that
+    /// creation publishes the file but reports an error, reopen it to resume saving.
     ///
     /// # Errors
     ///
@@ -745,7 +819,7 @@ impl Model {
         Ok(Self { data })
     }
 
-    /// Returns the absolute path of the source model.
+    /// Returns the absolute destination, which may not exist yet for an unsaved fork.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
@@ -2535,5 +2609,260 @@ mod tests {
         let reopened = Model::open(&project, name).unwrap();
         assert_eq!(reopened.snapshot(), model.snapshot());
         assert!(reopened.validate().is_err());
+    }
+
+    #[test]
+    fn forks_copy_current_state_into_independent_locks_and_fresh_history() {
+        use hrafnix_domain::constant::{
+            BackgroundDecorationKind, Dimension, FontSize, ForegroundDecorationKind, TextDecoration,
+        };
+        use hrafnix_keys::{ParameterKey, VariableKey};
+        use std::collections::BTreeMap;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        source.set_name("Current source");
+        source.set_foreground_decorations(vec![ForegroundDecoration::new(
+            "label".into(),
+            Position::new(0, 0),
+            Dimension::new(10, 10),
+            ForegroundDecorationKind::Text(TextDecoration::new(
+                "Label".into(),
+                FontSize::new(1000),
+            )),
+        )]);
+        source.set_background_decorations(vec![BackgroundDecoration::new(
+            "frame".into(),
+            Position::new(100, 100),
+            Dimension::new(10, 10),
+            BackgroundDecorationKind::Frame,
+        )]);
+        source.set_global_settings(GlobalObjectFrozen::new(
+            GlobalObjectDefinition::builder()
+                .with(
+                    GlobalKey::new("g_label".into()).unwrap(),
+                    StringDefinition::new("Global"),
+                )
+                .finish(),
+        ));
+        source.set_components(vec![
+            test_component(
+                &source,
+                component_key!("first").into(),
+                Position::new(20, 20),
+            ),
+            test_component(
+                &source,
+                component_key!("second").into(),
+                Position::new(40, 40),
+            ),
+        ]);
+        source.set_connections(vec![test_connection(Position::new(80, 80))]);
+        source.set_translations(Translations::new("de".into(), BTreeMap::new()));
+        source.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_label".into()).unwrap(),
+                    StringDefinition::new("Parameter"),
+                )
+                .finish(),
+        );
+        source.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    VariableKey::new("v_label".into()).unwrap(),
+                    StringDefinition::new("Variable"),
+                )
+                .finish(),
+        );
+        source.set_name("Undone source name");
+        assert!(source.undo());
+        let (source_status, snapshot) = source.snapshot_with_status();
+        let fork = source.fork(Utf8Path::new("copy.hxm")).unwrap();
+        assert_eq!(fork.snapshot(), snapshot);
+        assert_eq!(source.status(), source_status);
+        assert_eq!(fork.status().revision(), 0);
+        assert_eq!(fork.status().undo_count(), 0);
+        assert_eq!(fork.status().redo_count(), 0);
+        assert!(fork.status().is_dirty());
+        assert!(!fork.undo());
+        assert!(!fork.redo());
+        assert!(!fork.file_path().exists());
+        assert_eq!(fork.file_path(), project.models_dir().join("copy.hxm"));
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert!(fork.name().ptr_eq(&source.name()));
+        for shared in [
+            Arc::ptr_eq(&source.data.history, &fork.data.history),
+            Arc::ptr_eq(&source.data.metadata, &fork.data.metadata),
+            Arc::ptr_eq(
+                &source.data.foreground_decorations,
+                &fork.data.foreground_decorations,
+            ),
+            Arc::ptr_eq(
+                &source.data.background_decorations,
+                &fork.data.background_decorations,
+            ),
+            Arc::ptr_eq(&source.data.global_settings, &fork.data.global_settings),
+            Arc::ptr_eq(&source.data.components, &fork.data.components),
+            Arc::ptr_eq(&source.data.connections, &fork.data.connections),
+            Arc::ptr_eq(&source.data.translations, &fork.data.translations),
+            Arc::ptr_eq(
+                &source.data.parameter_definition,
+                &fork.data.parameter_definition,
+            ),
+            Arc::ptr_eq(
+                &source.data.variable_definition,
+                &fork.data.variable_definition,
+            ),
+        ] {
+            assert!(!shared);
+        }
+        source.set_name("Source only");
+        assert_eq!(fork.name(), "Current source");
+        let clone = fork.clone();
+        clone.set_name("Fork only");
+        assert_eq!(fork.name(), "Fork only");
+        assert_eq!(source.name(), "Source only");
+        assert_eq!(fork.status().revision(), 1);
+        assert!(clone.undo());
+        assert_eq!(fork.name(), "Current source");
+        assert!(fork.status().is_dirty());
+        assert_eq!(source.name(), "Source only");
+    }
+
+    #[test]
+    fn fork_saves_create_the_new_destination_then_update_it_without_touching_the_source() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let bytes = fs::read(source.file_path()).unwrap();
+        let cached_source = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), Utf8Path::new("example.hxm"))
+            .unwrap();
+        let name = Utf8Path::new("copy.hxm");
+        let fork = source.fork(name).unwrap();
+        assert!(fork.status().is_dirty());
+        fork.save().unwrap();
+        assert_eq!(fork.status().revision(), 1);
+        assert!(!fork.status().is_dirty());
+        assert_eq!(fork.status().undo_count(), 0);
+        let cached_copy = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), name)
+            .unwrap();
+        let clone = fork.clone();
+        clone.set_name("Saved copy");
+        clone.save().unwrap();
+        assert!(!fork.status().is_dirty());
+        assert!(!cached_copy.is_current());
+        assert!(cached_source.is_current());
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+        assert_eq!(source.status().revision(), 0);
+        assert!(!source.status().is_dirty());
+        assert_eq!(
+            Model::open(&project, name).unwrap().snapshot(),
+            fork.snapshot()
+        );
+        assert!(fork.undo());
+        assert!(fork.status().is_dirty());
+        assert_eq!(fork.name(), source.name());
+    }
+
+    #[test]
+    fn fork_first_save_never_overwrites_an_existing_or_concurrently_created_destination() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let name = Utf8Path::new("occupied.hxm");
+        let fork = source.fork(name).unwrap();
+        fs::write(fork.file_path(), MODEL).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), name)
+            .unwrap();
+        fork.set_name("Must not overwrite");
+        let before = fork.status();
+        assert!(fork.save().is_err());
+        assert_eq!(fork.status(), before);
+        assert!(fork.status().is_dirty());
+        assert_eq!(fs::read_to_string(fork.file_path()).unwrap(), MODEL);
+        assert!(cached.is_current());
+        fs::remove_file(fork.file_path()).unwrap();
+        fork.save().unwrap();
+        assert!(!cached.is_current());
+        assert!(!fork.status().is_dirty());
+        assert_eq!(
+            Model::open(&project, name).unwrap().name(),
+            "Must not overwrite"
+        );
+    }
+
+    #[test]
+    fn forks_reject_invalid_or_identical_destinations_without_side_effects() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let before = source.status();
+        for (name, key) in [
+            ("example.hxm", "design_fork_same_destination"),
+            ("../copy.hxm", "files_invalid_file_name"),
+            ("nested/copy.hxm", "files_invalid_file_name"),
+            ("copy.hxc", "files_invalid_file_name"),
+        ] {
+            let error = source.fork(Utf8Path::new(name)).unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), key);
+        }
+        assert_eq!(source.status(), before);
+        assert_eq!(fs::read_dir(project.models_dir()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn forks_capture_coherent_topology_during_concurrent_instance_commands() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let first = test_component(&source, component_key!("first").into(), Position::new(0, 0));
+        let second = test_component(
+            &source,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        source.add_component(first.clone()).unwrap();
+        source.add_component(second).unwrap();
+        source
+            .add_connection(
+                first.id().clone(),
+                port_key!("out").into(),
+                component_key!("second").into(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        std::thread::scope(|scope| {
+            let writer = source.clone();
+            scope.spawn(move || {
+                for _ in 0..50 {
+                    writer.remove_component(first.id()).unwrap();
+                    assert!(writer.undo());
+                }
+            });
+            for index in 0..50 {
+                let fork = source
+                    .fork(&Utf8PathBuf::from(format!("copy_{index}.hxm")))
+                    .unwrap();
+                let snapshot = fork.snapshot();
+                assert!(matches!(
+                    (snapshot.components().len(), snapshot.connections().len()),
+                    (2, 1) | (1, 0)
+                ));
+                assert_eq!(fork.status().revision(), 0);
+                assert_eq!(fork.status().undo_count(), 0);
+            }
+        });
+        assert_eq!(fs::read_dir(project.models_dir()).unwrap().count(), 1);
     }
 }
