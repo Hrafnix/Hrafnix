@@ -1,8 +1,8 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    MODEL_EXTENSION, WriteFailure, create_string_to_file, ensure_absolute_path, ensure_file_name,
-    read_file_to_string, write_string_to_file,
+    FileVersion, FileWriteMode, MODEL_EXTENSION, WriteFailure, ensure_absolute_path,
+    ensure_file_name, read_versioned_string, write_contents,
 };
 use crate::common::validate::{ValidationScope, validate_model_file};
 use crate::common::version::ensure_version_supported;
@@ -30,16 +30,24 @@ use hrafnix_message::message::{Message, MessageCollector};
 /// parameter values that do not match their embedded definitions, or has a saved
 /// child instance requiring a newer Hrafnix than this build.
 pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFile, Message> {
+    read_versioned_model(root, file_name).map(|(file, _)| file)
+}
+
+/// Reads a model with the version of the bytes it was parsed from.
+pub(crate) fn read_versioned_model(
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(ModelFile, FileVersion), Message> {
     ensure_absolute_path(root)?;
     ensure_file_name(file_name, MODEL_EXTENSION)?;
     let path = get_models_dir(root).join(file_name);
-    let model_string = read_file_to_string(&path)?;
+    let (model_string, version) = read_versioned_string(&path)?;
 
     let model_deserialized: RootObject<ModelReader> =
         serde_json::from_str(&model_string).map_err(|error| json_error(&path, error))?;
     let model = model_deserialized.document.try_into_model_file()?;
     ensure_version_supported(&path, model.metadata().minimum_version())?;
-    Ok(model)
+    Ok((model, version))
 }
 
 /// Writes a model file to `<root>/models/<file_name>` as pretty-printed JSON without
@@ -62,7 +70,9 @@ pub fn write_model_file(
     root: &Utf8Path,
     file_name: &Utf8Path,
 ) -> Result<(), MessageCollector> {
-    write_model(model_file, root, file_name).map_err(|failure| failure.error)
+    write_model(model_file, root, file_name, FileWriteMode::Replace)
+        .map(|_| ())
+        .map_err(|failure| failure.error)
 }
 
 /// Checks a model filename without touching disk or cache state.
@@ -74,32 +84,13 @@ pub fn validate_file_name(file_name: &Utf8Path) -> Result<(), Message> {
     ensure_file_name(file_name, MODEL_EXTENSION)
 }
 
-/// Creates a new model file, refusing to replace any existing destination.
-pub(crate) fn create_model(
-    model_file: &ModelFile,
-    root: &Utf8Path,
-    file_name: &Utf8Path,
-) -> Result<(), WriteFailure<MessageCollector>> {
-    write_model_mode(model_file, root, file_name, true)
-}
-
-/// Writes a borrowed model file as [`write_model_file`] does, reporting whether
-/// the destination was replaced on failure.
+/// Writes a validated model and reports the version published, if any.
 pub(crate) fn write_model(
     model_file: &ModelFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), WriteFailure<MessageCollector>> {
-    write_model_mode(model_file, root, file_name, false)
-}
-
-/// Serializes a validated model using atomic replace or exclusive-create semantics.
-fn write_model_mode(
-    model_file: &ModelFile,
-    root: &Utf8Path,
-    file_name: &Utf8Path,
-    create: bool,
-) -> Result<(), WriteFailure<MessageCollector>> {
+    mode: FileWriteMode,
+) -> Result<FileVersion, WriteFailure<MessageCollector>> {
     ensure_absolute_path(root).map_err(MessageCollector::from)?;
     ensure_file_name(file_name, MODEL_EXTENSION).map_err(MessageCollector::from)?;
     let path = get_models_dir(root).join(file_name);
@@ -108,10 +99,6 @@ fn write_model_mode(
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)
         .map_err(|error| MessageCollector::from(json_serialization_error(&path, error)))?;
-    let write = if create {
-        create_string_to_file
-    } else {
-        write_string_to_file
-    };
-    write(model_serialized.as_str(), &path).map_err(|failure| failure.map(MessageCollector::from))
+    write_contents(&model_serialized, &path, mode)
+        .map_err(|failure| failure.map(|error| MessageCollector::from(*error)))
 }

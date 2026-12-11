@@ -601,6 +601,18 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_save_conflict",
+        HashMap::from([
+            ("en", "Cannot save '%{path}' because it changed or was removed since it was opened or last saved"),
+            ("zh", "无法保存“%{path}”，因为该文件自打开或上次保存后已更改或删除"),
+            ("de", "'%{path}' kann nicht gespeichert werden, da die Datei seit dem Öffnen oder letzten Speichern geändert oder entfernt wurde"),
+            ("es", "No se puede guardar '%{path}' porque el archivo cambió o se eliminó desde que se abrió o se guardó por última vez"),
+            ("fr", "Impossible d’enregistrer '%{path}', car le fichier a été modifié ou supprimé depuis son ouverture ou son dernier enregistrement"),
+            ("ja", "ファイル '%{path}' は開いた後、または最後に保存した後に変更または削除されたため、保存できません"),
+            ("ko", "파일 '%{path}'이(가) 열린 이후 또는 마지막으로 저장된 이후에 변경되거나 삭제되어 저장할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_io_replaced_sync_failed",
         HashMap::from([
             ("en", "File '%{path}' has been replaced, but syncing its parent directory failed; persistence across a crash is uncertain"),

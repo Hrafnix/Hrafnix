@@ -91,6 +91,30 @@ pub(crate) fn add_model_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "design_connection_stale_revision",
+        HashMap::from([
+            ("en", "The document has changed since revision '%{revision}'; select the connection again"),
+            ("zh", "文档在修订版本“%{revision}”后已更改；请重新选择连接"),
+            ("de", "Das Dokument wurde seit Revision '%{revision}' geändert; wählen Sie die Verbindung erneut aus"),
+            ("es", "El documento ha cambiado desde la revisión '%{revision}'; vuelva a seleccionar la conexión"),
+            ("fr", "Le document a changé depuis la révision « %{revision} » ; sélectionnez de nouveau la connexion"),
+            ("ja", "リビジョン「%{revision}」以降に文書が変更されました。接続を選び直してください"),
+            ("ko", "리비전 '%{revision}' 이후 문서가 변경되었습니다. 연결을 다시 선택하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "design_connection_removed_in_edit",
+        HashMap::from([
+            ("en", "Connection at original index '%{index}' was already removed in this edit"),
+            ("zh", "原始索引“%{index}”处的连接已在本次编辑中删除"),
+            ("de", "Die Verbindung am ursprünglichen Index '%{index}' wurde in dieser Bearbeitung bereits entfernt"),
+            ("es", "La conexión en el índice original '%{index}' ya se eliminó en esta edición"),
+            ("fr", "La connexion à l’indice d’origine « %{index} » a déjà été supprimée dans cette modification"),
+            ("ja", "元のインデックス「%{index}」の接続は、この編集ですでに削除されています"),
+            ("ko", "원래 인덱스 '%{index}'의 연결은 이 편집에서 이미 제거되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "model_connection_stale_revision",
         HashMap::from([
             ("en", "The model has changed since revision '%{revision}'; select the connection again"),

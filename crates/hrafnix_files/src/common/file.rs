@@ -1,6 +1,7 @@
 use crate::common::error::file_io_error;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use parking_lot::Mutex;
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions, metadata};
 use std::io::{ErrorKind, Read, Write};
@@ -10,13 +11,28 @@ use std::{fs, io};
 /// Maximum file size for reads and writes, in bytes (256 MiB).
 const MAX_FILE_SIZE: u64 = 256 * 1024 * 1024;
 
-/// A failed write, recording whether the destination had already been replaced.
+/// Fingerprint of exact on-disk bytes, independent of the parsed document hash.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileVersion(blake3::Hash);
+
+/// Selects how a writer may publish at the destination.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FileWriteMode {
+    /// Replace the destination only if it still contains these bytes.
+    IfUnchanged(FileVersion),
+    /// Create a new destination without replacing any existing path.
+    Create,
+    /// Replace an existing destination without checking its version.
+    Replace,
+}
+
+/// A failed write, recording whether the destination had already been published.
 #[derive(Debug, PartialEq, Eq)]
-pub(crate) struct WriteFailure<E> {
+pub struct WriteFailure<E> {
     /// Error describing the failure.
-    pub(crate) error: E,
-    /// Whether the destination was replaced before the failure occurred.
-    pub(crate) replaced: bool,
+    pub error: E,
+    /// Version of the bytes published before the error, if any.
+    pub published_version: Option<FileVersion>,
 }
 
 impl<E> WriteFailure<E> {
@@ -24,7 +40,7 @@ impl<E> WriteFailure<E> {
     pub(crate) fn map<F>(self, convert: impl FnOnce(E) -> F) -> WriteFailure<F> {
         WriteFailure {
             error: convert(self.error),
-            replaced: self.replaced,
+            published_version: self.published_version,
         }
     }
 }
@@ -34,8 +50,14 @@ impl<E> From<E> for WriteFailure<E> {
     fn from(error: E) -> Self {
         Self {
             error,
-            replaced: false,
+            published_version: None,
         }
+    }
+}
+
+impl From<Message> for WriteFailure<Box<Message>> {
+    fn from(error: Message) -> Self {
+        Self::from(Box::new(error))
     }
 }
 
@@ -135,60 +157,9 @@ pub(crate) fn is_valid_icon_file_name(file_name: &Utf8Path) -> bool {
 ///
 /// Removes a single leading UTF-8 BOM after decoding. Reports invalid UTF-8 by
 /// its original byte position, separately from I/O errors.
-pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
-    ensure_absolute_path(path)?;
-
-    let metadata = metadata(path).map_err(|error| file_io_error(path, &error))?;
-    if !metadata.is_file() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_not_a_file".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
-
-    let file = File::open(path).map_err(|error| file_io_error(path, &error))?;
-
-    // Validate the opened file in case the path changed.
-    let metadata = file
-        .metadata()
-        .map_err(|error| file_io_error(path, &error))?;
-    if !metadata.is_file() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_not_a_file".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
-
-    if metadata.len() > MAX_FILE_SIZE {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_file_too_large".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
-    }
-
-    let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
-    file.take(MAX_FILE_SIZE.saturating_add(1))
-        .read_to_end(&mut bytes)
-        .map_err(|error| file_io_error(path, &error))?;
-    if u64::try_from(bytes.len()).map_or(true, |read| read > MAX_FILE_SIZE) {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_file_too_large".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
-    }
-
+pub(crate) fn read_versioned_string(path: &Utf8Path) -> Result<(String, FileVersion), Message> {
+    let bytes = read_file_bytes(path, file_io_error)?;
+    let version = FileVersion(blake3::hash(&bytes));
     let mut contents = String::from_utf8(bytes).map_err(|error| {
         let error = error.utf8_error();
         let mut params = HashMap::from([
@@ -215,7 +186,100 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
     if contents.starts_with('\u{feff}') {
         contents.remove(0);
     }
-    Ok(contents)
+    Ok((contents, version))
+}
+
+#[cfg(test)]
+/// Reads the decoded contents without retaining the version.
+fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
+    read_versioned_string(path).map(|(contents, _)| contents)
+}
+
+/// Reads bounded raw bytes without interpreting UTF-8 or parsing a document.
+fn read_file_bytes(
+    path: &Utf8Path,
+    io_error: impl Fn(&Utf8Path, &io::Error) -> Message,
+) -> Result<Vec<u8>, Message> {
+    ensure_absolute_path(path)?;
+
+    let metadata = metadata(path).map_err(|error| io_error(path, &error))?;
+    if !metadata.is_file() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_not_a_file".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+
+    let file = File::open(path).map_err(|error| io_error(path, &error))?;
+
+    // Validate the opened file in case the path changed.
+    let metadata = file.metadata().map_err(|error| io_error(path, &error))?;
+    if !metadata.is_file() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_not_a_file".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+
+    if metadata.len() > MAX_FILE_SIZE {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_file_too_large".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
+        ));
+    }
+
+    let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
+    file.take(MAX_FILE_SIZE.saturating_add(1))
+        .read_to_end(&mut bytes)
+        .map_err(|error| io_error(path, &error))?;
+    if u64::try_from(bytes.len()).map_or(true, |read| read > MAX_FILE_SIZE) {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_file_too_large".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
+        ));
+    }
+
+    Ok(bytes)
+}
+
+/// Returns a localized version conflict; the path may have been removed.
+fn save_conflict(path: &Utf8Path) -> Message {
+    Message::error_with_param(
+        MessageCategory::File,
+        "files_save_conflict",
+        "path",
+        path.as_str(),
+    )
+}
+
+/// Compares the current raw file contents with the expected version.
+fn check_version(path: &Utf8Path, expected: FileVersion) -> Result<(), Message> {
+    let bytes = read_file_bytes(path, guarded_io_error)?;
+    if FileVersion(blake3::hash(&bytes)) != expected {
+        return Err(save_conflict(path));
+    }
+    Ok(())
+}
+
+/// Reports a vanished destination as a conflict rather than an ordinary I/O error.
+fn guarded_io_error(path: &Utf8Path, error: &io::Error) -> Message {
+    if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) {
+        save_conflict(path)
+    } else {
+        file_io_error(path, error)
+    }
 }
 
 /// Atomically replaces `path` with the exact UTF-8 bytes of `contents`.
@@ -238,29 +302,30 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
 /// the destination path. Parent-directory checks precede opening, but concurrent
 /// replacement with a special file can still block the open.
 ///
-/// [`WriteFailure::replaced`] reports whether the destination was replaced before
+/// [`WriteFailure::published_version`] reports whether the destination was replaced before
 /// the error occurred.
 pub(crate) fn write_string_to_file(
     contents: &str,
     path: &Utf8Path,
-) -> Result<(), WriteFailure<Message>> {
-    write_contents(contents, path, true)
+) -> Result<FileVersion, WriteFailure<Box<Message>>> {
+    write_contents(contents, path, FileWriteMode::Replace)
 }
 
 /// Atomically publishes a new file without replacing an existing path, including symlinks.
-pub(crate) fn create_string_to_file(
+#[cfg(test)]
+fn create_string_to_file(
     contents: &str,
     path: &Utf8Path,
-) -> Result<(), WriteFailure<Message>> {
-    write_contents(contents, path, false)
+) -> Result<FileVersion, WriteFailure<Box<Message>>> {
+    write_contents(contents, path, FileWriteMode::Create)
 }
 
 /// Writes a synced temporary file and installs it using replace or exclusive-create semantics.
-fn write_contents(
+pub(crate) fn write_contents(
     contents: &str,
     path: &Utf8Path,
-    replace: bool,
-) -> Result<(), WriteFailure<Message>> {
+    mode: FileWriteMode,
+) -> Result<FileVersion, WriteFailure<Box<Message>>> {
     if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
         return Err(WriteFailure::from(Message::new_with_params(
             MessageLevel::Error,
@@ -271,6 +336,11 @@ fn write_contents(
         )));
     }
 
+    // Report an already missing path (including a missing parent) as a conflict
+    // before trying to create a temporary file beside it.
+    if matches!(mode, FileWriteMode::IfUnchanged(_)) {
+        metadata(path).map_err(|error| guarded_io_error(path, &error))?;
+    }
     reject_read_only_destination(path)?;
 
     #[cfg(unix)]
@@ -280,33 +350,44 @@ fn write_contents(
     check_parent_directory(path).map_err(|error| file_io_error(path, &error))?;
 
     let (temporary_path, file) = create_temporary_file(path)?;
-    if let Err(error) = write_and_install(file, &temporary_path, path, contents, replace) {
+    let result = prepare_file(file, path, contents)
+        .map_err(|error| file_io_error(path, &error))
+        .and_then(|()| install_file(&temporary_path, path, mode));
+    if let Err(error) = result {
         // The file handle has been closed, including when writing or syncing failed.
         if let Err(cleanup_error) = fs::remove_file(&temporary_path) {
-            return Err(WriteFailure::from(file_io_error(
-                path,
-                &io::Error::new(
-                    error.kind(),
-                    format!("{error}; temporary file cleanup failed: {cleanup_error}"),
+            return Err(WriteFailure::from(Message::new(
+                error.level(),
+                error.category(),
+                error.translate_data().clone(),
+                Some(
+                    match error.extra_detail() {
+                        Some(detail) => {
+                            format!("{detail}; temporary file cleanup failed: {cleanup_error}")
+                        }
+                        None => format!("temporary file cleanup failed: {cleanup_error}"),
+                    }
+                    .into(),
                 ),
             )));
         }
-        return Err(WriteFailure::from(file_io_error(path, &error)));
+        return Err(WriteFailure::from(error));
     }
-    if !replace {
+    let version = FileVersion(blake3::hash(contents.as_bytes()));
+    if mode == FileWriteMode::Create {
         fs::remove_file(&temporary_path).map_err(|error| WriteFailure {
-            error: file_io_error(path, &error),
-            replaced: true,
+            error: Box::new(file_io_error(path, &error)),
+            published_version: Some(version),
         })?;
     }
 
     #[cfg(unix)]
     sync_parent_directory(path, &parent_directory).map_err(|error| WriteFailure {
-        error,
-        replaced: true,
+        error: Box::new(error),
+        published_version: Some(version),
     })?;
 
-    Ok(())
+    Ok(version)
 }
 
 /// Refuses to replace an existing regular file or symbolic link target marked read-only.
@@ -394,16 +475,12 @@ fn temporary_file_mode(path: &Utf8Path) -> u32 {
     }
 }
 
-/// Writes and syncs `contents`, then replaces or exclusively links it at `path`.
+/// Writes and syncs `contents` before publication.
 ///
 /// On Unix, regular-file permission bits are copied before writing, without special bits.
-fn write_and_install(
-    mut file: File,
-    temporary_path: &Utf8Path,
-    path: &Utf8Path,
-    contents: &str,
-    replace: bool,
-) -> io::Result<()> {
+fn prepare_file(mut file: File, path: &Utf8Path, contents: &str) -> io::Result<()> {
+    #[cfg(not(unix))]
+    let _ = path;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
@@ -418,13 +495,28 @@ fn write_and_install(
     }
 
     file.write_all(contents.as_bytes())?;
-    sync_best_effort(&file)?;
-    drop(file);
-    if replace {
-        fs::rename(temporary_path, path)
-    } else {
-        fs::hard_link(temporary_path, path)
+    sync_best_effort(&file)
+}
+
+/// Serializes the final guarded check and publication with all library writers.
+fn install_file(
+    temporary_path: &Utf8Path,
+    path: &Utf8Path,
+    mode: FileWriteMode,
+) -> Result<(), Message> {
+    // All library writers participate, even with distinct caches or path aliases.
+    // Other writers need not honor this lock; the filesystem has no compare-and-rename.
+    static PUBLISH: Mutex<()> = Mutex::new(());
+    let _publish = PUBLISH.lock();
+    match mode {
+        FileWriteMode::Create => fs::hard_link(temporary_path, path),
+        FileWriteMode::Replace => fs::rename(temporary_path, path),
+        FileWriteMode::IfUnchanged(expected) => {
+            check_version(path, expected)?;
+            fs::rename(temporary_path, path)
+        }
     }
+    .map_err(|error| file_io_error(path, &error))
 }
 
 /// Syncs a file or directory, treating unsupported syncing as best-effort.
@@ -566,10 +658,10 @@ mod tests {
     }
 
     /// Returns the error from a write that failed before replacing its destination.
-    fn unreplaced_error(result: Result<(), WriteFailure<Message>>) -> Message {
+    fn unreplaced_error(result: Result<FileVersion, WriteFailure<Box<Message>>>) -> Message {
         let failure = result.unwrap_err();
-        assert!(!failure.replaced);
-        failure.error
+        assert_eq!(failure.published_version, None);
+        *failure.error
     }
 
     #[derive(Debug)]
@@ -584,7 +676,7 @@ mod tests {
         create_string_to_file("original", &path).unwrap();
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         let failure = create_string_to_file("replacement", &path).unwrap_err();
-        assert!(!failure.replaced);
+        assert_eq!(failure.published_version, None);
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
     }
@@ -621,7 +713,7 @@ mod tests {
         let target = directory.path.join("missing");
         std::os::unix::fs::symlink(&target, &path).unwrap();
         let failure = create_string_to_file("replacement", &path).unwrap_err();
-        assert!(!failure.replaced);
+        assert_eq!(failure.published_version, None);
         assert_eq!(fs::read_link(&path).unwrap(), target.as_std_path());
         assert!(!target.exists());
         assert_eq!(fs::read_dir(&directory.path).unwrap().count(), 1);
