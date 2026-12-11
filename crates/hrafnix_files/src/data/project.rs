@@ -3,7 +3,7 @@ use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
-pub use hrafnix_common::project::{PackageVersion, ProjectPackage};
+pub use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 
 /// Project information stored in a Hrafnix TOML manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

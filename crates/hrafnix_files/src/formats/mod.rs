@@ -24,7 +24,7 @@
 //!
 //! Metadata retains required unsigned 16-bit `minimum-version-major` and
 //! `minimum-version-minor` fields. In memory these form a shared
-//! [`hrafnix_common::minimum_version::MinimumVersion`].
+//! [`hrafnix_domain::minimum_version::MinimumVersion`].
 //! Model and component files always use the lowest version able to open them:
 //! the current file format's requirement (Hrafnix 0.1 for version 1), raised only
 //! to the highest complete version required by the file's saved child instances,
@@ -36,7 +36,7 @@
 //!
 //! After loading, reads reject files whose derived requirement is newer than the
 //! running build
-//! ([`MinimumVersion::CURRENT`](hrafnix_common::minimum_version::MinimumVersion::CURRENT)),
+//! ([`MinimumVersion::CURRENT`](hrafnix_domain::minimum_version::MinimumVersion::CURRENT)),
 //! which happens when a saved child instance needs a newer Hrafnix. Unsupported
 //! formats are already rejected by the `file-version` tag before loading.
 //!
@@ -243,9 +243,9 @@
 //! `system`, `empty`, and `modelica` are not supported.
 //! Petri-net ports formerly tagged `power` or `power-multi` are rejected; use
 //! `petri-net` or `petri-net-multi` respectively, retaining `kind: "petri_net"`.
-//! In memory, [`hrafnix_common::port::PortType`] carries its supported domain;
+//! In memory, [`hrafnix_domain::port::PortType`] carries its supported domain;
 //! ports do not store a separate, freely interchangeable kind.
-//! [`hrafnix_common::port::PortType::Unknown`] is a temporary placeholder.
+//! [`hrafnix_domain::port::PortType::Unknown`] is a temporary placeholder.
 //! Readers retain `{"type":"unknown","kind":"unknown"}` so it can be repaired;
 //! validation and writing reject any unknown port in definitions or instance
 //! snapshots.
@@ -297,9 +297,9 @@
 //! foreground decorations, components, interface components, and connection
 //! midpoints) so callers can surface them for
 //! repair. Writing rejects files while those errors remain.
-//! Connection compatibility uses [`hrafnix_common::connections::can_connect`]
+//! Connection compatibility uses [`hrafnix_domain::connections::can_connect`]
 //! for instance-to-instance and interface-to-interface links, and
-//! [`hrafnix_common::connections::interface_matches`] for interface-to-instance
+//! [`hrafnix_domain::connections::interface_matches`] for interface-to-instance
 //! links. These are order-independent pairwise checks; driver/peer counts and
 //! other graph-wide rules are not checked.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
@@ -326,10 +326,6 @@ mod tests {
     use crate::data::port::Port;
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::port::{PortType, SignalKind};
-    use hrafnix_common::project::{PackageVersion, ProjectPackage};
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
@@ -337,9 +333,11 @@ mod tests {
     use hrafnix_domain::constant::PortGuiMetadata;
     use hrafnix_domain::constant::metadata_gui::GuiMetadata;
     use hrafnix_domain::constant::port_location::PortLocation;
-    use hrafnix_domain::constant::{
-        dimension::Dimension, position::Position, rotation::Rotation,
-    };
+    use hrafnix_domain::constant::{dimension::Dimension, position::Position, rotation::Rotation};
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::port::{PortType, SignalKind};
+    use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{component_key, port_key, project_key};
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use std::collections::BTreeMap;

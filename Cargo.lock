@@ -345,7 +345,6 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "glob",
- "hrafnix_common",
  "hrafnix_datastore",
  "hrafnix_domain",
  "hrafnix_expression_engine",
@@ -359,9 +358,6 @@ name = "hrafnix_common"
 version = "0.1.0"
 dependencies = [
  "camino",
- "hrafnix_keys",
- "hrafnix_message",
- "hrafnix_shareable_string",
 ]
 
 [[package]]
@@ -382,6 +378,7 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_common",
+ "hrafnix_domain",
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
@@ -395,6 +392,8 @@ name = "hrafnix_domain"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hrafnix_keys",
+ "hrafnix_message",
  "hrafnix_shareable_string",
 ]
 

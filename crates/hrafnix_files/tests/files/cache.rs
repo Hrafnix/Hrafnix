@@ -2,8 +2,8 @@
 
 use super::common::{self, TestDirectory};
 use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::cache::{CachedFile, FileCache};
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::model::ModelFile;

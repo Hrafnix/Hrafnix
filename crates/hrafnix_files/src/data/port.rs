@@ -1,5 +1,5 @@
-use hrafnix_common::port::PortType;
 use hrafnix_domain::constant::PortGuiMetadata;
+use hrafnix_domain::port::PortType;
 use hrafnix_keys::PortKey;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 

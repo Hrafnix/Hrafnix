@@ -3,7 +3,7 @@ use crate::data::{
     component_instance::ComponentInstance, connection::Connection,
     interface_component::InterfaceComponent, port::Port,
 };
-use hrafnix_common::{
+use hrafnix_domain::{
     connections::{can_connect, interface_matches},
     port::PortType,
 };

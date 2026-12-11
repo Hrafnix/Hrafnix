@@ -1,4 +1,4 @@
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// Descriptive information shared by model and component files.

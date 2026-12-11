@@ -76,11 +76,11 @@ mod tests {
     use crate::data::metadata_general::MetadataFile;
     use crate::data::model::ModelFile;
     use crate::data::translations::TranslationsFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::GlobalObjectFrozen;
+    use hrafnix_domain::minimum_version::MinimumVersion;
     use serde_json::json;
     use std::collections::BTreeMap;
 

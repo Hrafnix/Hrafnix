@@ -13,8 +13,8 @@ use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
 use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::translations::TranslationsReaderV1;
-use hrafnix_common::source::ComponentSource;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
 
@@ -104,7 +104,7 @@ impl ComponentReaderV1 {
 mod tests {
     use super::ComponentReaderV1;
     use crate::common::deserialize::RootObject;
-    use hrafnix_common::source::ComponentSource;
+    use hrafnix_domain::source::ComponentSource;
     use serde_json::{Value, json};
 
     /// Minimal component contents, without populated nested schemas.

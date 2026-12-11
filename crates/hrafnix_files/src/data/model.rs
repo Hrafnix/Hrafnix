@@ -193,11 +193,11 @@ mod tests {
     use crate::data::component_instance::tests::instance_requiring;
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::GlobalObjectFrozen;
+    use hrafnix_domain::minimum_version::MinimumVersion;
     use std::collections::BTreeMap;
 
     fn model(saved: MinimumVersion, children: &[MinimumVersion]) -> ModelFile {

@@ -3,7 +3,7 @@
 use super::common::{TestDirectory, instances_json};
 use super::component_instances::{document, interface_document};
 use camino::Utf8Path;
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::port::Port;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};

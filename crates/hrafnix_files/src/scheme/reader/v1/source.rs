@@ -1,7 +1,7 @@
 use crate::common::deserialize::{StringTagDeserializer, deserialize_object};
 use crate::data::project::ProjectPackage;
-use hrafnix_common::project::PackageVersion;
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::PackageVersion;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey, ProjectKey};
 use hrafnix_message::message::Message;
 use serde::{Deserialize, Deserializer};
@@ -115,8 +115,8 @@ mod tests {
     use super::ComponentSourceReaderV1;
     use crate::common::deserialize::RootObject;
     use crate::data::project::ProjectPackage;
-    use hrafnix_common::project::PackageVersion;
-    use hrafnix_common::source::ComponentSource;
+    use hrafnix_domain::project::PackageVersion;
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{builtin_component_key, project_key};
     use serde_json::json;
 

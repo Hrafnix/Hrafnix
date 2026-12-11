@@ -2,7 +2,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::paths::{
     get_components_dir, get_data_dir, get_dependencies_dir, get_manifest_file, get_models_dir,
 };
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 use hrafnix_files::cache::FileCache;
 use hrafnix_files::data::project::ProjectFile;
 use hrafnix_keys::ProjectKey;
@@ -364,7 +364,7 @@ impl Project {
 mod tests {
     use super::{Project, ProjectData};
     use camino::Utf8PathBuf;
-    use hrafnix_common::project::{PackageVersion, ProjectPackage};
+    use hrafnix_domain::project::{PackageVersion, ProjectPackage};
     use hrafnix_files::cache::FileCache;
     use hrafnix_files::formats::project::read_project_file;
     use hrafnix_keys::ProjectKey;

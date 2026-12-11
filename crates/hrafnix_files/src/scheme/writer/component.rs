@@ -96,11 +96,11 @@ mod tests {
     use crate::data::component::ComponentFile;
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
     use hrafnix_domain::constant::dimension::Dimension;
     use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::source::ComponentSource;
     use serde_json::json;
     use std::collections::BTreeMap;
 

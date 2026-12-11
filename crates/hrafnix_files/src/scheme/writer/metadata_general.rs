@@ -38,7 +38,7 @@ impl From<&MetadataFile> for MetadataWriter {
 mod tests {
     use super::MetadataWriter;
     use crate::data::metadata_general::MetadataFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
+    use hrafnix_domain::minimum_version::MinimumVersion;
     use serde_json::json;
 
     #[test]

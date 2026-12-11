@@ -5,15 +5,15 @@ use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
 use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
 use hrafnix_built_in_registry::registry;
-use hrafnix_common::minimum_version::MinimumVersion;
-pub use hrafnix_common::project::PackageVersion;
-pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_domain::constant::position::Position;
 use hrafnix_domain::constant::rotation::Rotation;
+use hrafnix_domain::minimum_version::MinimumVersion;
+pub use hrafnix_domain::project::PackageVersion;
+pub use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
@@ -364,9 +364,6 @@ pub(crate) mod tests {
     use crate::data::port::Port;
     use crate::data::translations::TranslationsFile;
     use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::port::{PortType, PowerKind};
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         ParameterObjectDefinition, StringDefinition, VariableObjectDefinition,
     };
@@ -378,6 +375,9 @@ pub(crate) mod tests {
     use hrafnix_domain::constant::{
         dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
     };
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::port::{PortType, PowerKind};
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{ParameterKey, PortKey, component_key, port_key};
     use std::collections::BTreeMap;
 

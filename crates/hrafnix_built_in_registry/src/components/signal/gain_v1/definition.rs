@@ -2,9 +2,9 @@ use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
-use hrafnix_common::minimum_version::MinimumVersion;
-use hrafnix_common::port::{PortType, SignalKind};
 use hrafnix_datastore::{const_item, const_number};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -84,7 +84,7 @@ mod tests {
             PortGuiMetadata::new(PortLocation::new(32, 16))
         );
         assert!(!output_port.required());
-        assert!(hrafnix_common::connections::can_connect(
+        assert!(hrafnix_domain::connections::can_connect(
             input_port.port_type(),
             output_port.port_type(),
         ));

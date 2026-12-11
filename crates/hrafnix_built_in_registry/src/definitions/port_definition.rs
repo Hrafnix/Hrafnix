@@ -1,5 +1,5 @@
-use hrafnix_common::port::PortType;
 use hrafnix_domain::constant::PortGuiMetadata;
+use hrafnix_domain::port::PortType;
 use hrafnix_keys::ConstPortKey;
 
 /// Re-exports [`PortGuiMetadata`] for use in [`port_definition!`].
@@ -149,8 +149,8 @@ pub(crate) use port_definition;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hrafnix_common::port::{PowerKind, SignalKind};
     use hrafnix_domain::constant::PortLocation;
+    use hrafnix_domain::port::{PowerKind, SignalKind};
 
     #[test]
     fn macro_sets_port_location() {

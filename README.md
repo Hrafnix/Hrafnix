@@ -12,8 +12,8 @@ Hrafnix is an experimental Rust simulation engine.
 It's a Cargo workspace with these crates:
 
 - `hrafnix` – the command-line application.
-- `hrafnix_common` – shared utilities and component primitives, including floating-point helpers, port types and kinds.
-- `hrafnix_domain` – shared immutable and editable domain values, including drawing geometry, GUI metadata, icons, and decorations.
+- `hrafnix_common` – shared utilities, including floating-point helpers and project filesystem paths.
+- `hrafnix_domain` – shared port types and connection rules, component sources, package metadata and versions, and immutable and editable drawing values.
 - `hrafnix_shareable_string` – interned, thread-safe strings and translation maps.
 - `hrafnix_keys` – strongly typed identifiers for stores, components, globals, parameters, variables, ports, and units.
 - `hrafnix_message` – messages, object paths, and source spans used for diagnostics.
