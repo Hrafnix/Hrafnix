@@ -54,10 +54,11 @@ enum ComponentChange {
 pub(crate) struct ComponentData {
     /// Serializes edits, coherent snapshots, and saves across clones.
     history: Arc<Mutex<History<ComponentChange>>>,
+    /// Forks must exclusively create their destination until the first successful save.
+    exclusive_first_save: bool,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Forks exclusively create their destination on the first successful save.
-    exclusive_create: bool,
     /// Resources owned by the containing project.
     project_data: ProjectData,
     /// Absolute destination path; it may not exist yet for an unsaved copy.
@@ -109,8 +110,8 @@ impl ComponentData {
         let file = cached.file();
         Ok(Self {
             history: Arc::new(Mutex::new(History::new())),
+            exclusive_first_save: false,
             file_name: Arc::new(file_name.to_owned()),
-            exclusive_create: false,
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
             source_hash: file.file_hash(),
@@ -160,7 +161,7 @@ impl ComponentData {
         Ok(Self {
             history: Arc::new(Mutex::new(History::new_unsaved())),
             file_name: Arc::new(file_name.to_owned()),
-            exclusive_create: false,
+            exclusive_first_save: false,
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(ComponentSource::File {
                 path: file_name.to_owned(),
@@ -198,8 +199,8 @@ impl ComponentData {
         let _history = self.history.lock();
         Ok(Self {
             history: Arc::new(Mutex::new(History::unsaved())),
+            exclusive_first_save: true,
             file_name: Arc::new(file_name.to_owned()),
-            exclusive_create: true,
             project_data: self.project_data.clone(),
             file_path: Arc::new(self.project_data.components_dir().join(file_name)),
             source: Arc::new(ComponentSource::File {
@@ -221,6 +222,12 @@ impl ComponentData {
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         })
     }
+
+    /// Copies only definition data into the target project, rebinding root provenance.
+    ///
+    /// # Errors
+    ///
+    /// Returns the standard localized error for an invalid destination filename.
 
     /// Returns the absolute document destination.
     pub(crate) fn file_path(&self) -> &Utf8Path {
@@ -1057,7 +1064,7 @@ impl ComponentData {
                 )
             })?;
         }
-        if self.exclusive_create && !history.has_saved_state() {
+        if self.exclusive_first_save && !history.has_saved_state() {
             self.project_data.file_cache().create_component_file(
                 file,
                 self.project_data.working_directory(),
@@ -4553,5 +4560,147 @@ mod history_tests {
         }
         assert_eq!(source.status(), before);
         assert_eq!(fs::read_dir(project.components_dir()).unwrap().count(), 1);
+    }
+
+    #[test]
+    fn cross_project_definition_copies_use_target_strings_and_replace_without_merging() {
+        let source_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let source = Component::open(&source_project, Utf8Path::new("example.hxc")).unwrap();
+        source.set_name("Source definition");
+        source
+            .add_component(nested(&source, component_key!("source_child").into()))
+            .unwrap();
+        let mut input: editable::Port = source.port(&port_key!("in").into()).unwrap().into();
+        input.set_display_name("Copied input".into());
+        source.update_port(input.into()).unwrap();
+        let source_snapshot = source.snapshot();
+        let source_status = source.status();
+        let source_bytes = fs::read(source.file_path()).unwrap();
+        let target_directory = TestDirectory::new();
+        let target_project =
+            Project::create(target_directory.path.clone(), "target-project").unwrap();
+        let name = Utf8Path::new("copied.hxc");
+        let old_target = Component::create(
+            &target_project,
+            name,
+            Metadata::new(
+                "Old target".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 1),
+            ),
+            source.gui_metadata(),
+        )
+        .unwrap();
+        old_target.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_target_only".into()).unwrap(),
+                    StringDefinition::new("Old parameter"),
+                )
+                .finish(),
+        );
+        old_target.save().unwrap();
+        let old_bytes = fs::read(old_target.file_path()).unwrap();
+        let cached_target = target_project
+            .data()
+            .file_cache()
+            .read_component_file(target_project.working_directory(), name, None)
+            .unwrap();
+        let target_name = target_project
+            .shared_string_store()
+            .get("Source definition".to_owned());
+        let target_input = target_project
+            .shared_string_store()
+            .get("Copied input".to_owned());
+        let copy = source.copy_to_project(&target_project, name).unwrap();
+        assert_eq!(copy.status().revision(), 0);
+        assert_eq!(copy.status().undo_count(), 0);
+        assert_eq!(copy.status().redo_count(), 0);
+        assert!(copy.status().is_dirty());
+        assert!(copy.name().ptr_eq(&target_name));
+        assert!(!source.name().ptr_eq(&target_name));
+        assert!(
+            copy.port(&port_key!("in").into())
+                .unwrap()
+                .display_name()
+                .ptr_eq(&target_input)
+        );
+        assert_eq!(
+            copy.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        assert_eq!(copy.components(), source_snapshot.components());
+        assert_eq!(copy.ports(), source_snapshot.ports());
+        assert_eq!(
+            copy.interface_components(),
+            source_snapshot.interface_components()
+        );
+        assert_eq!(copy.gui_metadata(), *source_snapshot.gui_metadata());
+        assert_eq!(fs::read(copy.file_path()).unwrap(), old_bytes);
+        assert!(cached_target.is_current());
+        let instance = copy
+            .instantiate(
+                component_key!("instance").into(),
+                Position::new(100, 100),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        assert_eq!(
+            instance.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        copy.save().unwrap();
+        assert!(!copy.status().is_dirty());
+        assert!(!cached_target.is_current());
+        let reopened = Component::open(&target_project, name).unwrap();
+        assert_eq!(reopened.snapshot(), copy.snapshot());
+        assert_eq!(reopened.parameter_definition().count(), 0);
+        assert_eq!(fs::read(source.file_path()).unwrap(), source_bytes);
+        assert_eq!(source.snapshot(), source_snapshot);
+        assert_eq!(source.status(), source_status);
+        assert!(!target_project.components_dir().join("child.hxc").exists());
+        assert!(!target_project.data_dir().exists());
+        copy.set_name("Copy only");
+        assert_eq!(source.name(), "Source definition");
+        assert!(copy.undo());
+        assert!(!copy.status().is_dirty());
+        assert_eq!(target_project.name(), "target-project");
+    }
+
+    #[test]
+    fn raw_definition_copies_preserve_invalid_current_data_without_touching_disk() {
+        let source_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let source = Component::open(&source_project, Utf8Path::new("example.hxc")).unwrap();
+        source.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("component.svg".into()),
+        ));
+        fs::remove_file(source.file_path()).unwrap();
+        let target_directory = TestDirectory::new();
+        let target_project =
+            Project::create(target_directory.path.clone(), "target-project").unwrap();
+        assert!(
+            source
+                .copy_to_project(&target_project, Utf8Path::new("../bad.hxc"))
+                .is_err()
+        );
+        let copy = source
+            .copy_to_project(&target_project, Utf8Path::new("example.hxc"))
+            .unwrap();
+        assert_eq!(copy.gui_metadata(), source.gui_metadata());
+        assert_eq!(copy.ports(), source.ports());
+        assert!(!target_project.components_dir().exists());
+        let before = copy.status();
+        assert!(copy.save().is_err());
+        assert_eq!(copy.status(), before);
+        assert!(!copy.file_path().exists());
+        assert!(!source.file_path().exists());
     }
 }

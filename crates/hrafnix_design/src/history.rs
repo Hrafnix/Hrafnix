@@ -60,7 +60,7 @@ pub(crate) struct History<C> {
     revision: u64,
     /// Identity of the current editing state.
     state: u64,
-    /// Identity of the last successfully saved state, or none for an unsaved fork.
+    /// Identity of the last successfully saved state, or none for an unsaved copy.
     saved: Option<u64>,
     /// Most recent undoable edits.
     undo: VecDeque<Entry<C>>,
