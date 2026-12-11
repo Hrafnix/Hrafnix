@@ -1,4 +1,6 @@
-//! Shared drawing geometry, GUI metadata, and decorations.
+//! Shared Hrafnix domain value types.
+//!
+//! Includes drawing geometry, GUI metadata, icons, and decorations.
 //!
 //! [`constant`] contains immutable runtime values with private fields and getters.
 //! [`editable`] contains distinct, mutable counterparts. Both sets have public
@@ -10,7 +12,7 @@
 //! File schemas, model connectivity, and validation diagnostics belong to their callers.
 //!
 //! ```
-//! use hrafnix_gui_common::{constant, editable};
+//! use hrafnix_domain::{constant, editable};
 //!
 //! let original = constant::Position::new(10, 20);
 //! let mut edited = editable::Position::from(original);
@@ -23,7 +25,7 @@
 //! Constant values do not expose value-changing setters:
 //!
 //! ```compile_fail
-//! use hrafnix_gui_common::constant::Position;
+//! use hrafnix_domain::constant::Position;
 //!
 //! let mut position = Position::new(10, 20);
 //! position.set_x(30);
@@ -32,7 +34,7 @@
 //! The sets are distinct types; conversions must be explicit:
 //!
 //! ```compile_fail
-//! use hrafnix_gui_common::{constant, editable};
+//! use hrafnix_domain::{constant, editable};
 //!
 //! let position: constant::Position = editable::Position::new(10, 20);
 //! ```

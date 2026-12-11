@@ -6,8 +6,8 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
-use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
-use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
+use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_message::message::Message;
 use hrafnix_shareable_string::SharedStringStore;
 

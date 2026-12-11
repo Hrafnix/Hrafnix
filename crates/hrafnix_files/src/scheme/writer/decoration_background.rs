@@ -1,6 +1,6 @@
 use crate::common::serialize::serialize_shareable_string;
 use crate::scheme::writer::graphics::{DimensionWriter, PositionWriter};
-use hrafnix_gui_common::constant::decoration_background::{
+use hrafnix_domain::constant::decoration_background::{
     BackgroundDecoration, BackgroundDecorationKind,
 };
 use hrafnix_shareable_string::ShareableString;
@@ -53,10 +53,10 @@ mod tests {
     use super::BackgroundDecorationWriter;
     use crate::common::deserialize::RootObject;
     use crate::scheme::reader::v1::decoration_background::BackgroundDecorationReaderV1;
-    use hrafnix_gui_common::constant::decoration_background::{
+    use hrafnix_domain::constant::decoration_background::{
         BackgroundDecoration, BackgroundDecorationKind,
     };
-    use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
+    use hrafnix_domain::constant::{dimension::Dimension, position::Position};
     use serde_json::json;
 
     #[test]

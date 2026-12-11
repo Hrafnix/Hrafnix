@@ -531,7 +531,7 @@ fn component_file_icon_paths_must_be_direct_icon_files() {
         let component = read_component_file(&directory.path, file_name, None).unwrap();
         assert_eq!(
             component.gui_metadata().icon(),
-            &hrafnix_gui_common::Icon::File(invalid.into())
+            &hrafnix_domain::Icon::File(invalid.into())
         );
         let errors = component.validate().unwrap_err();
         assert_eq!(errors.len(), 1, "{invalid}: {errors:?}");

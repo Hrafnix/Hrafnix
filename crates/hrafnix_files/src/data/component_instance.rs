@@ -10,10 +10,10 @@ pub use hrafnix_common::project::PackageVersion;
 pub use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
-use hrafnix_gui_common::Icon;
-use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-use hrafnix_gui_common::constant::position::Position;
-use hrafnix_gui_common::constant::rotation::Rotation;
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::constant::position::Position;
+use hrafnix_domain::constant::rotation::Rotation;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
@@ -371,11 +371,11 @@ pub(crate) mod tests {
         ParameterObjectDefinition, StringDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
-    use hrafnix_gui_common::Icon;
-    use hrafnix_gui_common::constant::PortGuiMetadata;
-    use hrafnix_gui_common::constant::connection_line::ConnectionLine;
-    use hrafnix_gui_common::constant::port_location::PortLocation;
-    use hrafnix_gui_common::constant::{
+    use hrafnix_domain::Icon;
+    use hrafnix_domain::constant::PortGuiMetadata;
+    use hrafnix_domain::constant::connection_line::ConnectionLine;
+    use hrafnix_domain::constant::port_location::PortLocation;
+    use hrafnix_domain::constant::{
         dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
     };
     use hrafnix_keys::{ParameterKey, PortKey, component_key, port_key};

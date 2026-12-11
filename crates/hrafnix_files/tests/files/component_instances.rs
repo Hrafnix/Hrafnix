@@ -13,8 +13,8 @@ use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen,
 use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
-use hrafnix_gui_common::Icon;
-use hrafnix_gui_common::constant::rotation::Rotation;
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::rotation::Rotation;
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
 use hrafnix_units::UnitFamilyId;

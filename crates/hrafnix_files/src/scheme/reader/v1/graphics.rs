@@ -1,4 +1,4 @@
-use hrafnix_gui_common::constant::{
+use hrafnix_domain::constant::{
     dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
 };
 use serde::Deserialize;
@@ -67,7 +67,7 @@ impl From<FontSizeReaderV1> for FontSize {
 mod tests {
     use super::{DimensionReaderV1, FontSizeReaderV1, PositionReaderV1, RotationReaderV1};
     use crate::common::deserialize::RootObject;
-    use hrafnix_gui_common::constant::{
+    use hrafnix_domain::constant::{
         dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
     };
     use serde_json::json;
