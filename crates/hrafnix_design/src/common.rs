@@ -201,7 +201,7 @@ pub(super) fn connection_port_type(
 }
 
 /// Checks a connection's directed endpoint pair.
-fn connection_matches(
+pub(super) fn connection_matches(
     connection: &Connection,
     from: (&ComponentKey, &PortKey),
     to: (&ComponentKey, &PortKey),
@@ -271,21 +271,34 @@ pub(super) fn remove_connection(
             )
         })
         .ok_or_else(|| {
-            Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::Component,
-                missing_message_key.into(),
-                [
-                    ("from_component".into(), from_component.as_str().into()),
-                    ("from_port".into(), from_port.as_str().into()),
-                    ("to_component".into(), to_component.as_str().into()),
-                    ("to_port".into(), to_port.as_str().into()),
-                ]
-                .into(),
-                None,
+            connection_endpoint_error(
+                (from_component, from_port),
+                (to_component, to_port),
+                missing_message_key,
             )
         })?;
     Ok(connections.remove(index))
+}
+
+/// Builds a localized diagnostic identifying a directed endpoint pair.
+pub(super) fn connection_endpoint_error(
+    from: (&ComponentKey, &PortKey),
+    to: (&ComponentKey, &PortKey),
+    message_key: &'static str,
+) -> Message {
+    Message::new_with_params(
+        MessageLevel::Error,
+        MessageCategory::Component,
+        message_key.into(),
+        [
+            ("from_component".into(), from.0.as_str().into()),
+            ("from_port".into(), from.1.as_str().into()),
+            ("to_component".into(), to.0.as_str().into()),
+            ("to_port".into(), to.1.as_str().into()),
+        ]
+        .into(),
+        None,
+    )
 }
 
 /// Edits and interns metadata while the owning data object holds its write lock.

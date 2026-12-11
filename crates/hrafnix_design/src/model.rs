@@ -1,20 +1,20 @@
-use crate::DocumentStatus;
 use crate::common;
 use crate::history::{self, History};
 use crate::project::{Project, ProjectData};
+use crate::{DocumentHistory, DocumentStatus, HistoryStateId};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
     BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
-    Metadata, Translations,
+    Metadata, Position, Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
@@ -31,17 +31,33 @@ enum ModelChange {
     /// Frozen global settings.
     GlobalSettings(GlobalObjectFrozen),
     /// Nested instances.
-    Components(Vec<ComponentInstance>),
+    Components(Vec<ComponentInstance>, &'static str),
     /// Connections.
-    Connections(Vec<Connection>),
+    Connections(Vec<Connection>, &'static str),
     /// Source text and translations.
     Translations(Translations),
     /// Parameter definitions.
     Parameters(ParameterObjectDefinition),
     /// Variable definitions.
     Variables(VariableObjectDefinition),
-    /// A removed instance and its incident connections, restored as one edit.
-    Topology(Vec<ComponentInstance>, Vec<Connection>),
+    /// An instance and its incident connections, restored as one edit.
+    Topology(Vec<ComponentInstance>, Vec<Connection>, &'static str),
+}
+
+impl ModelChange {
+    /// Identifies the action independently of its current swap direction.
+    const fn label_key(&self) -> &'static str {
+        match self {
+            Self::Metadata(_) => "model_history_edit_metadata",
+            Self::Foreground(_) => "model_history_edit_foreground",
+            Self::Background(_) => "model_history_edit_background",
+            Self::GlobalSettings(_) => "model_history_edit_global_settings",
+            Self::Translations(_) => "model_history_edit_translations",
+            Self::Parameters(_) => "model_history_edit_parameters",
+            Self::Variables(_) => "model_history_edit_variables",
+            Self::Components(_, key) | Self::Connections(_, key) | Self::Topology(_, _, key) => key,
+        }
+    }
 }
 
 /// Shared constant model snapshots with an independent lock for each state field.
@@ -371,7 +387,7 @@ impl ModelData {
                 *existing = component;
                 Ok(())
             },
-            ModelChange::Components,
+            |before| ModelChange::Components(before, "model_history_update_component"),
         )
     }
 
@@ -383,7 +399,7 @@ impl ModelData {
         self.history.lock().edit(
             &self.components,
             |value| *value = components,
-            ModelChange::Components,
+            |before| ModelChange::Components(before, "model_history_replace_components"),
         );
     }
 
@@ -443,8 +459,86 @@ impl ModelData {
                     self.shared_string_store(),
                 )
             },
-            ModelChange::Connections,
+            |before| ModelChange::Connections(before, "model_history_add_connection"),
         )
+    }
+
+    /// Resolves the wire and records a route change under the same history lock.
+    pub(crate) fn update_connection(
+        &self,
+        from: (&ComponentKey, &PortKey),
+        to: (&ComponentKey, &PortKey),
+        index: Option<usize>,
+        expected_revision: u64,
+        corner_points: Vec<Position>,
+    ) -> Result<(), Message> {
+        let mut history = self.history.lock();
+        if history.status().revision() != expected_revision {
+            return Err(Message::error_with_param(
+                MessageCategory::Component,
+                "model_connection_stale_revision",
+                "revision",
+                expected_revision.to_string(),
+            ));
+        }
+        let matches = |wire: &Connection| common::connection_matches(wire, from, to);
+        let mut connections = self.connections.write();
+        let index = if let Some(index) = index {
+            let wire = connections.get(index).ok_or_else(|| {
+                common::connection_index_out_of_bounds(
+                    index,
+                    "model_connection_index_out_of_bounds",
+                )
+            })?;
+            if !matches(wire) {
+                return Err(Message::error_with_param(
+                    MessageCategory::Component,
+                    "model_connection_index_endpoint_mismatch",
+                    "index",
+                    index.to_string(),
+                ));
+            }
+            index
+        } else {
+            let mut candidates = connections
+                .iter()
+                .enumerate()
+                .filter(|(_, wire)| matches(wire));
+            let (index, _) = candidates.next().ok_or_else(|| {
+                common::connection_endpoint_error(from, to, "model_connection_not_found")
+            })?;
+            if candidates.next().is_some() {
+                return Err(common::connection_endpoint_error(
+                    from,
+                    to,
+                    "model_connection_ambiguous",
+                ));
+            }
+            index
+        };
+        let wire = connections.get(index).ok_or_else(|| {
+            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
+        })?;
+        if wire.line().midpoints() == corner_points {
+            return Ok(());
+        }
+        let updated = Connection::new(
+            wire.from_component().clone(),
+            wire.from_port().clone(),
+            wire.to_component().clone(),
+            wire.to_port().clone(),
+            ConnectionLine::new(corner_points),
+        );
+        let before = connections.clone();
+        let wire = connections.get_mut(index).ok_or_else(|| {
+            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
+        })?;
+        *wire = updated;
+        history.record(ModelChange::Connections(
+            before,
+            "model_history_update_connection",
+        ));
+        Ok(())
     }
 
     /// Removes and returns only the first connection matching all four directed endpoint IDs.
@@ -471,7 +565,7 @@ impl ModelData {
                     "model_connection_not_found",
                 )
             },
-            ModelChange::Connections,
+            |before| ModelChange::Connections(before, "model_history_remove_connection"),
         )
     }
 
@@ -494,7 +588,7 @@ impl ModelData {
         self.history.lock().edit(
             &self.connections,
             |value| *value = connections,
-            ModelChange::Connections,
+            |before| ModelChange::Connections(before, "model_history_replace_connections"),
         );
     }
 
@@ -582,11 +676,11 @@ impl ModelData {
             ModelChange::GlobalSettings(value) => {
                 ModelChange::GlobalSettings(history::swap(&self.global_settings, value))
             }
-            ModelChange::Components(value) => {
-                ModelChange::Components(history::swap(&self.components, value))
+            ModelChange::Components(value, key) => {
+                ModelChange::Components(history::swap(&self.components, value), key)
             }
-            ModelChange::Connections(value) => {
-                ModelChange::Connections(history::swap(&self.connections, value))
+            ModelChange::Connections(value, key) => {
+                ModelChange::Connections(history::swap(&self.connections, value), key)
             }
             ModelChange::Translations(value) => {
                 ModelChange::Translations(history::swap(&self.translations, value))
@@ -597,12 +691,13 @@ impl ModelData {
             ModelChange::Variables(value) => {
                 ModelChange::Variables(history::swap(&self.variable_definition, value))
             }
-            ModelChange::Topology(components, connections) => {
+            ModelChange::Topology(components, connections, key) => {
                 let mut current_components = self.components.write();
                 let mut current_connections = self.connections.write();
                 ModelChange::Topology(
                     std::mem::replace(&mut *current_components, components),
                     std::mem::replace(&mut *current_connections, connections),
+                    key,
                 )
             }
         }
@@ -621,6 +716,30 @@ impl ModelData {
     /// Redoes one retained edit.
     pub(crate) fn redo(&self) -> bool {
         self.history.lock().redo(|change| self.swap_change(change))
+    }
+
+    /// Samples both history stacks with their action labels.
+    pub(crate) fn history(&self) -> DocumentHistory {
+        self.history.lock().snapshot(ModelChange::label_key)
+    }
+
+    /// Serializes the entire jump with edits, coherent snapshots, and saves.
+    fn navigate_history(&self, target: HistoryStateId, undo: bool) -> Result<bool, Message> {
+        self.history
+            .lock()
+            .navigate(target, undo, |change| self.swap_change(change))
+            .ok_or_else(|| {
+                Message::error_with_param(
+                    MessageCategory::Component,
+                    if undo {
+                        "model_history_undo_target_unavailable"
+                    } else {
+                        "model_history_redo_target_unavailable"
+                    },
+                    "revision",
+                    target.creation_revision().to_string(),
+                )
+            })
     }
 
     /// Saves exactly one coherent editing state through the project's write-through cache.
@@ -658,8 +777,53 @@ impl ModelData {
                 components.push(component);
                 Ok(())
             },
-            ModelChange::Components,
+            |before| ModelChange::Components(before, "model_history_add_component"),
         )
+    }
+
+    /// Renames an instance and its connection endpoints as one history entry.
+    pub(crate) fn rename_component(
+        &self,
+        id: &ComponentKey,
+        mut new_id: ComponentKey,
+    ) -> Result<(), Message> {
+        let mut history = self.history.lock();
+        let mut components = self.components.write();
+        let index = common::component_index(&components, id, "model_component_not_found")?;
+        if id == &new_id {
+            return Ok(());
+        }
+        common::ensure_component_id_available(&components, &[], &new_id)?;
+
+        let mut connections = self.connections.write();
+        let before = ModelChange::Topology(
+            components.clone(),
+            connections.clone(),
+            "model_history_rename_component",
+        );
+        let instance = components
+            .get_mut(index)
+            .ok_or_else(|| common::component_not_found(id, "model_component_not_found"))?;
+        new_id.launder(self.shared_string_store());
+        let mut component: editable::ComponentInstance = instance.clone().into();
+        component.set_id(new_id.clone());
+        *instance = component.into();
+        for connection in connections.iter_mut() {
+            let rename_from = connection.from_component() == id;
+            let rename_to = connection.to_component() == id;
+            if rename_from || rename_to {
+                let mut edited: editable::Connection = connection.clone().into();
+                if rename_from {
+                    edited.set_from_component(new_id.clone());
+                }
+                if rename_to {
+                    edited.set_to_component(new_id.clone());
+                }
+                *connection = edited.into();
+            }
+        }
+        history.record(before);
+        Ok(())
     }
 
     /// Removes an instance and all its incident connections as one history entry.
@@ -668,7 +832,11 @@ impl ModelData {
         let mut components = self.components.write();
         let index = common::component_index(&components, id, "model_component_not_found")?;
         let mut connections = self.connections.write();
-        let before = ModelChange::Topology(components.clone(), connections.clone());
+        let before = ModelChange::Topology(
+            components.clone(),
+            connections.clone(),
+            "model_history_remove_component",
+        );
         let removed = components.remove(index);
         connections.retain(|connection| {
             connection.from_component() != id && connection.to_component() != id
@@ -870,6 +1038,35 @@ impl Model {
         self.data.redo()
     }
 
+    /// Lists available undo and redo destinations, nearest first, with action
+    /// labels and current status sampled together.
+    #[must_use]
+    pub fn history(&self) -> DocumentHistory {
+        self.data.history()
+    }
+
+    /// Undoes through `target` in one jump relative to edits and coherent snapshots.
+    /// Returns `Ok(false)` if that state is already current.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without making changes if `target` is not reachable
+    /// on the undo stack. Use a state ID from this model's [`Self::history`].
+    pub fn undo_to(&self, target: HistoryStateId) -> Result<bool, Message> {
+        self.data.navigate_history(target, true)
+    }
+
+    /// Redoes through `target` in one jump relative to edits and coherent snapshots.
+    /// Returns `Ok(false)` if that state is already current.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without making changes if `target` is not reachable
+    /// on the redo stack. Use a state ID from this model's [`Self::history`].
+    pub fn redo_to(&self, target: HistoryStateId) -> Result<bool, Message> {
+        self.data.navigate_history(target, false)
+    }
+
     /// Inserts a constant instance as one undoable command.
     ///
     /// # Errors
@@ -877,6 +1074,20 @@ impl Model {
     /// Rejects duplicate identifiers without modifying state.
     pub fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
         self.data.add_component(component)
+    }
+
+    /// Renames an instance ID and rewrites both ends of its incident connections
+    /// as one undoable command. Keeps connection order, ports, and bend points.
+    /// Does not rewrite expressions or change the component definition.
+    ///
+    /// Renaming a uniquely identified instance to its current ID is a no-op.
+    ///
+    /// # Errors
+    ///
+    /// Rejects a missing or ambiguous source ID or an occupied destination ID
+    /// without changing the model or history.
+    pub fn rename_component(&self, id: &ComponentKey, new_id: ComponentKey) -> Result<(), Message> {
+        self.data.rename_component(id, new_id)
     }
 
     /// Removes an instance and its incident connections as one undoable command.
@@ -1029,7 +1240,8 @@ impl Model {
 
     /// Updates one existing component, matching the constant snapshot's ID.
     ///
-    /// Does not insert a component or rename its ID. Other components are unchanged.
+    /// Does not insert a component or rename its ID; use [`Self::rename_component`] to rename.
+    /// Other components are unchanged.
     /// Edits must first convert back to a constant snapshot:
     ///
     /// ```
@@ -1115,6 +1327,29 @@ impl Model {
     ) -> Result<usize, Message> {
         self.data
             .add_connection(from_component, from_port, to_component, to_port)
+    }
+
+    /// Changes only the bend points of an existing directed connection.
+    ///
+    /// Pass the revision from [`Self::snapshot_with_status`] used to select the
+    /// connection. `index` is the index in that snapshot's full connection list.
+    /// Without an index, the endpoint pair must identify exactly one connection.
+    /// Passing the existing bend points is a no-op; an empty list clears them.
+    ///
+    /// # Errors
+    ///
+    /// Rejects stale revisions, missing or ambiguous connections, and indices that
+    /// are out of range or whose endpoints differ. Errors leave the model unchanged.
+    pub fn update_connection(
+        &self,
+        from: (&ComponentKey, &PortKey),
+        to: (&ComponentKey, &PortKey),
+        index: Option<usize>,
+        expected_revision: u64,
+        corner_points: Vec<Position>,
+    ) -> Result<(), Message> {
+        self.data
+            .update_connection(from, to, index, expected_revision, corner_points)
     }
 
     /// Removes and returns the first connection matching all four directed endpoint IDs.
@@ -2456,6 +2691,246 @@ mod tests {
         let before = model.status();
         assert!(model.remove_component(removed.id()).is_err());
         assert_eq!(model.status(), before);
+    }
+
+    #[test]
+    fn renaming_a_component_rewrites_incident_endpoints_in_one_undo_step() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let first: ComponentKey = component_key!("first").into();
+        let second: ComponentKey = component_key!("second").into();
+        model.set_components(vec![
+            test_component(&model, first.clone(), Position::new(0, 0)),
+            test_component(&model, second.clone(), Position::new(20, 0)),
+        ]);
+        let renamed: ComponentKey = component_key!("renamed").into();
+        let wire = |from: &ComponentKey, to: &ComponentKey, x| {
+            Connection::new(
+                from.clone(),
+                port_key!("out").into(),
+                to.clone(),
+                port_key!("in").into(),
+                ConnectionLine::new(vec![Position::new(x, 10)]),
+            )
+        };
+        let unrelated = wire(&second, &second, 20);
+        model.set_connections(vec![
+            wire(&first, &second, 10),
+            unrelated.clone(),
+            wire(&second, &first, 30),
+            wire(&first, &first, 40),
+        ]);
+        let (before, snapshot) = model.snapshot_with_status();
+        let mut expected: editable::ComponentInstance = model.component(&first).unwrap().into();
+        expected.set_id(renamed.clone());
+        let expected: ComponentInstance = expected.into();
+        let untouched = model.component(&second).unwrap();
+
+        model.rename_component(&first, renamed.clone()).unwrap();
+
+        assert_eq!(model.components(), vec![expected, untouched]);
+        assert!(model.component(&first).is_err());
+        assert_eq!(
+            model.connections(),
+            vec![
+                wire(&renamed, &second, 10),
+                unrelated,
+                wire(&second, &renamed, 30),
+                wire(&renamed, &renamed, 40),
+            ]
+        );
+        let interned = project.shared_string_store().get("renamed");
+        let instance = model.component(&renamed).unwrap();
+        let self_wire = model.connection(3).unwrap();
+        for id in [
+            instance.id(),
+            self_wire.from_component(),
+            self_wire.to_component(),
+        ] {
+            assert!(id.as_shareable_string().ptr_eq(&interned));
+        }
+        assert_eq!(model.status().revision(), before.revision() + 1);
+        assert_eq!(model.status().undo_count(), before.undo_count() + 1);
+        let renamed_snapshot = model.snapshot();
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), snapshot);
+        assert!(model.redo());
+        assert_eq!(model.snapshot(), renamed_snapshot);
+    }
+
+    #[test]
+    fn rejected_and_noop_renames_preserve_state_and_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        set_connection_components(&model);
+        let first: ComponentKey = component_key!("first").into();
+        let second: ComponentKey = component_key!("second").into();
+        let missing: ComponentKey = component_key!("missing").into();
+        let duplicate = model.component(&second).unwrap();
+        model
+            .add_component(test_component(
+                &model,
+                missing.clone(),
+                Position::new(40, 0),
+            ))
+            .unwrap();
+        assert!(model.undo());
+        let before = model.snapshot_with_status();
+
+        model.rename_component(&first, first.clone()).unwrap();
+        for (from, to, message) in [
+            (&first, second.clone(), "files_duplicate_component_id"),
+            (&missing, first.clone(), "model_component_not_found"),
+        ] {
+            let error = model.rename_component(from, to).unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), message);
+        }
+        assert_eq!(model.snapshot_with_status(), before);
+
+        let mut components = model.components();
+        components.push(duplicate);
+        model.set_components(components);
+        let before = model.snapshot_with_status();
+        let error = model.rename_component(&second, missing).unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_duplicate_component_id"
+        );
+        assert_eq!(model.snapshot_with_status(), before);
+    }
+
+    #[test]
+    fn updating_one_wire_checks_selection_and_preserves_other_routes() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let first = test_connection(Position::new(10, 10));
+        let second = test_connection(Position::new(20, 20));
+        let from = (first.from_component(), first.from_port());
+        let to = (first.to_component(), first.to_port());
+        model.set_connections(vec![first.clone(), second.clone()]);
+        let (status, snapshot) = model.snapshot_with_status();
+        let route = vec![Position::new(30, 30), Position::new(40, 40)];
+        for (from, to, index, message) in [
+            (from, to, None, "model_connection_ambiguous"),
+            (to, from, None, "model_connection_not_found"),
+            (
+                to,
+                from,
+                Some(1),
+                "model_connection_index_endpoint_mismatch",
+            ),
+            (from, to, Some(2), "model_connection_index_out_of_bounds"),
+        ] {
+            let error = model
+                .update_connection(from, to, index, status.revision(), route.clone())
+                .unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), message);
+            assert_eq!(model.snapshot_with_status(), (status, snapshot.clone()));
+        }
+
+        model
+            .update_connection(from, to, Some(1), status.revision(), route.clone())
+            .unwrap();
+        let after = model.snapshot_with_status();
+        assert_eq!(model.connection(0).unwrap(), first);
+        assert_eq!(model.connection(1).unwrap().line().midpoints(), route);
+        assert_eq!(
+            model.history().undo()[0].label_key(),
+            "model_history_update_connection"
+        );
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), snapshot);
+        assert!(model.redo());
+        assert_eq!(model.snapshot(), after.1);
+
+        model.set_connections(vec![second]);
+        let before_stale_edit = model.snapshot_with_status();
+        let error = model
+            .update_connection(from, to, Some(0), after.0.revision(), Vec::new())
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "model_connection_stale_revision"
+        );
+        assert_eq!(model.snapshot_with_status(), before_stale_edit);
+        let current = model.status().revision();
+        model
+            .update_connection(from, to, None, current, vec![Position::new(20, 20)])
+            .unwrap();
+        assert_eq!(model.status().revision(), current);
+        model
+            .update_connection(from, to, None, current, Vec::new())
+            .unwrap();
+        assert_eq!(model.connection(0).unwrap().line().midpoints(), []);
+    }
+
+    #[test]
+    fn history_jumps_preserve_state_identity_and_action_labels() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let origin = model.history().current();
+        let clone = model.clone();
+        model.set_name("First edit");
+        let first = model.history().current();
+        model.save().unwrap();
+        assert_eq!(model.history().current(), first);
+        model.set_connections(vec![test_connection(Position::new(10, 10))]);
+        let second = model.history().current();
+        model.set_author("Third edit");
+        let latest = clone.history();
+        let snapshot = model.snapshot();
+        assert_eq!(
+            latest
+                .undo()
+                .iter()
+                .map(|entry| entry.target())
+                .collect::<Vec<_>>(),
+            vec![second, first, origin]
+        );
+        let key = latest.undo()[1].label_key();
+        assert_eq!(key, "model_history_replace_connections");
+        assert_eq!(
+            project
+                .translation_map()
+                .get_translation(key, "en", None)
+                .unwrap()
+                .as_str(),
+            "Replace connections"
+        );
+
+        assert_eq!(model.undo_to(first), Ok(true));
+        let history = clone.history();
+        assert!(!history.status().is_dirty());
+        assert_eq!(history.current(), first);
+        assert_eq!(history.status().revision(), latest.status().revision() + 1);
+        assert_eq!(history.redo()[0].target(), second);
+        assert_eq!(history.redo()[0].label_key(), key);
+        assert_eq!(history.redo()[1].target(), latest.current());
+        assert_eq!(model.undo_to(first), Ok(false));
+        assert!(model.undo_to(latest.current()).is_err());
+        assert_eq!(model.history(), history);
+
+        assert_eq!(clone.redo_to(latest.current()), Ok(true));
+        assert_eq!(model.snapshot(), snapshot);
+        assert_eq!(model.history().current(), latest.current());
+        assert_eq!(model.history().undo(), latest.undo());
+        assert_eq!(model.undo_to(first), Ok(true));
+        model.set_name("New branch");
+        let branched = model.history();
+        assert!(model.redo_to(latest.current()).is_err());
+        assert_eq!(model.history(), branched);
+
+        for edit in 0..crate::HISTORY_LIMIT {
+            model.set_name(edit.to_string());
+        }
+        let retained = model.history();
+        assert_eq!(retained.undo().len(), crate::HISTORY_LIMIT);
+        assert!(model.undo_to(origin).is_err());
+        assert_eq!(model.history(), retained);
     }
 
     #[test]
