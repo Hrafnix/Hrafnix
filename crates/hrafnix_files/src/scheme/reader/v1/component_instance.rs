@@ -8,7 +8,7 @@ use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
 use hrafnix_built_in_registry::registry;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
 use serde::Deserialize;
@@ -99,7 +99,7 @@ mod tests {
     use crate::common::deserialize::RootObject;
     use crate::common::test_support::read_value;
     use crate::data::component_instance::ComponentInstance;
-    use hrafnix_gui_common::constant::position::Position;
+    use hrafnix_domain::constant::position::Position;
     use serde_json::{Value, json};
 
     /// Minimal instance fields for testing identifier and position conversion.

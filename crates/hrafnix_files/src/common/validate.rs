@@ -8,9 +8,9 @@ use crate::data::port::Port;
 use hrafnix_common::connections::{can_connect, interface_matches};
 use hrafnix_common::port::PortType;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
-use hrafnix_gui_common::{Icon, MINIMUM_COMPONENT_SIZE};
+use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_domain::constant::{Dimension, Position, Rotation};
+use hrafnix_domain::{Icon, MINIMUM_COMPONENT_SIZE};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::{BTreeMap, BTreeSet, HashMap};
@@ -1302,7 +1302,7 @@ mod tests {
 
     #[test]
     fn unknown_interface_ports_have_localized_diagnostics() {
-        use hrafnix_gui_common::constant::{position::Position, rotation::Rotation};
+        use hrafnix_domain::constant::{position::Position, rotation::Rotation};
         use hrafnix_keys::{component_key, port_key};
 
         let interfaces = [InterfaceComponent::new(
@@ -1378,11 +1378,11 @@ mod tests {
 
     #[test]
     fn canvas_overlap_errors_have_localized_diagnostics() {
-        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
-        use hrafnix_gui_common::constant::decoration_foreground::{
+        use hrafnix_domain::constant::connection_line::ConnectionLine;
+        use hrafnix_domain::constant::decoration_foreground::{
             ForegroundDecorationKind, TextDecoration,
         };
-        use hrafnix_gui_common::constant::font_size::FontSize;
+        use hrafnix_domain::constant::font_size::FontSize;
         use hrafnix_keys::{component_key, port_key};
 
         let decorations = [ForegroundDecoration::new(
@@ -1413,7 +1413,7 @@ mod tests {
 
     #[test]
     fn canvas_overlap_summary_counts_repeated_bend_points_and_preserves_other_errors() {
-        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+        use hrafnix_domain::constant::connection_line::ConnectionLine;
         use hrafnix_keys::{component_key, port_key};
 
         let connections = [

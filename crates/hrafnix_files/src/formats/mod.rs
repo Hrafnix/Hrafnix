@@ -334,10 +334,10 @@ mod tests {
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
-    use hrafnix_gui_common::constant::PortGuiMetadata;
-    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-    use hrafnix_gui_common::constant::port_location::PortLocation;
-    use hrafnix_gui_common::constant::{
+    use hrafnix_domain::constant::PortGuiMetadata;
+    use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::constant::port_location::PortLocation;
+    use hrafnix_domain::constant::{
         dimension::Dimension, position::Position, rotation::Rotation,
     };
     use hrafnix_keys::{component_key, port_key, project_key};
@@ -423,7 +423,7 @@ mod tests {
             };
             let gui_metadata = GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             );
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
@@ -569,7 +569,7 @@ mod tests {
             };
             let gui_metadata = GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             );
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
@@ -660,7 +660,7 @@ mod tests {
         };
         let gui_metadata = GuiMetadata::new(
             Dimension::new(10, 10),
-            hrafnix_gui_common::Icon::File("icon.svg".into()),
+            hrafnix_domain::Icon::File("icon.svg".into()),
         );
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
@@ -761,7 +761,7 @@ mod tests {
             source,
             GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             ),
             Vec::new(),
             Vec::new(),

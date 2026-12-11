@@ -25,7 +25,7 @@ mod tests {
     use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::port::{PortType, PowerKind};
     use hrafnix_datastore::compile_time::{ItemCompileTime, NumberConstraintEnum};
-    use hrafnix_gui_common::constant::{Dimension, PortLocation};
+    use hrafnix_domain::constant::{Dimension, PortLocation};
     use hrafnix_keys::{BuiltinComponentKey, builtin_component_key};
     use hrafnix_units::UnitId;
 

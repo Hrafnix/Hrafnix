@@ -14,7 +14,7 @@ use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::translations::TranslationsReaderV1;
 use hrafnix_common::source::ComponentSource;
-use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
 

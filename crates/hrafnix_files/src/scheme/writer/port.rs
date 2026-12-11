@@ -1,7 +1,7 @@
 use crate::common::serialize::{serialize_port_key, serialize_shareable_string};
 use crate::data::port::Port;
 use hrafnix_common::port::{PortType, PowerKind, SignalKind};
-use hrafnix_gui_common::constant::dimension::Dimension;
+use hrafnix_domain::constant::dimension::Dimension;
 use hrafnix_keys::PortKey;
 use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
@@ -191,9 +191,9 @@ mod tests {
     use crate::data::port::Port;
     use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
     use hrafnix_common::port::{PortType, PowerKind, SignalKind};
-    use hrafnix_gui_common::constant::PortGuiMetadata;
-    use hrafnix_gui_common::constant::dimension::Dimension;
-    use hrafnix_gui_common::constant::port_location::PortLocation;
+    use hrafnix_domain::constant::PortGuiMetadata;
+    use hrafnix_domain::constant::dimension::Dimension;
+    use hrafnix_domain::constant::port_location::PortLocation;
     use hrafnix_keys::port_key;
     use serde_json::json;
 

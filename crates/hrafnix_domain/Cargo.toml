@@ -1,5 +1,5 @@
 [package]
-name = "hrafnix_gui_common"
+name = "hrafnix_domain"
 version.workspace = true
 rust-version.workspace = true
 edition.workspace = true

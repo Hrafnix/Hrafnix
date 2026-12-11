@@ -1,6 +1,6 @@
 //! Shared rotation calculations.
 
-use hrafnix_gui_common::{constant, editable};
+use hrafnix_domain::{constant, editable};
 
 #[test]
 fn all_unsigned_rotations_round_identically_in_both_sets() {

@@ -1,4 +1,4 @@
-use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+use hrafnix_domain::constant::connection_line::ConnectionLine;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::SharedStringStore;
 

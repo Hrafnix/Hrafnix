@@ -2,9 +2,9 @@ use crate::common::deserialize::{deserialize_object, deserialize_unit_variant};
 use crate::common::validate::invalid_port_kind_error;
 use crate::data::port::Port;
 use hrafnix_common::port::{PortType, PowerKind, SignalKind};
-use hrafnix_gui_common::constant::PortGuiMetadata;
-use hrafnix_gui_common::constant::dimension::Dimension;
-use hrafnix_gui_common::constant::port_location::PortLocation;
+use hrafnix_domain::constant::PortGuiMetadata;
+use hrafnix_domain::constant::dimension::Dimension;
+use hrafnix_domain::constant::port_location::PortLocation;
 use hrafnix_keys::PortKey;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
@@ -199,9 +199,9 @@ mod tests {
     use crate::common::test_support::ReadError;
     use crate::data::port::Port;
     use hrafnix_common::port::{PortType, SignalKind};
-    use hrafnix_gui_common::constant::PortGuiMetadata;
-    use hrafnix_gui_common::constant::dimension::Dimension;
-    use hrafnix_gui_common::constant::port_location::PortLocation;
+    use hrafnix_domain::constant::PortGuiMetadata;
+    use hrafnix_domain::constant::dimension::Dimension;
+    use hrafnix_domain::constant::port_location::PortLocation;
     use hrafnix_keys::port_key;
     use serde_json::{Value, json};
 

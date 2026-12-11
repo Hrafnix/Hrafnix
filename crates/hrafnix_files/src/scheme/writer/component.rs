@@ -99,8 +99,8 @@ mod tests {
     use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
-    use hrafnix_gui_common::constant::dimension::Dimension;
-    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::constant::dimension::Dimension;
+    use hrafnix_domain::constant::metadata_gui::GuiMetadata;
     use serde_json::json;
     use std::collections::BTreeMap;
 
@@ -118,7 +118,7 @@ mod tests {
             },
             GuiMetadata::new(
                 Dimension::new(10, 20),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             ),
             Vec::new(),
             Vec::new(),

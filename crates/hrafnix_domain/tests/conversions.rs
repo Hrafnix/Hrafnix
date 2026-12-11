@@ -1,6 +1,6 @@
 //! Public conversions between immutable snapshots and editable drawing values.
 
-use hrafnix_gui_common::{constant, editable};
+use hrafnix_domain::{constant, editable};
 use std::ops::Div;
 
 #[test]

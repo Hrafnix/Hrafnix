@@ -1,13 +1,13 @@
 use hrafnix_common::port::PortType;
-use hrafnix_gui_common::constant::PortGuiMetadata;
+use hrafnix_domain::constant::PortGuiMetadata;
 use hrafnix_keys::ConstPortKey;
 
 /// Re-exports [`PortGuiMetadata`] for use in [`port_definition!`].
 #[allow(unused_imports)]
-pub(crate) use hrafnix_gui_common::constant::PortGuiMetadata as __PortGuiMetadata;
+pub(crate) use hrafnix_domain::constant::PortGuiMetadata as __PortGuiMetadata;
 /// Re-exports [`PortLocation`] for use in [`port_definition!`].
 #[allow(unused_imports)]
-pub(crate) use hrafnix_gui_common::constant::PortLocation as __PortLocation;
+pub(crate) use hrafnix_domain::constant::PortLocation as __PortLocation;
 /// Re-exports the [`port_key!`] macro for use in [`port_definition!`].
 #[allow(unused_imports)]
 pub(crate) use hrafnix_keys::port_key as __port_key;
@@ -150,7 +150,7 @@ pub(crate) use port_definition;
 mod tests {
     use super::*;
     use hrafnix_common::port::{PowerKind, SignalKind};
-    use hrafnix_gui_common::constant::PortLocation;
+    use hrafnix_domain::constant::PortLocation;
 
     #[test]
     fn macro_sets_port_location() {

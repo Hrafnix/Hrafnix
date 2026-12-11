@@ -67,8 +67,8 @@ mod tests {
     use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
-    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-    use hrafnix_gui_common::constant::{
+    use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::constant::{
         dimension::Dimension, position::Position, rotation::Rotation,
     };
     use hrafnix_keys::{builtin_component_key, component_key};
@@ -91,7 +91,7 @@ mod tests {
             Rotation::Degrees90,
             GuiMetadata::new(
                 Dimension::new(10, 20),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             ),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),

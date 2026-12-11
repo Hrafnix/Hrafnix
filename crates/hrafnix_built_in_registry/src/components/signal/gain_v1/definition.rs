@@ -43,7 +43,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hrafnix_gui_common::constant::{Dimension, PortGuiMetadata, PortLocation};
+    use hrafnix_domain::constant::{Dimension, PortGuiMetadata, PortLocation};
 
     #[test]
     fn gain_definition() {

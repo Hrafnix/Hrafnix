@@ -1,6 +1,6 @@
 use crate::scheme::writer::graphics::DimensionWriter;
-use hrafnix_gui_common::Icon;
-use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use serde::Serialize;
 
 /// The current JSON representation of GUI metadata used when writing.
@@ -44,9 +44,9 @@ mod tests {
     use super::GuiMetadataWriter;
     use crate::common::deserialize::RootObject;
     use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
-    use hrafnix_gui_common::Icon;
-    use hrafnix_gui_common::constant::dimension::Dimension;
-    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::Icon;
+    use hrafnix_domain::constant::dimension::Dimension;
+    use hrafnix_domain::constant::metadata_gui::GuiMetadata;
     use serde_json::{Value, json};
 
     #[test]

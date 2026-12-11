@@ -6,9 +6,9 @@
 //! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
 //! Package metadata for component reader input can be cloned from
 //! [`crate::data::project::ProjectFile::package`].
-//! Shared geometry, GUI metadata, and decorations use [`hrafnix_gui_common::constant`].
+//! Shared geometry, GUI metadata, and decorations use [`hrafnix_domain::constant`].
 //! They have public constructors and convert to and from the distinct types in
-//! [`hrafnix_gui_common::editable`].
+//! [`hrafnix_domain::editable`].
 //!
 //! String-bearing file-data types expose `launder(&mut self, store)` to intern
 //! their strings recursively in place, preserving values, ordering, paths, and hashes.

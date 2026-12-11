@@ -1,4 +1,4 @@
-use hrafnix_gui_common::constant::{position::Position, rotation::Rotation};
+use hrafnix_domain::constant::{position::Position, rotation::Rotation};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::SharedStringStore;
 

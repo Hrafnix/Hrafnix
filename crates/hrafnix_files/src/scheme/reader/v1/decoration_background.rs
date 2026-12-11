@@ -1,6 +1,6 @@
 use crate::common::deserialize::{deserialize_object, deserialize_unit_variant};
 use crate::scheme::reader::v1::graphics::{DimensionReaderV1, PositionReaderV1};
-use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
+use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
 use serde::Deserialize;
 
 /// A shape behind a model's or component's contents.
@@ -40,7 +40,7 @@ pub(crate) enum BackgroundDecorationKindReaderV1 {
 }
 
 impl From<BackgroundDecorationKindReaderV1>
-    for hrafnix_gui_common::constant::decoration_background::BackgroundDecorationKind
+    for hrafnix_domain::constant::decoration_background::BackgroundDecorationKind
 {
     fn from(kind: BackgroundDecorationKindReaderV1) -> Self {
         match kind {
@@ -53,10 +53,10 @@ impl From<BackgroundDecorationKindReaderV1>
 mod tests {
     use super::BackgroundDecorationReaderV1;
     use crate::common::deserialize::RootObject;
-    use hrafnix_gui_common::constant::decoration_background::{
+    use hrafnix_domain::constant::decoration_background::{
         BackgroundDecoration, BackgroundDecorationKind,
     };
-    use hrafnix_gui_common::constant::{dimension::Dimension, position::Position};
+    use hrafnix_domain::constant::{dimension::Dimension, position::Position};
     use serde_json::json;
 
     #[test]

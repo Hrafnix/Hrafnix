@@ -1,11 +1,11 @@
-use hrafnix_gui_common::constant::Dimension;
+use hrafnix_domain::constant::Dimension;
 
-/// Re-exports [`MINIMUM_COMPONENT_SIZE`](hrafnix_gui_common::MINIMUM_COMPONENT_SIZE) for use in [`icon_definition!`].
+/// Re-exports [`MINIMUM_COMPONENT_SIZE`](hrafnix_domain::MINIMUM_COMPONENT_SIZE) for use in [`icon_definition!`].
 #[allow(unused_imports)]
-pub(crate) use hrafnix_gui_common::MINIMUM_COMPONENT_SIZE as __MINIMUM_COMPONENT_SIZE;
+pub(crate) use hrafnix_domain::MINIMUM_COMPONENT_SIZE as __MINIMUM_COMPONENT_SIZE;
 /// Re-exports [`Dimension`] for use in [`icon_definition!`].
 #[allow(unused_imports)]
-pub(crate) use hrafnix_gui_common::constant::Dimension as __Dimension;
+pub(crate) use hrafnix_domain::constant::Dimension as __Dimension;
 
 /// Static icon metadata for a component.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
