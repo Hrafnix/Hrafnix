@@ -1,8 +1,92 @@
 use hrafnix_shareable_string::SharedStringTranslationMap;
 use std::collections::HashMap;
 
-/// Adds localized user-component editing errors.
+/// Adds localized user-component editing errors and history labels.
 pub(crate) fn add_component_translation_map(translation_map: &mut SharedStringTranslationMap) {
+    translation_map.set_translation_key(
+        "component_edit_stale_revision",
+        HashMap::from([
+            ("en", "The component has changed since revision '%{revision}'; rebuild the edit"),
+            ("zh", "组件在修订版本“%{revision}”后已更改；请重新构建编辑操作"),
+            ("de", "Die Komponente wurde seit Revision '%{revision}' geändert; erstellen Sie die Bearbeitung neu"),
+            ("es", "El componente ha cambiado desde la revisión '%{revision}'; vuelva a preparar la edición"),
+            ("fr", "Le composant a changé depuis la révision « %{revision} » ; préparez de nouveau la modification"),
+            ("ja", "リビジョン「%{revision}」以降にコンポーネントが変更されました。編集操作を作り直してください"),
+            ("ko", "리비전 '%{revision}' 이후 구성 요소가 변경되었습니다. 편집 작업을 다시 구성하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_metadata",
+        HashMap::from([
+            ("en", "Edit component metadata"),
+            ("zh", "编辑组件元数据"),
+            ("de", "Komponentenmetadaten bearbeiten"),
+            ("es", "Editar metadatos del componente"),
+            ("fr", "Modifier les métadonnées du composant"),
+            ("ja", "コンポーネントのメタデータを編集"),
+            ("ko", "구성 요소 메타데이터 편집"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_gui",
+        HashMap::from([
+            ("en", "Edit component appearance"),
+            ("zh", "编辑组件外观"),
+            ("de", "Komponentendarstellung bearbeiten"),
+            ("es", "Editar la apariencia del componente"),
+            ("fr", "Modifier l’apparence du composant"),
+            ("ja", "コンポーネントの外観を編集"),
+            ("ko", "구성 요소 모양 편집"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_ports",
+        HashMap::from([
+            ("en", "Edit exposed ports"),
+            ("zh", "编辑外部端口"),
+            ("de", "Externe Anschlüsse bearbeiten"),
+            ("es", "Editar puertos expuestos"),
+            ("fr", "Modifier les ports exposés"),
+            ("ja", "公開ポートを編集"),
+            ("ko", "외부 포트 편집"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_instances",
+        HashMap::from([
+            ("en", "Edit nested instances"),
+            ("zh", "编辑嵌套实例"),
+            ("de", "Verschachtelte Instanzen bearbeiten"),
+            ("es", "Editar instancias anidadas"),
+            ("fr", "Modifier les instances imbriquées"),
+            ("ja", "入れ子のインスタンスを編集"),
+            ("ko", "중첩 인스턴스 편집"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_interfaces",
+        HashMap::from([
+            ("en", "Edit interface nodes"),
+            ("zh", "编辑接口节点"),
+            ("de", "Schnittstellenknoten bearbeiten"),
+            ("es", "Editar nodos de interfaz"),
+            ("fr", "Modifier les nœuds d’interface"),
+            ("ja", "インターフェースノードを編集"),
+            ("ko", "인터페이스 노드 편집"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "component_history_edit_connections",
+        HashMap::from([
+            ("en", "Edit internal connections"),
+            ("zh", "编辑内部连接"),
+            ("de", "Interne Verbindungen bearbeiten"),
+            ("es", "Editar conexiones internas"),
+            ("fr", "Modifier les connexions internes"),
+            ("ja", "内部接続を編集"),
+            ("ko", "내부 연결 편집"),
+        ]),
+    );
     translation_map.set_translation_key(
         "component_instance_not_found",
         HashMap::from([

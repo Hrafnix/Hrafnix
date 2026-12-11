@@ -1,7 +1,7 @@
-use crate::DocumentStatus;
 use crate::common;
 use crate::history::{self, History};
 use crate::project::{Project, ProjectData};
+use crate::{DocumentHistory, DocumentStatus, HistoryStateId};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_domain::constant;
@@ -9,14 +9,72 @@ use hrafnix_domain::constant::{
     BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
     GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
 };
-use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_domain::source::ComponentSource;
+use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
+
+/// One operation in a component edit, applied after the preceding operations.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum ComponentOperation {
+    /// Replaces an exposed port with the same ID.
+    UpdatePort(Port),
+    /// Inserts a nested instance, rejecting IDs used by instances or interface nodes.
+    AddComponent(ComponentInstance),
+    /// Replaces a nested instance with the same ID.
+    UpdateComponent(ComponentInstance),
+    /// Removes a nested instance and its incident connections.
+    RemoveComponent(ComponentKey),
+    /// Replaces an exposed-port interface node with the same ID.
+    UpdateInterfaceComponent(InterfaceComponent),
+    /// Appends a connection with its supplied route, checking endpoints and duplicates.
+    AddConnection(Connection),
+    /// Removes the first connection matching the directed endpoints.
+    RemoveConnection {
+        /// Source component and port.
+        from: (ComponentKey, PortKey),
+        /// Destination component and port.
+        to: (ComponentKey, PortKey),
+    },
+}
+
+/// An ordered group of operations to record as one undoable user action.
+#[derive(Debug, Clone)]
+pub struct ComponentEdit {
+    /// Translation key for the action displayed in history.
+    label_key: &'static str,
+    /// Operations to apply in order.
+    operations: Vec<ComponentOperation>,
+}
+
+impl ComponentEdit {
+    /// Creates a batch with an action label key from the frontend's translation catalog.
+    #[must_use]
+    pub const fn new(label_key: &'static str, operations: Vec<ComponentOperation>) -> Self {
+        Self {
+            label_key,
+            operations,
+        }
+    }
+}
+
+/// Only the fields affected by a batch.
+#[derive(Debug)]
+struct ComponentBatchChange {
+    /// Exposed ports.
+    ports: Option<Vec<Port>>,
+    /// Nested instances.
+    components: Option<Vec<ComponentInstance>>,
+    /// Exposed-port interface nodes.
+    interfaces: Option<Vec<InterfaceComponent>>,
+    /// Internal connections.
+    connections: Option<Vec<Connection>>,
+}
 
 /// Values swapped by one component command.
 #[derive(Debug)]
@@ -45,6 +103,29 @@ enum ComponentChange {
     Variables(VariableObjectDefinition),
     /// An instance removal and its connection cleanup.
     Topology(Vec<ComponentInstance>, Vec<Connection>),
+    /// A labeled group of changes across component fields.
+    Batch(ComponentBatchChange, &'static str),
+}
+
+impl ComponentChange {
+    /// Identifies the action independently of its current swap direction.
+    const fn label_key(&self) -> &'static str {
+        match self {
+            Self::Metadata(_) => "component_history_edit_metadata",
+            Self::Gui(_) => "component_history_edit_gui",
+            Self::Ports(_) => "component_history_edit_ports",
+            Self::Foreground(_) => "model_history_edit_foreground",
+            Self::Background(_) => "model_history_edit_background",
+            Self::Components(_) => "component_history_edit_instances",
+            Self::Interfaces(_) => "component_history_edit_interfaces",
+            Self::Connections(_) => "component_history_edit_connections",
+            Self::Translations(_) => "model_history_edit_translations",
+            Self::Parameters(_) => "model_history_edit_parameters",
+            Self::Variables(_) => "model_history_edit_variables",
+            Self::Topology(..) => "model_history_remove_component",
+            Self::Batch(_, label) => label,
+        }
+    }
 }
 
 /// Shared user-component snapshots, with an independent lock for each editable field.
@@ -375,20 +456,23 @@ impl ComponentData {
     /// # Errors
     ///
     /// Rejects missing or ambiguous identifiers without modifying state.
-    pub(crate) fn update_port(&self, mut port: Port) -> Result<(), Message> {
+    pub(crate) fn update_port(&self, port: Port) -> Result<(), Message> {
         self.history.lock().try_edit(
             &self.ports,
-            |ports| {
-                let index = common::port_index(ports, port.id())?;
-                let existing = ports
-                    .get_mut(index)
-                    .ok_or_else(|| common::port_not_found(port.id()))?;
-                port.launder(self.shared_string_store());
-                *existing = port;
-                Ok(())
-            },
+            |ports| self.replace_port(ports, port),
             ComponentChange::Ports,
         )
+    }
+
+    /// Replaces an exposed port in live or staged state.
+    fn replace_port(&self, ports: &mut [Port], mut port: Port) -> Result<(), Message> {
+        let index = common::port_index(ports, port.id())?;
+        let existing = ports
+            .get_mut(index)
+            .ok_or_else(|| common::port_not_found(port.id()))?;
+        port.launder(self.shared_string_store());
+        *existing = port;
+        Ok(())
     }
 
     /// Returns detached foreground decorations.
@@ -461,24 +545,28 @@ impl ComponentData {
     /// # Errors
     ///
     /// Rejects missing or ambiguous identifiers without modifying state.
-    pub(crate) fn update_component(&self, mut component: ComponentInstance) -> Result<(), Message> {
+    pub(crate) fn update_component(&self, component: ComponentInstance) -> Result<(), Message> {
         self.history.lock().try_edit(
             &self.components,
-            |components| {
-                let index = common::component_index(
-                    components,
-                    component.id(),
-                    "component_instance_not_found",
-                )?;
-                let existing = components.get_mut(index).ok_or_else(|| {
-                    common::component_not_found(component.id(), "component_instance_not_found")
-                })?;
-                component.launder(self.shared_string_store());
-                *existing = component;
-                Ok(())
-            },
+            |components| self.replace_instance(components, component),
             ComponentChange::Components,
         )
+    }
+
+    /// Replaces a nested instance in live or staged state.
+    fn replace_instance(
+        &self,
+        components: &mut [ComponentInstance],
+        mut component: ComponentInstance,
+    ) -> Result<(), Message> {
+        let index =
+            common::component_index(components, component.id(), "component_instance_not_found")?;
+        let existing = components.get_mut(index).ok_or_else(|| {
+            common::component_not_found(component.id(), "component_instance_not_found")
+        })?;
+        component.launder(self.shared_string_store());
+        *existing = component;
+        Ok(())
     }
 
     /// Returns detached exposed-port interface nodes.
@@ -522,21 +610,28 @@ impl ComponentData {
     /// Rejects missing or ambiguous identifiers without modifying state.
     pub(crate) fn update_interface_component(
         &self,
-        mut interface: InterfaceComponent,
+        interface: InterfaceComponent,
     ) -> Result<(), Message> {
         self.history.lock().try_edit(
             &self.interface_components,
-            |interfaces| {
-                let index = common::interface_component_index(interfaces, interface.id())?;
-                let existing = interfaces
-                    .get_mut(index)
-                    .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
-                interface.launder(self.shared_string_store());
-                *existing = interface;
-                Ok(())
-            },
+            |interfaces| self.replace_interface(interfaces, interface),
             ComponentChange::Interfaces,
         )
+    }
+
+    /// Replaces an interface node in live or staged state.
+    fn replace_interface(
+        &self,
+        interfaces: &mut [InterfaceComponent],
+        mut interface: InterfaceComponent,
+    ) -> Result<(), Message> {
+        let index = common::interface_component_index(interfaces, interface.id())?;
+        let existing = interfaces
+            .get_mut(index)
+            .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
+        interface.launder(self.shared_string_store());
+        *existing = interface;
+        Ok(())
     }
 
     /// Returns detached internal connections.
@@ -572,22 +667,6 @@ impl ComponentData {
         let components = self.components.read();
         let interfaces = self.interface_components.read();
         let ports = self.ports.read();
-        let from_type = common::connection_port_type(
-            &components,
-            &interfaces,
-            &ports,
-            &from_component,
-            &from_port,
-            "component_instance_not_found",
-        )?;
-        let to_type = common::connection_port_type(
-            &components,
-            &interfaces,
-            &ports,
-            &to_component,
-            &to_port,
-            "component_instance_not_found",
-        )?;
         let connection = Connection::new(
             from_component,
             from_port,
@@ -595,6 +674,8 @@ impl ComponentData {
             to_port,
             ConnectionLine::new(Vec::new()),
         );
+        let (from_type, to_type) =
+            Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
         history.try_edit(
             &self.connections,
             |connections| {
@@ -608,6 +689,29 @@ impl ComponentData {
             },
             ComponentChange::Connections,
         )
+    }
+
+    /// Resolves both endpoints against live or staged component topology.
+    fn connection_port_types(
+        components: &[ComponentInstance],
+        interfaces: &[InterfaceComponent],
+        ports: &[Port],
+        connection: &Connection,
+    ) -> Result<(PortType, PortType), Message> {
+        let resolve = |id, port| {
+            common::connection_port_type(
+                components,
+                interfaces,
+                ports,
+                id,
+                port,
+                "component_instance_not_found",
+            )
+        };
+        Ok((
+            resolve(connection.from_component(), connection.from_port())?,
+            resolve(connection.to_component(), connection.to_port())?,
+        ))
     }
 
     /// Removes and returns only the first directed endpoint match.
@@ -765,6 +869,41 @@ impl ComponentData {
                     std::mem::replace(&mut *current_connections, connections),
                 )
             }
+            ComponentChange::Batch(change, label) => {
+                ComponentChange::Batch(self.swap_batch(change), label)
+            }
+        }
+    }
+
+    /// Locks all affected fields before publishing a batch or its inverse.
+    fn swap_batch(&self, change: ComponentBatchChange) -> ComponentBatchChange {
+        let mut components = change.components.as_ref().map(|_| self.components.write());
+        let mut interfaces = change
+            .interfaces
+            .as_ref()
+            .map(|_| self.interface_components.write());
+        let mut ports = change.ports.as_ref().map(|_| self.ports.write());
+        let mut connections = change
+            .connections
+            .as_ref()
+            .map(|_| self.connections.write());
+        ComponentBatchChange {
+            ports: ports
+                .as_deref_mut()
+                .zip(change.ports)
+                .map(|(field, value)| std::mem::replace(field, value)),
+            components: components
+                .as_deref_mut()
+                .zip(change.components)
+                .map(|(field, value)| std::mem::replace(field, value)),
+            interfaces: interfaces
+                .as_deref_mut()
+                .zip(change.interfaces)
+                .map(|(field, value)| std::mem::replace(field, value)),
+            connections: connections
+                .as_deref_mut()
+                .zip(change.connections)
+                .map(|(field, value)| std::mem::replace(field, value)),
         }
     }
 
@@ -781,6 +920,105 @@ impl ComponentData {
     /// Redoes one retained command.
     pub(crate) fn redo(&self) -> bool {
         self.history.lock().redo(|change| self.swap_change(change))
+    }
+
+    /// Samples both history stacks with their action labels.
+    fn history(&self) -> DocumentHistory {
+        self.history.lock().snapshot(ComponentChange::label_key)
+    }
+
+    /// Serializes the whole jump with edits, coherent snapshots, and saves.
+    fn navigate_history(&self, target: HistoryStateId, undo: bool) -> Result<bool, Message> {
+        self.history
+            .lock()
+            .navigate(target, undo, |change| self.swap_change(change))
+            .ok_or_else(|| {
+                Message::error_with_param(
+                    MessageCategory::Component,
+                    if undo {
+                        "model_history_undo_target_unavailable"
+                    } else {
+                        "model_history_redo_target_unavailable"
+                    },
+                    "revision",
+                    target.creation_revision().to_string(),
+                )
+            })
+    }
+
+    /// Stages operations privately, retaining only changed fields for undo.
+    fn apply_edit(&self, expected_revision: u64, edit: ComponentEdit) -> Result<bool, Message> {
+        let mut history = self.history.lock();
+        if history.status().revision() != expected_revision {
+            return Err(Message::error_with_param(
+                MessageCategory::Component,
+                "component_edit_stale_revision",
+                "revision",
+                expected_revision.to_string(),
+            ));
+        }
+        if edit.operations.is_empty() {
+            return Ok(false);
+        }
+        let mut ports = self.ports();
+        let mut components = self.components();
+        let mut interfaces = self.interface_components();
+        let mut connections = self.connections();
+        for operation in edit.operations {
+            match operation {
+                ComponentOperation::UpdatePort(port) => self.replace_port(&mut ports, port)?,
+                ComponentOperation::AddComponent(component) => {
+                    self.insert_instance(&mut components, &interfaces, component)?;
+                }
+                ComponentOperation::UpdateComponent(component) => {
+                    self.replace_instance(&mut components, component)?;
+                }
+                ComponentOperation::RemoveComponent(id) => {
+                    let index = Self::removable_instance_index(&components, &interfaces, &id)?;
+                    components.remove(index);
+                    Self::remove_incident_connections(&mut connections, &id);
+                }
+                ComponentOperation::UpdateInterfaceComponent(interface) => {
+                    self.replace_interface(&mut interfaces, interface)?;
+                }
+                ComponentOperation::AddConnection(connection) => {
+                    let (from_type, to_type) =
+                        Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
+                    common::add_connection(
+                        &mut connections,
+                        connection,
+                        from_type,
+                        to_type,
+                        self.shared_string_store(),
+                    )?;
+                }
+                ComponentOperation::RemoveConnection { from, to } => {
+                    common::remove_connection(
+                        &mut connections,
+                        &from.0,
+                        &from.1,
+                        &to.0,
+                        &to.1,
+                        "component_connection_not_found",
+                    )?;
+                }
+            }
+        }
+        let change = ComponentBatchChange {
+            ports: (*self.ports.read() != ports).then_some(ports),
+            components: (*self.components.read() != components).then_some(components),
+            interfaces: (*self.interface_components.read() != interfaces).then_some(interfaces),
+            connections: (*self.connections.read() != connections).then_some(connections),
+        };
+        if change.ports.is_none()
+            && change.components.is_none()
+            && change.interfaces.is_none()
+            && change.connections.is_none()
+        {
+            return Ok(false);
+        }
+        history.record(self.swap_change(ComponentChange::Batch(change, edit.label_key)));
+        Ok(true)
     }
 
     /// Saves a coherent current snapshot, deriving current required flags/groups.
@@ -809,19 +1047,27 @@ impl ComponentData {
     }
 
     /// Inserts one nested instance, respecting the shared instance/interface namespace.
-    pub(crate) fn add_component(&self, mut component: ComponentInstance) -> Result<(), Message> {
+    pub(crate) fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
         let mut history = self.history.lock();
         let interfaces = self.interface_components.read();
         history.try_edit(
             &self.components,
-            |components| {
-                common::ensure_component_id_available(components, &interfaces, component.id())?;
-                component.launder(self.shared_string_store());
-                components.push(component);
-                Ok(())
-            },
+            |components| self.insert_instance(components, &interfaces, component),
             ComponentChange::Components,
         )
+    }
+
+    /// Inserts an instance in live or staged state.
+    fn insert_instance(
+        &self,
+        components: &mut Vec<ComponentInstance>,
+        interfaces: &[InterfaceComponent],
+        mut component: ComponentInstance,
+    ) -> Result<(), Message> {
+        common::ensure_component_id_available(components, interfaces, component.id())?;
+        component.launder(self.shared_string_store());
+        components.push(component);
+        Ok(())
     }
 
     /// Removes one nested instance and its incident connections as one history entry.
@@ -829,16 +1075,29 @@ impl ComponentData {
         let mut history = self.history.lock();
         let interfaces = self.interface_components.read();
         let mut components = self.components.write();
-        let index = common::component_index(&components, id, "component_instance_not_found")?;
-        common::ensure_component_id_available(&[], &interfaces, id)?;
+        let index = Self::removable_instance_index(&components, &interfaces, id)?;
         let mut connections = self.connections.write();
         let before = ComponentChange::Topology(components.clone(), connections.clone());
         let removed = components.remove(index);
-        connections.retain(|connection| {
-            connection.from_component() != id && connection.to_component() != id
-        });
+        Self::remove_incident_connections(&mut connections, id);
         history.record(before);
         Ok(removed)
+    }
+
+    /// Resolves an instance without accepting a collision with an interface node.
+    fn removable_instance_index(
+        components: &[ComponentInstance],
+        interfaces: &[InterfaceComponent],
+        id: &ComponentKey,
+    ) -> Result<usize, Message> {
+        let index = common::component_index(components, id, "component_instance_not_found")?;
+        common::ensure_component_id_available(&[], interfaces, id)?;
+        Ok(index)
+    }
+
+    /// Removes incoming and outgoing connections of an instance.
+    fn remove_incident_connections(connections: &mut Vec<Connection>, id: &ComponentKey) {
+        connections.retain(|wire| wire.from_component() != id && wire.to_component() != id);
     }
 }
 
@@ -1037,6 +1296,47 @@ impl Component {
     #[must_use]
     pub fn redo(&self) -> bool {
         self.data.redo()
+    }
+
+    /// Lists both retained history stacks, nearest first, with localized action keys.
+    #[must_use]
+    pub fn history(&self) -> DocumentHistory {
+        self.data.history()
+    }
+
+    /// Applies an ordered group of operations as one labeled undo step.
+    ///
+    /// Use the revision from [`Self::snapshot_with_status`] when building an edit
+    /// from a snapshot. An empty batch or one with no net changes returns `Ok(false)`.
+    ///
+    /// # Errors
+    ///
+    /// A stale revision or invalid operation leaves data and history unchanged.
+    /// Operations use the same checks as standalone edits, not full validation.
+    pub fn apply_edit(&self, expected_revision: u64, edit: ComponentEdit) -> Result<bool, Message> {
+        self.data.apply_edit(expected_revision, edit)
+    }
+
+    /// Undoes to a retained state in one jump relative to edits and coherent snapshots.
+    /// Returns `Ok(false)` if the target is already current.
+    ///
+    /// # Errors
+    ///
+    /// An unreachable target leaves the document unchanged. Use an ID from this
+    /// component's [`Self::history`].
+    pub fn undo_to(&self, target: HistoryStateId) -> Result<bool, Message> {
+        self.data.navigate_history(target, true)
+    }
+
+    /// Redoes to a retained state in one jump relative to edits and coherent snapshots.
+    /// Returns `Ok(false)` if the target is already current.
+    ///
+    /// # Errors
+    ///
+    /// An unreachable target leaves the document unchanged. Use an ID from this
+    /// component's [`Self::history`].
+    pub fn redo_to(&self, target: HistoryStateId) -> Result<bool, Message> {
+        self.data.navigate_history(target, false)
     }
 
     /// Creates a detached instance of the current external interface with default parameters.
@@ -2436,6 +2736,130 @@ mod tests {
         assert!(cached.is_current());
         assert!(component.undo());
         assert!(!component.status().is_dirty());
+    }
+
+    #[test]
+    fn component_batch_edits_all_topology_fields_and_can_be_revisited() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let clone = component.clone();
+        let (status, before) = component.snapshot_with_status();
+        let origin = component.history().current();
+        let port_id: PortKey = port_key!("in").into();
+        let entry_id: ComponentKey = component_key!("entry").into();
+        let child = nested(&component, component_key!("child").into());
+        let mut port: editable::Port = component.port(&port_id).unwrap().into();
+        port.set_display_name("New input".into());
+        let mut entry: editable::InterfaceComponent =
+            component.interface_component(&entry_id).unwrap().into();
+        entry.set_position(editable::Position::new(20, 40));
+        let port: Port = port.into();
+        let entry: InterfaceComponent = entry.into();
+        let wire = Connection::new(
+            entry_id.clone(),
+            port_id.clone(),
+            child.id().clone(),
+            port_id.clone(),
+            ConnectionLine::new(vec![Position::new(40, 40)]),
+        );
+        let label = "model_history_paste_selection";
+        assert_eq!(
+            component.apply_edit(
+                status.revision(),
+                ComponentEdit::new(
+                    label,
+                    vec![
+                        ComponentOperation::UpdatePort(port.clone()),
+                        ComponentOperation::UpdateInterfaceComponent(entry.clone()),
+                        ComponentOperation::AddComponent(child.clone()),
+                        ComponentOperation::AddConnection(wire.clone()),
+                    ],
+                ),
+            ),
+            Ok(true)
+        );
+        let batch_history = clone.history();
+        let after = component.snapshot();
+        assert_eq!(batch_history.status().revision(), status.revision() + 1);
+        assert_eq!(batch_history.undo().len(), 1);
+        assert_eq!(batch_history.undo()[0].label_key(), label);
+        assert_eq!(batch_history.undo()[0].target(), origin);
+        assert_eq!(component.port(&port_id), Ok(port));
+        assert_eq!(component.interface_component(&entry_id), Ok(entry));
+        assert_eq!(component.component(child.id()), Ok(child));
+        assert_eq!(component.connections(), vec![wire]);
+
+        component.set_name("Later edit");
+        let latest = component.history();
+        assert_eq!(
+            latest.undo()[0].label_key(),
+            "component_history_edit_metadata"
+        );
+        assert_eq!(clone.undo_to(origin), Ok(true));
+        assert_eq!(component.snapshot(), before);
+        assert_eq!(
+            clone.history().status().revision(),
+            latest.status().revision() + 1
+        );
+        assert_eq!(clone.history().redo()[0].label_key(), label);
+        assert_eq!(component.redo_to(batch_history.current()), Ok(true));
+        assert_eq!(clone.snapshot(), after);
+    }
+
+    #[test]
+    fn rejected_and_noop_component_batches_preserve_snapshot_and_history() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        component.set_name("Undone");
+        assert!(component.undo());
+        let (status, before) = component.snapshot_with_status();
+        let history = component.history();
+        let label = "model_history_paste_selection";
+        let child = nested(&component, component_key!("child").into());
+        let collision = nested(&component, component_key!("entry").into());
+        let error = component
+            .apply_edit(
+                status.revision(),
+                ComponentEdit::new(
+                    label,
+                    vec![
+                        ComponentOperation::AddComponent(child.clone()),
+                        ComponentOperation::AddComponent(collision),
+                    ],
+                ),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_duplicate_component_id"
+        );
+        let error = component
+            .apply_edit(
+                history.current().creation_revision(),
+                ComponentEdit::new(label, vec![ComponentOperation::AddComponent(child.clone())]),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "component_edit_stale_revision"
+        );
+        assert_eq!(
+            component.apply_edit(
+                status.revision(),
+                ComponentEdit::new(
+                    label,
+                    vec![
+                        ComponentOperation::AddComponent(child.clone()),
+                        ComponentOperation::RemoveComponent(child.id().clone()),
+                    ],
+                ),
+            ),
+            Ok(false)
+        );
+        assert_eq!(component.snapshot(), before);
+        assert_eq!(component.history(), history);
     }
 
     #[test]

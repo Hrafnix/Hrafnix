@@ -4,6 +4,30 @@ use std::collections::HashMap;
 /// Adds model editing diagnostics and history labels.
 pub(crate) fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "model_edit_stale_revision",
+        HashMap::from([
+            ("en", "The model has changed since revision '%{revision}'; rebuild the edit"),
+            ("zh", "模型在修订版本“%{revision}”后已更改；请重新构建编辑操作"),
+            ("de", "Das Modell wurde seit Revision '%{revision}' geändert; erstellen Sie die Bearbeitung neu"),
+            ("es", "El modelo ha cambiado desde la revisión '%{revision}'; vuelva a preparar la edición"),
+            ("fr", "Le modèle a changé depuis la révision « %{revision} » ; préparez de nouveau la modification"),
+            ("ja", "リビジョン「%{revision}」以降にモデルが変更されました。編集操作を作り直してください"),
+            ("ko", "리비전 '%{revision}' 이후 모델이 변경되었습니다. 편집 작업을 다시 구성하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "model_history_paste_selection",
+        HashMap::from([
+            ("en", "Paste selection"),
+            ("zh", "粘贴选区"),
+            ("de", "Auswahl einfügen"),
+            ("es", "Pegar selección"),
+            ("fr", "Coller la sélection"),
+            ("ja", "選択範囲を貼り付け"),
+            ("ko", "선택 항목 붙여넣기"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "model_connection_not_found",
         HashMap::from([
             (
