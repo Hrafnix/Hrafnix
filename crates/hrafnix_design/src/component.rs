@@ -56,6 +56,8 @@ pub(crate) struct ComponentData {
     history: Arc<Mutex<History<ComponentChange>>>,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
+    /// Forks exclusively create their destination on the first successful save.
+    exclusive_create: bool,
     /// Resources owned by the containing project.
     project_data: ProjectData,
     /// Absolute destination path; it may not exist yet for an unsaved copy.
@@ -108,6 +110,7 @@ impl ComponentData {
         Ok(Self {
             history: Arc::new(Mutex::new(History::new())),
             file_name: Arc::new(file_name.to_owned()),
+            exclusive_create: false,
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
             source_hash: file.file_hash(),
@@ -157,6 +160,7 @@ impl ComponentData {
         Ok(Self {
             history: Arc::new(Mutex::new(History::new_unsaved())),
             file_name: Arc::new(file_name.to_owned()),
+            exclusive_create: false,
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(ComponentSource::File {
                 path: file_name.to_owned(),
@@ -180,6 +184,41 @@ impl ComponentData {
             parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
             project_data,
+        })
+    }
+
+    /// Detaches coherent definition state, rebinding only root provenance.
+    ///
+    /// # Errors
+    ///
+    /// Rejects invalid filenames and the current destination without accessing disk.
+    pub(crate) fn fork(&self, file_name: &Utf8Path) -> Result<Self, Message> {
+        hrafnix_files::formats::component::validate_file_name(file_name)?;
+        common::ensure_fork_destination(&self.file_name, file_name)?;
+        let _history = self.history.lock();
+        Ok(Self {
+            history: Arc::new(Mutex::new(History::unsaved())),
+            file_name: Arc::new(file_name.to_owned()),
+            exclusive_create: true,
+            project_data: self.project_data.clone(),
+            file_path: Arc::new(self.project_data.components_dir().join(file_name)),
+            source: Arc::new(ComponentSource::File {
+                path: file_name.to_owned(),
+            }),
+            source_hash: self.source_hash,
+            source_interface_hash: self.source_interface_hash,
+            source_required_port_groups: Arc::clone(&self.source_required_port_groups),
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            gui_metadata: Arc::new(RwLock::new(self.gui_metadata())),
+            ports: Arc::new(RwLock::new(self.ports())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            components: Arc::new(RwLock::new(self.components())),
+            interface_components: Arc::new(RwLock::new(self.interface_components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         })
     }
 
@@ -1018,11 +1057,19 @@ impl ComponentData {
                 )
             })?;
         }
-        self.project_data.file_cache().write_component_file(
-            file,
-            self.project_data.working_directory(),
-            &self.file_name,
-        )?;
+        if self.exclusive_create && !history.has_saved_state() {
+            self.project_data.file_cache().create_component_file(
+                file,
+                self.project_data.working_directory(),
+                &self.file_name,
+            )?;
+        } else {
+            self.project_data.file_cache().write_component_file(
+                file,
+                self.project_data.working_directory(),
+                &self.file_name,
+            )?;
+        }
         history.mark_saved();
         Ok(())
     }
@@ -1548,6 +1595,22 @@ pub struct Component {
 }
 
 impl Component {
+    /// Copies coherent state into an independently editable, unsaved definition.
+    ///
+    /// Requires a different single `.hxc` filename in the same project. No disk
+    /// or cache access occurs. The fork is dirty at revision zero with empty history.
+    /// Its first save exclusively creates the destination; later saves update it.
+    /// Root provenance changes, but nested sources and original hashes remain unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for invalid filenames or the current destination.
+    pub fn fork(&self, file_name: &Utf8Path) -> Result<Self, Message> {
+        Ok(Self {
+            data: self.data.fork(file_name)?,
+        })
+    }
+
     /// Creates and persists an empty document without overwriting an existing path.
     ///
     /// # Errors
@@ -4239,5 +4302,256 @@ mod history_tests {
         assert_eq!(component.status(), before);
         component.set_author("New branch");
         assert!(!component.redo());
+    }
+
+    #[test]
+    fn component_forks_detach_all_editable_fields_and_rebind_only_root_provenance() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        source.set_name("Current source");
+        source
+            .add_component(nested(&source, component_key!("child").into()))
+            .unwrap();
+        source
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        source.set_translations(Translations::new(
+            "de".into(),
+            std::collections::BTreeMap::new(),
+        ));
+        source.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_label".into()).unwrap(),
+                    StringDefinition::new("Parameter"),
+                )
+                .finish(),
+        );
+        source.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    VariableKey::new("v_label".into()).unwrap(),
+                    StringDefinition::new("Variable"),
+                )
+                .finish(),
+        );
+        source.set_name("Undone name");
+        assert!(source.undo());
+        let (source_status, snapshot) = source.snapshot_with_status();
+        let name = Utf8Path::new("copy.hxc");
+        let fork = source.fork(name).unwrap();
+        let expected = constant::Component::new(
+            snapshot.metadata().clone(),
+            ComponentSource::File {
+                path: name.to_owned(),
+            },
+            snapshot.gui_metadata().clone(),
+            snapshot.ports().to_vec(),
+            snapshot.foreground_decorations().to_vec(),
+            snapshot.background_decorations().to_vec(),
+            snapshot.components().to_vec(),
+            snapshot.interface_components().to_vec(),
+            snapshot.connections().to_vec(),
+            snapshot.translations().clone(),
+            snapshot.parameter_definition().clone(),
+            snapshot.variable_definition().clone(),
+        );
+        assert_eq!(fork.snapshot(), expected);
+        assert_eq!(source.status(), source_status);
+        assert_eq!(fork.status().revision(), 0);
+        assert_eq!(fork.status().undo_count(), 0);
+        assert_eq!(fork.status().redo_count(), 0);
+        assert!(fork.status().is_dirty());
+        assert!(!fork.undo());
+        assert!(!fork.redo());
+        assert_eq!(fork.file_path(), project.components_dir().join(name));
+        assert!(!fork.file_path().exists());
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.source_interface_hash(), source.source_interface_hash());
+        assert_eq!(
+            fork.source_required_port_groups(),
+            source.source_required_port_groups()
+        );
+        assert!(fork.name().ptr_eq(&source.name()));
+        assert_eq!(
+            fork.components().first().unwrap().source(),
+            source.components().first().unwrap().source()
+        );
+        for shared in [
+            Arc::ptr_eq(&source.data.history, &fork.data.history),
+            Arc::ptr_eq(&source.data.metadata, &fork.data.metadata),
+            Arc::ptr_eq(&source.data.gui_metadata, &fork.data.gui_metadata),
+            Arc::ptr_eq(&source.data.ports, &fork.data.ports),
+            Arc::ptr_eq(
+                &source.data.foreground_decorations,
+                &fork.data.foreground_decorations,
+            ),
+            Arc::ptr_eq(
+                &source.data.background_decorations,
+                &fork.data.background_decorations,
+            ),
+            Arc::ptr_eq(&source.data.components, &fork.data.components),
+            Arc::ptr_eq(
+                &source.data.interface_components,
+                &fork.data.interface_components,
+            ),
+            Arc::ptr_eq(&source.data.connections, &fork.data.connections),
+            Arc::ptr_eq(&source.data.translations, &fork.data.translations),
+            Arc::ptr_eq(
+                &source.data.parameter_definition,
+                &fork.data.parameter_definition,
+            ),
+            Arc::ptr_eq(
+                &source.data.variable_definition,
+                &fork.data.variable_definition,
+            ),
+        ] {
+            assert!(!shared);
+        }
+        source.set_name("Source only");
+        let clone = fork.clone();
+        clone.set_name("Fork only");
+        assert_eq!(fork.name(), "Fork only");
+        assert_eq!(source.name(), "Source only");
+        assert!(clone.undo());
+        assert_eq!(fork.name(), "Current source");
+        let mut port: editable::Port = fork.port(&port_key!("in").into()).unwrap().into();
+        port.set_display_name("Fork input".into());
+        clone.update_port(port.into()).unwrap();
+        assert_eq!(
+            fork.port(&port_key!("in").into()).unwrap().display_name(),
+            "Fork input"
+        );
+        assert_eq!(
+            source.port(&port_key!("in").into()).unwrap().display_name(),
+            "Input"
+        );
+        let instance = fork
+            .instantiate(
+                component_key!("copy").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        assert_eq!(
+            instance.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+    }
+
+    #[test]
+    fn component_forks_save_to_their_own_destination_and_preserve_the_source_cache() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let bytes = fs::read(source.file_path()).unwrap();
+        let cached_source = project
+            .data()
+            .file_cache()
+            .read_component_file(
+                project.working_directory(),
+                Utf8Path::new("example.hxc"),
+                None,
+            )
+            .unwrap();
+        let name = Utf8Path::new("copy.hxc");
+        let fork = source.fork(name).unwrap();
+        let clone = fork.clone();
+        clone.save().unwrap();
+        assert_eq!(fork.status().revision(), 1);
+        assert!(!fork.status().is_dirty());
+        assert_eq!(fork.status().undo_count(), 0);
+        let cached_copy = project
+            .data()
+            .file_cache()
+            .read_component_file(project.working_directory(), name, None)
+            .unwrap();
+        fork.set_name("Saved copy");
+        clone.save().unwrap();
+        assert!(!fork.status().is_dirty());
+        assert!(!cached_copy.is_current());
+        assert!(cached_source.is_current());
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+        assert_eq!(source.status().revision(), 0);
+        assert!(!source.status().is_dirty());
+        let reopened = Component::open(&project, name).unwrap();
+        assert_eq!(reopened.snapshot(), fork.snapshot());
+        assert_eq!(
+            reopened.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        assert!(fork.undo());
+        assert!(fork.status().is_dirty());
+        assert_eq!(fork.name(), source.name());
+    }
+
+    #[test]
+    fn unsaved_component_forks_keep_dirty_state_on_validation_or_destination_failures() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let original_gui = source.gui_metadata();
+        source.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("component.svg".into()),
+        ));
+        let fork = source.fork(Utf8Path::new("invalid.hxc")).unwrap();
+        assert_eq!(fork.gui_metadata(), source.gui_metadata());
+        let before = fork.status();
+        assert!(fork.save().is_err());
+        assert_eq!(fork.status(), before);
+        assert!(!fork.file_path().exists());
+        fork.set_gui_metadata(original_gui);
+        fork.save().unwrap();
+        assert!(!fork.status().is_dirty());
+        assert_eq!(source.gui_metadata().dimensions(), Dimension::new(1, 1));
+
+        let occupied = fork.fork(Utf8Path::new("occupied.hxc")).unwrap();
+        fs::write(occupied.file_path(), COMPONENT).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(
+                project.working_directory(),
+                Utf8Path::new("occupied.hxc"),
+                None,
+            )
+            .unwrap();
+        occupied.set_name("Must not overwrite");
+        let before = occupied.status();
+        assert!(occupied.save().is_err());
+        assert_eq!(occupied.status(), before);
+        assert!(occupied.status().is_dirty());
+        assert_eq!(fs::read_to_string(occupied.file_path()).unwrap(), COMPONENT);
+        assert!(cached.is_current());
+    }
+
+    #[test]
+    fn component_forks_reject_invalid_or_identical_destinations_without_side_effects() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let before = source.status();
+        for (name, key) in [
+            ("example.hxc", "design_fork_same_destination"),
+            ("../copy.hxc", "files_invalid_file_name"),
+            ("nested/copy.hxc", "files_invalid_file_name"),
+            ("copy.hxm", "files_invalid_file_name"),
+        ] {
+            let error = source.fork(Utf8Path::new(name)).unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), key);
+        }
+        assert_eq!(source.status(), before);
+        assert_eq!(fs::read_dir(project.components_dir()).unwrap().count(), 1);
     }
 }

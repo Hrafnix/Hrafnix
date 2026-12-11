@@ -6,10 +6,11 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 257] = [
+const TRANSLATION_KEYS: [&str; 258] = [
     "component_foreground_decoration_not_found",
     "component_background_decoration_not_found",
     "model_background_decoration_not_found",
+    "design_fork_same_destination",
     "component_instance_not_found",
     "component_interface_component_not_found",
     "component_port_not_found",
