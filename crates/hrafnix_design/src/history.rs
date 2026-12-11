@@ -60,8 +60,8 @@ pub(crate) struct History<C> {
     revision: u64,
     /// Identity of the current editing state.
     state: u64,
-    /// Identity of the last successfully saved state.
-    saved: u64,
+    /// Identity of the last successfully saved state, or none for an unsaved fork.
+    saved: Option<u64>,
     /// Most recent undoable edits.
     undo: VecDeque<Entry<C>>,
     /// Edits undone since the last new mutation.
@@ -74,17 +74,33 @@ impl<C> History<C> {
         Self {
             revision: 0,
             state: 0,
-            saved: 0,
+            saved: Some(0),
             undo: VecDeque::new(),
             redo: Vec::new(),
         }
+    }
+
+    /// Starts an unsaved document with fresh revisions and empty history.
+    pub(crate) const fn unsaved() -> Self {
+        Self {
+            revision: 0,
+            state: 0,
+            saved: None,
+            undo: VecDeque::new(),
+            redo: Vec::new(),
+        }
+    }
+
+    /// Distinguishes first-save exclusive creation from replacing a bound document.
+    pub(crate) const fn has_saved_state(&self) -> bool {
+        self.saved.is_some()
     }
 
     /// Returns a coherent view while holding the document mutation lock.
     pub(crate) fn status(&self) -> DocumentStatus {
         DocumentStatus {
             revision: self.revision,
-            dirty: self.state != self.saved,
+            dirty: self.saved != Some(self.state),
             undo_count: self.undo.len(),
             redo_count: self.redo.len(),
         }
@@ -187,8 +203,8 @@ impl<C> History<C> {
 
     /// Marks exactly the serialized state as saved; failures leave this untouched.
     pub(crate) const fn mark_saved(&mut self) {
-        if self.saved != self.state {
-            self.saved = self.state;
+        if !matches!(self.saved, Some(saved) if saved == self.state) {
+            self.saved = Some(self.state);
             self.advance();
         }
     }
@@ -203,6 +219,31 @@ pub(crate) fn swap<T>(field: &RwLock<T>, value: T) -> T {
 mod tests {
     use super::*;
     use hrafnix_message::message::MessageCategory;
+
+    #[test]
+    fn unsaved_documents_stay_dirty_until_their_first_successful_save() {
+        let field = RwLock::new(0);
+        let mut history = History::unsaved();
+        assert_eq!(history.status().revision(), 0);
+        assert_eq!(history.status().undo_count(), 0);
+        assert_eq!(history.status().redo_count(), 0);
+        assert!(history.status().is_dirty());
+        assert!(!history.has_saved_state());
+        assert!(!history.undo(|value| swap(&field, value)));
+        assert!(!history.redo(|value| swap(&field, value)));
+        history.edit(&field, |value| *value = 1, |before| before);
+        assert!(history.undo(|value| swap(&field, value)));
+        assert_eq!(*field.read(), 0);
+        assert!(history.status().is_dirty());
+        history.mark_saved();
+        assert!(history.has_saved_state());
+        assert!(!history.status().is_dirty());
+        assert_eq!(history.status().revision(), 3);
+        assert!(history.redo(|value| swap(&field, value)));
+        assert!(history.status().is_dirty());
+        assert!(history.undo(|value| swap(&field, value)));
+        assert!(!history.status().is_dirty());
+    }
 
     #[test]
     fn noops_and_failed_edits_keep_revision_and_redo_history() {
