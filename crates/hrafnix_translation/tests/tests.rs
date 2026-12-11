@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 253] = [
+const TRANSLATION_KEYS: [&str; 274] = [
     "design_fork_same_destination",
     "component_instance_not_found",
     "component_interface_component_not_found",
@@ -16,6 +16,27 @@ const TRANSLATION_KEYS: [&str; 253] = [
     "model_component_not_found",
     "model_connection_index_out_of_bounds",
     "model_connection_not_found",
+    "model_connection_stale_revision",
+    "model_connection_index_endpoint_mismatch",
+    "model_connection_ambiguous",
+    "model_history_undo_target_unavailable",
+    "model_history_redo_target_unavailable",
+    "model_history_edit_metadata",
+    "model_history_edit_foreground",
+    "model_history_edit_background",
+    "model_history_edit_global_settings",
+    "model_history_edit_translations",
+    "model_history_edit_parameters",
+    "model_history_edit_variables",
+    "model_history_add_component",
+    "model_history_update_component",
+    "model_history_rename_component",
+    "model_history_remove_component",
+    "model_history_replace_components",
+    "model_history_add_connection",
+    "model_history_update_connection",
+    "model_history_remove_connection",
+    "model_history_replace_connections",
     "files_required_port_expansion_limit",
     "files_component_multi_port",
     "files_requires_newer_hrafnix",

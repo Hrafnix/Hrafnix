@@ -44,6 +44,83 @@ impl DocumentStatus {
     }
 }
 
+/// Identity of a history state within one open document and its clones.
+///
+/// Unlike the current revision, this identity stays the same when revisiting a
+/// state with undo or redo. Do not reuse IDs across opens, copies, or forks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct HistoryStateId(u64);
+
+impl HistoryStateId {
+    /// Returns the revision at which the state was first created.
+    #[must_use]
+    pub const fn creation_revision(self) -> u64 {
+        self.0
+    }
+}
+
+/// One reachable undo or redo destination and the action that leads to it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct HistoryEntry {
+    /// State after taking this step.
+    target: HistoryStateId,
+    /// Display key of the action being undone or redone.
+    label_key: &'static str,
+}
+
+impl HistoryEntry {
+    /// Returns the state reached by taking this step.
+    #[must_use]
+    pub const fn target(self) -> HistoryStateId {
+        self.target
+    }
+
+    /// Returns the action's display key for the project's translation map.
+    #[must_use]
+    pub const fn label_key(self) -> &'static str {
+        self.label_key
+    }
+}
+
+/// Coherent view of the current status and both reachable history stacks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct DocumentHistory {
+    /// Status at the time the stacks were sampled.
+    status: DocumentStatus,
+    /// State shared by both stacks' starting points.
+    current: HistoryStateId,
+    /// Undo destinations in execution order.
+    undo: Vec<HistoryEntry>,
+    /// Redo destinations in execution order.
+    redo: Vec<HistoryEntry>,
+}
+
+impl DocumentHistory {
+    /// Returns the status sampled with these stacks.
+    #[must_use]
+    pub const fn status(&self) -> DocumentStatus {
+        self.status
+    }
+
+    /// Returns the identity of the current editing state.
+    #[must_use]
+    pub const fn current(&self) -> HistoryStateId {
+        self.current
+    }
+
+    /// Returns undo steps in execution order, nearest state first.
+    #[must_use]
+    pub fn undo(&self) -> &[HistoryEntry] {
+        &self.undo
+    }
+
+    /// Returns redo steps in execution order, nearest state first.
+    #[must_use]
+    pub fn redo(&self) -> &[HistoryEntry] {
+        &self.redo
+    }
+}
+
 /// One reversible edit and the identity of the state it restores.
 #[derive(Debug)]
 struct Entry<C> {
@@ -103,6 +180,20 @@ impl<C> History<C> {
             dirty: self.saved != Some(self.state),
             undo_count: self.undo.len(),
             redo_count: self.redo.len(),
+        }
+    }
+
+    /// Lists reachable states without copying or exposing their edit payloads.
+    pub(crate) fn snapshot(&self, label_key: impl Fn(&C) -> &'static str) -> DocumentHistory {
+        let entry = |entry: &Entry<C>| HistoryEntry {
+            target: HistoryStateId(entry.state),
+            label_key: label_key(&entry.change),
+        };
+        DocumentHistory {
+            status: self.status(),
+            current: HistoryStateId(self.state),
+            undo: self.undo.iter().rev().map(&entry).collect(),
+            redo: self.redo.iter().rev().map(entry).collect(),
         }
     }
 
@@ -173,6 +264,15 @@ impl<C> History<C> {
 
     /// Reverses one edit. Empty history is an expected no-op.
     pub(crate) fn undo(&mut self, swap: impl FnOnce(C) -> C) -> bool {
+        if !self.undo_step(swap) {
+            return false;
+        }
+        self.advance();
+        true
+    }
+
+    /// Moves one undo entry without publishing a revision.
+    fn undo_step(&mut self, swap: impl FnOnce(C) -> C) -> bool {
         let Some(entry) = self.undo.pop_back() else {
             return false;
         };
@@ -182,12 +282,20 @@ impl<C> History<C> {
             state: self.state,
         });
         self.state = entry.state;
-        self.advance();
         true
     }
 
     /// Reapplies one undone edit. Empty history is an expected no-op.
     pub(crate) fn redo(&mut self, swap: impl FnOnce(C) -> C) -> bool {
+        if !self.redo_step(swap) {
+            return false;
+        }
+        self.advance();
+        true
+    }
+
+    /// Moves one redo entry without publishing a revision.
+    fn redo_step(&mut self, swap: impl FnOnce(C) -> C) -> bool {
         let Some(entry) = self.redo.pop() else {
             return false;
         };
@@ -197,8 +305,39 @@ impl<C> History<C> {
             state: self.state,
         });
         self.state = entry.state;
-        self.advance();
         true
+    }
+
+    /// Validates reachability before applying any swaps; publishes one new revision.
+    pub(crate) fn navigate(
+        &mut self,
+        target: HistoryStateId,
+        undo: bool,
+        mut swap: impl FnMut(C) -> C,
+    ) -> Option<bool> {
+        if self.state == target.0 {
+            return Some(false);
+        }
+        let depth = if undo {
+            self.undo
+                .iter()
+                .rev()
+                .position(|entry| entry.state == target.0)
+        } else {
+            self.redo
+                .iter()
+                .rev()
+                .position(|entry| entry.state == target.0)
+        }?;
+        for _ in 0..=depth {
+            if undo {
+                self.undo_step(&mut swap);
+            } else {
+                self.redo_step(&mut swap);
+            }
+        }
+        self.advance();
+        Some(true)
     }
 
     /// Marks exactly the serialized state as saved; failures leave this untouched.
