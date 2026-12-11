@@ -26,7 +26,7 @@
 mod common;
 /// Bounded editing history and frontend-visible document revisions.
 mod history;
-pub use history::{DocumentStatus, HISTORY_LIMIT};
+pub use history::{DocumentHistory, DocumentStatus, HISTORY_LIMIT, HistoryEntry, HistoryStateId};
 /// User-component authoring.
 pub mod component;
 /// Independently lockable state of open simulation models.
