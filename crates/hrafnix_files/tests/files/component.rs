@@ -6,8 +6,8 @@
 use super::common::{self, TestDirectory};
 
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_keys::project_key;

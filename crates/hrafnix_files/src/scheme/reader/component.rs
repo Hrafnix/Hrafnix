@@ -1,7 +1,7 @@
 use crate::common::deserialize::deserialize_object;
 use crate::data::component::ComponentFile;
 use crate::scheme::reader::v1::component::ComponentReaderV1;
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_message::message::Message;
 use serde::Deserialize;
 

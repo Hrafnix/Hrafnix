@@ -1,6 +1,6 @@
 //! JSON and TOML serialization of file data in the current format.
 
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 
 /// Lowest Hrafnix version that can read model and component files written in the
 /// current format, before raising it for saved child requirements.

@@ -2,7 +2,7 @@ use crate::common::deserialize::{deserialize_entries, deserialize_object};
 use crate::common::validate::unique_entries;
 use crate::data::project::{ProjectFile, ProjectPackage};
 use crate::scheme::reader::v1::package::PackageReaderV1;
-use hrafnix_common::project::PackageVersion;
+use hrafnix_domain::project::PackageVersion;
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::Message;
 use serde::Deserialize;

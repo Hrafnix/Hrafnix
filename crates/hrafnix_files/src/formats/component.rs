@@ -11,8 +11,8 @@ use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
 use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
-use hrafnix_common::project::ProjectPackage;
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::ProjectPackage;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use std::collections::HashMap;
 

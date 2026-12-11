@@ -1,6 +1,6 @@
 use crate::common::error::newer_hrafnix_required_error;
 use camino::Utf8Path;
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_message::message::Message;
 
 /// Rejects a loaded file whose derived requirement is newer than this Hrafnix build.
@@ -20,7 +20,7 @@ pub(crate) fn ensure_version_supported(
 mod tests {
     use super::ensure_version_supported;
     use camino::Utf8Path;
-    use hrafnix_common::minimum_version::MinimumVersion;
+    use hrafnix_domain::minimum_version::MinimumVersion;
 
     #[test]
     fn requirements_up_to_the_current_version_are_supported() {

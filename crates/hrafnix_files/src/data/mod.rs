@@ -3,7 +3,7 @@
 //! File-data constructors are crate-private except for [`crate::data::project::ProjectFile::new`],
 //! which supports creating project manifests. Callers otherwise obtain data through
 //! the readers and inspect it through public getter accessors.
-//! [`hrafnix_common::project::PackageVersion::from_parts`] remains public for reader input.
+//! [`hrafnix_domain::project::PackageVersion::from_parts`] remains public for reader input.
 //! Package metadata for component reader input can be cloned from
 //! [`crate::data::project::ProjectFile::package`].
 //! Shared geometry, GUI metadata, and decorations use [`hrafnix_domain::constant`].

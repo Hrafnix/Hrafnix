@@ -1,5 +1,5 @@
 use camino::Utf8Path;
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use serde_json::error::Category;
 use std::collections::HashMap;
@@ -209,14 +209,14 @@ mod tests {
     fn newer_hrafnix_requirements_have_localized_diagnostics() {
         let message = super::newer_hrafnix_required_error(
             Utf8Path::new("models/example.hxm"),
-            hrafnix_common::minimum_version::MinimumVersion::new(12, 3),
+            hrafnix_domain::minimum_version::MinimumVersion::new(12, 3),
         );
         assert_eq!(param(&message, "required"), Some("12.3"));
         assert_translates_everywhere(
             &message,
             &format!(
                 "'models/example.hxm' requires Hrafnix 12.3 or newer, but this is Hrafnix {}",
-                hrafnix_common::minimum_version::MinimumVersion::CURRENT
+                hrafnix_domain::minimum_version::MinimumVersion::CURRENT
             ),
         );
     }

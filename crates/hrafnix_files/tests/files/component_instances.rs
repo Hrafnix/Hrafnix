@@ -4,17 +4,17 @@ use super::common::{self, TestDirectory, instances_json};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::registry;
-use hrafnix_common::minimum_version::MinimumVersion;
-use hrafnix_common::port::{PortType, PowerKind, SignalKind};
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
-use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{NumberDefinition, ParameterObjectDefinition, UnitDefinition};
 use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen, UnitFrozen};
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::rotation::Rotation;
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
-use hrafnix_domain::Icon;
-use hrafnix_domain::constant::rotation::Rotation;
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
 use hrafnix_units::UnitFamilyId;
@@ -1997,13 +1997,13 @@ fn builtin_partner_connections(
 ) -> Value {
     let ports = definition.ports();
     let partner = |port: &hrafnix_built_in_registry::definitions::PortDefinition| {
-        if hrafnix_common::connections::can_connect(port.port_type(), port.port_type()) {
+        if hrafnix_domain::connections::can_connect(port.port_type(), port.port_type()) {
             port.id()
         } else {
             ports
                 .iter()
                 .find(|other| {
-                    hrafnix_common::connections::can_connect(port.port_type(), other.port_type())
+                    hrafnix_domain::connections::can_connect(port.port_type(), other.port_type())
                 })
                 .expect("built-in required ports need a compatible partner port")
                 .id()

@@ -1,6 +1,6 @@
 use crate::definitions::{IconDefinition, PortDefinition};
-use hrafnix_common::minimum_version::MinimumVersion;
 use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
+use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_keys::ConstBuiltinComponentKey;
 use hrafnix_message::message::Message;
@@ -291,7 +291,7 @@ mod tests {
     use super::*;
     use crate::definitions::icon_definition::icon_definition;
     use crate::definitions::port_definition::port_definition;
-    use hrafnix_common::port::{PortType, SignalKind};
+    use hrafnix_domain::port::{PortType, SignalKind};
     use hrafnix_keys::builtin_component_key;
 
     static PORTS: &[PortDefinition] = &[

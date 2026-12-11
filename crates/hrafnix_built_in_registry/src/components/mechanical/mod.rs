@@ -21,11 +21,11 @@ pub mod mass_v1;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use hrafnix_common::connections::can_connect;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::port::{PortType, PowerKind};
     use hrafnix_datastore::compile_time::{ItemCompileTime, NumberConstraintEnum};
+    use hrafnix_domain::connections::can_connect;
     use hrafnix_domain::constant::{Dimension, PortLocation};
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::port::{PortType, PowerKind};
     use hrafnix_keys::{BuiltinComponentKey, builtin_component_key};
     use hrafnix_units::UnitId;
 

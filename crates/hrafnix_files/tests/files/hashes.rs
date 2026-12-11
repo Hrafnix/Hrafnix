@@ -145,8 +145,8 @@ fn assert_interned_sections(
     translations: &hrafnix_files::data::translations::TranslationsFile,
     store: &SharedStringStore,
 ) {
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_domain::constant::decoration_foreground::ForegroundDecorationKind;
+    use hrafnix_domain::source::ComponentSource;
 
     for decoration in foreground {
         assert_interned(decoration.id(), store);
@@ -258,9 +258,9 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.variable_definition().clone(),
             )
         } else {
-            let package = hrafnix_common::project::ProjectPackage::new(
+            let package = hrafnix_domain::project::ProjectPackage::new(
                 hrafnix_keys::project_key!("sensors").into(),
-                hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
+                hrafnix_domain::project::PackageVersion::from_parts(1, 2, 3),
             );
             let original = read_component_file(&directory.path, file_name, Some(&package)).unwrap();
             assert_eq!(original.validate(), Ok(()));
@@ -283,7 +283,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.translations(),
                 &store,
             );
-            let hrafnix_common::source::ComponentSource::ExternalFile { package, .. } =
+            let hrafnix_domain::source::ComponentSource::ExternalFile { package, .. } =
                 file.source()
             else {
                 panic!("expected packaged source");
@@ -667,9 +667,9 @@ fn component_file_hash_includes_loaded_provenance() {
     let with_package = read_component_file(
         &directory.path,
         first,
-        Some(&hrafnix_common::project::ProjectPackage::new(
+        Some(&hrafnix_domain::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
-            hrafnix_common::project::PackageVersion::from_parts(1, 0, 0),
+            hrafnix_domain::project::PackageVersion::from_parts(1, 0, 0),
         )),
     )
     .unwrap();

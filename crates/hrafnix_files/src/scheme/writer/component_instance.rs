@@ -63,14 +63,12 @@ mod tests {
     use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
     use crate::data::metadata_general::MetadataFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::ParameterObjectDefinition;
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
     use hrafnix_domain::constant::metadata_gui::GuiMetadata;
-    use hrafnix_domain::constant::{
-        dimension::Dimension, position::Position, rotation::Rotation,
-    };
+    use hrafnix_domain::constant::{dimension::Dimension, position::Position, rotation::Rotation};
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{builtin_component_key, component_key};
     use serde_json::json;
 

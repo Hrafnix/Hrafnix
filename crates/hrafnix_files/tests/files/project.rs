@@ -1,7 +1,7 @@
 //! Tests for versioned project TOML manifests and public file APIs.
 
 use super::common::{self, TestDirectory};
-use hrafnix_common::project::PackageVersion;
+use hrafnix_domain::project::PackageVersion;
 use hrafnix_files::data::project::{ProjectFile, ProjectPackage};
 use hrafnix_files::formats::project::{read_project_file, write_project_file};
 use hrafnix_keys::ProjectKey;

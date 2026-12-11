@@ -4,7 +4,7 @@
 //! `[package]` table with required string `name` and `version` fields. Unknown
 //! fields, duplicate keys, and unsupported or non-string file versions are
 //! rejected. Package versions such as `"3.2.1"` are parsed into
-//! [`hrafnix_common::project::PackageVersion`], with unsigned 16-bit major, minor, and patch
+//! [`hrafnix_domain::project::PackageVersion`], with unsigned 16-bit major, minor, and patch
 //! components via [`str::parse`]. Exactly three decimal components are required; leading zeros,
 //! prerelease suffixes, and build metadata are rejected. Writers emit
 //! `major.minor.patch` strings. Package metadata is stored in

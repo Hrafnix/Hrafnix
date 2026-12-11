@@ -1,6 +1,7 @@
 //! Shared Hrafnix domain value types.
 //!
-//! Includes drawing geometry, GUI metadata, icons, and decorations.
+//! Includes port types and compatibility rules, component sources, package metadata
+//! and versions, minimum Hrafnix version requirements, and drawing values.
 //!
 //! [`constant`] contains immutable runtime values with private fields and getters.
 //! [`editable`] contains distinct, mutable counterparts. Both sets have public
@@ -9,7 +10,8 @@
 //! String-bearing decorations expose value-preserving `launder` methods for interning.
 //! Paths are stored as supplied, without resolution or filesystem access.
 //!
-//! File schemas, model connectivity, and validation diagnostics belong to their callers.
+//! File schemas, whole-model connectivity validation, and validation diagnostics
+//! belong to their callers.
 //!
 //! ```
 //! use hrafnix_domain::{constant, editable};
@@ -42,11 +44,21 @@
 /// Minimum width and height of a component in drawing coordinates.
 pub const MINIMUM_COMPONENT_SIZE: u16 = 10;
 
+/// Basic port-type compatibility checks.
+pub mod connections;
 /// Immutable drawing geometry, GUI metadata, and decorations.
 pub mod constant;
 /// Editable drawing geometry, GUI metadata, and decorations.
 pub mod editable;
 /// File and built-in icon references.
 pub mod icon;
+/// Minimum Hrafnix version requirements shared by files and component definitions.
+pub mod minimum_version;
+/// Connection types with role-specific node domains.
+pub mod port;
+/// Shared project package metadata and versions.
+pub mod project;
+/// Shared component source types.
+pub mod source;
 
 pub use icon::Icon;

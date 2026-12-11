@@ -6,9 +6,6 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
-use hrafnix_common::minimum_version::MinimumVersion;
-use hrafnix_common::port::PortType;
-use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::ParameterObjectDefinition;
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::decoration_background::{
@@ -19,6 +16,9 @@ use hrafnix_domain::constant::decoration_foreground::{
 };
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_domain::constant::{dimension::Dimension, position::Position, rotation::Rotation};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::PortType;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::PortKey;
 
 /// Hashes all validated component data, including its unresolved provenance.

@@ -1,5 +1,5 @@
 use crate::data::metadata_general::MetadataFile;
-use hrafnix_common::minimum_version::MinimumVersion;
+use hrafnix_domain::minimum_version::MinimumVersion;
 use serde::Deserialize;
 
 /// The version 1 JSON representation of the `metadata` entry, separate from the
