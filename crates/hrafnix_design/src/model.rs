@@ -21,6 +21,49 @@ use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
+/// One operation in a model edit. Operations see the results of earlier
+/// operations in the same edit.
+#[derive(Debug, Clone)]
+#[non_exhaustive]
+pub enum ModelOperation {
+    /// Inserts a new component, rejecting an occupied ID.
+    AddComponent(ComponentInstance),
+    /// Replaces an existing component with the same ID.
+    UpdateComponent(ComponentInstance),
+    /// Removes a component and its incident connections.
+    RemoveComponent(ComponentKey),
+    /// Appends a connection with its supplied route, checking endpoints and duplicates.
+    AddConnection(Connection),
+    /// Removes the first connection matching the directed endpoints.
+    RemoveConnection {
+        /// Source component and port.
+        from: (ComponentKey, PortKey),
+        /// Destination component and port.
+        to: (ComponentKey, PortKey),
+    },
+}
+
+/// An ordered group of operations to record as one undoable user action.
+#[derive(Debug, Clone)]
+pub struct ModelEdit {
+    /// Translation key for the action displayed in history.
+    label_key: &'static str,
+    /// Operations to apply in order.
+    operations: Vec<ModelOperation>,
+}
+
+impl ModelEdit {
+    /// Creates a batch with an action label key from the frontend's translation
+    /// catalog (for example, `model_history_paste_selection`).
+    #[must_use]
+    pub const fn new(label_key: &'static str, operations: Vec<ModelOperation>) -> Self {
+        Self {
+            label_key,
+            operations,
+        }
+    }
+}
+
 /// Values swapped by one model edit, retaining only affected fields.
 #[derive(Debug, PartialEq)]
 enum ModelChange {
@@ -99,6 +142,89 @@ pub(crate) struct ModelData {
 }
 
 impl ModelData {
+    /// Applies staged operations atomically with one labeled undo entry.
+    pub(crate) fn apply_edit(
+        &self,
+        expected_revision: u64,
+        edit: ModelEdit,
+    ) -> Result<bool, Message> {
+        let mut history = self.history.lock();
+        if history.status().revision() != expected_revision {
+            return Err(Message::error_with_param(
+                MessageCategory::Component,
+                "model_edit_stale_revision",
+                "revision",
+                expected_revision.to_string(),
+            ));
+        }
+        if edit.operations.is_empty() {
+            return Ok(false);
+        }
+        let mut components = self.components();
+        let mut connections = self.connections();
+        for operation in edit.operations {
+            match operation {
+                ModelOperation::AddComponent(component) => {
+                    self.insert_instance(
+                        &self.foreground_decorations.read(),
+                        &self.background_decorations.read(),
+                        &mut components,
+                        component,
+                    )?;
+                }
+                ModelOperation::UpdateComponent(component) => {
+                    let index = self.replace_instance(&mut components, component)?;
+                    if let Some(updated) = components.get(index) {
+                        common::remove_dangling_connections(&mut connections, updated);
+                    }
+                }
+                ModelOperation::RemoveComponent(id) => {
+                    let index =
+                        common::component_index(&components, &id, "model_component_not_found")?;
+                    components.remove(index);
+                    Self::remove_incident_connections(&mut connections, &id);
+                }
+                ModelOperation::AddConnection(connection) => {
+                    let (from_type, to_type) =
+                        Self::connection_port_types(&components, &connection)?;
+                    common::add_connection(
+                        &mut connections,
+                        connection,
+                        from_type,
+                        to_type,
+                        self.shared_string_store(),
+                    )?;
+                }
+                ModelOperation::RemoveConnection { from, to } => {
+                    common::remove_connection(
+                        &mut connections,
+                        &from.0,
+                        &from.1,
+                        &to.0,
+                        &to.1,
+                        "model_connection_not_found",
+                    )?;
+                }
+            }
+        }
+        let changed_components = *self.components.read() != components;
+        let changed_connections = *self.connections.read() != connections;
+        let change = match (changed_components, changed_connections) {
+            (false, false) => return Ok(false),
+            (true, false) => ModelChange::Components(components, edit.label_key),
+            (false, true) => ModelChange::Connections(connections, edit.label_key),
+            (true, true) => ModelChange::Batch(
+                vec![
+                    ModelChange::Components(components, edit.label_key),
+                    ModelChange::Connections(connections, edit.label_key),
+                ],
+                edit.label_key,
+            ),
+        };
+        history.record(self.swap_change(change));
+        Ok(true)
+    }
+
     /// Updates the selected route only at the expected document revision.
     pub(crate) fn update_connection(
         &self,
@@ -1286,6 +1412,15 @@ pub struct Model {
 }
 
 impl Model {
+    /// Applies an edit or navigates history atomically.
+    ///
+    /// # Errors
+    ///
+    /// Rejects stale revisions, invalid edits, or unavailable destinations without changes.
+    pub fn apply_edit(&self, expected_revision: u64, edit: ModelEdit) -> Result<bool, Message> {
+        self.data.apply_edit(expected_revision, edit)
+    }
+
     /// Lists reachable undo and redo states with their action labels.
     #[must_use]
     pub fn history(&self) -> DocumentHistory {
@@ -4129,6 +4264,118 @@ mod history_tests {
             .update_connection(from, to, None, current, Vec::new())
             .unwrap();
         assert_eq!(model.connection(0).unwrap().line().midpoints(), []);
+    }
+
+    #[test]
+    fn batch_paste_is_one_labeled_undo_step() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let first = test_component(&model, component_key!("first").into(), Position::new(0, 0));
+        let second = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let wire = test_connection(Position::new(20, 10));
+        let (status, before) = model.snapshot_with_status();
+        let original_state = model.history().current();
+        let label = "model_history_paste_selection";
+
+        assert_eq!(
+            model.apply_edit(
+                status.revision(),
+                ModelEdit::new(
+                    label,
+                    vec![
+                        ModelOperation::AddComponent(first.clone()),
+                        ModelOperation::AddComponent(second.clone()),
+                        ModelOperation::AddConnection(wire.clone()),
+                    ],
+                ),
+            ),
+            Ok(true)
+        );
+        let history = model.history();
+        assert_eq!(history.status().revision(), status.revision() + 1);
+        assert_eq!(history.status().undo_count(), status.undo_count() + 1);
+        assert_eq!(history.undo()[0].label_key(), label);
+        assert_eq!(history.undo()[0].target(), original_state);
+        assert_eq!(model.components(), vec![first, second]);
+        assert_eq!(model.connections(), vec![wire]);
+        let pasted = model.snapshot();
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), before);
+        assert_eq!(model.history().redo()[0].label_key(), label);
+        assert_eq!(model.redo_to(history.current()), Ok(true));
+        assert_eq!(model.snapshot(), pasted);
+    }
+
+    #[test]
+    fn failed_and_noop_batches_preserve_snapshot_and_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        set_connection_components(&model);
+        let wire = test_connection(Position::new(20, 10));
+        model.set_connections(vec![wire.clone()]);
+        model.set_name("Undo me");
+        assert!(model.undo());
+        let history = model.history();
+        let revision = history.status().revision();
+        let before = model.snapshot();
+        let label = "model_history_paste_selection";
+        let first = wire.from_component().clone();
+        let component = model.component(&first).unwrap();
+        let error = model
+            .apply_edit(
+                revision,
+                ModelEdit::new(
+                    label,
+                    vec![
+                        ModelOperation::RemoveComponent(first.clone()),
+                        ModelOperation::AddConnection(wire.clone()),
+                    ],
+                ),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "model_component_not_found"
+        );
+        let error = model
+            .apply_edit(
+                history.current().creation_revision(),
+                ModelEdit::new(label, vec![ModelOperation::RemoveComponent(first)]),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "model_edit_stale_revision"
+        );
+        assert_eq!(
+            model.apply_edit(
+                revision,
+                ModelEdit::new(
+                    label,
+                    vec![
+                        ModelOperation::UpdateComponent(component),
+                        ModelOperation::RemoveConnection {
+                            from: (wire.from_component().clone(), wire.from_port().clone()),
+                            to: (wire.to_component().clone(), wire.to_port().clone()),
+                        },
+                        ModelOperation::AddConnection(wire),
+                    ],
+                ),
+            ),
+            Ok(false)
+        );
+        assert_eq!(
+            model.apply_edit(revision, ModelEdit::new(label, Vec::new())),
+            Ok(false)
+        );
+        assert_eq!(model.snapshot(), before);
+        assert_eq!(model.history(), history);
     }
 
     #[test]
