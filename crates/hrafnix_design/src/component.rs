@@ -103,6 +103,32 @@ impl ComponentData {
         })
     }
 
+    /// Copies coherent definition state into fresh locks within the same project.
+    fn fork(&self) -> Self {
+        let _edits = self.edits.lock();
+        Self {
+            edits: Arc::new(Mutex::new(())),
+            file_name: Arc::clone(&self.file_name),
+            project_data: self.project_data.clone(),
+            file_path: Arc::clone(&self.file_path),
+            source: Arc::clone(&self.source),
+            source_hash: self.source_hash,
+            source_interface_hash: self.source_interface_hash,
+            source_required_port_groups: Arc::clone(&self.source_required_port_groups),
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            gui_metadata: Arc::new(RwLock::new(self.gui_metadata())),
+            ports: Arc::new(RwLock::new(self.ports())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            components: Arc::new(RwLock::new(self.components())),
+            interface_components: Arc::new(RwLock::new(self.interface_components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+        }
+    }
+
     /// Copies only definition data into the target project, rebinding root provenance.
     ///
     /// # Errors
@@ -1217,6 +1243,17 @@ pub struct Component {
 }
 
 impl Component {
+    /// Copies coherent state into an independently editable handle without accessing disk.
+    ///
+    /// The fork retains the current path and provenance.
+    /// [`Self::save`] still writes to the original path.
+    #[must_use]
+    pub fn fork(&self) -> Self {
+        Self {
+            data: self.data.fork(),
+        }
+    }
+
     /// Copies current definition data into an independent handle owned by `project`.
     ///
     /// Does no file/cache I/O and does not inspect or merge an existing destination.

@@ -77,6 +77,27 @@ impl ModelData {
         }
     }
 
+    /// Copies coherent document state into fresh locks while sharing project resources.
+    fn fork(&self) -> Self {
+        let _mutation = self.mutation_lock.lock();
+        Self {
+            mutation_lock: Arc::new(Mutex::new(())),
+            file_name: Arc::clone(&self.file_name),
+            project_data: self.project_data.clone(),
+            file_path: Arc::clone(&self.file_path),
+            source_hash: self.source_hash,
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            global_settings: Arc::new(RwLock::new(self.global_settings())),
+            components: Arc::new(RwLock::new(self.components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+        }
+    }
+
     /// Returns the absolute document destination.
     #[must_use]
     pub(crate) fn file_path(&self) -> &Utf8Path {
@@ -753,6 +774,7 @@ impl ModelData {
 /// Fields have independent read locks; commands and coherent snapshots are serialized.
 /// Separate getter calls are not a transaction; use [`Self::snapshot`]
 /// for a coherent frontend view. No lock guards escape this interface.
+/// Use [`Self::fork`] instead of cloning for independent editing state.
 ///
 /// Loading checks filenames and schema but does not run full semantic or canvas
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
@@ -792,6 +814,17 @@ pub struct Model {
 }
 
 impl Model {
+    /// Copies coherent state into an independently editable handle without accessing disk.
+    ///
+    /// The fork retains the current path and source hash.
+    /// [`Self::save`] still writes to the original path.
+    #[must_use]
+    pub fn fork(&self) -> Self {
+        Self {
+            data: self.data.fork(),
+        }
+    }
+
     /// Returns a coherent immutable snapshot of the current editing state.
     #[must_use]
     pub fn snapshot(&self) -> constant::Model {
