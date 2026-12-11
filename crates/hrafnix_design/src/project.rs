@@ -328,7 +328,7 @@ impl Project {
     ///
     /// Returns localized filename, I/O, or schema errors while checking or loading the file.
     pub fn open_model(&self, file_name: &Utf8Path) -> Result<Model, Message> {
-        Model::open(self.data().clone(), file_name)
+        Model::open_with_data(self.data().clone(), file_name)
     }
 
     /// Opens an existing local component through the project's shared file cache.

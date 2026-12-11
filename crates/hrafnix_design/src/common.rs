@@ -1,3 +1,4 @@
+use camino::Utf8Path;
 use hrafnix_domain::constant::{
     BackgroundDecoration, ComponentInstance, Connection, ForegroundDecoration, InterfaceComponent,
     Metadata, Port,
@@ -8,6 +9,19 @@ use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::RwLock;
+
+/// Creates the one known document directory, reporting standard localized I/O errors.
+pub(super) fn create_document_directory(path: &Utf8Path) -> Result<(), Message> {
+    std::fs::create_dir_all(path).map_err(|error| {
+        Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_error".into(),
+            [("path".into(), path.as_str().into())].into(),
+            Some(error.to_string().into()),
+        )
+    })
+}
 
 /// Operations shared by foreground and background decorations during single-item edits.
 pub(super) trait DecorationItem: Sized {

@@ -1,4 +1,6 @@
+use crate::DocumentStatus;
 use crate::common;
+use crate::history::{self, History};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -18,11 +20,40 @@ use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
+/// Values swapped by one component command.
+#[derive(Debug, PartialEq)]
+enum ComponentChange {
+    /// Descriptive metadata.
+    Metadata(Metadata),
+    /// External drawing metadata.
+    Gui(GuiMetadata),
+    /// Exposed ports.
+    Ports(Vec<Port>),
+    /// Foreground decorations.
+    Foreground(Vec<ForegroundDecoration>),
+    /// Background decorations.
+    Background(Vec<BackgroundDecoration>),
+    /// Nested instances.
+    Components(Vec<ComponentInstance>),
+    /// Exposed-port interface nodes.
+    Interfaces(Vec<InterfaceComponent>),
+    /// Internal connections.
+    Connections(Vec<Connection>),
+    /// Source text and translations.
+    Translations(Translations),
+    /// Parameter definitions.
+    Parameters(ParameterObjectDefinition),
+    /// Variable definitions.
+    Variables(VariableObjectDefinition),
+    /// Several fields changed by one atomic command.
+    Batch(Vec<Self>),
+}
+
 /// Shared user-component snapshots, with an independent lock for each editable field.
 #[derive(Debug, Clone)]
 pub(crate) struct ComponentData {
     /// Serializes edits, coherent snapshots, and saves across clones.
-    edits: Arc<Mutex<()>>,
+    history: Arc<Mutex<History<ComponentChange>>>,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Resources owned by the containing project.
@@ -75,7 +106,7 @@ impl ComponentData {
         )?;
         let file = cached.file();
         Ok(Self {
-            edits: Arc::new(Mutex::new(())),
+            history: Arc::new(Mutex::new(History::new())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
@@ -124,7 +155,7 @@ impl ComponentData {
             }
         }
         Ok(Self {
-            edits: Arc::new(Mutex::new(())),
+            history: Arc::new(Mutex::new(History::new_unsaved())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(ComponentSource::File {
@@ -190,8 +221,11 @@ impl ComponentData {
     /// Publishes an interned constant metadata snapshot.
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
-        let _edits = self.edits.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        self.history.lock().edit(
+            &self.metadata,
+            |value| *value = metadata,
+            ComponentChange::Metadata,
+        );
     }
 
     /// Returns the display name.
@@ -202,12 +236,15 @@ impl ComponentData {
     /// Updates the name without overwriting other metadata fields.
     pub(crate) fn set_name<S: Into<ShareableString>>(&self, name: S) {
         let name = name.into();
-        let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
-                metadata.set_display_name(name);
-            });
-        });
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_display_name(name);
+                });
+            },
+            ComponentChange::Metadata,
+        );
     }
 
     /// Returns the description.
@@ -218,12 +255,15 @@ impl ComponentData {
     /// Updates the description without overwriting other metadata fields.
     pub(crate) fn set_description<S: Into<ShareableString>>(&self, description: S) {
         let description = description.into();
-        let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
-                metadata.set_description(description);
-            });
-        });
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_description(description);
+                });
+            },
+            ComponentChange::Metadata,
+        );
     }
 
     /// Returns the author.
@@ -234,12 +274,15 @@ impl ComponentData {
     /// Updates the author without overwriting other metadata fields.
     pub(crate) fn set_author<S: Into<ShareableString>>(&self, author: S) {
         let author = author.into();
-        let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
-                metadata.set_author(author);
-            });
-        });
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+                    metadata.set_author(author);
+                });
+            },
+            ComponentChange::Metadata,
+        );
     }
 
     /// Returns the metadata snapshot's minimum version.
@@ -254,8 +297,11 @@ impl ComponentData {
 
     /// Publishes constant GUI metadata.
     pub(crate) fn set_gui_metadata(&self, metadata: GuiMetadata) {
-        let _edits = self.edits.lock();
-        common::edit(&self.gui_metadata, |value| *value = metadata);
+        self.history.lock().edit(
+            &self.gui_metadata,
+            |value| *value = metadata,
+            ComponentChange::Gui,
+        );
     }
 
     /// Returns detached exposed ports.
@@ -268,8 +314,9 @@ impl ComponentData {
         for port in &mut ports {
             port.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.ports, |value| *value = ports);
+        self.history
+            .lock()
+            .edit(&self.ports, |value| *value = ports, ComponentChange::Ports);
     }
 
     /// Returns one detached exposed port.
@@ -292,8 +339,11 @@ impl ComponentData {
     ///
     /// Rejects missing or ambiguous identifiers without modifying state.
     pub(crate) fn update_port(&self, port: Port) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        common::edit(&self.ports, |ports| self.replace_port(ports, port))
+        self.history.lock().try_edit(
+            &self.ports,
+            |ports| self.replace_port(ports, port),
+            ComponentChange::Ports,
+        )
     }
 
     /// Replaces an exposed port.
@@ -330,21 +380,29 @@ impl ComponentData {
         &self,
         mut decoration: ForegroundDecoration,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let mut foreground = self.foreground_decorations.write();
-        let background = self.background_decorations.read();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &interfaces,
-            decoration.id().as_str(),
-        )?;
-        decoration.launder(self.shared_string_store());
-        foreground.push(decoration);
-        Ok(())
+        self.edit(
+            || {
+                vec![ComponentChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                let mut foreground = self.foreground_decorations.write();
+                let background = self.background_decorations.read();
+                let components = self.components.read();
+                let interfaces = self.interface_components.read();
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &interfaces,
+                    decoration.id().as_str(),
+                )?;
+                decoration.launder(self.shared_string_store());
+                foreground.push(decoration);
+                Ok(())
+            },
+        )
     }
 
     /// Replaces only the foreground decoration matching the snapshot's ID.
@@ -352,12 +410,20 @@ impl ComponentData {
         &self,
         decoration: ForegroundDecoration,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        common::update_decoration(
-            &mut self.foreground_decorations.write(),
-            decoration,
-            self.shared_string_store(),
-            "component_foreground_decoration_not_found",
+        self.edit(
+            || {
+                vec![ComponentChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::update_decoration(
+                    &mut self.foreground_decorations.write(),
+                    decoration,
+                    self.shared_string_store(),
+                    "component_foreground_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -368,29 +434,40 @@ impl ComponentData {
         new_id: S,
     ) -> Result<(), Message> {
         let new_id = new_id.into();
-        let _edits = self.edits.lock();
-        let mut foreground = self.foreground_decorations.write();
-        let background = self.background_decorations.read();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&foreground, id, "component_foreground_decoration_not_found")?;
-        if id == new_id.as_str() {
-            return Ok(());
-        }
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &interfaces,
-            new_id.as_str(),
-        )?;
-        let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_foreground_decoration_not_found")
-        })?;
-        let new_id = self.shared_string_store().launder(&new_id);
-        *existing = common::DecorationItem::with_id(existing, new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![ComponentChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                let mut foreground = self.foreground_decorations.write();
+                let background = self.background_decorations.read();
+                let components = self.components.read();
+                let interfaces = self.interface_components.read();
+                let index = common::decoration_index(
+                    &foreground,
+                    id,
+                    "component_foreground_decoration_not_found",
+                )?;
+                if id == new_id.as_str() {
+                    return Ok(());
+                }
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &interfaces,
+                    new_id.as_str(),
+                )?;
+                let existing = foreground.get_mut(index).ok_or_else(|| {
+                    common::decoration_not_found(id, "component_foreground_decoration_not_found")
+                })?;
+                let new_id = self.shared_string_store().launder(&new_id);
+                *existing = common::DecorationItem::with_id(existing, new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Removes and returns one foreground decoration by its unique ID.
@@ -398,11 +475,19 @@ impl ComponentData {
         &self,
         id: &str,
     ) -> Result<ForegroundDecoration, Message> {
-        let _edits = self.edits.lock();
-        common::remove_decoration(
-            &mut self.foreground_decorations.write(),
-            id,
-            "component_foreground_decoration_not_found",
+        self.edit(
+            || {
+                vec![ComponentChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::remove_decoration(
+                    &mut self.foreground_decorations.write(),
+                    id,
+                    "component_foreground_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -411,8 +496,11 @@ impl ComponentData {
         for decoration in &mut decorations {
             decoration.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        self.history.lock().edit(
+            &self.foreground_decorations,
+            |value| *value = decorations,
+            ComponentChange::Foreground,
+        );
     }
 
     /// Returns detached background decorations.
@@ -438,21 +526,29 @@ impl ComponentData {
         &self,
         mut decoration: BackgroundDecoration,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let foreground = self.foreground_decorations.read();
-        let mut background = self.background_decorations.write();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &interfaces,
-            decoration.id().as_str(),
-        )?;
-        decoration.launder(self.shared_string_store());
-        background.push(decoration);
-        Ok(())
+        self.edit(
+            || {
+                vec![ComponentChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                let foreground = self.foreground_decorations.read();
+                let mut background = self.background_decorations.write();
+                let components = self.components.read();
+                let interfaces = self.interface_components.read();
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &interfaces,
+                    decoration.id().as_str(),
+                )?;
+                decoration.launder(self.shared_string_store());
+                background.push(decoration);
+                Ok(())
+            },
+        )
     }
 
     /// Replaces only the background decoration matching the snapshot's ID.
@@ -460,12 +556,20 @@ impl ComponentData {
         &self,
         decoration: BackgroundDecoration,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        common::update_decoration(
-            &mut self.background_decorations.write(),
-            decoration,
-            self.shared_string_store(),
-            "component_background_decoration_not_found",
+        self.edit(
+            || {
+                vec![ComponentChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::update_decoration(
+                    &mut self.background_decorations.write(),
+                    decoration,
+                    self.shared_string_store(),
+                    "component_background_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -476,29 +580,40 @@ impl ComponentData {
         new_id: S,
     ) -> Result<(), Message> {
         let new_id = new_id.into();
-        let _edits = self.edits.lock();
-        let foreground = self.foreground_decorations.read();
-        let mut background = self.background_decorations.write();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&background, id, "component_background_decoration_not_found")?;
-        if id == new_id.as_str() {
-            return Ok(());
-        }
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &interfaces,
-            new_id.as_str(),
-        )?;
-        let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_background_decoration_not_found")
-        })?;
-        let new_id = self.shared_string_store().launder(&new_id);
-        *existing = common::DecorationItem::with_id(existing, new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![ComponentChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                let foreground = self.foreground_decorations.read();
+                let mut background = self.background_decorations.write();
+                let components = self.components.read();
+                let interfaces = self.interface_components.read();
+                let index = common::decoration_index(
+                    &background,
+                    id,
+                    "component_background_decoration_not_found",
+                )?;
+                if id == new_id.as_str() {
+                    return Ok(());
+                }
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &interfaces,
+                    new_id.as_str(),
+                )?;
+                let existing = background.get_mut(index).ok_or_else(|| {
+                    common::decoration_not_found(id, "component_background_decoration_not_found")
+                })?;
+                let new_id = self.shared_string_store().launder(&new_id);
+                *existing = common::DecorationItem::with_id(existing, new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Removes and returns one background decoration by its unique ID.
@@ -506,11 +621,19 @@ impl ComponentData {
         &self,
         id: &str,
     ) -> Result<BackgroundDecoration, Message> {
-        let _edits = self.edits.lock();
-        common::remove_decoration(
-            &mut self.background_decorations.write(),
-            id,
-            "component_background_decoration_not_found",
+        self.edit(
+            || {
+                vec![ComponentChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::remove_decoration(
+                    &mut self.background_decorations.write(),
+                    id,
+                    "component_background_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -519,8 +642,11 @@ impl ComponentData {
         for decoration in &mut decorations {
             decoration.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        self.history.lock().edit(
+            &self.background_decorations,
+            |value| *value = decorations,
+            ComponentChange::Background,
+        );
     }
 
     /// Returns detached nested instances.
@@ -533,8 +659,11 @@ impl ComponentData {
         for component in &mut components {
             component.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.components, |value| *value = components);
+        self.history.lock().edit(
+            &self.components,
+            |value| *value = components,
+            ComponentChange::Components,
+        );
     }
 
     /// Returns one detached nested instance.
@@ -557,15 +686,24 @@ impl ComponentData {
     ///
     /// Rejects missing or ambiguous identifiers without modifying state.
     pub(crate) fn update_component(&self, component: ComponentInstance) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let mut components = self.components.write();
-        let interfaces = self.interface_components.read();
-        let mut connections = self.connections.write();
-        let index = self.replace_instance(&mut components, &interfaces, component)?;
-        if let Some(updated) = components.get(index) {
-            common::remove_dangling_connections(&mut connections, updated);
-        }
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Components(self.components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let mut components = self.components.write();
+                let interfaces = self.interface_components.read();
+                let mut connections = self.connections.write();
+                let index = self.replace_instance(&mut components, &interfaces, component)?;
+                if let Some(updated) = components.get(index) {
+                    common::remove_dangling_connections(&mut connections, updated);
+                }
+                Ok(())
+            },
+        )
     }
 
     /// Replaces a nested instance.
@@ -594,8 +732,11 @@ impl ComponentData {
         for interface in &mut interfaces {
             interface.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.interface_components, |value| *value = interfaces);
+        self.history.lock().edit(
+            &self.interface_components,
+            |value| *value = interfaces,
+            ComponentChange::Interfaces,
+        );
     }
 
     /// Returns one detached interface node.
@@ -624,35 +765,45 @@ impl ComponentData {
         &self,
         mut interface: InterfaceComponent,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let index = Self::checked_interface_index(&components, &interfaces, interface.id())?;
-        let existing = interfaces
-            .get(index)
-            .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
-        let old_port = existing.port().clone();
-        if old_port != *interface.port() {
-            common::port_index(&self.ports.read(), interface.port())?;
-            if Self::bound_interface(&interfaces, interface.port())?.is_some() {
-                return Err(Self::duplicate_port_binding(interface.port()));
-            }
-        }
-        interface.launder(self.shared_string_store());
-        let existing = interfaces
-            .get_mut(index)
-            .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
-        let mut connections = self.connections.write();
-        if old_port != *interface.port() {
-            Self::rename_connection_port(
-                &mut connections,
-                interface.id(),
-                &old_port,
-                interface.port(),
-            );
-        }
-        *existing = interface;
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Interfaces(self.interface_components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let index =
+                    Self::checked_interface_index(&components, &interfaces, interface.id())?;
+                let existing = interfaces
+                    .get(index)
+                    .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
+                let old_port = existing.port().clone();
+                if old_port != *interface.port() {
+                    common::port_index(&self.ports.read(), interface.port())?;
+                    if Self::bound_interface(&interfaces, interface.port())?.is_some() {
+                        return Err(Self::duplicate_port_binding(interface.port()));
+                    }
+                }
+                interface.launder(self.shared_string_store());
+                let existing = interfaces
+                    .get_mut(index)
+                    .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
+                let mut connections = self.connections.write();
+                if old_port != *interface.port() {
+                    Self::rename_connection_port(
+                        &mut connections,
+                        interface.id(),
+                        &old_port,
+                        interface.port(),
+                    );
+                }
+                *existing = interface;
+                Ok(())
+            },
+        )
     }
 
     /// Returns detached internal connections.
@@ -665,8 +816,11 @@ impl ComponentData {
         for connection in &mut connections {
             connection.launder(self.shared_string_store());
         }
-        let _edits = self.edits.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        self.history.lock().edit(
+            &self.connections,
+            |value| *value = connections,
+            ComponentChange::Connections,
+        );
     }
 
     /// Resolves endpoint types and atomically appends a non-duplicate connection.
@@ -681,28 +835,36 @@ impl ComponentData {
         to_component: ComponentKey,
         to_port: PortKey,
     ) -> Result<usize, Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        let ports = self.ports.read();
-        let connection = Connection::new(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            ConnectionLine::new(Vec::new()),
-        );
-        let (from_type, to_type) =
-            Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
-        common::edit(&self.connections, |connections| {
-            common::add_connection(
-                connections,
-                connection,
-                from_type,
-                to_type,
-                self.shared_string_store(),
-            )
-        })
+        self.edit(
+            || {
+                vec![ComponentChange::Connections(
+                    self.connections.read().clone(),
+                )]
+            },
+            || {
+                let components = self.components.read();
+                let interfaces = self.interface_components.read();
+                let ports = self.ports.read();
+                let connection = Connection::new(
+                    from_component,
+                    from_port,
+                    to_component,
+                    to_port,
+                    ConnectionLine::new(Vec::new()),
+                );
+                let (from_type, to_type) =
+                    Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
+                common::edit(&self.connections, |connections| {
+                    common::add_connection(
+                        connections,
+                        connection,
+                        from_type,
+                        to_type,
+                        self.shared_string_store(),
+                    )
+                })
+            },
+        )
     }
 
     /// Resolves both endpoints.
@@ -740,17 +902,20 @@ impl ComponentData {
         to_component: &ComponentKey,
         to_port: &PortKey,
     ) -> Result<Connection, Message> {
-        let _edits = self.edits.lock();
-        common::edit(&self.connections, |connections| {
-            common::remove_connection(
-                connections,
-                from_component,
-                from_port,
-                to_component,
-                to_port,
-                "component_connection_not_found",
-            )
-        })
+        self.history.lock().edit(
+            &self.connections,
+            |connections| {
+                common::remove_connection(
+                    connections,
+                    from_component,
+                    from_port,
+                    to_component,
+                    to_port,
+                    "component_connection_not_found",
+                )
+            },
+            ComponentChange::Connections,
+        )
     }
 
     /// Returns one detached internal connection by its current list index.
@@ -775,8 +940,11 @@ impl ComponentData {
     /// Publishes interned constant translations.
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
-        let _edits = self.edits.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        self.history.lock().edit(
+            &self.translations,
+            |value| *value = translations,
+            ComponentChange::Translations,
+        );
     }
 
     /// Returns a detached parameter-definition snapshot.
@@ -787,8 +955,11 @@ impl ComponentData {
     /// Publishes an interned parameter-definition snapshot.
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
-        let _edits = self.edits.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        self.history.lock().edit(
+            &self.parameter_definition,
+            |value| *value = definition,
+            ComponentChange::Parameters,
+        );
     }
 
     /// Returns a detached variable-definition snapshot.
@@ -799,13 +970,16 @@ impl ComponentData {
     /// Publishes an interned variable-definition snapshot.
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
-        let _edits = self.edits.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        self.history.lock().edit(
+            &self.variable_definition,
+            |value| *value = definition,
+            ComponentChange::Variables,
+        );
     }
 
     /// Returns a coherent snapshot of the current editing state.
     pub(crate) fn snapshot(&self) -> constant::Component {
-        let _edits = self.edits.lock();
+        let _history = self.history.lock();
         self.snapshot_locked()
     }
 
@@ -829,7 +1003,7 @@ impl ComponentData {
 
     /// Saves a coherent current snapshot, deriving current required flags/groups.
     pub(crate) fn save(&self) -> Result<(), MessageCollector> {
-        let _edits = self.edits.lock();
+        let mut history = self.history.lock();
         let file = ComponentFile::try_from(&self.snapshot_locked())?;
         let directory = self.project_data.components_dir();
         if !directory.exists() {
@@ -848,104 +1022,148 @@ impl ComponentData {
             file,
             self.project_data.working_directory(),
             &self.file_name,
-        )
+        )?;
+        history.mark_saved();
+        Ok(())
     }
 
     /// Adds a single exposed port.
     fn add_port(&self, mut port: Port) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let mut ports = self.ports.write();
-        common::ensure_port_id_available(&ports, port.id())?;
-        Self::check_exposed_port(&port)?;
-        port.launder(self.shared_string_store());
-        ports.push(port);
-        Ok(())
+        self.edit(
+            || vec![ComponentChange::Ports(self.ports.read().clone())],
+            || {
+                let mut ports = self.ports.write();
+                common::ensure_port_id_available(&ports, port.id())?;
+                Self::check_exposed_port(&port)?;
+                port.launder(self.shared_string_store());
+                ports.push(port);
+                Ok(())
+            },
+        )
     }
 
     /// Renames an exposed port and updates its interface binding and wires.
     fn rename_port(&self, id: &PortKey, new_id: PortKey) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let mut ports = self.ports.write();
-        let mut connections = self.connections.write();
-        self.rename_exposed_port(
-            &mut ports,
-            &components,
-            &mut interfaces,
-            &mut connections,
-            id,
-            new_id,
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Interfaces(self.interface_components.read().clone()),
+                    ComponentChange::Ports(self.ports.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let mut ports = self.ports.write();
+                let mut connections = self.connections.write();
+                self.rename_exposed_port(
+                    &mut ports,
+                    &components,
+                    &mut interfaces,
+                    &mut connections,
+                    id,
+                    new_id,
+                )
+            },
         )
     }
 
     /// Removes an exposed port and any bound node and wires.
     fn remove_port(&self, id: &PortKey) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let mut ports = self.ports.write();
-        let index = common::port_index(&ports, id)?;
-        if let Some(node) = Self::bound_interface(&interfaces, id)? {
-            let node_index = Self::checked_interface_index(&components, &interfaces, node.id())?;
-            let mut connections = self.connections.write();
-            let removed = interfaces.remove(node_index);
-            Self::remove_incident_connections(&mut connections, removed.id());
-            ports.remove(index);
-        } else {
-            ports.remove(index);
-        }
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Interfaces(self.interface_components.read().clone()),
+                    ComponentChange::Ports(self.ports.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let mut ports = self.ports.write();
+                let index = common::port_index(&ports, id)?;
+                if let Some(node) = Self::bound_interface(&interfaces, id)? {
+                    let node_index =
+                        Self::checked_interface_index(&components, &interfaces, node.id())?;
+                    let mut connections = self.connections.write();
+                    let removed = interfaces.remove(node_index);
+                    Self::remove_incident_connections(&mut connections, removed.id());
+                    ports.remove(index);
+                } else {
+                    ports.remove(index);
+                }
+                Ok(())
+            },
+        )
     }
 
     /// Renames a nested instance and updates its wires.
     fn rename_component(&self, id: &ComponentKey, mut new_id: ComponentKey) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let mut components = self.components.write();
-        let interfaces = self.interface_components.read();
-        let index = Self::removable_instance_index(&components, &interfaces, id)?;
-        if id == &new_id {
-            return Ok(());
-        }
-        common::ensure_component_id_available(
-            &self.foreground_decorations.read(),
-            &self.background_decorations.read(),
-            &components,
-            &interfaces,
-            &new_id,
-        )?;
-        let instance = components
-            .get_mut(index)
-            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))?;
-        let mut connections = self.connections.write();
-        new_id.launder(self.shared_string_store());
-        let mut edited: editable::ComponentInstance = instance.clone().into();
-        edited.set_id(new_id.clone());
-        *instance = edited.into();
-        common::rename_connection_node(&mut connections, id, &new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Components(self.components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let mut components = self.components.write();
+                let interfaces = self.interface_components.read();
+                let index = Self::removable_instance_index(&components, &interfaces, id)?;
+                if id == &new_id {
+                    return Ok(());
+                }
+                common::ensure_component_id_available(
+                    &self.foreground_decorations.read(),
+                    &self.background_decorations.read(),
+                    &components,
+                    &interfaces,
+                    &new_id,
+                )?;
+                let instance = components.get_mut(index).ok_or_else(|| {
+                    common::component_not_found(id, "component_instance_not_found")
+                })?;
+                let mut connections = self.connections.write();
+                new_id.launder(self.shared_string_store());
+                let mut edited: editable::ComponentInstance = instance.clone().into();
+                edited.set_id(new_id.clone());
+                *instance = edited.into();
+                common::rename_connection_node(&mut connections, id, &new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Adds an interface node bound to an existing port.
     fn add_interface_component(&self, mut interface: InterfaceComponent) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let ports = self.ports.read();
-        common::ensure_component_id_available(
-            &self.foreground_decorations.read(),
-            &self.background_decorations.read(),
-            &components,
-            &interfaces,
-            interface.id(),
-        )?;
-        common::port_index(&ports, interface.port())?;
-        if Self::bound_interface(&interfaces, interface.port())?.is_some() {
-            return Err(Self::duplicate_port_binding(interface.port()));
-        }
-        interface.launder(self.shared_string_store());
-        interfaces.push(interface);
-        Ok(())
+        self.edit(
+            || {
+                vec![ComponentChange::Interfaces(
+                    self.interface_components.read().clone(),
+                )]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let ports = self.ports.read();
+                common::ensure_component_id_available(
+                    &self.foreground_decorations.read(),
+                    &self.background_decorations.read(),
+                    &components,
+                    &interfaces,
+                    interface.id(),
+                )?;
+                common::port_index(&ports, interface.port())?;
+                if Self::bound_interface(&interfaces, interface.port())?.is_some() {
+                    return Err(Self::duplicate_port_binding(interface.port()));
+                }
+                interface.launder(self.shared_string_store());
+                interfaces.push(interface);
+                Ok(())
+            },
+        )
     }
 
     /// Renames an interface node and updates its wires.
@@ -954,51 +1172,73 @@ impl ComponentData {
         id: &ComponentKey,
         mut new_id: ComponentKey,
     ) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let index = Self::checked_interface_index(&components, &interfaces, id)?;
-        if id == &new_id {
-            return Ok(());
-        }
-        common::ensure_component_id_available(
-            &self.foreground_decorations.read(),
-            &self.background_decorations.read(),
-            &components,
-            &interfaces,
-            &new_id,
-        )?;
-        let interface = interfaces
-            .get_mut(index)
-            .ok_or_else(|| common::interface_component_not_found(id))?;
-        let mut connections = self.connections.write();
-        new_id.launder(self.shared_string_store());
-        let mut edited: editable::InterfaceComponent = interface.clone().into();
-        edited.set_id(new_id.clone());
-        *interface = edited.into();
-        common::rename_connection_node(&mut connections, id, &new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Interfaces(self.interface_components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let index = Self::checked_interface_index(&components, &interfaces, id)?;
+                if id == &new_id {
+                    return Ok(());
+                }
+                common::ensure_component_id_available(
+                    &self.foreground_decorations.read(),
+                    &self.background_decorations.read(),
+                    &components,
+                    &interfaces,
+                    &new_id,
+                )?;
+                let interface = interfaces
+                    .get_mut(index)
+                    .ok_or_else(|| common::interface_component_not_found(id))?;
+                let mut connections = self.connections.write();
+                new_id.launder(self.shared_string_store());
+                let mut edited: editable::InterfaceComponent = interface.clone().into();
+                edited.set_id(new_id.clone());
+                *interface = edited.into();
+                common::rename_connection_node(&mut connections, id, &new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Removes an interface node and its wires.
     fn remove_interface_component(&self, id: &ComponentKey) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let components = self.components.read();
-        let mut interfaces = self.interface_components.write();
-        let index = Self::checked_interface_index(&components, &interfaces, id)?;
-        let mut connections = self.connections.write();
-        interfaces.remove(index);
-        Self::remove_incident_connections(&mut connections, id);
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Interfaces(self.interface_components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let components = self.components.read();
+                let mut interfaces = self.interface_components.write();
+                let index = Self::checked_interface_index(&components, &interfaces, id)?;
+                let mut connections = self.connections.write();
+                interfaces.remove(index);
+                Self::remove_incident_connections(&mut connections, id);
+                Ok(())
+            },
+        )
     }
 
     /// Inserts one nested instance, respecting the shared instance/interface namespace.
     pub(crate) fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
-        let _edits = self.edits.lock();
-        let interfaces = self.interface_components.read();
-        common::edit(&self.components, |components| {
-            self.insert_instance(components, &interfaces, component)
-        })
+        self.edit(
+            || vec![ComponentChange::Components(self.components.read().clone())],
+            || {
+                let interfaces = self.interface_components.read();
+                common::edit(&self.components, |components| {
+                    self.insert_instance(components, &interfaces, component)
+                })
+            },
+        )
     }
 
     /// Inserts an instance.
@@ -1022,14 +1262,23 @@ impl ComponentData {
 
     /// Removes one nested instance and its incident connections atomically.
     pub(crate) fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
-        let _edits = self.edits.lock();
-        let interfaces = self.interface_components.read();
-        let mut components = self.components.write();
-        let index = Self::removable_instance_index(&components, &interfaces, id)?;
-        let mut connections = self.connections.write();
-        let removed = components.remove(index);
-        Self::remove_incident_connections(&mut connections, id);
-        Ok(removed)
+        self.edit(
+            || {
+                vec![
+                    ComponentChange::Components(self.components.read().clone()),
+                    ComponentChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let interfaces = self.interface_components.read();
+                let mut components = self.components.write();
+                let index = Self::removable_instance_index(&components, &interfaces, id)?;
+                let mut connections = self.connections.write();
+                let removed = components.remove(index);
+                Self::remove_incident_connections(&mut connections, id);
+                Ok(removed)
+            },
+        )
     }
 
     /// Resolves an instance without accepting a collision with an interface node.
@@ -1163,6 +1412,87 @@ impl ComponentData {
     fn remove_incident_connections(connections: &mut Vec<Connection>, id: &ComponentKey) {
         connections.retain(|wire| wire.from_component() != id && wire.to_component() != id);
     }
+    /// Returns a coherent snapshot paired with its history status.
+    pub(crate) fn snapshot_with_status(&self) -> (DocumentStatus, constant::Component) {
+        let history = self.history.lock();
+        (history.status(), self.snapshot_locked())
+    }
+
+    /// Swaps a retained command without recording another edit.
+    fn swap_change(&self, change: ComponentChange) -> ComponentChange {
+        match change {
+            ComponentChange::Batch(changes) => ComponentChange::Batch(
+                changes
+                    .into_iter()
+                    .map(|change| self.swap_change(change))
+                    .collect(),
+            ),
+            ComponentChange::Metadata(value) => {
+                ComponentChange::Metadata(history::swap(&self.metadata, value))
+            }
+            ComponentChange::Gui(value) => {
+                ComponentChange::Gui(history::swap(&self.gui_metadata, value))
+            }
+            ComponentChange::Ports(value) => {
+                ComponentChange::Ports(history::swap(&self.ports, value))
+            }
+            ComponentChange::Foreground(value) => {
+                ComponentChange::Foreground(history::swap(&self.foreground_decorations, value))
+            }
+            ComponentChange::Background(value) => {
+                ComponentChange::Background(history::swap(&self.background_decorations, value))
+            }
+            ComponentChange::Components(value) => {
+                ComponentChange::Components(history::swap(&self.components, value))
+            }
+            ComponentChange::Interfaces(value) => {
+                ComponentChange::Interfaces(history::swap(&self.interface_components, value))
+            }
+            ComponentChange::Connections(value) => {
+                ComponentChange::Connections(history::swap(&self.connections, value))
+            }
+            ComponentChange::Translations(value) => {
+                ComponentChange::Translations(history::swap(&self.translations, value))
+            }
+            ComponentChange::Parameters(value) => {
+                ComponentChange::Parameters(history::swap(&self.parameter_definition, value))
+            }
+            ComponentChange::Variables(value) => {
+                ComponentChange::Variables(history::swap(&self.variable_definition, value))
+            }
+        }
+    }
+
+    /// Returns coherent frontend-visible history status.
+    pub(crate) fn status(&self) -> DocumentStatus {
+        self.history.lock().status()
+    }
+
+    /// Undoes one retained command.
+    pub(crate) fn undo(&self) -> bool {
+        self.history.lock().undo(|change| self.swap_change(change))
+    }
+
+    /// Redoes one retained command.
+    pub(crate) fn redo(&self) -> bool {
+        self.history.lock().redo(|change| self.swap_change(change))
+    }
+
+    /// Records only changed fields, treating a multi-field command as one undo step.
+    fn edit<R>(&self, capture: impl Fn() -> Vec<ComponentChange>, update: impl FnOnce() -> R) -> R {
+        let mut history = self.history.lock();
+        let before = capture();
+        let result = update();
+        let changes: Vec<_> = before
+            .into_iter()
+            .zip(capture())
+            .filter_map(|(before, after)| (before != after).then_some(before))
+            .collect();
+        if !changes.is_empty() {
+            history.record(ComponentChange::Batch(changes));
+        }
+        result
+    }
 }
 
 /// Authoring interface to a local `.hxc` component definition.
@@ -1170,6 +1500,7 @@ impl ComponentData {
 /// Clones share edits; each editable field has its own lock. Reads return detached
 /// constant snapshots, never lock guards. Commands and coherent snapshots are serialized;
 /// separate getter calls are not a transaction.
+/// Clones also share revisions and up to 100 undoable commands.
 /// Use [`Self::copy_to_project`] for an independent editing handle.
 ///
 /// Loading checks filenames and schema but does not run full semantic or canvas
@@ -1217,6 +1548,59 @@ pub struct Component {
 }
 
 impl Component {
+    /// Creates and persists an empty document without overwriting an existing path.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, validation, or I/O errors.
+    pub fn create(
+        project: &Project,
+        file_name: &Utf8Path,
+        metadata: Metadata,
+        gui_metadata: GuiMetadata,
+    ) -> Result<Self, MessageCollector> {
+        hrafnix_files::formats::component::validate_file_name(file_name)?;
+        let snapshot = constant::Component::empty(
+            metadata,
+            ComponentSource::File {
+                path: file_name.to_owned(),
+            },
+            gui_metadata,
+        );
+        let file = ComponentFile::try_from(&snapshot)?;
+        common::create_document_directory(&project.components_dir())?;
+        project.data().file_cache().create_component_file(
+            file,
+            project.working_directory(),
+            file_name,
+        )?;
+        Self::open(project, file_name).map_err(Into::into)
+    }
+
+    /// Returns the shared revision, dirty state, and history lengths.
+    #[must_use]
+    pub fn status(&self) -> DocumentStatus {
+        self.data.status()
+    }
+
+    /// Returns a coherent snapshot paired with its history status.
+    #[must_use]
+    pub fn snapshot_with_status(&self) -> (DocumentStatus, constant::Component) {
+        self.data.snapshot_with_status()
+    }
+
+    /// Undoes one edit; empty history leaves revision unchanged.
+    #[must_use]
+    pub fn undo(&self) -> bool {
+        self.data.undo()
+    }
+
+    /// Redoes one edit; a new effective edit clears redo history.
+    #[must_use]
+    pub fn redo(&self) -> bool {
+        self.data.redo()
+    }
+
     /// Copies current definition data into an independent handle owned by `project`.
     ///
     /// Does no file/cache I/O and does not inspect or merge an existing destination.
@@ -2004,6 +2388,27 @@ mod tests {
             Dimension::new(20, 20),
             BackgroundDecorationKind::Frame,
         )
+    }
+
+    #[test]
+    fn main_port_rename_is_one_reversible_topology_command() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let before = component.snapshot();
+        let id = port_key!("in").into();
+        let new_id = port_key!("renamed").into();
+        component.rename_port(&id, new_id).unwrap();
+        let renamed = component.snapshot();
+        assert_ne!(renamed, before);
+        assert_eq!(component.status().undo_count(), 1);
+        assert!(component.undo());
+        assert_eq!(component.snapshot(), before);
+        let status = component.status();
+        component.rename_port(&id, id.clone()).unwrap();
+        assert_eq!(component.status(), status);
+        assert!(component.redo());
+        assert_eq!(component.snapshot(), renamed);
     }
 
     #[test]
@@ -3380,5 +3785,459 @@ mod tests {
             Component::open(&source_project, name).unwrap().name(),
             "Copy only"
         );
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+    use hrafnix_datastore::definition::StringDefinition;
+    use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_domain::constant::{
+        BackgroundDecorationKind, Dimension, FontSize, ForegroundDecorationKind, PortGuiMetadata,
+        PortLocation, Position, Rotation, TextDecoration,
+    };
+    use hrafnix_domain::port::{PortType, SignalKind};
+    use hrafnix_domain::{Icon, editable};
+    use hrafnix_keys::{ParameterKey, VariableKey, component_key, port_key};
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Local component with two exposed ports and their internal connection points.
+    const COMPONENT: &str = r#"{
+        "file-version": "1",
+        "component": {
+            "metadata": {
+                "display-name": "Example", "description": "A component", "author": "Hrafnix",
+                "minimum-version-major": 0, "minimum-version-minor": 1
+            },
+            "gui_metadata": {
+                "dimensions": {"width": 10, "height": 10},
+                "icon": {"type": "file", "path": "component.svg"}
+            },
+            "ports": [
+                {
+                    "id": "in", "display_name": "Input", "type": "input", "kind": "signal",
+                    "required": false, "gui_metadata": {"location": {"x": 0, "y": 5}}
+                },
+                {
+                    "id": "out", "display_name": "Output", "type": "output", "kind": "signal",
+                    "required": false, "gui_metadata": {"location": {"x": 10, "y": 5}}
+                }
+            ],
+            "foreground_decorations": [], "background_decorations": [],
+            "components": [],
+            "interface_components": [
+                {"id": "entry", "port": "in", "position": {"x": 10, "y": 20}, "rotation": 0},
+                {"id": "exit", "port": "out", "position": {"x": 40, "y": 20}, "rotation": 90}
+            ],
+            "connections": [],
+            "translations": {"language": "en", "translations": {}},
+            "parameter_definition": [], "variable_definition": []
+        }
+    }"#;
+
+    /// Isolated temporary project for component lifecycle tests.
+    struct TestDirectory {
+        /// Directory owned by this fixture.
+        path: Utf8PathBuf,
+    }
+
+    impl TestDirectory {
+        /// Creates a uniquely named fixture directory.
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let path = Utf8PathBuf::try_from(std::env::current_dir().unwrap())
+                .unwrap()
+                .join(format!(
+                    "hrafnix-design-component-{}-{}",
+                    std::process::id(),
+                    NEXT_ID.fetch_add(1, Ordering::Relaxed),
+                ));
+            fs::create_dir(&path).unwrap();
+            Self { path }
+        }
+
+        /// Creates a local project containing the component fixture.
+        fn project(&self) -> Project {
+            let project = Project::create(self.path.clone(), "test-project").unwrap();
+            fs::create_dir(project.components_dir()).unwrap();
+            fs::write(project.components_dir().join("example.hxc"), COMPONENT).unwrap();
+            project
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.path).unwrap();
+        }
+    }
+
+    /// Creates a nested instance with ordinary input/output snapshots.
+    fn nested(component: &Component, id: ComponentKey) -> ComponentInstance {
+        ComponentInstance::new(
+            id,
+            ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            component.metadata(),
+            Position::new(80, 40),
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
+            vec![
+                Port::new(
+                    port_key!("in").into(),
+                    "Input".into(),
+                    PortType::Input(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(0, 5)),
+                    false,
+                ),
+                Port::new(
+                    port_key!("out").into(),
+                    "Output".into(),
+                    PortType::Output(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(10, 5)),
+                    false,
+                ),
+            ],
+            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            Vec::new(),
+        )
+    }
+
+    #[test]
+    fn create_save_reopen_and_instantiate_use_current_definition_snapshots() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let name = Utf8Path::new("created.hxc");
+        let metadata = Metadata::new(
+            "Created".into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::new(0, 1),
+        );
+        let gui = GuiMetadata::new(Dimension::new(20, 20), Icon::File("created.svg".into()));
+        let component = Component::create(&project, name, metadata.clone(), gui.clone()).unwrap();
+        assert_eq!(component.validate(), Ok(()));
+        assert!(!component.status().is_dirty());
+        let original_bytes = fs::read(component.file_path()).unwrap();
+        assert!(Component::create(&project, name, metadata, gui).is_err());
+        assert_eq!(fs::read(component.file_path()).unwrap(), original_bytes);
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(project.working_directory(), name, None)
+            .unwrap();
+        let original_hash = component.source_hash();
+        component.set_name("Saved component");
+        component.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    ParameterKey::new("p_label".into()).unwrap(),
+                    StringDefinition::new_with_default("Label", "Default label"),
+                )
+                .finish(),
+        );
+        component.save().unwrap();
+        assert!(!component.status().is_dirty());
+        assert!(!cached.is_current());
+        assert_eq!(component.source_hash(), original_hash);
+        let reopened = Component::open(&project, name).unwrap();
+        assert_eq!(reopened.snapshot(), component.snapshot());
+        let instance = component
+            .instantiate(
+                component_key!("instance").into(),
+                Position::new(80, 20),
+                Rotation::Degrees90,
+            )
+            .unwrap();
+        assert_eq!(instance.source(), component.source());
+        assert_eq!(instance.metadata().display_name(), "Saved component");
+        assert_eq!(instance.position(), Position::new(80, 20));
+        assert_eq!(instance.rotation(), Rotation::Degrees90);
+        assert_eq!(
+            instance.parameters().definition(),
+            &component.parameter_definition()
+        );
+        assert!(
+            instance
+                .metadata()
+                .display_name()
+                .ptr_eq(&project.shared_string_store().get("Saved component"))
+        );
+        assert!(component.undo());
+        assert!(component.status().is_dirty());
+        assert!(component.redo());
+        assert!(!component.status().is_dirty());
+    }
+
+    fn assert_undoable(component: &Component, edit: impl FnOnce()) {
+        let before = component.snapshot();
+        let revision = component.status().revision();
+        edit();
+        let after = component.snapshot();
+        assert_ne!(before, after);
+        assert_eq!(component.status().revision(), revision + 1);
+        assert!(component.clone().undo());
+        assert_eq!(component.snapshot(), before);
+        assert!(component.redo());
+        assert_eq!(component.snapshot(), after);
+    }
+
+    #[test]
+    fn every_editable_component_field_participates_in_undo_and_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        assert_undoable(&component, || component.set_name("Edited"));
+        assert_undoable(&component, || {
+            component.set_description("Edited description");
+        });
+        assert_undoable(&component, || component.set_author("Edited author"));
+        assert_undoable(&component, || {
+            component.set_gui_metadata(GuiMetadata::new(
+                Dimension::new(40, 40),
+                Icon::File("edited.svg".into()),
+            ));
+        });
+        assert_undoable(&component, || component.set_ports(Vec::new()));
+        assert_undoable(&component, || {
+            component.set_foreground_decorations(vec![ForegroundDecoration::new(
+                "label".into(),
+                Position::new(0, 0),
+                Dimension::new(10, 10),
+                ForegroundDecorationKind::Text(TextDecoration::new(
+                    "Label".into(),
+                    FontSize::new(1000),
+                )),
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_background_decorations(vec![BackgroundDecoration::new(
+                "frame".into(),
+                Position::new(20, 20),
+                Dimension::new(10, 10),
+                BackgroundDecorationKind::Frame,
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_components(vec![nested(&component, component_key!("child").into())]);
+        });
+        assert_undoable(&component, || {
+            component.set_interface_components(Vec::new());
+        });
+        assert_undoable(&component, || {
+            component.set_connections(vec![Connection::new(
+                component_key!("child").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("out").into(),
+                ConnectionLine::new(Vec::new()),
+            )]);
+        });
+        assert_undoable(&component, || {
+            component.set_translations(Translations::new(
+                "de".into(),
+                std::collections::BTreeMap::new(),
+            ));
+        });
+        assert_undoable(&component, || {
+            component.set_parameter_definition(
+                ParameterObjectDefinition::builder()
+                    .with(
+                        ParameterKey::new("p_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+        assert_undoable(&component, || {
+            component.set_variable_definition(
+                VariableObjectDefinition::builder()
+                    .with(
+                        VariableKey::new("v_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+    }
+
+    #[test]
+    fn required_port_groups_are_derived_from_current_wiring_when_saved_or_instantiated() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = Component::open(&project, name).unwrap();
+        let mut child: editable::ComponentInstance =
+            nested(&component, component_key!("child").into()).into();
+        child
+            .ports_mut()
+            .iter_mut()
+            .find(|port| port.id().as_str() == "in")
+            .unwrap()
+            .set_required(true);
+        component.add_component(child.into()).unwrap();
+        component
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                component_key!("child").into(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        assert_eq!(
+            component.source_required_port_groups(),
+            Vec::<Vec<PortKey>>::new()
+        );
+        assert_eq!(
+            component.required_port_groups().unwrap(),
+            vec![vec![PortKey::from(port_key!("in"))]]
+        );
+        let instance = component
+            .instantiate(
+                component_key!("instance").into(),
+                Position::new(200, 200),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        assert_eq!(
+            instance.required_port_groups(),
+            &[vec![PortKey::from(port_key!("in"))]]
+        );
+        assert!(
+            instance
+                .ports()
+                .iter()
+                .find(|port| port.id().as_str() == "in")
+                .unwrap()
+                .required()
+        );
+        assert_eq!(component.validate(), Ok(()));
+        component.save().unwrap();
+        let reopened = Component::open(&project, name).unwrap();
+        assert_eq!(
+            reopened.source_required_port_groups(),
+            vec![vec![PortKey::from(port_key!("in"))]]
+        );
+        assert!(reopened.port(&port_key!("in").into()).unwrap().required());
+        assert!(component.undo());
+        assert_eq!(
+            component.required_port_groups().unwrap(),
+            Vec::<Vec<PortKey>>::new()
+        );
+        assert!(component.status().is_dirty());
+    }
+
+    #[test]
+    fn removing_an_instance_restores_its_order_and_incident_connections_in_one_undo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        let first = nested(&component, component_key!("first").into());
+        let second = nested(&component, component_key!("second").into());
+        component.add_component(first.clone()).unwrap();
+        component.add_component(second.clone()).unwrap();
+        let before = component.status();
+        assert!(component.add_component(first.clone()).is_err());
+        assert!(
+            component
+                .add_component(nested(&component, component_key!("entry").into()))
+                .is_err()
+        );
+        assert_eq!(component.status(), before);
+        component
+            .add_connection(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                first.id().clone(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        component
+            .add_connection(
+                first.id().clone(),
+                port_key!("out").into(),
+                second.id().clone(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        component
+            .add_connection(
+                second.id().clone(),
+                port_key!("out").into(),
+                component_key!("exit").into(),
+                port_key!("out").into(),
+            )
+            .unwrap();
+        let (before, snapshot) = component.snapshot_with_status();
+        assert_eq!(component.remove_component(first.id()).unwrap(), first);
+        assert_eq!(component.status().revision(), before.revision() + 1);
+        assert_eq!(component.components(), vec![second.clone()]);
+        assert_eq!(component.connections().len(), 1);
+        assert_eq!(
+            component.connection(0).unwrap().from_component(),
+            second.id()
+        );
+        assert!(component.undo());
+        assert_eq!(component.snapshot(), snapshot);
+        assert!(component.redo());
+        assert_eq!(component.connections().len(), 1);
+        let before = component.status();
+        assert!(component.remove_component(first.id()).is_err());
+        assert_eq!(component.status(), before);
+    }
+
+    #[test]
+    fn invalid_component_save_keeps_dirty_state_history_and_last_saved_bytes() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = Component::open(&project, name).unwrap();
+        let bytes = fs::read(component.file_path()).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_component_file(project.working_directory(), name, None)
+            .unwrap();
+        component.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("component.svg".into()),
+        ));
+        let before = component.status();
+        assert!(component.validate().is_err());
+        assert!(component.save().is_err());
+        assert_eq!(component.status(), before);
+        assert!(component.status().is_dirty());
+        assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
+        assert!(cached.is_current());
+        assert!(component.undo());
+        assert!(!component.status().is_dirty());
+    }
+
+    #[test]
+    fn component_history_has_a_hundred_step_limit_and_noop_setters_preserve_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        for edit in 1..=101 {
+            component.set_name(format!("Edit {edit}"));
+        }
+        assert_eq!(component.status().undo_count(), crate::HISTORY_LIMIT);
+        for _ in 0..crate::HISTORY_LIMIT {
+            assert!(component.undo());
+        }
+        assert_eq!(component.name(), "Edit 1");
+        let before = component.status();
+        component.set_name(component.name());
+        assert!(
+            component
+                .remove_component(&component_key!("missing").into())
+                .is_err()
+        );
+        assert!(!component.undo());
+        assert_eq!(component.status(), before);
+        component.set_author("New branch");
+        assert!(!component.redo());
     }
 }

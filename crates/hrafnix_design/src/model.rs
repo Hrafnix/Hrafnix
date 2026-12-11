@@ -1,5 +1,7 @@
+use crate::DocumentStatus;
 use crate::common;
-use crate::project::ProjectData;
+use crate::history::{self, History};
+use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
@@ -19,11 +21,36 @@ use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
+/// Values swapped by one model edit, retaining only affected fields.
+#[derive(Debug, PartialEq)]
+enum ModelChange {
+    /// Descriptive metadata.
+    Metadata(Metadata),
+    /// Foreground decorations.
+    Foreground(Vec<ForegroundDecoration>),
+    /// Background decorations.
+    Background(Vec<BackgroundDecoration>),
+    /// Frozen global settings.
+    GlobalSettings(GlobalObjectFrozen),
+    /// Nested instances.
+    Components(Vec<ComponentInstance>),
+    /// Connections.
+    Connections(Vec<Connection>),
+    /// Source text and translations.
+    Translations(Translations),
+    /// Parameter definitions.
+    Parameters(ParameterObjectDefinition),
+    /// Variable definitions.
+    Variables(VariableObjectDefinition),
+    /// Several fields changed by one atomic command.
+    Batch(Vec<Self>),
+}
+
 /// Shared constant model snapshots with an independent lock for each state field.
 #[derive(Debug, Clone)]
 pub(crate) struct ModelData {
     /// Serializes mutations, coherent snapshots, and saves across clones.
-    mutation_lock: Arc<Mutex<()>>,
+    history: Arc<Mutex<History<ModelChange>>>,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Shared project resources.
@@ -56,7 +83,7 @@ impl ModelData {
     /// Initializes editable state from a file snapshot at a validated filename.
     fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ModelFile) -> Self {
         Self {
-            mutation_lock: Arc::new(Mutex::new(())),
+            history: Arc::new(Mutex::new(History::new())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: file.file_hash(),
@@ -104,8 +131,11 @@ impl ModelData {
     /// Replaces descriptive metadata with a constant snapshot.
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        self.history.lock().edit(
+            &self.metadata,
+            |value| *value = metadata,
+            ModelChange::Metadata,
+        );
     }
 
     /// Returns the model's display name.
@@ -154,10 +184,13 @@ impl ModelData {
 
     /// Publishes a constant snapshot while holding the lock across a metadata edit.
     fn update_metadata(&self, update: impl FnOnce(&mut editable::Metadata)) {
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), update);
-        });
+        self.history.lock().edit(
+            &self.metadata,
+            |metadata| {
+                common::update_metadata(metadata, self.shared_string_store(), update);
+            },
+            ModelChange::Metadata,
+        );
     }
 
     /// Returns detached foreground decoration snapshots.
@@ -185,20 +218,28 @@ impl ModelData {
         &self,
         mut decoration: ForegroundDecoration,
     ) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        let mut foreground = self.foreground_decorations.write();
-        let background = self.background_decorations.read();
-        let components = self.components.read();
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &[],
-            decoration.id().as_str(),
-        )?;
-        decoration.launder(self.shared_string_store());
-        foreground.push(decoration);
-        Ok(())
+        self.edit(
+            || {
+                vec![ModelChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                let mut foreground = self.foreground_decorations.write();
+                let background = self.background_decorations.read();
+                let components = self.components.read();
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &[],
+                    decoration.id().as_str(),
+                )?;
+                decoration.launder(self.shared_string_store());
+                foreground.push(decoration);
+                Ok(())
+            },
+        )
     }
 
     /// Replaces only the foreground decoration matching the snapshot's ID.
@@ -206,12 +247,20 @@ impl ModelData {
         &self,
         decoration: ForegroundDecoration,
     ) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        common::update_decoration(
-            &mut self.foreground_decorations.write(),
-            decoration,
-            self.shared_string_store(),
-            "model_foreground_decoration_not_found",
+        self.edit(
+            || {
+                vec![ModelChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::update_decoration(
+                    &mut self.foreground_decorations.write(),
+                    decoration,
+                    self.shared_string_store(),
+                    "model_foreground_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -222,28 +271,39 @@ impl ModelData {
         new_id: S,
     ) -> Result<(), Message> {
         let new_id = new_id.into();
-        let _mutation = self.mutation_lock.lock();
-        let mut foreground = self.foreground_decorations.write();
-        let background = self.background_decorations.read();
-        let components = self.components.read();
-        let index =
-            common::decoration_index(&foreground, id, "model_foreground_decoration_not_found")?;
-        if id == new_id.as_str() {
-            return Ok(());
-        }
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &[],
-            new_id.as_str(),
-        )?;
-        let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_foreground_decoration_not_found")
-        })?;
-        let new_id = self.shared_string_store().launder(&new_id);
-        *existing = common::DecorationItem::with_id(existing, new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![ModelChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                let mut foreground = self.foreground_decorations.write();
+                let background = self.background_decorations.read();
+                let components = self.components.read();
+                let index = common::decoration_index(
+                    &foreground,
+                    id,
+                    "model_foreground_decoration_not_found",
+                )?;
+                if id == new_id.as_str() {
+                    return Ok(());
+                }
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &[],
+                    new_id.as_str(),
+                )?;
+                let existing = foreground.get_mut(index).ok_or_else(|| {
+                    common::decoration_not_found(id, "model_foreground_decoration_not_found")
+                })?;
+                let new_id = self.shared_string_store().launder(&new_id);
+                *existing = common::DecorationItem::with_id(existing, new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Removes and returns one foreground decoration by its unique ID.
@@ -251,11 +311,19 @@ impl ModelData {
         &self,
         id: &str,
     ) -> Result<ForegroundDecoration, Message> {
-        let _mutation = self.mutation_lock.lock();
-        common::remove_decoration(
-            &mut self.foreground_decorations.write(),
-            id,
-            "model_foreground_decoration_not_found",
+        self.edit(
+            || {
+                vec![ModelChange::Foreground(
+                    self.foreground_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::remove_decoration(
+                    &mut self.foreground_decorations.write(),
+                    id,
+                    "model_foreground_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -264,8 +332,11 @@ impl ModelData {
         for decoration in &mut decorations {
             decoration.launder(self.shared_string_store());
         }
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        self.history.lock().edit(
+            &self.foreground_decorations,
+            |value| *value = decorations,
+            ModelChange::Foreground,
+        );
     }
 
     /// Returns detached background decoration snapshots.
@@ -293,20 +364,28 @@ impl ModelData {
         &self,
         mut decoration: BackgroundDecoration,
     ) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        let foreground = self.foreground_decorations.read();
-        let mut background = self.background_decorations.write();
-        let components = self.components.read();
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &[],
-            decoration.id().as_str(),
-        )?;
-        decoration.launder(self.shared_string_store());
-        background.push(decoration);
-        Ok(())
+        self.edit(
+            || {
+                vec![ModelChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                let foreground = self.foreground_decorations.read();
+                let mut background = self.background_decorations.write();
+                let components = self.components.read();
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &[],
+                    decoration.id().as_str(),
+                )?;
+                decoration.launder(self.shared_string_store());
+                background.push(decoration);
+                Ok(())
+            },
+        )
     }
 
     /// Replaces only the background decoration matching the snapshot's ID.
@@ -314,12 +393,20 @@ impl ModelData {
         &self,
         decoration: BackgroundDecoration,
     ) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        common::update_decoration(
-            &mut self.background_decorations.write(),
-            decoration,
-            self.shared_string_store(),
-            "model_background_decoration_not_found",
+        self.edit(
+            || {
+                vec![ModelChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::update_decoration(
+                    &mut self.background_decorations.write(),
+                    decoration,
+                    self.shared_string_store(),
+                    "model_background_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -330,28 +417,39 @@ impl ModelData {
         new_id: S,
     ) -> Result<(), Message> {
         let new_id = new_id.into();
-        let _mutation = self.mutation_lock.lock();
-        let foreground = self.foreground_decorations.read();
-        let mut background = self.background_decorations.write();
-        let components = self.components.read();
-        let index =
-            common::decoration_index(&background, id, "model_background_decoration_not_found")?;
-        if id == new_id.as_str() {
-            return Ok(());
-        }
-        common::ensure_document_id_available(
-            &foreground,
-            &background,
-            &components,
-            &[],
-            new_id.as_str(),
-        )?;
-        let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_background_decoration_not_found")
-        })?;
-        let new_id = self.shared_string_store().launder(&new_id);
-        *existing = common::DecorationItem::with_id(existing, new_id);
-        Ok(())
+        self.edit(
+            || {
+                vec![ModelChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                let foreground = self.foreground_decorations.read();
+                let mut background = self.background_decorations.write();
+                let components = self.components.read();
+                let index = common::decoration_index(
+                    &background,
+                    id,
+                    "model_background_decoration_not_found",
+                )?;
+                if id == new_id.as_str() {
+                    return Ok(());
+                }
+                common::ensure_document_id_available(
+                    &foreground,
+                    &background,
+                    &components,
+                    &[],
+                    new_id.as_str(),
+                )?;
+                let existing = background.get_mut(index).ok_or_else(|| {
+                    common::decoration_not_found(id, "model_background_decoration_not_found")
+                })?;
+                let new_id = self.shared_string_store().launder(&new_id);
+                *existing = common::DecorationItem::with_id(existing, new_id);
+                Ok(())
+            },
+        )
     }
 
     /// Removes and returns one background decoration by its unique ID.
@@ -359,11 +457,19 @@ impl ModelData {
         &self,
         id: &str,
     ) -> Result<BackgroundDecoration, Message> {
-        let _mutation = self.mutation_lock.lock();
-        common::remove_decoration(
-            &mut self.background_decorations.write(),
-            id,
-            "model_background_decoration_not_found",
+        self.edit(
+            || {
+                vec![ModelChange::Background(
+                    self.background_decorations.read().clone(),
+                )]
+            },
+            || {
+                common::remove_decoration(
+                    &mut self.background_decorations.write(),
+                    id,
+                    "model_background_decoration_not_found",
+                )
+            },
         )
     }
 
@@ -372,8 +478,11 @@ impl ModelData {
         for decoration in &mut decorations {
             decoration.launder(self.shared_string_store());
         }
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        self.history.lock().edit(
+            &self.background_decorations,
+            |value| *value = decorations,
+            ModelChange::Background,
+        );
     }
 
     /// Returns a detached frozen global settings snapshot.
@@ -385,8 +494,11 @@ impl ModelData {
     /// Replaces the complete frozen settings schema and values as one edit.
     pub(crate) fn set_global_settings(&self, mut settings: GlobalObjectFrozen) {
         settings.launder(self.shared_string_store());
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| *value = settings);
+        self.history.lock().edit(
+            &self.global_settings,
+            |value| *value = settings,
+            ModelChange::GlobalSettings,
+        );
     }
 
     /// Merges compatible frozen global edits while preserving current definitions.
@@ -394,11 +506,14 @@ impl ModelData {
     /// Thaw a copy with [`GlobalObjectFrozen::thaw`], edit and freeze it, then
     /// pass it here. Uses [`GlobalObjectFrozen::merge_from`].
     pub(crate) fn merge_global_settings(&self, settings: &GlobalObjectFrozen) {
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| {
-            value.merge_from(settings);
-            value.launder(self.shared_string_store());
-        });
+        self.history.lock().edit(
+            &self.global_settings,
+            |value| {
+                value.merge_from(settings);
+                value.launder(self.shared_string_store());
+            },
+            ModelChange::GlobalSettings,
+        );
     }
 
     /// Returns detached component instance snapshots.
@@ -428,14 +543,23 @@ impl ModelData {
     ///
     /// Returns a localized error if the ID is missing or ambiguous, without modifying state.
     pub(crate) fn update_component(&self, component: ComponentInstance) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        let mut components = self.components.write();
-        let mut connections = self.connections.write();
-        let index = self.replace_instance(&mut components, component)?;
-        if let Some(updated) = components.get(index) {
-            common::remove_dangling_connections(&mut connections, updated);
-        }
-        Ok(())
+        self.edit(
+            || {
+                vec![
+                    ModelChange::Components(self.components.read().clone()),
+                    ModelChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let mut components = self.components.write();
+                let mut connections = self.connections.write();
+                let index = self.replace_instance(&mut components, component)?;
+                if let Some(updated) = components.get(index) {
+                    common::remove_dangling_connections(&mut connections, updated);
+                }
+                Ok(())
+            },
+        )
     }
 
     /// Replaces a uniquely identified component and returns its index.
@@ -459,8 +583,11 @@ impl ModelData {
         for component in &mut components {
             component.launder(self.shared_string_store());
         }
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.components, |value| *value = components);
+        self.history.lock().edit(
+            &self.components,
+            |value| *value = components,
+            ModelChange::Components,
+        );
     }
 
     /// Returns detached connection snapshots.
@@ -482,23 +609,27 @@ impl ModelData {
         to_component: ComponentKey,
         to_port: PortKey,
     ) -> Result<usize, Message> {
-        let _mutation = self.mutation_lock.lock();
-        // Keep endpoint types stable through the duplicate check and append.
-        let components = self.components.read();
-        let connection = Connection::new(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            ConnectionLine::new(Vec::new()),
-        );
-        let (from_type, to_type) = Self::connection_port_types(&components, &connection)?;
-        common::add_connection(
-            &mut self.connections.write(),
-            connection,
-            from_type,
-            to_type,
-            self.shared_string_store(),
+        self.edit(
+            || vec![ModelChange::Connections(self.connections.read().clone())],
+            || {
+                // Keep endpoint types stable through the duplicate check and append.
+                let components = self.components.read();
+                let connection = Connection::new(
+                    from_component,
+                    from_port,
+                    to_component,
+                    to_port,
+                    ConnectionLine::new(Vec::new()),
+                );
+                let (from_type, to_type) = Self::connection_port_types(&components, &connection)?;
+                common::add_connection(
+                    &mut self.connections.write(),
+                    connection,
+                    from_type,
+                    to_type,
+                    self.shared_string_store(),
+                )
+            },
         )
     }
 
@@ -535,14 +666,18 @@ impl ModelData {
         to_component: &ComponentKey,
         to_port: &PortKey,
     ) -> Result<Connection, Message> {
-        let _mutation = self.mutation_lock.lock();
-        common::remove_connection(
-            &mut self.connections.write(),
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            "model_connection_not_found",
+        self.edit(
+            || vec![ModelChange::Connections(self.connections.read().clone())],
+            || {
+                common::remove_connection(
+                    &mut self.connections.write(),
+                    from_component,
+                    from_port,
+                    to_component,
+                    to_port,
+                    "model_connection_not_found",
+                )
+            },
         )
     }
 
@@ -562,8 +697,11 @@ impl ModelData {
         for connection in &mut connections {
             connection.launder(self.shared_string_store());
         }
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        self.history.lock().edit(
+            &self.connections,
+            |value| *value = connections,
+            ModelChange::Connections,
+        );
     }
 
     /// Returns a detached translations snapshot.
@@ -575,8 +713,11 @@ impl ModelData {
     /// Replaces translations with a constant snapshot.
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        self.history.lock().edit(
+            &self.translations,
+            |value| *value = translations,
+            ModelChange::Translations,
+        );
     }
 
     /// Returns a detached parameter definition snapshot.
@@ -588,8 +729,11 @@ impl ModelData {
     /// Replaces parameter definitions with a definition snapshot.
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        self.history.lock().edit(
+            &self.parameter_definition,
+            |value| *value = definition,
+            ModelChange::Parameters,
+        );
     }
 
     /// Returns a detached variable definition snapshot.
@@ -601,13 +745,16 @@ impl ModelData {
     /// Replaces variable definitions with a definition snapshot.
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
-        let _mutation = self.mutation_lock.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        self.history.lock().edit(
+            &self.variable_definition,
+            |value| *value = definition,
+            ModelChange::Variables,
+        );
     }
 
     /// Returns a coherent snapshot of the current editing state.
     pub(crate) fn snapshot(&self) -> constant::Model {
-        let _mutation = self.mutation_lock.lock();
+        let _history = self.history.lock();
         self.snapshot_locked()
     }
 
@@ -628,7 +775,7 @@ impl ModelData {
 
     /// Saves exactly one coherent editing state through the project's write-through cache.
     pub(crate) fn save(&self) -> Result<(), MessageCollector> {
-        let _mutation = self.mutation_lock.lock();
+        let mut history = self.history.lock();
         let file = ModelFile::from(&self.snapshot_locked());
         let models_dir = self.project_data.models_dir();
         if !models_dir.exists() {
@@ -647,19 +794,25 @@ impl ModelData {
             file,
             self.project_data.working_directory(),
             &self.file_name,
-        )
+        )?;
+        history.mark_saved();
+        Ok(())
     }
 
     /// Inserts one instance without implicitly replacing an existing identifier.
     pub(crate) fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        let foreground = self.foreground_decorations.read();
-        let background = self.background_decorations.read();
-        self.insert_instance(
-            &foreground,
-            &background,
-            &mut self.components.write(),
-            component,
+        self.edit(
+            || vec![ModelChange::Components(self.components.read().clone())],
+            || {
+                let foreground = self.foreground_decorations.read();
+                let background = self.background_decorations.read();
+                self.insert_instance(
+                    &foreground,
+                    &background,
+                    &mut self.components.write(),
+                    component,
+                )
+            },
         )
     }
 
@@ -689,18 +842,27 @@ impl ModelData {
         id: &ComponentKey,
         new_id: ComponentKey,
     ) -> Result<(), Message> {
-        let _mutation = self.mutation_lock.lock();
-        let foreground = self.foreground_decorations.read();
-        let background = self.background_decorations.read();
-        let mut components = self.components.write();
-        let mut connections = self.connections.write();
-        self.rename_instance(
-            &foreground,
-            &background,
-            &mut components,
-            &mut connections,
-            id,
-            new_id,
+        self.edit(
+            || {
+                vec![
+                    ModelChange::Components(self.components.read().clone()),
+                    ModelChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let foreground = self.foreground_decorations.read();
+                let background = self.background_decorations.read();
+                let mut components = self.components.write();
+                let mut connections = self.connections.write();
+                self.rename_instance(
+                    &foreground,
+                    &background,
+                    &mut components,
+                    &mut connections,
+                    id,
+                    new_id,
+                )
+            },
         )
     }
 
@@ -732,24 +894,108 @@ impl ModelData {
 
     /// Removes an instance and all its incident connections atomically.
     pub(crate) fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
-        let _mutation = self.mutation_lock.lock();
-        let mut components = self.components.write();
-        let index = common::component_index(&components, id, "model_component_not_found")?;
-        let mut connections = self.connections.write();
-        let removed = components.remove(index);
-        Self::remove_incident_connections(&mut connections, id);
-        Ok(removed)
+        self.edit(
+            || {
+                vec![
+                    ModelChange::Components(self.components.read().clone()),
+                    ModelChange::Connections(self.connections.read().clone()),
+                ]
+            },
+            || {
+                let mut components = self.components.write();
+                let index = common::component_index(&components, id, "model_component_not_found")?;
+                let mut connections = self.connections.write();
+                let removed = components.remove(index);
+                Self::remove_incident_connections(&mut connections, id);
+                Ok(removed)
+            },
+        )
     }
 
     /// Removes all incoming and outgoing connections of an instance.
     fn remove_incident_connections(connections: &mut Vec<Connection>, id: &ComponentKey) {
         connections.retain(|wire| wire.from_component() != id && wire.to_component() != id);
     }
+    /// Returns a coherent snapshot paired with its history status.
+    pub(crate) fn snapshot_with_status(&self) -> (DocumentStatus, constant::Model) {
+        let history = self.history.lock();
+        (history.status(), self.snapshot_locked())
+    }
+
+    /// Swaps a retained command without recording another edit.
+    fn swap_change(&self, change: ModelChange) -> ModelChange {
+        match change {
+            ModelChange::Batch(changes) => ModelChange::Batch(
+                changes
+                    .into_iter()
+                    .map(|change| self.swap_change(change))
+                    .collect(),
+            ),
+            ModelChange::Metadata(value) => {
+                ModelChange::Metadata(history::swap(&self.metadata, value))
+            }
+            ModelChange::Foreground(value) => {
+                ModelChange::Foreground(history::swap(&self.foreground_decorations, value))
+            }
+            ModelChange::Background(value) => {
+                ModelChange::Background(history::swap(&self.background_decorations, value))
+            }
+            ModelChange::GlobalSettings(value) => {
+                ModelChange::GlobalSettings(history::swap(&self.global_settings, value))
+            }
+            ModelChange::Components(value) => {
+                ModelChange::Components(history::swap(&self.components, value))
+            }
+            ModelChange::Connections(value) => {
+                ModelChange::Connections(history::swap(&self.connections, value))
+            }
+            ModelChange::Translations(value) => {
+                ModelChange::Translations(history::swap(&self.translations, value))
+            }
+            ModelChange::Parameters(value) => {
+                ModelChange::Parameters(history::swap(&self.parameter_definition, value))
+            }
+            ModelChange::Variables(value) => {
+                ModelChange::Variables(history::swap(&self.variable_definition, value))
+            }
+        }
+    }
+
+    /// Returns coherent frontend-visible history status.
+    pub(crate) fn status(&self) -> DocumentStatus {
+        self.history.lock().status()
+    }
+
+    /// Undoes one retained command.
+    pub(crate) fn undo(&self) -> bool {
+        self.history.lock().undo(|change| self.swap_change(change))
+    }
+
+    /// Redoes one retained command.
+    pub(crate) fn redo(&self) -> bool {
+        self.history.lock().redo(|change| self.swap_change(change))
+    }
+
+    /// Records only changed fields, treating a multi-field command as one undo step.
+    fn edit<R>(&self, capture: impl Fn() -> Vec<ModelChange>, update: impl FnOnce() -> R) -> R {
+        let mut history = self.history.lock();
+        let before = capture();
+        let result = update();
+        let changes: Vec<_> = before
+            .into_iter()
+            .zip(capture())
+            .filter_map(|(before, after)| (before != after).then_some(before))
+            .collect();
+        if !changes.is_empty() {
+            history.record(ModelChange::Batch(changes));
+        }
+        result
+    }
 }
 
 /// Top-level interface to an open simulation model and its shared resources.
 ///
-/// Clones share edits.
+/// Clones share edits, revisions, and up to 100 undoable commands.
 /// Fields have independent read locks; commands and coherent snapshots are serialized.
 /// Separate getter calls are not a transaction; use [`Self::snapshot`]
 /// for a coherent frontend view. No lock guards escape this interface.
@@ -792,6 +1038,59 @@ pub struct Model {
 }
 
 impl Model {
+    /// Creates and persists an empty document without overwriting an existing path.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, validation, or I/O errors.
+    pub fn create(
+        project: &Project,
+        file_name: &Utf8Path,
+        metadata: Metadata,
+    ) -> Result<Self, MessageCollector> {
+        hrafnix_files::formats::model::validate_file_name(file_name)?;
+        let file = ModelFile::from(&constant::Model::empty(metadata));
+        common::create_document_directory(&project.models_dir())?;
+        project.data().file_cache().create_model_file(
+            file,
+            project.working_directory(),
+            file_name,
+        )?;
+        Self::open(project, file_name).map_err(Into::into)
+    }
+
+    /// Returns the shared revision, dirty state, and history lengths.
+    #[must_use]
+    pub fn status(&self) -> DocumentStatus {
+        self.data.status()
+    }
+
+    /// Returns a coherent snapshot paired with its history status.
+    #[must_use]
+    pub fn snapshot_with_status(&self) -> (DocumentStatus, constant::Model) {
+        self.data.snapshot_with_status()
+    }
+
+    /// Undoes one edit; empty history leaves revision unchanged.
+    #[must_use]
+    pub fn undo(&self) -> bool {
+        self.data.undo()
+    }
+
+    /// Redoes one edit; a new effective edit clears redo history.
+    #[must_use]
+    pub fn redo(&self) -> bool {
+        self.data.redo()
+    }
+
+    /// Opens a model, starting an unsaved empty document if its path is missing.
+    ///
+    /// # Errors
+    /// Returns localized filename, I/O, or schema errors.
+    pub fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
+        Self::open_with_data(project.data().clone(), file_name)
+    }
+
     /// Returns a coherent immutable snapshot of the current editing state.
     #[must_use]
     pub fn snapshot(&self) -> constant::Model {
@@ -853,7 +1152,10 @@ impl Model {
     }
 
     /// Loads the project model if present on disk, or starts with an empty snapshot.
-    pub(crate) fn open(project_data: ProjectData, file_name: &Utf8Path) -> Result<Self, Message> {
+    pub(crate) fn open_with_data(
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
         let root = project_data.working_directory();
         let data = if model_file_exists(root, file_name)? {
             let cached = project_data.file_cache().read_model_file(root, file_name)?;
@@ -868,7 +1170,9 @@ impl Model {
             );
             let mut file = ModelFile::from(&constant::Model::empty(metadata));
             file.launder(project_data.shared_string_store());
-            ModelData::from_file(project_data, file_name, &file)
+            let data = ModelData::from_file(project_data, file_name, &file);
+            *data.history.lock() = History::new_unsaved();
+            data
         };
         Ok(Self { data })
     }
@@ -2778,6 +3082,37 @@ mod tests {
     }
 
     #[test]
+    fn main_single_item_commands_participate_in_history() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        model
+            .add_foreground_decoration(test_foreground_decoration(
+                "label",
+                Position::new(0, 0),
+                "Label",
+            ))
+            .unwrap();
+        let before = model.snapshot();
+        model
+            .rename_foreground_decoration("label", "caption")
+            .unwrap();
+        let renamed = model.snapshot();
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), before);
+        let status = model.status();
+        model
+            .rename_foreground_decoration("label", "label")
+            .unwrap();
+        assert_eq!(model.status(), status);
+        assert!(model.redo());
+        assert_eq!(model.snapshot(), renamed);
+        model.remove_foreground_decoration("caption").unwrap();
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), renamed);
+    }
+
+    #[test]
     fn decoration_and_component_ids_share_one_document_namespace() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -3026,5 +3361,485 @@ mod tests {
             model.foreground_decorations().len() + model.background_decorations().len(),
             1
         );
+    }
+}
+
+#[cfg(test)]
+mod history_tests {
+    use super::*;
+    use hrafnix_datastore::definition::{GlobalObjectDefinition, StringDefinition};
+    use hrafnix_domain::constant::Position;
+    use hrafnix_domain::editable;
+    use hrafnix_domain::port::{PortType, SignalKind};
+    use hrafnix_keys::{GlobalKey, component_key, port_key};
+    use std::fs;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+
+    /// Minimal model exercising all top-level fields.
+    const MODEL: &str = r#"{
+        "file-version": "1",
+        "model": {
+            "metadata": {
+                "display-name": "Example",
+                "description": "A model",
+                "author": "Hrafnix",
+                "minimum-version-major": 0,
+                "minimum-version-minor": 1
+            },
+            "foreground_decorations": [],
+            "background_decorations": [],
+            "global_settings": [],
+            "components": [],
+            "connections": [],
+            "translations": {"language": "en", "translations": {}},
+            "parameter_definition": [],
+            "variable_definition": []
+        }
+    }"#;
+
+    /// Isolated project directory for model lifecycle tests.
+    struct TestDirectory {
+        /// Directory owned by this fixture.
+        path: Utf8PathBuf,
+    }
+
+    impl TestDirectory {
+        /// Creates a uniquely named project directory.
+        fn new() -> Self {
+            static NEXT_ID: AtomicUsize = AtomicUsize::new(0);
+            let path = Utf8PathBuf::try_from(std::env::current_dir().unwrap())
+                .unwrap()
+                .join(format!(
+                    "hrafnix-design-model-{}-{}",
+                    std::process::id(),
+                    NEXT_ID.fetch_add(1, Ordering::Relaxed)
+                ));
+            fs::create_dir(&path).unwrap();
+            Self { path }
+        }
+
+        /// Creates a project containing the minimal model.
+        fn project(&self) -> Project {
+            let project = Project::create(self.path.clone(), "test-project").unwrap();
+            fs::create_dir(project.models_dir()).unwrap();
+            fs::write(project.models_dir().join("example.hxm"), MODEL).unwrap();
+            project
+        }
+    }
+
+    impl Drop for TestDirectory {
+        fn drop(&mut self) {
+            fs::remove_dir_all(&self.path).unwrap();
+        }
+    }
+
+    /// Creates an unresolved component snapshot for single-item editing tests.
+    fn test_component(model: &Model, id: ComponentKey, position: Position) -> ComponentInstance {
+        use hrafnix_domain::constant::{
+            Dimension, GuiMetadata, Port, PortGuiMetadata, PortLocation, Rotation,
+        };
+        use hrafnix_domain::icon::Icon;
+
+        ComponentInstance::new(
+            id,
+            hrafnix_domain::source::ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            model.metadata(),
+            position,
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
+            vec![
+                Port::new(
+                    port_key!("out").into(),
+                    "Output".into(),
+                    PortType::Output(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(9, 5)),
+                    false,
+                ),
+                Port::new(
+                    port_key!("in").into(),
+                    "Input".into(),
+                    PortType::Input(SignalKind::Scalar),
+                    PortGuiMetadata::new(PortLocation::new(0, 5)),
+                    false,
+                ),
+            ],
+            hrafnix_datastore::frozen::ParameterObjectFrozen::new(
+                ParameterObjectDefinition::builder().finish(),
+            ),
+            Vec::new(),
+        )
+    }
+
+    /// Creates a connection whose route distinguishes it from other list entries.
+    fn test_connection(midpoint: Position) -> Connection {
+        Connection::new(
+            component_key!("first").into(),
+            port_key!("out").into(),
+            component_key!("second").into(),
+            port_key!("in").into(),
+            ConnectionLine::new(vec![midpoint]),
+        )
+    }
+
+    #[test]
+    fn create_edit_validate_save_reopen_updates_the_cache_and_preserves_history() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let metadata = Metadata::new(
+            "Created".into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::new(0, 1),
+        );
+        let name = Utf8Path::new("created.hxm");
+        let model = Model::create(&project, name, metadata.clone()).unwrap();
+        assert_eq!(model.validate(), Ok(()));
+        assert_eq!(model.status().revision(), 0);
+        assert!(!model.status().is_dirty());
+        assert_eq!(model.status().undo_count(), 0);
+        let cached = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), name)
+            .unwrap();
+        let source_hash = model.source_hash();
+        let source = fs::read(model.file_path()).unwrap();
+        assert!(Model::create(&project, name, metadata).is_err());
+        assert_eq!(fs::read(model.file_path()).unwrap(), source);
+        assert!(cached.is_current());
+
+        model.set_name("Saved edit");
+        let clone = model.clone();
+        assert!(clone.status().is_dirty());
+        assert_eq!(clone.status().revision(), 1);
+        assert_eq!(clone.validate(), Ok(()));
+        clone.save().unwrap();
+        assert!(!cached.is_current());
+        assert!(!model.status().is_dirty());
+        assert_eq!(model.status().undo_count(), 1);
+        assert_eq!(model.status().revision(), 2);
+        assert_eq!(model.source_hash(), source_hash);
+        let reopened = Model::open(&project, name).unwrap();
+        assert_eq!(reopened.name(), "Saved edit");
+        assert_eq!(reopened.snapshot(), model.snapshot());
+        assert_eq!(reopened.status().undo_count(), 0);
+        assert!(clone.undo());
+        assert_eq!(model.name(), "Created");
+        assert!(model.status().is_dirty());
+        assert!(model.redo());
+        assert_eq!(clone.name(), "Saved edit");
+        assert!(!clone.status().is_dirty());
+    }
+
+    #[test]
+    fn invalid_current_model_state_cannot_replace_the_last_saved_file() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxm");
+        let model = Model::open(&project, name).unwrap();
+        let source = fs::read(model.file_path()).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), name)
+            .unwrap();
+        let child = test_component(&model, component_key!("child").into(), Position::new(0, 0));
+        model.set_components(vec![child.clone(), child]);
+        let before = model.status();
+        assert!(model.validate().unwrap_err().iter().any(|error| {
+            error.translate_data().message_key().as_str() == "files_duplicate_component_id"
+        }));
+        assert!(model.save().is_err());
+        assert_eq!(model.status(), before);
+        assert!(model.status().is_dirty());
+        assert_eq!(fs::read(model.file_path()).unwrap(), source);
+        assert!(cached.is_current());
+        assert!(model.undo());
+        assert!(!model.status().is_dirty());
+        assert_eq!(model.validate(), Ok(()));
+    }
+
+    #[test]
+    fn instance_commands_are_undoable_and_cleanup_connections_in_one_step() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let first = test_component(&model, component_key!("first").into(), Position::new(0, 0));
+        let second = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(20, 0),
+        );
+        model.add_component(first.clone()).unwrap();
+        model.add_component(second.clone()).unwrap();
+        let before = model.status();
+        assert_eq!(
+            model
+                .add_component(first.clone())
+                .unwrap_err()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_duplicate_component_id"
+        );
+        assert_eq!(model.status(), before);
+        model
+            .add_connection(
+                first.id().clone(),
+                port_key!("out").into(),
+                second.id().clone(),
+                port_key!("in").into(),
+            )
+            .unwrap();
+        let (before, snapshot) = model.snapshot_with_status();
+        let removed = model.remove_component(first.id()).unwrap();
+        assert_eq!(removed, first);
+        assert_eq!(model.components(), vec![second]);
+        assert_eq!(model.connections(), Vec::<Connection>::new());
+        assert_eq!(model.status().revision(), before.revision() + 1);
+        assert_eq!(model.status().undo_count(), before.undo_count() + 1);
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), snapshot);
+        assert!(model.redo());
+        assert_eq!(model.connections(), Vec::<Connection>::new());
+        let before = model.status();
+        assert!(model.remove_component(removed.id()).is_err());
+        assert_eq!(model.status(), before);
+    }
+
+    #[test]
+    fn model_history_caps_at_hundred_and_noops_preserve_redo() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        for edit in 1..=101 {
+            model.set_name(format!("Edit {edit}"));
+        }
+        assert_eq!(model.status().undo_count(), crate::HISTORY_LIMIT);
+        for _ in 0..crate::HISTORY_LIMIT {
+            assert!(model.undo());
+        }
+        assert_eq!(model.name(), "Edit 1");
+        let before = model.status();
+        model.set_name(model.name());
+        assert!(
+            model
+                .remove_component(&component_key!("missing").into())
+                .is_err()
+        );
+        assert!(!model.undo());
+        assert_eq!(model.status(), before);
+        assert_eq!(model.status().redo_count(), crate::HISTORY_LIMIT);
+        model.set_description("New branch");
+        assert!(!model.redo());
+        assert_eq!(model.status().redo_count(), 0);
+    }
+
+    #[test]
+    fn snapshots_and_revisions_are_coherent_during_concurrent_updates() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        std::thread::scope(|scope| {
+            let writer = model.clone();
+            scope.spawn(move || {
+                for revision in 1..=50 {
+                    writer.set_name(format!("Revision {revision}"));
+                }
+            });
+            for _ in 0..50 {
+                let (status, snapshot) = model.snapshot_with_status();
+                if status.revision() == 0 {
+                    assert_eq!(snapshot.metadata().display_name(), "Example");
+                } else {
+                    assert_eq!(
+                        snapshot.metadata().display_name().as_str(),
+                        format!("Revision {}", status.revision())
+                    );
+                }
+            }
+        });
+        assert_eq!(model.status().revision(), 50);
+        assert_eq!(model.status().undo_count(), 50);
+    }
+
+    #[test]
+    fn creation_rejects_bad_names_before_creating_a_document_directory() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let error = Model::create(
+            &project,
+            Utf8Path::new("../bad.hxm"),
+            Metadata::new(
+                "Bad".into(),
+                "".into(),
+                "".into(),
+                MinimumVersion::new(0, 1),
+            ),
+        )
+        .unwrap_err();
+        assert_eq!(
+            error
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_invalid_file_name"
+        );
+        assert!(!project.models_dir().exists());
+    }
+
+    fn assert_undoable(model: &Model, edit: impl FnOnce()) {
+        let before = model.snapshot();
+        let revision = model.status().revision();
+        edit();
+        let after = model.snapshot();
+        assert_ne!(before, after);
+        assert_eq!(model.status().revision(), revision + 1);
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), before);
+        assert!(model.redo());
+        assert_eq!(model.snapshot(), after);
+    }
+
+    #[test]
+    fn every_editable_model_field_participates_in_undo_and_redo() {
+        use hrafnix_domain::constant::{
+            BackgroundDecorationKind, Dimension, FontSize, ForegroundDecorationKind, TextDecoration,
+        };
+        use hrafnix_keys::{ParameterKey, VariableKey};
+        use std::collections::BTreeMap;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        assert_undoable(&model, || {
+            let mut metadata: editable::Metadata = model.metadata().into();
+            metadata.set_display_name("Edited metadata".into());
+            model.set_metadata(metadata.into());
+        });
+        assert_undoable(&model, || {
+            model.set_foreground_decorations(vec![ForegroundDecoration::new(
+                "label".into(),
+                Position::new(0, 0),
+                Dimension::new(10, 10),
+                ForegroundDecorationKind::Text(TextDecoration::new(
+                    "Label".into(),
+                    FontSize::new(1000),
+                )),
+            )]);
+        });
+        assert_undoable(&model, || {
+            model.set_background_decorations(vec![BackgroundDecoration::new(
+                "frame".into(),
+                Position::new(20, 20),
+                Dimension::new(10, 10),
+                BackgroundDecorationKind::Frame,
+            )]);
+        });
+        assert_undoable(&model, || {
+            model.set_global_settings(GlobalObjectFrozen::new(
+                GlobalObjectDefinition::builder()
+                    .with(
+                        GlobalKey::new("g_label".into()).unwrap(),
+                        StringDefinition::new_with_default("Label", "Original"),
+                    )
+                    .finish(),
+            ));
+        });
+        assert_undoable(&model, || {
+            let mut settings = model.global_settings().thaw();
+            settings
+                .get_mut("g_label")
+                .unwrap()
+                .get_mut_string()
+                .unwrap()
+                .set("Updated");
+            model.merge_global_settings(&settings.freeze());
+        });
+        assert_undoable(&model, || {
+            model.set_components(vec![test_component(
+                &model,
+                component_key!("first").into(),
+                Position::new(0, 0),
+            )]);
+        });
+        assert_undoable(&model, || {
+            model.set_connections(vec![test_connection(Position::new(80, 80))]);
+        });
+        assert_undoable(&model, || {
+            model.set_translations(Translations::new("de".into(), BTreeMap::new()));
+        });
+        assert_undoable(&model, || {
+            model.set_parameter_definition(
+                ParameterObjectDefinition::builder()
+                    .with(
+                        ParameterKey::new("p_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+        assert_undoable(&model, || {
+            model.set_variable_definition(
+                VariableObjectDefinition::builder()
+                    .with(
+                        VariableKey::new("v_label".into()).unwrap(),
+                        StringDefinition::new("Label"),
+                    )
+                    .finish(),
+            );
+        });
+    }
+
+    #[test]
+    fn save_io_failure_keeps_revision_dirty_flag_and_cached_snapshot() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxm");
+        let model = Model::open(&project, name).unwrap();
+        let bytes = fs::read(model.file_path()).unwrap();
+        let cached = project
+            .data()
+            .file_cache()
+            .read_model_file(project.working_directory(), name)
+            .unwrap();
+        model.set_name("Unsaved");
+        let status = model.status();
+        let original_permissions = fs::metadata(model.file_path()).unwrap().permissions();
+        let mut read_only = original_permissions.clone();
+        read_only.set_readonly(true);
+        fs::set_permissions(model.file_path(), read_only).unwrap();
+        let result = model.save();
+        fs::set_permissions(model.file_path(), original_permissions).unwrap();
+        assert!(result.is_err());
+        assert_eq!(model.status(), status);
+        assert!(model.status().is_dirty());
+        assert_eq!(fs::read(model.file_path()).unwrap(), bytes);
+        assert!(cached.is_current());
+    }
+
+    #[test]
+    fn full_validation_reports_unconnected_requirements_but_draft_saves_allow_them() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxm");
+        let model = Model::open(&project, name).unwrap();
+        let mut child: editable::ComponentInstance =
+            test_component(&model, component_key!("child").into(), Position::new(0, 0)).into();
+        child.ports_mut().first_mut().unwrap().set_required(true);
+        model.add_component(child.into()).unwrap();
+        let errors = model.validate().unwrap_err();
+        assert!(errors.iter().any(|error| {
+            error.translate_data().message_key().as_str() == "files_required_ports_unconnected"
+        }));
+        model.save().unwrap();
+        assert!(!model.status().is_dirty());
+        let reopened = Model::open(&project, name).unwrap();
+        assert_eq!(reopened.snapshot(), model.snapshot());
+        assert!(reopened.validate().is_err());
     }
 }
