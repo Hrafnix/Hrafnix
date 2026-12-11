@@ -1,7 +1,8 @@
 use crate::common;
+use crate::connection::{self, ConnectionSlots};
 use crate::history::{self, History};
 use crate::project::{Project, ProjectData};
-use crate::{DocumentHistory, DocumentStatus, HistoryStateId};
+use crate::{ConnectionSelection, DocumentHistory, DocumentStatus, HistoryStateId};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
@@ -12,10 +13,11 @@ use hrafnix_domain::constant::{
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
+use hrafnix_files::cache::FileWriteMode;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_files::formats::model::model_file_exists;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
@@ -30,10 +32,26 @@ pub enum ModelOperation {
     AddComponent(ComponentInstance),
     /// Replaces an existing component with the same ID.
     UpdateComponent(ComponentInstance),
+    /// Renames an instance and rewrites its incident endpoints.
+    RenameComponent {
+        /// Current instance ID.
+        id: ComponentKey,
+        /// New instance ID.
+        new_id: ComponentKey,
+    },
     /// Removes a component and its incident connections.
     RemoveComponent(ComponentKey),
     /// Appends a connection with its supplied route, checking endpoints and duplicates.
     AddConnection(Connection),
+    /// Replaces the bend points of a wire selected in the original snapshot.
+    RerouteConnection {
+        /// Wire selection from before the batch.
+        selection: ConnectionSelection,
+        /// Replacement bend points; empty clears the route.
+        corner_points: Vec<Position>,
+    },
+    /// Removes exactly the selected wire from the original snapshot.
+    RemoveSelectedConnection(ConnectionSelection),
     /// Removes the first connection matching the directed endpoints.
     RemoveConnection {
         /// Source component and port.
@@ -110,8 +128,8 @@ impl ModelChange {
 pub(crate) struct ModelData {
     /// Serializes mutations, coherent snapshots, and saves across clones.
     history: Arc<Mutex<History<ModelChange>>>,
-    /// Forks must exclusively create their destination until the first successful save.
-    exclusive_first_save: bool,
+    /// Destination policy or last published version, shared across clones.
+    destination: Arc<Mutex<FileWriteMode>>,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Forks exclusively create their destination on the first successful save.
@@ -142,6 +160,23 @@ pub(crate) struct ModelData {
 }
 
 impl ModelData {
+    /// Changes a selected original wire at its expected revision.
+    fn edit_selected_connection<R>(
+        &self,
+        selection: ConnectionSelection,
+        update: impl FnOnce(&mut Vec<Connection>, usize) -> Result<R, Message>,
+        label: &'static str,
+    ) -> Result<R, Message> {
+        let mut history = self.history.lock();
+        let index =
+            selection.resolve(history.status().revision(), self.connections.read().len())?;
+        history.try_edit(
+            &self.connections,
+            |wires| update(wires, index),
+            |before| ModelChange::Connections(before, label),
+        )
+    }
+
     /// Applies staged operations atomically with one labeled undo entry.
     pub(crate) fn apply_edit(
         &self,
@@ -162,6 +197,7 @@ impl ModelData {
         }
         let mut components = self.components();
         let mut connections = self.connections();
+        let mut slots = ConnectionSlots::new(connections.len());
         for operation in edit.operations {
             match operation {
                 ModelOperation::AddComponent(component) => {
@@ -175,14 +211,24 @@ impl ModelData {
                 ModelOperation::UpdateComponent(component) => {
                     let index = self.replace_instance(&mut components, component)?;
                     if let Some(updated) = components.get(index) {
-                        common::remove_dangling_connections(&mut connections, updated);
+                        slots.remove_dangling(&mut connections, updated);
                     }
+                }
+                ModelOperation::RenameComponent { id, new_id } => {
+                    self.rename_instance(
+                        &self.foreground_decorations.read(),
+                        &self.background_decorations.read(),
+                        &mut components,
+                        &mut connections,
+                        &id,
+                        new_id,
+                    )?;
                 }
                 ModelOperation::RemoveComponent(id) => {
                     let index =
                         common::component_index(&components, &id, "model_component_not_found")?;
                     components.remove(index);
-                    Self::remove_incident_connections(&mut connections, &id);
+                    slots.remove_incident(&mut connections, &id);
                 }
                 ModelOperation::AddConnection(connection) => {
                     let (from_type, to_type) =
@@ -196,14 +242,26 @@ impl ModelData {
                     )?;
                 }
                 ModelOperation::RemoveConnection { from, to } => {
-                    common::remove_connection(
-                        &mut connections,
-                        &from.0,
-                        &from.1,
-                        &to.0,
-                        &to.1,
+                    let index = common::first_connection_index(
+                        &connections,
+                        (&from.0, &from.1),
+                        (&to.0, &to.1),
                         "model_connection_not_found",
                     )?;
+                    slots.remove(index);
+                    connections.remove(index);
+                }
+                ModelOperation::RerouteConnection {
+                    selection,
+                    corner_points,
+                } => {
+                    let index = slots.resolve(selection, expected_revision)?;
+                    connection::reroute(&mut connections, index, corner_points)?;
+                }
+                ModelOperation::RemoveSelectedConnection(selection) => {
+                    let index = slots.resolve(selection, expected_revision)?;
+                    slots.remove(index);
+                    connections.remove(index);
                 }
             }
         }
@@ -278,28 +336,14 @@ impl ModelData {
             }
             index
         };
-        let wire = connections.get(index).ok_or_else(|| {
-            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
-        })?;
-        if wire.line().midpoints() == corner_points {
-            return Ok(());
-        }
-        let updated = Connection::new(
-            wire.from_component().clone(),
-            wire.from_port().clone(),
-            wire.to_component().clone(),
-            wire.to_port().clone(),
-            ConnectionLine::new(corner_points),
-        );
         let before = connections.clone();
-        let wire = connections.get_mut(index).ok_or_else(|| {
-            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
-        })?;
-        *wire = updated;
-        history.record(ModelChange::Connections(
-            before,
-            "model_history_update_connection",
-        ));
+        connection::reroute(&mut connections, index, corner_points)?;
+        if *connections != before {
+            history.record(ModelChange::Connections(
+                before,
+                "model_history_update_connection",
+            ));
+        }
         Ok(())
     }
 
@@ -331,7 +375,7 @@ impl ModelData {
     fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ModelFile) -> Self {
         Self {
             history: Arc::new(Mutex::new(History::new())),
-            exclusive_first_save: false,
+            destination: Arc::new(Mutex::new(FileWriteMode::Replace)),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: file.file_hash(),
@@ -363,7 +407,7 @@ impl ModelData {
         let _history = self.history.lock();
         Ok(Self {
             history: Arc::new(Mutex::new(History::unsaved())),
-            exclusive_first_save: true,
+            destination: Arc::new(Mutex::new(FileWriteMode::Create)),
             file_name: Arc::new(file_name.to_owned()),
             project_data: self.project_data.clone(),
             file_path: Arc::new(self.project_data.models_dir().join(file_name)),
@@ -395,7 +439,7 @@ impl ModelData {
         snapshot.launder(project_data.shared_string_store());
         Ok(Self {
             history: Arc::new(Mutex::new(History::unsaved())),
-            exclusive_first_save: false,
+            destination: Arc::new(Mutex::new(FileWriteMode::Replace)),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: self.source_hash,
@@ -1113,35 +1157,36 @@ impl ModelData {
     }
 
     /// Saves exactly one coherent editing state through the project's write-through cache.
-    pub(crate) fn save(&self) -> Result<(), MessageCollector> {
+    pub(crate) fn save(&self, overwrite: bool) -> Result<(), MessageCollector> {
         let mut history = self.history.lock();
+        let mut destination = self.destination.lock();
         let file = ModelFile::from(&self.snapshot_locked());
-        let models_dir = self.project_data.models_dir();
-        if !models_dir.exists() {
-            file.validate_for_write()?;
-            std::fs::create_dir_all(&models_dir).map_err(|error| {
-                Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_io_error".into(),
-                    [("path".into(), models_dir.as_str().into())].into(),
-                    Some(error.to_string().into()),
-                )
-            })?;
-        }
-        if self.exclusive_first_save && !history.has_saved_state() {
-            self.project_data.file_cache().create_model_file(
-                file,
-                self.project_data.working_directory(),
-                &self.file_name,
-            )?;
+        file.validate_for_write()?;
+        let mode = if overwrite && *destination != FileWriteMode::Create {
+            FileWriteMode::Replace
         } else {
-            self.project_data.file_cache().write_model_file(
-                file,
-                self.project_data.working_directory(),
-                &self.file_name,
-            )?;
+            *destination
+        };
+        if !matches!(mode, FileWriteMode::IfUnchanged(_))
+            && (overwrite || !history.has_saved_state())
+        {
+            common::create_document_directory(&self.project_data.models_dir())?;
         }
+        let version = match self.project_data.file_cache().write_model_file_mode(
+            file,
+            self.project_data.working_directory(),
+            &self.file_name,
+            mode,
+        ) {
+            Ok(version) => version,
+            Err(failure) => {
+                if let Some(version) = failure.published_version {
+                    *destination = FileWriteMode::IfUnchanged(version);
+                }
+                return Err(failure.error);
+            }
+        };
+        *destination = FileWriteMode::IfUnchanged(version);
         history.mark_saved();
         Ok(())
     }
@@ -1412,6 +1457,15 @@ pub struct Model {
 }
 
 impl Model {
+    /// Saves with explicit replacement, while forks still exclusively create their first file.
+    ///
+    /// # Errors
+    ///
+    /// Returns validation or I/O diagnostics.
+    pub fn save_overwriting(&self) -> Result<(), MessageCollector> {
+        self.data.save(true)
+    }
+
     /// Applies an edit or navigates history atomically.
     ///
     /// # Errors
@@ -1562,7 +1616,7 @@ impl Model {
     ///
     /// Returns write-scope validation or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
-        self.data.save()
+        self.data.save(false)
     }
 
     /// Inserts a constant instance atomically.
@@ -1605,7 +1659,11 @@ impl Model {
         let root = project_data.working_directory();
         let data = if model_file_exists(root, file_name)? {
             let cached = project_data.file_cache().read_model_file(root, file_name)?;
-            ModelData::from_file(project_data, file_name, cached.file())
+            {
+                let data = ModelData::from_file(project_data, file_name, cached.file());
+                *data.destination.lock() = FileWriteMode::IfUnchanged(cached.version());
+                data
+            }
         } else {
             project_data.file_cache().invalidate_model(root, file_name);
             let metadata = Metadata::new(
@@ -1999,6 +2057,39 @@ impl Model {
     ) -> Result<(), Message> {
         self.data
             .update_connection(from, to, index, expected_revision, corner_points)
+    }
+
+    /// Replaces the selected wire's bend points; an empty list clears the route.
+    ///
+    /// # Errors
+    ///
+    /// A stale selection or invalid index leaves the document unchanged.
+    pub fn reroute_connection(
+        &self,
+        selection: ConnectionSelection,
+        corner_points: Vec<Position>,
+    ) -> Result<(), Message> {
+        self.data.edit_selected_connection(
+            selection,
+            |wires, index| connection::reroute(wires, index, corner_points),
+            "model_history_update_connection",
+        )
+    }
+
+    /// Removes and returns exactly the selected wire.
+    ///
+    /// # Errors
+    ///
+    /// A stale selection or invalid index leaves the document unchanged.
+    pub fn remove_selected_connection(
+        &self,
+        selection: ConnectionSelection,
+    ) -> Result<Connection, Message> {
+        self.data.edit_selected_connection(
+            selection,
+            |wires, index| Ok(wires.remove(index)),
+            "model_history_remove_connection",
+        )
     }
 
     /// Removes and returns the first connection matching all four directed endpoint IDs.
@@ -3844,6 +3935,19 @@ mod history_tests {
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
+    /// Changes a staged endpoint's input role for duplicate-rule tests.
+    fn set_second_input_type(model: &Model, port_type: PortType) {
+        let id = component_key!("second").into();
+        let mut component: editable::ComponentInstance = model.component(&id).unwrap().into();
+        component
+            .ports_mut()
+            .iter_mut()
+            .find(|port| port.id().as_str() == "in")
+            .unwrap()
+            .set_port_type(port_type);
+        model.update_component(component.into()).unwrap();
+    }
+
     /// Installs resolved endpoints for route-edit tests.
     fn set_connection_components(model: &Model) {
         let components = [
@@ -4198,6 +4302,76 @@ mod history_tests {
             "files_duplicate_component_id"
         );
         assert_eq!(model.snapshot_with_status(), before);
+    }
+
+    #[test]
+    fn selected_wire_keeps_its_original_slot_through_a_batch() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        set_connection_components(&model);
+        set_second_input_type(&model, PortType::InputMulti(SignalKind::Scalar));
+        let first = test_connection(Position::new(10, 10));
+        let second = test_connection(Position::new(20, 20));
+        let third = test_connection(Position::new(30, 30));
+        model.set_connections(vec![first.clone(), second.clone(), third.clone()]);
+        let (status, before) = model.snapshot_with_status();
+        let at = |index| ConnectionSelection::new(status, index);
+        let bend = Position::new(40, 40);
+
+        assert!(
+            model
+                .apply_edit(
+                    status.revision(),
+                    ModelEdit::new(
+                        "model_history_update_connection",
+                        vec![
+                            ModelOperation::RemoveSelectedConnection(at(0)),
+                            ModelOperation::RerouteConnection {
+                                selection: at(2),
+                                corner_points: vec![bend]
+                            },
+                        ],
+                    )
+                )
+                .unwrap()
+        );
+        assert_eq!(
+            model.connections(),
+            vec![second.clone(), test_connection(bend)]
+        );
+        assert!(model.remove_selected_connection(at(0)).is_err());
+        assert!(model.undo());
+        assert_eq!(model.snapshot(), before);
+
+        let status = model.status();
+        let at = |index| ConnectionSelection::new(status, index);
+        let error = model
+            .apply_edit(
+                status.revision(),
+                ModelEdit::new(
+                    "model_history_update_connection",
+                    vec![
+                        ModelOperation::RemoveConnection {
+                            from: (first.from_component().clone(), first.from_port().clone()),
+                            to: (first.to_component().clone(), first.to_port().clone()),
+                        },
+                        ModelOperation::RerouteConnection {
+                            selection: at(0),
+                            corner_points: vec![],
+                        },
+                    ],
+                ),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "design_connection_removed_in_edit"
+        );
+        assert_eq!(model.status(), status);
+        assert_eq!(model.snapshot(), before);
+        assert_eq!(model.remove_selected_connection(at(1)).unwrap(), second);
+        assert_eq!(model.connections(), vec![first, third]);
     }
 
     #[test]
@@ -4658,6 +4832,75 @@ mod history_tests {
     }
 
     #[test]
+    fn independent_projects_do_not_silently_overwrite_concurrent_model_saves() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        project.save().unwrap();
+        let other_project = Project::open(project.working_directory().to_owned()).unwrap();
+        let name = Utf8Path::new("example.hxm");
+        let first = Model::open(&project, name).unwrap();
+        let second = Model::open(&other_project, name).unwrap();
+        let source_hash = first.source_hash();
+        first.set_name("First writer");
+        second.set_name("Second writer");
+        let before = [first.status(), second.status()];
+        let barrier = std::sync::Barrier::new(2);
+        let results = std::thread::scope(|scope| {
+            let first = scope.spawn(|| {
+                barrier.wait();
+                first.save()
+            });
+            let second = scope.spawn(|| {
+                barrier.wait();
+                second.save()
+            });
+            [first.join().unwrap(), second.join().unwrap()]
+        });
+        let (winner, stale, stale_status) = match results {
+            [Ok(()), Err(errors)] => {
+                assert_eq!(
+                    errors
+                        .first()
+                        .unwrap()
+                        .translate_data()
+                        .message_key()
+                        .as_str(),
+                    "files_save_conflict"
+                );
+                (&first, &second, before[1])
+            }
+            [Err(errors), Ok(())] => {
+                assert_eq!(
+                    errors
+                        .first()
+                        .unwrap()
+                        .translate_data()
+                        .message_key()
+                        .as_str(),
+                    "files_save_conflict"
+                );
+                (&second, &first, before[0])
+            }
+            other => panic!("expected exactly one successful save: {other:?}"),
+        };
+        assert_eq!(stale.status(), stale_status);
+        assert!(stale.status().is_dirty());
+        let written =
+            hrafnix_files::formats::model::read_model_file(project.working_directory(), name)
+                .unwrap();
+        assert_eq!(written.metadata().display_name(), &winner.name());
+
+        stale.save_overwriting().unwrap();
+        assert!(!stale.status().is_dirty());
+        let clone = stale.clone();
+        clone.set_name("Clone's follow-up");
+        clone.save().unwrap();
+        assert_eq!(clone.source_hash(), source_hash);
+        assert!(!stale.status().is_dirty());
+        assert!(winner.save().is_err());
+    }
+
+    #[test]
     fn full_validation_reports_unconnected_requirements_but_draft_saves_allow_them() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -4855,6 +5098,7 @@ mod history_tests {
         fork.set_name("Must not overwrite");
         let before = fork.status();
         assert!(fork.save().is_err());
+        assert!(fork.save_overwriting().is_err());
         assert_eq!(fork.status(), before);
         assert!(fork.status().is_dirty());
         assert_eq!(fs::read_to_string(fork.file_path()).unwrap(), MODEL);

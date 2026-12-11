@@ -24,6 +24,9 @@
 
 /// Helpers shared by model and component data objects.
 mod common;
+/// Snapshot-scoped connection selection.
+mod connection;
+pub use connection::ConnectionSelection;
 /// Bounded editing history and frontend-visible document revisions.
 mod history;
 pub use history::{DocumentHistory, DocumentStatus, HISTORY_LIMIT, HistoryEntry, HistoryStateId};

@@ -1,17 +1,19 @@
 use crate::common;
+use crate::connection::{self, ConnectionSlots};
 use crate::history::{self, History};
 use crate::project::{Project, ProjectData};
-use crate::{DocumentHistory, DocumentStatus, HistoryStateId};
+use crate::{ConnectionSelection, DocumentHistory, DocumentStatus, HistoryStateId};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
     BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
-    GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
+    GuiMetadata, InterfaceComponent, Metadata, Port, Position, Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
+use hrafnix_files::cache::FileWriteMode;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
@@ -24,18 +26,56 @@ use std::sync::Arc;
 #[derive(Debug, Clone)]
 #[non_exhaustive]
 pub enum ComponentOperation {
+    /// Adds an exposed port, rejecting an occupied ID.
+    AddPort(Port),
     /// Replaces an exposed port with the same ID.
     UpdatePort(Port),
+    /// Renames an exposed port, updating its interface node and internal wires.
+    RenamePort {
+        /// Current exposed-port ID.
+        id: PortKey,
+        /// New exposed-port ID.
+        new_id: PortKey,
+    },
+    /// Removes an exposed port, its interface node, and that node's incident wires.
+    RemovePort(PortKey),
     /// Inserts a nested instance, rejecting IDs used by instances or interface nodes.
     AddComponent(ComponentInstance),
     /// Replaces a nested instance with the same ID.
     UpdateComponent(ComponentInstance),
+    /// Renames a nested instance and rewrites its incident endpoints.
+    RenameComponent {
+        /// Current instance ID.
+        id: ComponentKey,
+        /// New instance ID.
+        new_id: ComponentKey,
+    },
     /// Removes a nested instance and its incident connections.
     RemoveComponent(ComponentKey),
+    /// Adds an interface node for an existing, unbound exposed port.
+    AddInterfaceComponent(InterfaceComponent),
     /// Replaces an exposed-port interface node with the same ID.
     UpdateInterfaceComponent(InterfaceComponent),
+    /// Renames an interface node and rewrites its incident endpoints.
+    RenameInterfaceComponent {
+        /// Current interface node ID.
+        id: ComponentKey,
+        /// New interface node ID.
+        new_id: ComponentKey,
+    },
+    /// Removes an interface node and its incident wires, leaving its exposed port.
+    RemoveInterfaceComponent(ComponentKey),
     /// Appends a connection with its supplied route, checking endpoints and duplicates.
     AddConnection(Connection),
+    /// Replaces the bend points of a wire selected in the original snapshot.
+    RerouteConnection {
+        /// Wire selection from before the batch.
+        selection: ConnectionSelection,
+        /// Replacement bend points; empty clears the route.
+        corner_points: Vec<Position>,
+    },
+    /// Removes exactly the selected wire from the original snapshot.
+    RemoveSelectedConnection(ConnectionSelection),
     /// Removes the first connection matching the directed endpoints.
     RemoveConnection {
         /// Source component and port.
@@ -119,8 +159,8 @@ impl ComponentChange {
 pub(crate) struct ComponentData {
     /// Serializes edits, coherent snapshots, and saves across clones.
     history: Arc<Mutex<History<ComponentChange>>>,
-    /// Forks must exclusively create their destination until the first successful save.
-    exclusive_first_save: bool,
+    /// Destination policy or last published version, shared across clones.
+    destination: Arc<Mutex<FileWriteMode>>,
     /// Validated local filename used for persistence.
     file_name: Arc<Utf8PathBuf>,
     /// Forks exclusively create their destination on the first successful save.
@@ -161,10 +201,32 @@ pub(crate) struct ComponentData {
 }
 
 impl ComponentData {
-    /// Applies staged operations atomically with one labeled undo entry.
-    fn apply_edit(&self, expected_revision: u64, edit: ComponentEdit) -> Result<bool, Message> {
+    /// Changes a selected original wire at its expected revision.
+    fn edit_selected_connection<R>(
+        &self,
+        selection: ConnectionSelection,
+        update: impl FnOnce(&mut Vec<Connection>, usize) -> Result<R, Message>,
+    ) -> Result<R, Message> {
         let mut history = self.history.lock();
-        if history.status().revision() != expected_revision {
+        let index =
+            selection.resolve(history.status().revision(), self.connections.read().len())?;
+        history.try_edit(
+            &self.connections,
+            |wires| update(wires, index),
+            ComponentChange::Connections,
+        )
+    }
+
+    /// Stages topology commands with stable original-wire selections.
+    fn edit_topology(
+        &self,
+        expected_revision: Option<u64>,
+        edit: ComponentEdit,
+    ) -> Result<bool, Message> {
+        let mut history = self.history.lock();
+        let revision = history.status().revision();
+        if let Some(expected_revision) = expected_revision.filter(|expected| *expected != revision)
+        {
             return Err(Message::error_with_param(
                 MessageCategory::Component,
                 "component_edit_stale_revision",
@@ -179,22 +241,84 @@ impl ComponentData {
         let mut components = self.components();
         let mut interfaces = self.interface_components();
         let mut connections = self.connections();
+        let mut slots = ConnectionSlots::new(connections.len());
         for operation in edit.operations {
             match operation {
+                ComponentOperation::AddPort(mut port) => {
+                    common::ensure_port_id_available(&ports, port.id())?;
+                    Self::check_exposed_port(&port)?;
+                    port.launder(self.shared_string_store());
+                    ports.push(port);
+                }
                 ComponentOperation::UpdatePort(port) => self.replace_port(&mut ports, port)?,
+                ComponentOperation::RenamePort { id, new_id } => {
+                    self.rename_exposed_port(
+                        &mut ports,
+                        &components,
+                        &mut interfaces,
+                        &mut connections,
+                        &id,
+                        new_id,
+                    )?;
+                }
+                ComponentOperation::RemovePort(id) => {
+                    let index = common::port_index(&ports, &id)?;
+                    if let Some(node) = Self::bound_interface(&interfaces, &id)? {
+                        let node_index =
+                            Self::checked_interface_index(&components, &interfaces, node.id())?;
+                        let removed = interfaces.remove(node_index);
+                        slots.remove_incident(&mut connections, removed.id());
+                    }
+                    ports.remove(index);
+                }
                 ComponentOperation::AddComponent(component) => {
                     self.insert_instance(&mut components, &interfaces, component)?;
                 }
                 ComponentOperation::UpdateComponent(component) => {
                     let index = self.replace_instance(&mut components, &interfaces, component)?;
                     if let Some(updated) = components.get(index) {
-                        common::remove_dangling_connections(&mut connections, updated);
+                        slots.remove_dangling(&mut connections, updated);
+                    }
+                }
+                ComponentOperation::RenameComponent { id, mut new_id } => {
+                    let index = Self::removable_instance_index(&components, &interfaces, &id)?;
+                    if id != new_id {
+                        common::ensure_component_id_available(
+                            &self.foreground_decorations.read(),
+                            &self.background_decorations.read(),
+                            &components,
+                            &interfaces,
+                            &new_id,
+                        )?;
+                        let instance = components.get_mut(index).ok_or_else(|| {
+                            common::component_not_found(&id, "component_instance_not_found")
+                        })?;
+                        new_id.launder(self.shared_string_store());
+                        let mut edited: editable::ComponentInstance = instance.clone().into();
+                        edited.set_id(new_id.clone());
+                        *instance = edited.into();
+                        common::rename_connection_node(&mut connections, &id, &new_id);
                     }
                 }
                 ComponentOperation::RemoveComponent(id) => {
                     let index = Self::removable_instance_index(&components, &interfaces, &id)?;
                     components.remove(index);
-                    Self::remove_incident_connections(&mut connections, &id);
+                    slots.remove_incident(&mut connections, &id);
+                }
+                ComponentOperation::AddInterfaceComponent(mut interface) => {
+                    common::ensure_component_id_available(
+                        &self.foreground_decorations.read(),
+                        &self.background_decorations.read(),
+                        &components,
+                        &interfaces,
+                        interface.id(),
+                    )?;
+                    common::port_index(&ports, interface.port())?;
+                    if Self::bound_interface(&interfaces, interface.port())?.is_some() {
+                        return Err(Self::duplicate_port_binding(interface.port()));
+                    }
+                    interface.launder(self.shared_string_store());
+                    interfaces.push(interface);
                 }
                 ComponentOperation::UpdateInterfaceComponent(interface) => {
                     let index =
@@ -223,6 +347,31 @@ impl ComponentData {
                         .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
                     *existing = interface;
                 }
+                ComponentOperation::RenameInterfaceComponent { id, mut new_id } => {
+                    let index = Self::checked_interface_index(&components, &interfaces, &id)?;
+                    if id != new_id {
+                        common::ensure_component_id_available(
+                            &self.foreground_decorations.read(),
+                            &self.background_decorations.read(),
+                            &components,
+                            &interfaces,
+                            &new_id,
+                        )?;
+                        let interface = interfaces
+                            .get_mut(index)
+                            .ok_or_else(|| common::interface_component_not_found(&id))?;
+                        new_id.launder(self.shared_string_store());
+                        let mut edited: editable::InterfaceComponent = interface.clone().into();
+                        edited.set_id(new_id.clone());
+                        *interface = edited.into();
+                        common::rename_connection_node(&mut connections, &id, &new_id);
+                    }
+                }
+                ComponentOperation::RemoveInterfaceComponent(id) => {
+                    let index = Self::checked_interface_index(&components, &interfaces, &id)?;
+                    interfaces.remove(index);
+                    slots.remove_incident(&mut connections, &id);
+                }
                 ComponentOperation::AddConnection(connection) => {
                     let (from_type, to_type) =
                         Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
@@ -235,14 +384,26 @@ impl ComponentData {
                     )?;
                 }
                 ComponentOperation::RemoveConnection { from, to } => {
-                    common::remove_connection(
-                        &mut connections,
-                        &from.0,
-                        &from.1,
-                        &to.0,
-                        &to.1,
+                    let index = common::first_connection_index(
+                        &connections,
+                        (&from.0, &from.1),
+                        (&to.0, &to.1),
                         "component_connection_not_found",
                     )?;
+                    slots.remove(index);
+                    connections.remove(index);
+                }
+                ComponentOperation::RerouteConnection {
+                    selection,
+                    corner_points,
+                } => {
+                    let index = slots.resolve(selection, revision)?;
+                    connection::reroute(&mut connections, index, corner_points)?;
+                }
+                ComponentOperation::RemoveSelectedConnection(selection) => {
+                    let index = slots.resolve(selection, revision)?;
+                    slots.remove(index);
+                    connections.remove(index);
                 }
             }
         }
@@ -264,6 +425,11 @@ impl ComponentData {
         }
         history.record(self.swap_change(ComponentChange::Batch(changes, edit.label_key)));
         Ok(true)
+    }
+
+    /// Applies staged operations atomically with one labeled undo entry.
+    fn apply_edit(&self, expected_revision: u64, edit: ComponentEdit) -> Result<bool, Message> {
+        self.edit_topology(Some(expected_revision), edit)
     }
 
     /// Samples or navigates retained component history.
@@ -304,7 +470,7 @@ impl ComponentData {
         let file = cached.file();
         Ok(Self {
             history: Arc::new(Mutex::new(History::new())),
-            exclusive_first_save: false,
+            destination: Arc::new(Mutex::new(FileWriteMode::IfUnchanged(cached.version()))),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
@@ -355,7 +521,7 @@ impl ComponentData {
         Ok(Self {
             history: Arc::new(Mutex::new(History::new_unsaved())),
             file_name: Arc::new(file_name.to_owned()),
-            exclusive_first_save: false,
+            destination: Arc::new(Mutex::new(FileWriteMode::Replace)),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(ComponentSource::File {
                 path: file_name.to_owned(),
@@ -393,7 +559,7 @@ impl ComponentData {
         let _history = self.history.lock();
         Ok(Self {
             history: Arc::new(Mutex::new(History::unsaved())),
-            exclusive_first_save: true,
+            destination: Arc::new(Mutex::new(FileWriteMode::Create)),
             file_name: Arc::new(file_name.to_owned()),
             project_data: self.project_data.clone(),
             file_path: Arc::new(self.project_data.components_dir().join(file_name)),
@@ -416,12 +582,6 @@ impl ComponentData {
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         })
     }
-
-    /// Copies only definition data into the target project, rebinding root provenance.
-    ///
-    /// # Errors
-    ///
-    /// Returns the standard localized error for an invalid destination filename.
 
     /// Returns the absolute document destination.
     pub(crate) fn file_path(&self) -> &Utf8Path {
@@ -1046,8 +1206,6 @@ impl ComponentData {
         )
     }
 
-    /// Replaces an interface node in live or staged state.
-
     /// Returns detached internal connections.
     pub(crate) fn connections(&self) -> Vec<Connection> {
         self.connections.read().clone()
@@ -1244,35 +1402,36 @@ impl ComponentData {
     }
 
     /// Saves a coherent current snapshot, deriving current required flags/groups.
-    pub(crate) fn save(&self) -> Result<(), MessageCollector> {
+    pub(crate) fn save(&self, overwrite: bool) -> Result<(), MessageCollector> {
         let mut history = self.history.lock();
+        let mut destination = self.destination.lock();
         let file = ComponentFile::try_from(&self.snapshot_locked())?;
-        let directory = self.project_data.components_dir();
-        if !directory.exists() {
-            file.validate_for_write()?;
-            std::fs::create_dir_all(&directory).map_err(|error| {
-                Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_io_error".into(),
-                    [("path".into(), directory.as_str().into())].into(),
-                    Some(error.to_string().into()),
-                )
-            })?;
-        }
-        if self.exclusive_first_save && !history.has_saved_state() {
-            self.project_data.file_cache().create_component_file(
-                file,
-                self.project_data.working_directory(),
-                &self.file_name,
-            )?;
+        file.validate_for_write()?;
+        let mode = if overwrite && *destination != FileWriteMode::Create {
+            FileWriteMode::Replace
         } else {
-            self.project_data.file_cache().write_component_file(
-                file,
-                self.project_data.working_directory(),
-                &self.file_name,
-            )?;
+            *destination
+        };
+        if !matches!(mode, FileWriteMode::IfUnchanged(_))
+            && (overwrite || !history.has_saved_state())
+        {
+            common::create_document_directory(&self.project_data.components_dir())?;
         }
+        let version = match self.project_data.file_cache().write_component_file_mode(
+            file,
+            self.project_data.working_directory(),
+            &self.file_name,
+            mode,
+        ) {
+            Ok(version) => version,
+            Err(failure) => {
+                if let Some(version) = failure.published_version {
+                    *destination = FileWriteMode::IfUnchanged(version);
+                }
+                return Err(failure.error);
+            }
+        };
+        *destination = FileWriteMode::IfUnchanged(version);
         history.mark_saved();
         Ok(())
     }
@@ -1803,6 +1962,15 @@ pub struct Component {
 }
 
 impl Component {
+    /// Saves with explicit replacement, while forks still exclusively create their first file.
+    ///
+    /// # Errors
+    ///
+    /// Returns validation or I/O diagnostics.
+    pub fn save_overwriting(&self) -> Result<(), MessageCollector> {
+        self.data.save(true)
+    }
+
     /// Lists reachable history states and their action labels.
     #[must_use]
     pub fn history(&self) -> DocumentHistory {
@@ -1967,7 +2135,7 @@ impl Component {
     ///
     /// Returns derivation, write-scope validation, or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
-        self.data.save()
+        self.data.save(false)
     }
 
     /// Creates a detached instance of the current external interface with default parameters.
@@ -2492,6 +2660,35 @@ impl Component {
     ) -> Result<usize, Message> {
         self.data
             .add_connection(from_component, from_port, to_component, to_port)
+    }
+
+    /// Replaces the selected wire's bend points; an empty list clears the route.
+    ///
+    /// # Errors
+    ///
+    /// A stale selection or invalid index leaves the document unchanged.
+    pub fn reroute_connection(
+        &self,
+        selection: ConnectionSelection,
+        corner_points: Vec<Position>,
+    ) -> Result<(), Message> {
+        self.data
+            .edit_selected_connection(selection, |wires, index| {
+                connection::reroute(wires, index, corner_points)
+            })
+    }
+
+    /// Removes and returns exactly the selected wire.
+    ///
+    /// # Errors
+    ///
+    /// A stale selection or invalid index leaves the document unchanged.
+    pub fn remove_selected_connection(
+        &self,
+        selection: ConnectionSelection,
+    ) -> Result<Connection, Message> {
+        self.data
+            .edit_selected_connection(selection, |wires, index| Ok(wires.remove(index)))
     }
 
     /// Removes and returns the first connection matching all four directed endpoint IDs.
@@ -4899,6 +5096,113 @@ mod history_tests {
         assert!(occupied.status().is_dirty());
         assert_eq!(fs::read_to_string(occupied.file_path()).unwrap(), COMPONENT);
         assert!(cached.is_current());
+    }
+
+    #[test]
+    fn component_save_rejects_external_byte_changes_and_deletion() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = Component::open(&project, name).unwrap();
+        let independently_opened = Component::open(&project, name).unwrap();
+        let source_hash = component.source_hash();
+        component.set_name("Unsaved");
+        let before = component.status();
+        let bytes = fs::read(component.file_path()).unwrap();
+        // A BOM does not change the parsed snapshot but is still an external edit.
+        let edited = [b"\xef\xbb\xbf".as_slice(), &bytes].concat();
+        fs::write(component.file_path(), &edited).unwrap();
+        let errors = component.save().unwrap_err();
+        assert_eq!(
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_save_conflict"
+        );
+        assert_eq!(fs::read(component.file_path()).unwrap(), edited);
+
+        // Even bytes that cannot be parsed are detected as a conflict.
+        fs::write(component.file_path(), [0xff]).unwrap();
+        let errors = component.save().unwrap_err();
+        assert_eq!(
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_save_conflict"
+        );
+        assert_eq!(fs::read(component.file_path()).unwrap(), [0xff]);
+        fs::remove_file(component.file_path()).unwrap();
+        let errors = component.save().unwrap_err();
+        assert_eq!(
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_save_conflict"
+        );
+        assert!(!component.file_path().exists());
+        assert_eq!(component.status(), before);
+
+        component.save_overwriting().unwrap();
+        assert!(!component.status().is_dirty());
+        component.set_name("Follow-up");
+        component.save().unwrap();
+        assert_eq!(component.source_hash(), source_hash);
+        assert_eq!(Component::open(&project, name).unwrap().name(), "Follow-up");
+        let errors = independently_opened.save().unwrap_err();
+        assert_eq!(
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_save_conflict"
+        );
+    }
+
+    #[test]
+    fn copied_components_check_destination_versions_after_intentional_replacement() {
+        let source_directory = TestDirectory::new();
+        let target_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let target_project = target_directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let source = Component::open(&source_project, name).unwrap();
+        source.set_name("Replacement");
+        let copy = source.copy_to_project(&target_project, name).unwrap();
+        copy.save().unwrap();
+        assert_eq!(
+            Component::open(&target_project, name).unwrap().name(),
+            "Replacement"
+        );
+
+        let other = Component::open(&target_project, name).unwrap();
+        other.set_name("Newer");
+        other.save().unwrap();
+        copy.set_name("Stale");
+        let errors = copy.save().unwrap_err();
+        assert_eq!(
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
+            "files_save_conflict"
+        );
+        assert_eq!(
+            Component::open(&target_project, name).unwrap().name(),
+            "Newer"
+        );
     }
 
     #[test]

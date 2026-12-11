@@ -1,8 +1,8 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    COMPONENT_EXTENSION, WriteFailure, create_string_to_file, ensure_absolute_path,
-    ensure_file_name, read_file_to_string, regular_file_exists, write_string_to_file,
+    COMPONENT_EXTENSION, FileVersion, FileWriteMode, WriteFailure, ensure_absolute_path,
+    ensure_file_name, read_versioned_string, regular_file_exists, write_contents,
 };
 use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::common::version::ensure_version_supported;
@@ -91,10 +91,19 @@ pub fn read_component_file(
     file_name: &Utf8Path,
     package_information: Option<&ProjectPackage>,
 ) -> Result<ComponentFile, Message> {
+    read_versioned_component(root, file_name, package_information).map(|(file, _)| file)
+}
+
+/// Reads a component with the version of the bytes it was parsed from.
+pub(crate) fn read_versioned_component(
+    root: &Utf8Path,
+    file_name: &Utf8Path,
+    package_information: Option<&ProjectPackage>,
+) -> Result<(ComponentFile, FileVersion), Message> {
     ensure_absolute_path(root)?;
     ensure_file_name(file_name, COMPONENT_EXTENSION)?;
     let path = get_components_dir(root).join(file_name);
-    let component_string = read_file_to_string(&path)?;
+    let (component_string, version) = read_versioned_string(&path)?;
 
     let component_deserialized: RootObject<ComponentReader> =
         serde_json::from_str(&component_string).map_err(|error| json_error(&path, error))?;
@@ -111,7 +120,7 @@ pub fn read_component_file(
         .document
         .try_into_component_file(source)?;
     ensure_version_supported(&path, component.metadata().minimum_version())?;
-    Ok(component)
+    Ok((component, version))
 }
 
 /// Writes a component file to `<root>/components/<file_name>` as pretty-printed JSON
@@ -138,35 +147,18 @@ pub fn write_component_file(
     root: &Utf8Path,
     file_name: &Utf8Path,
 ) -> Result<(), MessageCollector> {
-    write_component(component_file, root, file_name).map_err(|failure| failure.error)
+    write_component(component_file, root, file_name, FileWriteMode::Replace)
+        .map(|_| ())
+        .map_err(|failure| failure.error)
 }
 
-/// Creates a new component file, refusing to replace any existing destination.
-pub(crate) fn create_component(
-    component_file: &ComponentFile,
-    root: &Utf8Path,
-    file_name: &Utf8Path,
-) -> Result<(), WriteFailure<MessageCollector>> {
-    write_component_mode(component_file, root, file_name, true)
-}
-
-/// Writes a borrowed component file as [`write_component_file`] does, reporting
-/// whether the destination was replaced on failure.
+/// Writes a validated component and reports the version published, if any.
 pub(crate) fn write_component(
     component_file: &ComponentFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), WriteFailure<MessageCollector>> {
-    write_component_mode(component_file, root, file_name, false)
-}
-
-/// Serializes a validated component using atomic replace or exclusive-create semantics.
-fn write_component_mode(
-    component_file: &ComponentFile,
-    root: &Utf8Path,
-    file_name: &Utf8Path,
-    create: bool,
-) -> Result<(), WriteFailure<MessageCollector>> {
+    mode: FileWriteMode,
+) -> Result<FileVersion, WriteFailure<MessageCollector>> {
     ensure_absolute_path(root).map_err(MessageCollector::from)?;
     ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
     let path = get_components_dir(root).join(file_name);
@@ -177,11 +169,6 @@ fn write_component_mode(
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)
         .map_err(|error| MessageCollector::from(json_serialization_error(&path, error)))?;
-    let write = if create {
-        create_string_to_file
-    } else {
-        write_string_to_file
-    };
-    write(component_serialized.as_str(), &path)
-        .map_err(|failure| failure.map(MessageCollector::from))
+    write_contents(&component_serialized, &path, mode)
+        .map_err(|failure| failure.map(|error| MessageCollector::from(*error)))
 }
