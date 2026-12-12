@@ -13,7 +13,7 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageCategory, MessageCollector, MessageLevel};
 use std::collections::HashMap;
 
 /// Rejects components whose source is not a local file at `<file_name>`,
@@ -113,7 +113,7 @@ pub fn write_component_file(
     component_file: &ComponentFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), Vec<Message>> {
+) -> Result<(), MessageCollector> {
     write_component(component_file, root, file_name).map_err(|failure| failure.error)
 }
 
@@ -123,17 +123,17 @@ pub(crate) fn write_component(
     component_file: &ComponentFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), WriteFailure<Vec<Message>>> {
-    ensure_absolute_path(root).map_err(|error| vec![error])?;
-    ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(|error| vec![error])?;
+) -> Result<(), WriteFailure<MessageCollector>> {
+    ensure_absolute_path(root).map_err(MessageCollector::from)?;
+    ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
     let path = get_components_dir(root).join(file_name);
     ensure_source_matches_destination(component_file, file_name, &path)
-        .map_err(|error| vec![error])?;
+        .map_err(MessageCollector::from)?;
     validate_component_file(component_file, ValidationScope::Write)?;
     let component_writer = ComponentWriter::from(component_file);
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)
-        .map_err(|error| vec![json_serialization_error(&path, error)])?;
+        .map_err(|error| MessageCollector::from(json_serialization_error(&path, error)))?;
     write_string_to_file(component_serialized.as_str(), &path)
-        .map_err(|failure| failure.map(|error| vec![error]))
+        .map_err(|failure| failure.map(MessageCollector::from))
 }

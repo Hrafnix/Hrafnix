@@ -12,7 +12,7 @@ use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::PortKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCollector};
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeSet;
 
@@ -133,7 +133,8 @@ impl ComponentFile {
     /// writes), and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
     /// [`Message::occurrence_count`].
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
+    /// Identical diagnostics are grouped in the returned [`MessageCollector`].
+    pub fn validate(&self) -> Result<(), MessageCollector> {
         validate_component_file(self, ValidationScope::Full)
     }
 

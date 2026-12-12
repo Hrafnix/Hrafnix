@@ -547,7 +547,7 @@ mod tests {
             "component-and-snapshot",
             "model-snapshot",
         ] {
-            let expected_error_count = if target == "component-and-snapshot" {
+            let expected_occurrence_count = if target == "component-and-snapshot" {
                 2
             } else {
                 1
@@ -585,7 +585,7 @@ mod tests {
                 Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
-            let errors = if target == "model-snapshot" {
+            let (validation_errors, write_errors) = if target == "model-snapshot" {
                 let model = ModelFile::new(
                     metadata,
                     Vec::new(),
@@ -597,8 +597,11 @@ mod tests {
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
                 );
-                assert_eq!(model.validate().unwrap_err().len(), expected_error_count);
-                write_model_file(&model, &directory.path, &directory.file_name(subdir))
+                (
+                    model.validate().unwrap_err(),
+                    write_model_file(&model, &directory.path, &directory.file_name(subdir))
+                        .unwrap_err(),
+                )
             } else {
                 let component = ComponentFile::new(
                     metadata,
@@ -619,20 +622,20 @@ mod tests {
                     VariableObjectDefinition::default(),
                 )
                 .unwrap();
-                assert_eq!(
-                    component.validate().unwrap_err().len(),
-                    expected_error_count
-                );
-                write_component_file(&component, &directory.path, &directory.file_name(subdir))
-            }
-            .unwrap_err();
-            assert_eq!(errors.len(), expected_error_count);
-            for error in errors {
-                assert_eq!(error.level(), MessageLevel::Error);
-                assert_eq!(error.category(), MessageCategory::File);
-                assert_eq!(error.translate_data().message_key().as_str(), message_key);
-                assert_eq!(error.translate_data().message_params()["key"], "flow");
-            }
+                (
+                    component.validate().unwrap_err(),
+                    write_component_file(&component, &directory.path, &directory.file_name(subdir))
+                        .unwrap_err(),
+                )
+            };
+            assert_eq!(validation_errors, write_errors);
+            assert_eq!(write_errors.len(), 1);
+            let error = write_errors.first().unwrap();
+            assert_eq!(error.occurrence_count(), expected_occurrence_count);
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_eq!(error.translate_data().message_key().as_str(), message_key);
+            assert_eq!(error.translate_data().message_params()["key"], "flow");
             assert_eq!(fs::read(&path).unwrap(), original);
             assert_eq!(
                 fs::read_dir(directory.path.join(subdir)).unwrap().count(),

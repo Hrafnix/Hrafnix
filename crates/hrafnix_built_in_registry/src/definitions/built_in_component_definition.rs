@@ -3,11 +3,11 @@ use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObject
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_keys::ConstBuiltinComponentKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::MessageCollector;
 
 /// Function that validates relationships between evaluated parameters and variables.
 pub type ConstraintCheckFn =
-    fn(&ParameterObjectComputedData, &VariableObjectComputedData) -> Result<(), Vec<Message>>;
+    fn(&ParameterObjectComputedData, &VariableObjectComputedData) -> Result<(), MessageCollector>;
 
 /// Static metadata shared by a built-in component version.
 #[derive(Debug)]
@@ -119,7 +119,7 @@ impl BuiltInComponentDefinition {
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
-    ) -> Result<(), Vec<Message>> {
+    ) -> Result<(), MessageCollector> {
         self.check_constraints
             .map_or(Ok(()), |check| check(parameters, variables))
     }
@@ -375,14 +375,14 @@ mod tests {
     fn check_nonzero_denominators(
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
-    ) -> Result<(), Vec<Message>> {
+    ) -> Result<(), MessageCollector> {
         let a = number(parameters.get("p_a"));
         let b = number(parameters.get("p_b"));
         let difference = number(variables.get("v_difference"));
-        let mut errors = Vec::new();
+        let mut errors = MessageCollector::new();
         for denominator in [std::ops::Add::add(a, b), difference] {
             if denominator == 0.0 {
-                errors.push(Message::error(
+                errors.push(hrafnix_message::message::Message::error(
                     hrafnix_message::message::MessageCategory::Component,
                     "expression_engine_evaluation_division_by_zero",
                 ));
@@ -467,11 +467,14 @@ mod tests {
             let errors = CHECKED_DEFINITION
                 .check_constraints(&parameters, &variables)
                 .unwrap_err();
-            assert_eq!(errors.len(), expected_count);
-            assert!(errors.iter().all(|error| {
-                error.translate_data().message_key()
-                    == "expression_engine_evaluation_division_by_zero"
-            }));
+            let [error] = errors.as_slice() else {
+                panic!("expected exactly one distinct constraint diagnostic");
+            };
+            assert_eq!(error.occurrence_count(), expected_count);
+            assert_eq!(
+                error.translate_data().message_key(),
+                "expression_engine_evaluation_division_by_zero"
+            );
         }
     }
 }

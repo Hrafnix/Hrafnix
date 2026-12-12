@@ -9,7 +9,7 @@ use crate::{
     GlobalObjectComputedData, GlobalObjectInputData, ParameterObjectComputedData,
     ParameterObjectInputData, VariableObjectComputedData, VariableObjectInputData,
 };
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageCategory, MessageCollector};
 use hrafnix_shareable_string::ShareableString;
 use std::collections::HashSet;
 
@@ -67,12 +67,13 @@ impl ExpressionEngine {
     ///
     /// # Errors
     ///
-    /// Returns the list of evaluation errors encountered while evaluating `globals`.
+    /// Returns the evaluation errors encountered while evaluating `globals`,
+    /// grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn evaluate_globals(
         &mut self,
         globals: &GlobalObjectInputData,
-    ) -> Result<(), Vec<Message>> {
+    ) -> Result<(), MessageCollector> {
         let default_globals = default_globals();
         let (computed_data, errors) =
             evaluator(default_globals.data(), &self.functions, globals.data());
@@ -92,12 +93,12 @@ impl ExpressionEngine {
     ///
     /// # Errors
     ///
-    /// Returns the list of evaluation errors encountered while evaluating `parameters`.
+    /// Returns evaluation errors for `parameters`, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn evaluate_parameters(
         &self,
         parameters: &ParameterObjectInputData,
-    ) -> Result<ParameterObjectComputedData, Vec<Message>> {
+    ) -> Result<ParameterObjectComputedData, MessageCollector> {
         let (computed_data, errors) =
             evaluator(self.globals.data(), &self.functions, parameters.data());
 
@@ -112,13 +113,13 @@ impl ExpressionEngine {
     ///
     /// # Errors
     ///
-    /// Returns the list of evaluation errors encountered while evaluating `variables`.
+    /// Returns evaluation errors for `variables`, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn evaluate_variables(
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectInputData,
-    ) -> Result<VariableObjectComputedData, Vec<Message>> {
+    ) -> Result<VariableObjectComputedData, MessageCollector> {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
 
@@ -136,14 +137,15 @@ impl ExpressionEngine {
     ///
     /// # Errors
     ///
-    /// Returns the list of evaluation errors encountered while evaluating `globals`.
+    /// Returns the evaluation errors encountered while evaluating `globals`,
+    /// grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn extend_globals(
         &mut self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
         globals: &GlobalObjectInputData,
-    ) -> Result<(), Vec<Message>> {
+    ) -> Result<(), MessageCollector> {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
@@ -164,14 +166,14 @@ impl ExpressionEngine {
     ///
     /// # Errors
     ///
-    /// Returns the list of evaluation errors encountered while evaluating `child_parameters`.
+    /// Returns evaluation errors for `child_parameters`, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn evaluate_child_parameters(
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
         child_parameters: &ParameterObjectInputData,
-    ) -> Result<ParameterObjectComputedData, Vec<Message>> {
+    ) -> Result<ParameterObjectComputedData, MessageCollector> {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
@@ -203,7 +205,7 @@ impl ExpressionEngine {
         variables: &Option<VariableObjectInputData>,
         new_globals: &Option<GlobalObjectInputData>,
         expression: &ShareableString,
-    ) -> Result<(), Vec<Message>> {
+    ) -> Result<(), MessageCollector> {
         let mut item_keys: HashSet<ShareableString> = self.globals.data().keys().cloned().collect();
 
         if let Some(parameters) = parameters {
@@ -218,7 +220,7 @@ impl ExpressionEngine {
 
         let function_keys: HashSet<ShareableString> = self.functions.keys().cloned().collect();
 
-        let expression = string_to_expression(expression).map_err(|err| vec![err])?;
+        let expression = string_to_expression(expression)?;
 
         let missing_requirements =
             MissingRequirements::new(&expression, &item_keys, &function_keys);
@@ -227,7 +229,7 @@ impl ExpressionEngine {
             return Ok(());
         }
 
-        let mut errors = Vec::new();
+        let mut errors = MessageCollector::new();
 
         if missing_requirements.missing_globals() {
             for global in missing_requirements.globals() {

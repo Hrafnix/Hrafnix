@@ -137,7 +137,7 @@ fn opening_fifo_does_not_block() {
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("components", |root, file_name| {
         write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
-            .map_err(|mut errors| errors.remove(0))
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -149,7 +149,7 @@ fn read_only_component_file_is_not_replaced() {
             root,
             Utf8Path::new("read_only.hxc"),
         )
-        .map_err(|mut errors| errors.remove(0))
+        .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -312,7 +312,7 @@ fn writing_long_filenames_succeeds() {
         "hxc",
         |root, file_name| {
             write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
-                .map_err(|mut errors| errors.remove(0))
+                .map_err(|errors| errors.into_iter().next().unwrap())
         },
         |root, file_name| read_component_file(root, file_name, None).map(|_| ()),
     );

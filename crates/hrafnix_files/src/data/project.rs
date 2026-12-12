@@ -1,5 +1,5 @@
 use hrafnix_keys::ProjectKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
@@ -39,7 +39,7 @@ impl ProjectFile {
         clippy::unnecessary_wraps,
         reason = "Projects are valid by construction; keep the same validation API as other files."
     )]
-    pub const fn validate(&self) -> Result<(), Vec<Message>> {
+    pub const fn validate(&self) -> Result<(), MessageCollector> {
         Ok(())
     }
 
