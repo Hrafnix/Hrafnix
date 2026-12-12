@@ -7,7 +7,7 @@ use super::common::{self, METADATA, TRANSLATIONS, TestDirectory};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_files::data::model::ModelFile;
-use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_files::formats::model::{model_file_exists, read_model_file, write_model_file};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
 use serde_json::{Value, json};
@@ -23,6 +23,25 @@ fn seed_minimal_model(directory: &TestDirectory, file_name: &str) -> Utf8PathBuf
     )
     .unwrap();
     destination
+}
+
+#[test]
+fn model_existence_checks_disk_without_parsing_contents() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("example.hxm");
+    assert!(!model_file_exists(&directory.path, file_name).unwrap());
+
+    let path = directory.create_subdir("models").join(file_name);
+    fs::write(&path, "not JSON").unwrap();
+    assert!(model_file_exists(&directory.path, file_name).unwrap());
+
+    fs::remove_file(&path).unwrap();
+    fs::create_dir(&path).unwrap();
+    let error = model_file_exists(&directory.path, file_name).unwrap_err();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "files_io_not_a_file"
+    );
 }
 
 /// Returns the model stored in `tests/data/minimal.hxm`.

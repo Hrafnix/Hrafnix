@@ -2,7 +2,7 @@ use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
     COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
-    write_string_to_file,
+    regular_file_exists, write_string_to_file,
 };
 use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::common::version::ensure_version_supported;
@@ -16,6 +16,20 @@ use hrafnix_domain::source::ComponentSource;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use std::collections::HashMap;
+
+/// Checks whether `<root>/components/<file_name>` is a regular file on disk.
+///
+/// Does not consult the cache or read file contents. Returns `Ok(false)` if missing.
+///
+/// # Errors
+///
+/// Returns a localized error for an invalid root or filename, a non-file entry,
+/// or an I/O error while checking the path.
+pub fn component_file_exists(root: &Utf8Path, file_name: &Utf8Path) -> Result<bool, Message> {
+    ensure_absolute_path(root)?;
+    ensure_file_name(file_name, COMPONENT_EXTENSION)?;
+    regular_file_exists(&get_components_dir(root).join(file_name))
+}
 
 /// Rejects components whose source is not a local file at `<file_name>`,
 /// since reading the written file back would produce a different source and hashes.

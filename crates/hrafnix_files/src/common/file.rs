@@ -125,6 +125,32 @@ pub(crate) fn is_valid_icon_file_name(file_name: &Utf8Path) -> bool {
         .any(|extension| ensure_file_name(file_name, extension).is_ok())
 }
 
+/// Checks for a regular file at a validated absolute path without opening it.
+pub(crate) fn regular_file_exists(path: &Utf8Path) -> Result<bool, Message> {
+    match metadata(path) {
+        Ok(metadata) => {
+            ensure_regular_file(path, &metadata)?;
+            Ok(true)
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(false),
+        Err(error) => Err(file_io_error(path, &error)),
+    }
+}
+
+/// Rejects directories and special files with the same diagnostic for probes and reads.
+fn ensure_regular_file(path: &Utf8Path, metadata: &fs::Metadata) -> Result<(), Message> {
+    if !metadata.is_file() {
+        return Err(Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_not_a_file".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            None,
+        ));
+    }
+    Ok(())
+}
+
 /// Reads a regular file as UTF-8 from an absolute path.
 ///
 /// Rejects relative paths before filesystem access and files larger than
@@ -139,15 +165,7 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
     ensure_absolute_path(path)?;
 
     let metadata = metadata(path).map_err(|error| file_io_error(path, &error))?;
-    if !metadata.is_file() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_not_a_file".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
+    ensure_regular_file(path, &metadata)?;
 
     let file = File::open(path).map_err(|error| file_io_error(path, &error))?;
 
@@ -155,15 +173,7 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
     let metadata = file
         .metadata()
         .map_err(|error| file_io_error(path, &error))?;
-    if !metadata.is_file() {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_not_a_file".into(),
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
-    }
+    ensure_regular_file(path, &metadata)?;
 
     if metadata.len() > MAX_FILE_SIZE {
         return Err(Message::new_with_params(

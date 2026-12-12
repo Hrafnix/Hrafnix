@@ -9,7 +9,9 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
-use hrafnix_files::formats::component::{read_component_file, write_component_file};
+use hrafnix_files::formats::component::{
+    component_file_exists, read_component_file, write_component_file,
+};
 use hrafnix_keys::project_key;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
@@ -26,6 +28,22 @@ fn seed_minimal_component(directory: &TestDirectory, file_name: &str) -> Utf8Pat
     )
     .unwrap();
     destination
+}
+
+#[test]
+fn component_existence_checks_disk_and_validates_paths() {
+    let directory = TestDirectory::new();
+    let file_name = Utf8Path::new("minimal.hxc");
+    assert!(!component_file_exists(&directory.path, file_name).unwrap());
+    seed_minimal_component(&directory, file_name.as_str());
+    assert!(component_file_exists(&directory.path, file_name).unwrap());
+
+    let error =
+        component_file_exists(&directory.path, Utf8Path::new("../minimal.hxc")).unwrap_err();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "files_invalid_file_name"
+    );
 }
 
 /// Returns the component stored in `tests/data/minimal.hxc`.
