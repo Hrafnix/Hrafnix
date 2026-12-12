@@ -139,6 +139,18 @@ impl ComponentFile {
         validate_component_file(self, ValidationScope::Full)
     }
 
+    /// Checks semantic and canvas invariants enforced on writes without accessing disk.
+    ///
+    /// Matches [`write_component_file`](crate::formats::component::write_component_file):
+    /// allows unsatisfied required connections so incomplete drafts can be saved.
+    ///
+    /// # Errors
+    ///
+    /// Returns all write-scope validation errors in a [`MessageCollector`].
+    pub fn validate_for_write(&self) -> Result<(), MessageCollector> {
+        validate_component_file(self, ValidationScope::Write)
+    }
+
     /// Returns descriptive information. The minimum version is the current file
     /// format's requirement, raised only to the highest saved child requirement.
     #[must_use]

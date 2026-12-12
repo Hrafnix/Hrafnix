@@ -1,3 +1,4 @@
+use crate::component::Component;
 use crate::model::Model;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::paths::{
@@ -328,6 +329,20 @@ impl Project {
     /// Returns localized filename, I/O, or schema errors while checking or loading the file.
     pub fn open_model(&self, file_name: &Utf8Path) -> Result<Model, Message> {
         Model::open(self.data().clone(), file_name)
+    }
+
+    /// Opens an existing local component through the project's shared file cache.
+    ///
+    /// The filename must be a single `snake_case` `.hxc` filename under `components/`.
+    /// Does not resolve nested component sources or run full semantic or canvas
+    /// validation, so invalid drafts can be opened and repaired. Unlike
+    /// [`Self::open_model`], a missing file is an error, not a new empty document.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, I/O, or schema errors while loading the file.
+    pub fn open_component(&self, file_name: &Utf8Path) -> Result<Component, Message> {
+        Component::open(self, file_name)
     }
 
     /// Returns the path to `<project>/hrafnix.toml` holding project data.

@@ -24,6 +24,8 @@
 
 /// Helpers shared by model and component data objects.
 mod common;
+/// User-component authoring.
+pub mod component;
 /// Independently lockable state of open simulation models.
 pub mod model;
 /// Project context and directory layout shared across open design objects.

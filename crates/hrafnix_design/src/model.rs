@@ -433,21 +433,9 @@ impl ModelData {
         let mut connections = self.connections.write();
         let index = self.replace_instance(&mut components, component)?;
         if let Some(updated) = components.get(index) {
-            Self::remove_dangling_connections(&mut connections, updated);
+            common::remove_dangling_connections(&mut connections, updated);
         }
         Ok(())
-    }
-
-    /// Removes connections attached to a port the instance no longer has.
-    fn remove_dangling_connections(
-        connections: &mut Vec<Connection>,
-        instance: &ComponentInstance,
-    ) {
-        let has_port = |port: &PortKey| instance.ports().iter().any(|value| value.id() == port);
-        connections.retain(|wire| {
-            (wire.from_component() != instance.id() || has_port(wire.from_port()))
-                && (wire.to_component() != instance.id() || has_port(wire.to_port()))
-        });
     }
 
     /// Replaces a uniquely identified component and returns its index.
