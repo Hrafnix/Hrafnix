@@ -9,6 +9,7 @@ publish.workspace = true
 [dependencies]
 camino.workspace = true
 
+hrafnix_datastore.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true

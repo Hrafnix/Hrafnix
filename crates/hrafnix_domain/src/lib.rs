@@ -3,11 +3,19 @@
 //! Includes port types and compatibility rules, component sources, package metadata
 //! and versions, minimum Hrafnix version requirements, and drawing values.
 //!
-//! [`constant`] contains immutable runtime values with private fields and getters.
-//! [`editable`] contains distinct, mutable counterparts. Both sets have public
-//! constructors and implement [`From`] in both directions. Connection lines own
-//! their midpoints and remove consecutive duplicate points on construction and edits.
-//! String-bearing decorations expose value-preserving `launder` methods for interning.
+//! [`constant`] contains immutable domain values with private fields and getters.
+//! [`editable`] contains their distinct, mutable counterparts. Both sets have public
+//! constructors and implement [`From`] in both directions for editable value types.
+//! Whole-document [`constant::Model`] and [`constant::Component`] snapshots are
+//! read-only aggregates assembled by the authoring layer.
+//! Stored document state and
+//! file-data conversions use constant snapshots; editable copies must convert back
+//! before being applied. File-data conversions are implemented by `hrafnix_files`.
+//! Component instances keep parameter objects frozen; edit a thawed copy and merge
+//! its frozen values back into the editable instance before converting to constant.
+//! Connection lines own their midpoints and remove consecutive duplicate points
+//! on construction and edits.
+//! String-bearing values expose value-preserving `launder` methods for interning.
 //! Paths are stored as supplied, without resolution or filesystem access.
 //!
 //! File schemas, whole-model connectivity validation, and validation diagnostics
@@ -46,9 +54,9 @@ pub const MINIMUM_COMPONENT_SIZE: u16 = 10;
 
 /// Basic port-type compatibility checks.
 pub mod connections;
-/// Immutable drawing geometry, GUI metadata, and decorations.
+/// Immutable domain values, drawing geometry, GUI metadata, and decorations.
 pub mod constant;
-/// Editable drawing geometry, GUI metadata, and decorations.
+/// Editable domain values, drawing geometry, GUI metadata, and decorations.
 pub mod editable;
 /// File and built-in icon references.
 pub mod icon;

@@ -389,6 +389,7 @@ name = "hrafnix_domain"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hrafnix_datastore",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
