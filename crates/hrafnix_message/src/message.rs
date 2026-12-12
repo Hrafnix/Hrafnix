@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 /// An enumeration representing the level of message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MessageLevel {
     /// A message that is for debugging purposes.
     Debug,
@@ -29,7 +29,7 @@ impl fmt::Display for MessageLevel {
 }
 
 /// A message that is associated with a specific category.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum MessageCategory {
     /// A message related to reading or writing files.
     File,
@@ -61,8 +61,9 @@ impl fmt::Display for MessageCategory {
 
 /// A message with detailed information, including its path, level, category, and content.
 ///
-/// Messages represent one occurrence by default. Callers that aggregate diagnostics
-/// can explicitly override the occurrence count while retaining a representative message.
+/// Messages represent one occurrence by default. A
+/// [`MessageCollector`](crate::message_collector::MessageCollector) combines occurrences of
+/// matching diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     /// The path of the object associated with this message.

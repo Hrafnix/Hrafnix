@@ -116,7 +116,8 @@ fn opening_fifo_does_not_block() {
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("models", |root, file_name| {
-        write_model_file(&minimal_model(), root, file_name).map_err(|mut errors| errors.remove(0))
+        write_model_file(&minimal_model(), root, file_name)
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -124,7 +125,7 @@ fn directory_access_failure_does_not_replace_existing_file() {
 fn read_only_model_file_is_not_replaced() {
     common::assert_read_only_file_preserved("models/read_only.hxm", |root| {
         write_model_file(&minimal_model(), root, Utf8Path::new("read_only.hxm"))
-            .map_err(|mut errors| errors.remove(0))
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -306,7 +307,7 @@ fn writing_long_filenames_succeeds() {
         "hxm",
         |root, file_name| {
             write_model_file(&minimal_model(), root, file_name)
-                .map_err(|mut errors| errors.remove(0))
+                .map_err(|errors| errors.into_iter().next().unwrap())
         },
         |root, file_name| read_model_file(root, file_name).map(|_| ()),
     );
@@ -322,7 +323,7 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     let errors =
         write_model_file(&model, &directory.path, Utf8Path::new("subdir.hxm")).unwrap_err();
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
 
     assert_eq!(
         error.category(),
@@ -350,7 +351,7 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let model = minimal_model();
     let errors = write_model_file(&model, &directory.path, file_name).unwrap_err();
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -376,7 +377,7 @@ fn writing_to_an_invalid_path_reports_localized_io_error() {
     let root = directory.path.join("invalid\0root");
     let errors = write_model_file(&model, &root, Utf8Path::new("invalid.hxm")).unwrap_err();
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
 
     assert_eq!(
         error.translate_data().message_key().as_str(),

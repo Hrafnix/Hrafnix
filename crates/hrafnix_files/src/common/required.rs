@@ -9,6 +9,7 @@ use hrafnix_domain::{
 };
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -611,7 +612,7 @@ pub(crate) fn collect_required_port_errors(
     ports: &[Port],
     connections: &[Connection],
     check_connections: bool,
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     let graph = check_connections.then(|| Graph::new(components, interfaces, ports, connections));
     for component in components {

@@ -169,7 +169,7 @@ fn boundary_aliases_inherit_requirements_and_any_one_connection_satisfies_them()
             let errors = file.validate().unwrap_err();
             assert_eq!(errors.len(), 1);
             assert_eq!(
-                errors[0].translate_data().message_key(),
+                errors.first().unwrap().translate_data().message_key(),
                 "files_required_ports_unconnected"
             );
             write_model_file(&file, &directory.path, Utf8Path::new("parent.hxm")).unwrap();
@@ -305,7 +305,7 @@ fn invalid_connections_and_alias_only_loops_cannot_satisfy_requirements() {
         .unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_required_ports_unconnected"
     );
 }
@@ -528,24 +528,24 @@ fn repeated_snapshot_groups_are_diagnosed_and_inherited_once_at_scale() {
                 .collect::<Vec<_>>()]
         );
         let errors = component.validate().unwrap_err();
-        assert_eq!(errors.len(), groups.len() - 1);
-        for error in errors {
-            assert_eq!(
-                error.translate_data().message_key(),
-                "files_invalid_required_port_group"
-            );
-            assert_eq!(
-                error.translate_data().message_params()["ports"],
-                keys.join(", ")
-            );
-        }
+        assert_eq!(errors.len(), 1);
+        let error = errors.first().unwrap();
+        assert_eq!(error.occurrence_count(), 9_999);
+        assert_eq!(
+            error.translate_data().message_key(),
+            "files_invalid_required_port_group"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["ports"],
+            keys.join(", ")
+        );
     }
 }
 
 #[test]
 fn repeated_copies_and_every_subset_and_superset_group_are_rejected() {
     let directory = TestDirectory::new();
-    for (groups, expected_errors) in [
+    for (groups, expected_occurrences) in [
         (json!([["p1"], ["p1"]]), 1),
         (json!([["p1"], ["p1"], ["p1"]]), 2),
         (json!([["p1", "p2"], ["p2", "p1"]]), 1),
@@ -558,7 +558,14 @@ fn repeated_copies_and_every_subset_and_superset_group_are_rejected() {
         let groups: Vec<Vec<String>> = serde_json::from_value(groups).unwrap();
         let component = load_component(&directory, &grouped_requirement_document(&groups));
         let errors = component.validate().unwrap_err();
-        assert_eq!(errors.len(), expected_errors, "{groups:?}");
+        assert_eq!(
+            errors
+                .iter()
+                .map(hrafnix_message::message::Message::occurrence_count)
+                .sum::<u64>(),
+            expected_occurrences,
+            "{groups:?}"
+        );
         assert!(errors.iter().all(
             |error| error.translate_data().message_key() == "files_invalid_required_port_group"
         ));
@@ -615,7 +622,7 @@ fn exposed_multiports_do_not_inherit_requirements() {
     let errors = component.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_component_multi_port"
     );
 }
@@ -698,7 +705,7 @@ fn disconnected_required_leaf_ports_are_reported_but_saved_and_optional_ports_ar
     let errors = required.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_required_ports_unconnected"
     );
     write_component_file(
@@ -735,7 +742,7 @@ fn disconnected_required_leaf_ports_are_reported_but_saved_and_optional_ports_ar
     let errors = unknown.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_unknown_port_type"
     );
 }
@@ -1115,11 +1122,11 @@ fn overlapping_non_subset_derived_groups_round_trip_through_parent_snapshots() {
     let errors = loaded.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_required_ports_unconnected"
     );
     assert_eq!(
-        errors[0].translate_data().message_params()["ports"],
+        errors.first().unwrap().translate_data().message_params()["ports"],
         "p2, p3"
     );
 }
@@ -1174,11 +1181,11 @@ fn loopback_wiring_on_one_instance_does_not_satisfy_its_requirements() {
         .unwrap_err();
     assert_eq!(errors.len(), 1);
     assert_eq!(
-        errors[0].translate_data().message_key(),
+        errors.first().unwrap().translate_data().message_key(),
         "files_required_ports_unconnected"
     );
     assert_eq!(
-        errors[0].translate_data().message_params()["ports"],
+        errors.first().unwrap().translate_data().message_params()["ports"],
         "setpoint"
     );
 }
@@ -1315,7 +1322,7 @@ fn requirements_reaching_only_differently_typed_exposed_ports_name_those_ports()
     assert_eq!(component.required_port_groups(), Vec::<Vec<PortKey>>::new());
     let errors = component.validate().unwrap_err();
     assert_eq!(errors.len(), 1);
-    let data = errors[0].translate_data();
+    let data = errors.first().unwrap().translate_data();
     assert_eq!(
         data.message_key(),
         "files_required_ports_exposed_type_mismatch"
@@ -1378,7 +1385,7 @@ fn multiport_requirements_are_inherited_unless_an_attachment_is_internally_satis
         let errors = disconnected.validate().unwrap_err();
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            errors[0].translate_data().message_key(),
+            errors.first().unwrap().translate_data().message_key(),
             "files_required_ports_unconnected"
         );
     }
@@ -1483,7 +1490,7 @@ fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
         let errors = component.validate().unwrap_err();
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            errors[0].translate_data().message_key(),
+            errors.first().unwrap().translate_data().message_key(),
             "files_required_ports_unconnected"
         );
     }

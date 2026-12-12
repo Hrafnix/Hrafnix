@@ -17,6 +17,7 @@ use hrafnix_datastore::definition::{
     IntegerConstraintEnum, NumberConstraintEnum, TableColumnRequirement,
 };
 use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::span::{Span, SpanSet};
 use hrafnix_shareable_string::ShareableString;
 use hrafnix_units::{UnitId, conversion::convert};
@@ -1727,8 +1728,8 @@ fn validate_table_column_requirements<'a>(
     rows: &[Vec<f64>],
     columns: impl Iterator<Item = (&'a str, TableColumnRequirement)>,
     source_for_cell: impl Fn(usize, usize) -> ShareableString,
-) -> Result<(), Vec<Message>> {
-    let mut errors = Vec::new();
+) -> Result<(), MessageCollector> {
+    let mut errors = MessageCollector::new();
     for (column, (key, requirement)) in columns.enumerate() {
         // One fully translated message per requirement so the relation wording is localized.
         let failed_key = match requirement {
@@ -1819,7 +1820,7 @@ fn evaluate_table_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     table: &TableInputData,
-) -> Result<Vec<Vec<f64>>, Vec<Message>> {
+) -> Result<Vec<Vec<f64>>, MessageCollector> {
     let parameter = table.parameter();
     if !parameter.as_str().is_empty() {
         let parameter_source = ShareableString::from(parameter.as_str().to_string());
@@ -1829,8 +1830,7 @@ fn evaluate_table_expression(
             parameter.as_str(),
             &parameter_source,
             parameter_span,
-        )
-        .map_err(|e| vec![e])?;
+        )?;
         let referenced = match referenced {
             ComputedItem::TableWithUnits(referenced_table) => {
                 ComputedItem::Table(referenced_table.into_table())
@@ -1850,7 +1850,7 @@ fn evaluate_table_expression(
                 let referenced_table = &referenced_table;
                 let table_definition = table.definition();
                 if table_definition.count() != referenced_table.keys().len() {
-                    return Err(vec![create_error_message(
+                    return Err(create_error_message(
                         MessageCategory::ExpressionEvaluation,
                         "expression_engine_evaluation_table_column_count_mismatch".into(),
                         [
@@ -1868,10 +1868,11 @@ fn evaluate_table_expression(
                         .collect(),
                         Some(parameter_source),
                         Some(SpanSet::from_span(parameter_span)),
-                    )]);
+                    )
+                    .into());
                 }
 
-                let mut errors = Vec::new();
+                let mut errors = MessageCollector::new();
 
                 let mut converted_rows = Vec::with_capacity(referenced_table.row_count());
                 for row in referenced_table.rows() {
@@ -1931,7 +1932,7 @@ fn evaluate_table_expression(
             | ComputedItem::Identifier(_)
             | ComputedItem::Path(_)
             | ComputedItem::TableWithUnits(_)
-            | ComputedItem::Unit(_)) => Err(vec![create_error_message(
+            | ComputedItem::Unit(_)) => Err(create_error_message(
                 MessageCategory::ExpressionEvaluation,
                 "expression_engine_evaluation_expected_table_parameter".into(),
                 [
@@ -1942,7 +1943,8 @@ fn evaluate_table_expression(
                 .collect(),
                 Some(parameter_source),
                 Some(SpanSet::from_span(parameter_span)),
-            )]),
+            )
+            .into()),
         };
     }
 
@@ -1956,7 +1958,7 @@ fn evaluate_table_expression(
             let Some(number_definition) = definition.get_by_index(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(vec![create_error_message(
+                return Err(create_error_message(
                     MessageCategory::ExpressionEvaluation,
                     "expression_engine_evaluation_table_cell_missing_column_definition".into(),
                     [("index".into(), i.to_string().into())]
@@ -1964,7 +1966,8 @@ fn evaluate_table_expression(
                         .collect(),
                     Some(cell_source),
                     Some(SpanSet::from_span(cell_span)),
-                )]);
+                )
+                .into());
             };
 
             let basic_input_data =
@@ -1977,7 +1980,7 @@ fn evaluate_table_expression(
                 Ok(other) => {
                     let cell_source = ShareableString::from(basic_data.as_str().to_string());
                     let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                    return Err(vec![create_error_message(
+                    return Err(create_error_message(
                         MessageCategory::ExpressionEvaluation,
                         "expression_engine_evaluation_expected_table_cell_number".into(),
                         [("actual".into(), other.describe().into())]
@@ -1985,10 +1988,11 @@ fn evaluate_table_expression(
                             .collect(),
                         Some(cell_source),
                         Some(SpanSet::from_span(cell_span)),
-                    )]);
+                    )
+                    .into());
                 }
                 Err(e) => {
-                    return Err(vec![e]);
+                    return Err(e.into());
                 }
             }
         }
@@ -2017,7 +2021,7 @@ fn evaluate_table_with_units_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     table: &TableWithUnitsInputData,
-) -> Result<Vec<Vec<f64>>, Vec<Message>> {
+) -> Result<Vec<Vec<f64>>, MessageCollector> {
     let parameter = table.parameter();
     if !parameter.as_str().is_empty() {
         let parameter_source = ShareableString::from(parameter.as_str().to_string());
@@ -2027,8 +2031,7 @@ fn evaluate_table_with_units_expression(
             parameter.as_str(),
             &parameter_source,
             parameter_span,
-        )
-        .map_err(|e| vec![e])?;
+        )?;
 
         let (referenced_table, source_units) = match referenced {
             ComputedItem::Table(referenced_table) => (referenced_table, None),
@@ -2044,7 +2047,7 @@ fn evaluate_table_with_units_expression(
             | ComputedItem::Identifier(_)
             | ComputedItem::Path(_)
             | ComputedItem::Unit(_)) => {
-                return Err(vec![create_error_message(
+                return Err(create_error_message(
                     MessageCategory::ExpressionEvaluation,
                     "expression_engine_evaluation_expected_table_parameter".into(),
                     [
@@ -2055,13 +2058,14 @@ fn evaluate_table_with_units_expression(
                     .collect(),
                     Some(parameter_source),
                     Some(SpanSet::from_span(parameter_span)),
-                )]);
+                )
+                .into());
             }
         };
 
         let table_definition = table.definition();
         if table_definition.count() != referenced_table.keys().len() {
-            return Err(vec![create_error_message(
+            return Err(create_error_message(
                 MessageCategory::ExpressionEvaluation,
                 "expression_engine_evaluation_table_column_count_mismatch".into(),
                 [
@@ -2079,12 +2083,13 @@ fn evaluate_table_with_units_expression(
                 .collect(),
                 Some(parameter_source),
                 Some(SpanSet::from_span(parameter_span)),
-            )]);
+            )
+            .into());
         }
         if let Some(units) = &source_units
             && units.len() != referenced_table.column_count()
         {
-            return Err(vec![create_error_message(
+            return Err(create_error_message(
                 MessageCategory::ExpressionEvaluation,
                 "expression_engine_evaluation_table_unit_count_mismatch".into(),
                 [
@@ -2099,9 +2104,10 @@ fn evaluate_table_with_units_expression(
                 .collect(),
                 Some(parameter_source),
                 Some(SpanSet::from_span(parameter_span)),
-            )]);
+            )
+            .into());
         }
-        let mut errors = Vec::new();
+        let mut errors = MessageCollector::new();
 
         let mut converted_rows = Vec::with_capacity(referenced_table.row_count());
         for row in referenced_table.rows() {
@@ -2197,7 +2203,7 @@ fn evaluate_table_with_units_expression(
             let Some(number_definition) = definition.get_by_index(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(vec![create_error_message(
+                return Err(create_error_message(
                     MessageCategory::ExpressionEvaluation,
                     "expression_engine_evaluation_table_cell_missing_column_definition".into(),
                     [("index".into(), i.to_string().into())]
@@ -2205,12 +2211,13 @@ fn evaluate_table_with_units_expression(
                         .collect(),
                     Some(cell_source),
                     Some(SpanSet::from_span(cell_span)),
-                )]);
+                )
+                .into());
             };
             let Some(unit) = units.get(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(vec![create_error_message(
+                return Err(create_error_message(
                     MessageCategory::ExpressionEvaluation,
                     "expression_engine_evaluation_table_cell_missing_unit".into(),
                     [("index".into(), i.to_string().into())]
@@ -2218,7 +2225,8 @@ fn evaluate_table_with_units_expression(
                         .collect(),
                     Some(cell_source),
                     Some(SpanSet::from_span(cell_span)),
-                )]);
+                )
+                .into());
             };
 
             let basic_input_data = BasicInputWithUnitsData::new(
@@ -2235,7 +2243,7 @@ fn evaluate_table_with_units_expression(
                 Ok(other) => {
                     let cell_source = ShareableString::from(basic_data.as_str().to_string());
                     let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                    return Err(vec![create_error_message(
+                    return Err(create_error_message(
                         MessageCategory::ExpressionEvaluation,
                         "expression_engine_evaluation_expected_table_cell_number".into(),
                         [("actual".into(), other.describe().into())]
@@ -2243,10 +2251,11 @@ fn evaluate_table_with_units_expression(
                             .collect(),
                         Some(cell_source),
                         Some(SpanSet::from_span(cell_span)),
-                    )]);
+                    )
+                    .into());
                 }
                 Err(e) => {
-                    return Err(vec![e]);
+                    return Err(e.into());
                 }
             }
         }
@@ -2276,9 +2285,9 @@ pub(crate) fn evaluator(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     input_data: &BTreeMap<ShareableString, ObjectItemInputData>,
-) -> (BTreeMap<ShareableString, ComputedItem>, Vec<Message>) {
+) -> (BTreeMap<ShareableString, ComputedItem>, MessageCollector) {
     let mut result = BTreeMap::new();
-    let mut errors = Vec::new();
+    let mut errors = MessageCollector::new();
 
     for (key, data) in input_data {
         match data {
@@ -2543,7 +2552,7 @@ mod tests {
         let input_data = BTreeMap::new();
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
     }
 
     #[test]
@@ -2553,7 +2562,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_boolean(&result["x"], true);
     }
@@ -2568,7 +2577,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_boolean(&result["x"], true);
     }
@@ -2587,7 +2596,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_boolean(&result["a"], false);
         check_boolean(&result["b"], true);
@@ -2604,7 +2613,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_integer(&result["x"], 42);
     }
@@ -2617,7 +2626,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_integer(&result["x"], 7);
     }
@@ -2643,7 +2652,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_integer(&result["a"], 3);
         check_number_integer(&result["b"], -1);
@@ -2667,7 +2676,7 @@ mod tests {
         assert!(result.is_empty());
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_integer_overflow"
         );
     }
@@ -2679,7 +2688,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_float(&result["x"], 42.0);
     }
@@ -2691,7 +2700,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         match result.get("x") {
             Some(ComputedItem::Float(value)) => assert_eq!(value.to_bits(), 0.0_f64.to_bits()),
             other => panic!("expected normalized float output, got {other:?}"),
@@ -2706,7 +2715,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         match result.get("x") {
             Some(ComputedItem::Float(value)) => assert_eq!(value.to_bits(), 3.75_f64.to_bits()),
             other => panic!("expected exact float output, got {other:?}"),
@@ -2723,7 +2732,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         match result.get("distance") {
             Some(ComputedItem::FloatWithUnit { value, unit }) => {
                 assert!((*value - 3.280_839_895_013_123).abs() < f64::EPSILON);
@@ -2747,7 +2756,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         assert_eq!(
             result.get("temperature"),
             Some(&ComputedItem::FloatWithUnit {
@@ -2790,10 +2799,7 @@ mod tests {
 
         let (distance, distance_errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
-        assert_eq!(
-            distance_errors,
-            [] as [hrafnix_datastore::prelude::Message; 0]
-        );
+        assert!(distance_errors.is_empty());
         assert_eq!(distance.get("distance"), Some(&ComputedItem::Float(2.0)));
 
         let (result, errors) = evaluator(
@@ -2801,7 +2807,7 @@ mod tests {
             &FunctionDefinitions::new(),
             &operation_input,
         );
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         assert_eq!(result.get("speed"), Some(&ComputedItem::Float(0.5)));
     }
 
@@ -2818,7 +2824,7 @@ mod tests {
         assert!(result.is_empty());
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_unit_conversion_failed"
         );
     }
@@ -2833,7 +2839,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_float(&result["x"], 7.0);
     }
@@ -2859,7 +2865,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert!(!result.is_empty());
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_float(&result["a"], 3.0);
         check_number_float(&result["b"], -1.0);
@@ -3048,7 +3054,7 @@ mod tests {
             BTreeMap::from([("x".into(), create_number_basic_input_data("t[1][col]"))]);
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_float(&result["x"], 9.0);
     }
@@ -3063,7 +3069,7 @@ mod tests {
             BTreeMap::from([("x".into(), create_number_basic_input_data("t[1][col]"))]);
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         check_number_float(&result["x"], 9.0);
     }
@@ -3131,7 +3137,7 @@ mod tests {
             BTreeMap::from([("x".into(), create_number_basic_input_data("constant()"))]);
 
         let (result, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         match result.get("x") {
             Some(ComputedItem::Float(v)) => assert_eq!(*v, 42.0),
             other => panic!("expected float 42.0, got {other:?}"),
@@ -3152,7 +3158,7 @@ mod tests {
         )]);
 
         let (result, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         check_number_float(&result["x"], 6.5);
     }
 
@@ -3169,7 +3175,7 @@ mod tests {
             BTreeMap::from([("x".into(), create_number_basic_input_data("sum(a, 2.0)"))]);
 
         let (result, errors) = evaluator(&computed_data, &functions, &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         check_number_float(&result["x"], 3.5);
     }
 
@@ -3187,7 +3193,7 @@ mod tests {
         )]);
 
         let (result, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         check_number_float(&result["x"], 10.0);
     }
 
@@ -3205,7 +3211,7 @@ mod tests {
         )]);
 
         let (result, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         check_number_float(&result["x"], 10.0);
     }
 
@@ -3219,11 +3225,13 @@ mod tests {
         assert!(result.is_empty());
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_function_not_defined"
         );
         assert_eq!(
-            errors[0]
+            errors
+                .first()
+                .unwrap()
                 .translate_data()
                 .message_params()
                 .get("function")
@@ -3323,8 +3331,8 @@ mod tests {
                             "expression_engine_evaluation_table_column_requirement_failed_constant"
                         }
                     };
-                    assert_eq!(message_key(&errors[0]), expected_key);
-                    let params = errors[0].translate_data().message_params();
+                    assert_eq!(message_key(errors.first().unwrap()), expected_key);
+                    let params = errors.first().unwrap().translate_data().message_params();
                     assert!(params.get("relation").is_none());
                     assert_eq!(params.get("column").unwrap(), "value");
                     assert_eq!(params.get("row").unwrap(), "2");
@@ -3335,7 +3343,15 @@ mod tests {
                     } else {
                         format!("{:?}", values[1])
                     };
-                    assert!(errors[0].extra_detail().unwrap().as_str().contains(&source));
+                    assert!(
+                        errors
+                            .first()
+                            .unwrap()
+                            .extra_detail()
+                            .unwrap()
+                            .as_str()
+                            .contains(&source)
+                    );
                 }
             }
         }
@@ -3363,7 +3379,7 @@ mod tests {
                 );
                 assert_eq!(result.is_err(), requires_change, "{requirement:?}");
                 if let Err(errors) = result {
-                    let params = errors[0].translate_data().message_params();
+                    let params = errors.first().unwrap().translate_data().message_params();
                     assert_eq!(params.get("previous").unwrap(), "0");
                     assert_eq!(params.get("current").unwrap(), "0");
                 }
@@ -3490,7 +3506,7 @@ mod tests {
                     evaluate_table_expression(&computed_data, &FunctionDefinitions::new(), &input)
                         .unwrap_err();
                 assert_eq!(
-                    message_key(&errors[0]),
+                    message_key(errors.first().unwrap()),
                     "expression_engine_evaluation_floating_point_not_finite"
                 );
             }
@@ -3527,7 +3543,7 @@ mod tests {
             let errors =
                 evaluate_table_expression(&computed_data, &FunctionDefinitions::new(), &input)
                     .unwrap_err();
-            assert!(message_key(&errors[0]).ends_with("value_above_maximum"));
+            assert!(message_key(errors.first().unwrap()).ends_with("value_above_maximum"));
         }
     }
 
@@ -3654,7 +3670,7 @@ mod tests {
                         assert_eq!(rows, expected_rows);
                     } else {
                         let errors = result.unwrap_err();
-                        let params = errors[0].translate_data().message_params();
+                        let params = errors.first().unwrap().translate_data().message_params();
                         assert_eq!(params.get("column").unwrap(), "length");
                         assert_eq!(
                             params.get("current").unwrap(),
@@ -3669,7 +3685,15 @@ mod tests {
                         } else {
                             format!("{:?}", values[1])
                         };
-                        assert!(errors[0].extra_detail().unwrap().as_str().contains(&source));
+                        assert!(
+                            errors
+                                .first()
+                                .unwrap()
+                                .extra_detail()
+                                .unwrap()
+                                .as_str()
+                                .contains(&source)
+                        );
                     }
                 }
             }
@@ -3706,7 +3730,7 @@ mod tests {
         let input_data = BTreeMap::from([("table".into(), table_input_data)]);
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
 
         if let ComputedItem::Table(computed_table) = &result["table"] {
             assert_eq!(computed_table.rows().len(), 2);
@@ -3744,7 +3768,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         let ComputedItem::TableWithUnits(table) = &result["target"] else {
             panic!("Expected a computed table with units");
         };
@@ -3772,7 +3796,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         let ComputedItem::Table(table) = &result["table"] else {
             panic!("Expected a unitless computed table");
         };
@@ -3799,7 +3823,7 @@ mod tests {
         let (result, errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         let ComputedItem::TableWithUnits(table) = &result["table"] else {
             panic!("Expected a computed table with units");
         };
@@ -3825,11 +3849,13 @@ mod tests {
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_variable_not_found"
         );
         assert_eq!(
-            errors[0]
+            errors
+                .first()
+                .unwrap()
                 .translate_data()
                 .message_params()
                 .get("variable")
@@ -3856,11 +3882,13 @@ mod tests {
         let (_result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_expected_table_parameter"
         );
         assert_eq!(
-            errors[0]
+            errors
+                .first()
+                .unwrap()
                 .translate_data()
                 .message_params()
                 .get("parameter")
@@ -3901,7 +3929,7 @@ mod tests {
         let (_, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_table_column_count_mismatch"
         );
     }
@@ -3950,15 +3978,15 @@ mod tests {
         let (_, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
         assert_eq!(errors.len(), 3);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_table_value_below_minimum"
         );
         assert_eq!(
-            message_key(&errors[1]),
+            message_key(errors.get(1).unwrap()),
             "expression_engine_evaluation_table_value_above_maximum"
         );
         assert_eq!(
-            message_key(&errors[2]),
+            message_key(errors.get(2).unwrap()),
             "expression_engine_evaluation_table_value_below_minimum"
         );
     }
@@ -3989,7 +4017,7 @@ mod tests {
         assert!(!result.contains_key("c"));
         assert_eq!(errors.len(), 1);
         assert_eq!(
-            message_key(&errors[0]),
+            message_key(errors.first().unwrap()),
             "expression_engine_evaluation_division_by_zero"
         );
     }
@@ -4014,7 +4042,7 @@ mod tests {
 
         let (result, errors) = evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         assert_eq!(
             result.get("distance"),
             Some(&ComputedItem::FloatWithUnit {
@@ -4270,7 +4298,7 @@ mod tests {
 
         let (result, errors) = evaluator(&unit_data(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         let Some(ComputedItem::FloatWithUnit { value: sum, unit }) = result.get("sum") else {
             panic!("expected a float with units");
         };
@@ -4301,7 +4329,7 @@ mod tests {
 
         let (result, errors) = evaluator(&unit_data(), &FunctionDefinitions::new(), &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         check_number_float(&result["ratio"], 1.0);
     }
 
@@ -4394,7 +4422,7 @@ mod tests {
 
         let (result, errors) = evaluator(&unit_data(), &functions, &input_data);
 
-        assert_eq!(errors, [] as [hrafnix_datastore::prelude::Message; 0]);
+        assert!(errors.is_empty());
         assert_eq!(
             result.get("sum"),
             Some(&ComputedItem::FloatWithUnit {
@@ -4470,7 +4498,9 @@ mod tests {
         let input_data = BTreeMap::from([("x".into(), create_number_basic_input_data("2"))]);
         let (_, errors) = evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
         assert_eq!(
-            errors[0]
+            errors
+                .first()
+                .unwrap()
                 .translate_data()
                 .message_params()
                 .get("actual")

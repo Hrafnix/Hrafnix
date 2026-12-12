@@ -137,7 +137,7 @@ fn opening_fifo_does_not_block() {
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("components", |root, file_name| {
         write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
-            .map_err(|mut errors| errors.remove(0))
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -149,7 +149,7 @@ fn read_only_component_file_is_not_replaced() {
             root,
             Utf8Path::new("read_only.hxc"),
         )
-        .map_err(|mut errors| errors.remove(0))
+        .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -312,7 +312,7 @@ fn writing_long_filenames_succeeds() {
         "hxc",
         |root, file_name| {
             write_component_file(&minimal_component_at(file_name.as_str()), root, file_name)
-                .map_err(|mut errors| errors.remove(0))
+                .map_err(|errors| errors.into_iter().next().unwrap())
         },
         |root, file_name| read_component_file(root, file_name, None).map(|_| ()),
     );
@@ -328,7 +328,7 @@ fn writing_to_a_directory_fails_and_leaves_its_contents_and_no_temporary_file() 
     let errors =
         write_component_file(&component, &directory.path, Utf8Path::new("subdir.hxc")).unwrap_err();
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
 
     assert_eq!(
         error.category(),
@@ -356,7 +356,7 @@ fn writing_to_a_missing_parent_reports_localized_io_error() {
     let component = minimal_component_at("component.hxc");
     let errors = write_component_file(&component, &directory.path, file_name).unwrap_err();
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
     let map = generate_translation_map(&SharedStringStore::new());
 
     assert_eq!(
@@ -485,7 +485,7 @@ fn component_dimensions_must_be_at_least_10x10() {
         let component = read_component_file(&directory.path, file_name, None).unwrap();
         let errors = component.validate().unwrap_err();
         assert_eq!(errors.len(), 1);
-        let error = &errors[0];
+        let error = errors.first().unwrap();
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_component_dimensions_too_small"
@@ -536,11 +536,16 @@ fn component_file_icon_paths_must_be_direct_icon_files() {
         let errors = component.validate().unwrap_err();
         assert_eq!(errors.len(), 1, "{invalid}: {errors:?}");
         assert_eq!(
-            errors[0].translate_data().message_key().as_str(),
+            errors
+                .first()
+                .unwrap()
+                .translate_data()
+                .message_key()
+                .as_str(),
             "files_invalid_component_icon_path"
         );
         assert_eq!(
-            errors[0]
+            errors.first().unwrap()
                 .translated_message(&map, "en")
                 .as_ref()
                 .map(ShareableString::as_str),
@@ -573,11 +578,18 @@ fn component_file_icons_cannot_be_builtin() {
     let errors = component.validate().unwrap_err();
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(
-        errors[0].translate_data().message_key().as_str(),
+        errors
+            .first()
+            .unwrap()
+            .translate_data()
+            .message_key()
+            .as_str(),
         "files_component_builtin_icon"
     );
     assert_eq!(
-        errors[0]
+        errors
+            .first()
+            .unwrap()
             .translated_message(&map, "en")
             .as_ref()
             .map(ShareableString::as_str),

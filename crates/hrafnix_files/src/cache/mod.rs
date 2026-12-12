@@ -12,6 +12,7 @@ use hrafnix_common::paths::{get_components_dir, get_manifest_file, get_models_di
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 use parking_lot::RwLock;
 use std::collections::HashMap;
@@ -366,9 +367,9 @@ impl FileCache {
         mut model_file: ModelFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
-    ) -> Result<(), Vec<Message>> {
-        ensure_absolute_path(root).map_err(|error| vec![error])?;
-        ensure_file_name(file_name, MODEL_EXTENSION).map_err(|error| vec![error])?;
+    ) -> Result<(), MessageCollector> {
+        ensure_absolute_path(root)?;
+        ensure_file_name(file_name, MODEL_EXTENSION)?;
         let path = get_models_dir(root).join(file_name);
         let mut cache = self.cache.write();
         finish_write(
@@ -403,9 +404,9 @@ impl FileCache {
         mut component_file: ComponentFile,
         root: &Utf8Path,
         file_name: &Utf8Path,
-    ) -> Result<(), Vec<Message>> {
-        ensure_absolute_path(root).map_err(|error| vec![error])?;
-        ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(|error| vec![error])?;
+    ) -> Result<(), MessageCollector> {
+        ensure_absolute_path(root)?;
+        ensure_file_name(file_name, COMPONENT_EXTENSION)?;
         let path = get_components_dir(root).join(file_name);
         let mut cache = self.cache.write();
         finish_write(
