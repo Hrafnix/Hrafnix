@@ -1182,6 +1182,35 @@ impl Model {
         ModelFile::from(&self.snapshot()).validate()
     }
 
+    /// Verifies the current snapshot without touching disk.
+    ///
+    /// Evaluates parameter and variable defaults, model global settings, and the parameter
+    /// expressions of immediate instances in that order. Does not load referenced component
+    /// sources. If an expression stage fails, dependent stages are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns the collected file and expression diagnostics if verification fails.
+    pub fn verify(&self) -> Result<(), MessageCollector> {
+        let snapshot = self.snapshot();
+        let mut diagnostics = ModelFile::from(&snapshot)
+            .validate()
+            .err()
+            .unwrap_or_default();
+        crate::verification::verify_expressions(
+            snapshot.parameter_definition(),
+            snapshot.variable_definition(),
+            Some(snapshot.global_settings()),
+            snapshot.components(),
+            &mut diagnostics,
+        );
+        if diagnostics.is_empty() {
+            Ok(())
+        } else {
+            Err(diagnostics)
+        }
+    }
+
     /// Atomically writes current state and refreshes the project's cache.
     ///
     /// Preserves history and original source hashes. Like file writers, allows
@@ -2821,6 +2850,96 @@ mod tests {
         assert_eq!(model.name(), "Concurrent name");
         assert_eq!(model.description(), "Concurrent description");
         assert_eq!(model.author(), "Hrafnix");
+    }
+
+    #[test]
+    fn verify_evaluates_globals_and_reports_each_failing_immediate_instance() {
+        use crate::component::Component;
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_domain::Icon;
+        use hrafnix_domain::constant::{Dimension, GuiMetadata, Rotation};
+        use hrafnix_keys::{global_key, parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = Model::open(&project, Utf8Path::new("example.hxm")).unwrap();
+        let child = Component::create(
+            &project,
+            Utf8Path::new("child.hxc"),
+            model.metadata(),
+            GuiMetadata::new(Dimension::new(20, 20), Icon::File("child.svg".into())),
+        )
+        .unwrap();
+        model.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_input"),
+                    NumberDefinition::new_with_default("Input", "2.0"),
+                )
+                .finish(),
+        );
+        model.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_output"),
+                    NumberDefinition::new_with_default("Output", "p_input * 2.0"),
+                )
+                .finish(),
+        );
+        model.set_global_settings(GlobalObjectFrozen::new(
+            GlobalObjectDefinition::builder()
+                .with(
+                    global_key!("g_scale"),
+                    NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
+                )
+                .finish(),
+        ));
+        let child_parameters = |expression| {
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_scale"),
+                    NumberDefinition::new_with_default("Scale", expression),
+                )
+                .finish()
+        };
+        child.set_parameter_definition(child_parameters("g_scale + v_output + p_input"));
+        model
+            .add_component(
+                child
+                    .instantiate(
+                        component_key!("valid").into(),
+                        Position::new(50, 0),
+                        Rotation::Degrees0,
+                    )
+                    .unwrap(),
+            )
+            .unwrap();
+        fs::remove_file(child.file_path()).unwrap();
+        assert_eq!(model.verify(), Ok(()));
+
+        child.set_parameter_definition(child_parameters("g_scale / 0.0"));
+        for id in [component_key!("first"), component_key!("second")] {
+            model
+                .add_component(
+                    child
+                        .instantiate(id.into(), Position::new(0, 0), Rotation::Degrees0)
+                        .unwrap(),
+                )
+                .unwrap();
+        }
+
+        let diagnostics = model.verify().unwrap_err();
+        assert!(
+            diagnostics.iter().any(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
+        let failing_instances: Vec<_> = diagnostics
+            .iter()
+            .filter(|message| message.category() == MessageCategory::ExpressionEvaluation)
+            .map(|message| message.object_path().unwrap().object_key().as_str())
+            .collect();
+        assert_eq!(failing_instances, ["first", "second"]);
     }
 
     #[test]

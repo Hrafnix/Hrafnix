@@ -380,6 +380,7 @@ dependencies = [
  "hrafnix_common",
  "hrafnix_datastore",
  "hrafnix_domain",
+ "hrafnix_expression_engine",
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",

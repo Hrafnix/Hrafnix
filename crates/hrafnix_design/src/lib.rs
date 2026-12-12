@@ -36,3 +36,5 @@ pub mod component;
 pub mod model;
 /// Project context and directory layout shared across open design objects.
 pub mod project;
+/// Expression verification shared by model and component snapshots.
+mod verification;
