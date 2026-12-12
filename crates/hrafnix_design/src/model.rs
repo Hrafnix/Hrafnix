@@ -16,7 +16,7 @@ use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
 use hrafnix_files::cache::FileWriteMode;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageCategory, MessageCollector};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
@@ -902,7 +902,7 @@ impl ModelData {
     }
 
     /// Saves exactly one coherent editing state through the project's write-through cache.
-    pub(crate) fn save(&self, overwrite: bool) -> Result<(), Vec<Message>> {
+    pub(crate) fn save(&self, overwrite: bool) -> Result<(), MessageCollector> {
         let mut history = self.history.lock();
         let mut destination = self.destination.lock();
         let file = ModelFile::from(&self.snapshot_locked());
@@ -914,8 +914,7 @@ impl ModelData {
         if !matches!(mode, FileWriteMode::IfUnchanged(_))
             && (overwrite || !history.has_saved_state())
         {
-            common::create_document_directory(&self.project_data.models_dir())
-                .map_err(|error| vec![error])?;
+            common::create_document_directory(&self.project_data.models_dir())?;
         }
         let version = match self.project_data.file_cache().write_model_file_mode(
             file,
@@ -1076,11 +1075,10 @@ impl Model {
     /// ```
     /// use camino::Utf8Path;
     /// use hrafnix_design::{model::Model, project::Project};
-    /// use hrafnix_message::message::Message;
+    /// use hrafnix_message::message::MessageCollector;
     ///
-    /// fn copy(source: &Model, target: &Project) -> Result<Model, Vec<Message>> {
-    ///     let copy = source.copy_to_project(target, Utf8Path::new("example.hxm"))
-    ///         .map_err(|error| vec![error])?;
+    /// fn copy(source: &Model, target: &Project) -> Result<Model, MessageCollector> {
+    ///     let copy = source.copy_to_project(target, Utf8Path::new("example.hxm"))?;
     ///     copy.save()?;
     ///     Ok(copy)
     /// }
@@ -1115,11 +1113,10 @@ impl Model {
     /// ```
     /// use camino::Utf8Path;
     /// use hrafnix_design::model::Model;
-    /// use hrafnix_message::message::Message;
+    /// use hrafnix_message::message::MessageCollector;
     ///
-    /// fn alternative(model: &Model) -> Result<Model, Vec<Message>> {
-    ///     let copy = model.fork(Utf8Path::new("alternative.hxm"))
-    ///         .map_err(|error| vec![error])?;
+    /// fn alternative(model: &Model) -> Result<Model, MessageCollector> {
+    ///     let copy = model.fork(Utf8Path::new("alternative.hxm"))?;
     ///     copy.set_name("Independent alternative");
     ///     copy.save()?;
     ///     Ok(copy)
@@ -1146,17 +1143,16 @@ impl Model {
         project: &Project,
         file_name: &Utf8Path,
         metadata: Metadata,
-    ) -> Result<Self, Vec<Message>> {
-        hrafnix_files::formats::model::validate_file_name(file_name)
-            .map_err(|error| vec![error])?;
+    ) -> Result<Self, MessageCollector> {
+        hrafnix_files::formats::model::validate_file_name(file_name)?;
         let file = ModelFile::from(&constant::Model::empty(metadata));
-        common::create_document_directory(&project.models_dir()).map_err(|error| vec![error])?;
+        common::create_document_directory(&project.models_dir())?;
         project.data().file_cache().create_model_file(
             file,
             project.working_directory(),
             file_name,
         )?;
-        Self::open(project, file_name).map_err(|error| vec![error])
+        Self::open(project, file_name).map_err(MessageCollector::from)
     }
 
     /// Returns the current monotonic revision, dirty flag, and available history lengths.
@@ -1182,7 +1178,7 @@ impl Model {
     /// # Errors
     ///
     /// Returns all semantic and canvas errors from the file validator.
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
+    pub fn validate(&self) -> Result<(), MessageCollector> {
         ModelFile::from(&self.snapshot()).validate()
     }
 
@@ -1204,7 +1200,7 @@ impl Model {
     /// # Errors
     ///
     /// Returns conflicts, write-scope validation errors, or I/O errors.
-    pub fn save(&self) -> Result<(), Vec<Message>> {
+    pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save(false)
     }
 
@@ -1216,7 +1212,7 @@ impl Model {
     /// # Errors
     ///
     /// Returns write-scope validation or I/O errors.
-    pub fn save_overwriting(&self) -> Result<(), Vec<Message>> {
+    pub fn save_overwriting(&self) -> Result<(), MessageCollector> {
         self.data.save(true)
     }
 
