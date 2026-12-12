@@ -14,7 +14,7 @@ use hrafnix_design::{
 };
 use hrafnix_domain::{constant, editable};
 use hrafnix_keys::{ComponentKey, ParameterKey, component_key, parameter_key, port_key};
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCollector};
 use hrafnix_shareable_string::ShareableString;
 use std::error::Error;
 use std::process::ExitCode;
@@ -56,7 +56,7 @@ fn api<T>(project: &Project, result: Result<T, Message>) -> ExampleResult<T> {
 }
 
 /// Renders multi-diagnostic validation and persistence failures.
-fn document_api<T>(project: &Project, result: Result<T, Vec<Message>>) -> ExampleResult<T> {
+fn document_api<T>(project: &Project, result: Result<T, MessageCollector>) -> ExampleResult<T> {
     match result {
         Ok(value) => Ok(value),
         Err(messages) => {

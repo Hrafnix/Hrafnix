@@ -16,7 +16,7 @@ use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
 use hrafnix_files::cache::FileWriteMode;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageCategory, MessageCollector, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
@@ -1159,10 +1159,10 @@ impl ComponentData {
     }
 
     /// Saves a coherent current snapshot, deriving current required flags/groups.
-    pub(crate) fn save(&self, overwrite: bool) -> Result<(), Vec<Message>> {
+    pub(crate) fn save(&self, overwrite: bool) -> Result<(), MessageCollector> {
         let mut history = self.history.lock();
         let mut destination = self.destination.lock();
-        let file = ComponentFile::try_from(&self.snapshot_locked()).map_err(|error| vec![error])?;
+        let file = ComponentFile::try_from(&self.snapshot_locked())?;
         let mode = if overwrite && *destination != FileWriteMode::Create {
             FileWriteMode::Replace
         } else {
@@ -1171,8 +1171,7 @@ impl ComponentData {
         if !matches!(mode, FileWriteMode::IfUnchanged(_))
             && (overwrite || !history.has_saved_state())
         {
-            common::create_document_directory(&self.project_data.components_dir())
-                .map_err(|error| vec![error])?;
+            common::create_document_directory(&self.project_data.components_dir())?;
         }
         let version = match self.project_data.file_cache().write_component_file_mode(
             file,
@@ -1486,9 +1485,8 @@ impl Component {
         file_name: &Utf8Path,
         metadata: Metadata,
         gui_metadata: GuiMetadata,
-    ) -> Result<Self, Vec<Message>> {
-        hrafnix_files::formats::component::validate_file_name(file_name)
-            .map_err(|error| vec![error])?;
+    ) -> Result<Self, MessageCollector> {
+        hrafnix_files::formats::component::validate_file_name(file_name)?;
         let snapshot = constant::Component::empty(
             metadata,
             ComponentSource::File {
@@ -1496,15 +1494,14 @@ impl Component {
             },
             gui_metadata,
         );
-        let file = ComponentFile::try_from(&snapshot).map_err(|error| vec![error])?;
-        common::create_document_directory(&project.components_dir())
-            .map_err(|error| vec![error])?;
+        let file = ComponentFile::try_from(&snapshot)?;
+        common::create_document_directory(&project.components_dir())?;
         project.data().file_cache().create_component_file(
             file,
             project.working_directory(),
             file_name,
         )?;
-        Self::open(project, file_name).map_err(|error| vec![error])
+        Self::open(project, file_name).map_err(MessageCollector::from)
     }
 
     /// Returns the current revision, dirty flag, and available history lengths.
@@ -1541,10 +1538,8 @@ impl Component {
     /// # Errors
     ///
     /// Returns derivation, semantic, and canvas errors from the file layer.
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
-        ComponentFile::try_from(&self.snapshot())
-            .map_err(|error| vec![error])?
-            .validate()
+    pub fn validate(&self) -> Result<(), MessageCollector> {
+        ComponentFile::try_from(&self.snapshot())?.validate()
     }
 
     /// Atomically writes current state and refreshes the project's cache.
@@ -1565,7 +1560,7 @@ impl Component {
     /// # Errors
     ///
     /// Returns conflicts, derivation errors, write-scope validation errors, or I/O errors.
-    pub fn save(&self) -> Result<(), Vec<Message>> {
+    pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save(false)
     }
 
@@ -1577,7 +1572,7 @@ impl Component {
     /// # Errors
     ///
     /// Returns derivation, write-scope validation, or I/O errors.
-    pub fn save_overwriting(&self) -> Result<(), Vec<Message>> {
+    pub fn save_overwriting(&self) -> Result<(), MessageCollector> {
         self.data.save(true)
     }
 
