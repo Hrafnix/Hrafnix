@@ -8,7 +8,7 @@
 
 use hrafnix_datastore::prelude::*;
 use hrafnix_expression_engine::prelude::*;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::MessageCollector;
 use std::collections::VecDeque;
 use std::process::ExitCode;
 
@@ -46,7 +46,7 @@ impl Component {
         engine: &ExpressionEngine,
         parent_parameters: &ParameterObjectComputedData,
         parent_variables: &VariableObjectComputedData,
-    ) -> Result<(ParameterObjectComputedData, VariableObjectComputedData), Vec<Message>> {
+    ) -> Result<(ParameterObjectComputedData, VariableObjectComputedData), MessageCollector> {
         let parameters = engine.evaluate_child_parameters(
             parent_parameters,
             parent_variables,
@@ -106,7 +106,7 @@ struct EvaluatedComponent {
 #[derive(Debug)]
 struct EvaluationFailure {
     path: Vec<ShareableString>,
-    errors: Vec<Message>,
+    errors: MessageCollector,
 }
 
 #[derive(Debug)]

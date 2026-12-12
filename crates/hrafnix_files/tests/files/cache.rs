@@ -186,11 +186,15 @@ fn component_reads_and_writes_require_direct_file_names() {
                 .unwrap_err(),
             component::write_component_file(&cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             shared
                 .write_component_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
         ];
         for error in errors {
             assert_eq!(error.level(), MessageLevel::Error);
@@ -300,11 +304,15 @@ fn model_reads_and_writes_require_direct_file_names() {
             shared.read_model_file(&directory.path, name).unwrap_err(),
             model::write_model_file(&cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             shared
                 .write_model_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
         ];
         for error in errors {
             assert_eq!(error.level(), MessageLevel::Error);
@@ -953,7 +961,7 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
         )
         .unwrap();
 
-        let mut diagnostics = if kind == "model" {
+        let diagnostics = if kind == "model" {
             cache
                 .read_model_file(root, file_name)
                 .unwrap()
@@ -980,14 +988,14 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
                 .unwrap_err()
         };
         assert_eq!(diagnostics, expected);
-        assert_ne!(diagnostics, []);
+        assert!(!diagnostics.is_empty());
         assert!(
             diagnostics
                 .iter()
                 .all(|error| error.level() == MessageLevel::Error)
         );
-        diagnostics[0].override_occurrence_count(99);
-        diagnostics.clear();
+        let mut diagnostic = diagnostics.into_iter().next().unwrap();
+        diagnostic.override_occurrence_count(99);
         fs::remove_file(&path).unwrap();
         let cached = if kind == "model" {
             cache
@@ -1429,14 +1437,18 @@ fn model_and_component_writes_cannot_alias_project_snapshots() {
             shared
                 .write_model_file(source_model.file().clone(), root, file_name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             "hxm",
         ),
         (
             shared
                 .write_component_file(source_component.file().clone(), root, file_name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             "hxc",
         ),
     ];

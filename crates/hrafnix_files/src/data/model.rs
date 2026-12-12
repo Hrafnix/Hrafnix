@@ -8,7 +8,7 @@ use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDef
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 
 /// Represents User Model data from a Hrafnix model file.
@@ -84,8 +84,10 @@ impl ModelFile {
     /// invalid component source file names, unknown or incompatible
     /// connection endpoints, invalid required-port groups, missing required
     /// connections (not checked by writes), and overlapping canvas elements. Overlaps are aggregated
-    /// into one error with the total pair count in [`Message::occurrence_count`].
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
+    /// into one error with the total pair count in
+    /// [`Message::occurrence_count`](hrafnix_message::message::Message::occurrence_count).
+    /// Identical diagnostics are grouped in the returned [`MessageCollector`].
+    pub fn validate(&self) -> Result<(), MessageCollector> {
         validate_model_file(self, ValidationScope::Full)
     }
 

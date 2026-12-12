@@ -23,7 +23,7 @@
     )
 )]
 
-/// The `message` module contains the `Message` struct, which represents a message that can be sent or received.
+/// Diagnostic messages and collections of diagnostics.
 pub mod message;
 /// The `path` module contains the `Path` struct, which represents a path to an object or item.
 pub mod path;

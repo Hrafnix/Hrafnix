@@ -528,24 +528,24 @@ fn repeated_snapshot_groups_are_diagnosed_and_inherited_once_at_scale() {
                 .collect::<Vec<_>>()]
         );
         let errors = component.validate().unwrap_err();
-        assert_eq!(errors.len(), groups.len() - 1);
-        for error in errors {
-            assert_eq!(
-                error.translate_data().message_key(),
-                "files_invalid_required_port_group"
-            );
-            assert_eq!(
-                error.translate_data().message_params()["ports"],
-                keys.join(", ")
-            );
-        }
+        assert_eq!(errors.len(), 1);
+        let error = errors.first().unwrap();
+        assert_eq!(error.occurrence_count(), 9_999);
+        assert_eq!(
+            error.translate_data().message_key(),
+            "files_invalid_required_port_group"
+        );
+        assert_eq!(
+            error.translate_data().message_params()["ports"],
+            keys.join(", ")
+        );
     }
 }
 
 #[test]
 fn repeated_copies_and_every_subset_and_superset_group_are_rejected() {
     let directory = TestDirectory::new();
-    for (groups, expected_errors) in [
+    for (groups, expected_occurrences) in [
         (json!([["p1"], ["p1"]]), 1),
         (json!([["p1"], ["p1"], ["p1"]]), 2),
         (json!([["p1", "p2"], ["p2", "p1"]]), 1),
@@ -558,7 +558,14 @@ fn repeated_copies_and_every_subset_and_superset_group_are_rejected() {
         let groups: Vec<Vec<String>> = serde_json::from_value(groups).unwrap();
         let component = load_component(&directory, &grouped_requirement_document(&groups));
         let errors = component.validate().unwrap_err();
-        assert_eq!(errors.len(), expected_errors, "{groups:?}");
+        assert_eq!(
+            errors
+                .iter()
+                .map(hrafnix_message::message::Message::occurrence_count)
+                .sum::<u64>(),
+            expected_occurrences,
+            "{groups:?}"
+        );
         assert!(errors.iter().all(
             |error| error.translate_data().message_key() == "files_invalid_required_port_group"
         ));

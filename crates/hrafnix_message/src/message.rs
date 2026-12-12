@@ -2,6 +2,7 @@ use crate::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringTranslationMap, TranslateMessage};
 use std::collections::HashMap;
 use std::fmt;
+use std::ops::Deref;
 
 /// An enumeration representing the level of message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -61,8 +62,8 @@ impl fmt::Display for MessageCategory {
 
 /// A message with detailed information, including its path, level, category, and content.
 ///
-/// Messages represent one occurrence by default. Callers that aggregate diagnostics
-/// can explicitly override the occurrence count while retaining a representative message.
+/// Messages represent one occurrence by default. A [`MessageCollector`] combines
+/// occurrences of matching diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
     /// The path of the object associated with this message.
@@ -196,6 +197,25 @@ impl Message {
         self.occurrence_count
     }
 
+    /// Compares diagnostic identity without comparing occurrence counts.
+    fn matches_diagnostic(&self, other: &Self) -> bool {
+        let Self {
+            object_path,
+            item_path,
+            level,
+            category,
+            occurrence_count: _,
+            translate_data,
+            extra_detail,
+        } = self;
+        *level == other.level
+            && *category == other.category
+            && *object_path == other.object_path
+            && *item_path == other.item_path
+            && *translate_data == other.translate_data
+            && *extra_detail == other.extra_detail
+    }
+
     /// Translates the message using the provided translation map and language.
     ///
     /// The occurrence count is separate metadata and is not included in the translated text.
@@ -257,10 +277,183 @@ impl Message {
     }
 }
 
+/// Collects distinct diagnostics in first-seen order.
+///
+/// Diagnostics match when their severity, category, paths, translation key and
+/// parameters, and extra detail are equal. Matching diagnostics are represented
+/// by the first message with their occurrence counts summed, saturating at [`u64::MAX`].
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct MessageCollector {
+    /// The collected diagnostics.
+    messages: Vec<Message>,
+}
+
+impl MessageCollector {
+    /// Creates an empty collector.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            messages: Vec::new(),
+        }
+    }
+
+    /// Appends a new diagnostic or adds its occurrences to an existing match.
+    pub fn push(&mut self, message: Message) {
+        if let Some(first) = self
+            .messages
+            .iter_mut()
+            .find(|first| first.matches_diagnostic(&message))
+        {
+            first.occurrence_count = first
+                .occurrence_count
+                .saturating_add(message.occurrence_count);
+        } else {
+            self.messages.push(message);
+        }
+    }
+
+    /// Returns all collected diagnostics as a slice.
+    #[must_use]
+    pub const fn as_slice(&self) -> &[Message] {
+        self.messages.as_slice()
+    }
+}
+
+impl Deref for MessageCollector {
+    type Target = [Message];
+
+    fn deref(&self) -> &Self::Target {
+        self.as_slice()
+    }
+}
+
+impl From<Message> for MessageCollector {
+    fn from(message: Message) -> Self {
+        Self {
+            messages: vec![message],
+        }
+    }
+}
+
+impl Extend<Message> for MessageCollector {
+    fn extend<T: IntoIterator<Item = Message>>(&mut self, iter: T) {
+        for message in iter {
+            self.push(message);
+        }
+    }
+}
+
+impl FromIterator<Message> for MessageCollector {
+    fn from_iter<T: IntoIterator<Item = Message>>(iter: T) -> Self {
+        let mut messages = Self::new();
+        messages.extend(iter);
+        messages
+    }
+}
+
+impl IntoIterator for MessageCollector {
+    type Item = Message;
+    type IntoIter = std::vec::IntoIter<Message>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.messages.into_iter()
+    }
+}
+
+impl<'a> IntoIterator for &'a MessageCollector {
+    type Item = &'a Message;
+    type IntoIter = std::slice::Iter<'a, Message>;
+
+    fn into_iter(self) -> Self::IntoIter {
+        self.iter()
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
     use hrafnix_shareable_string::SharedStringStore;
+
+    #[test]
+    fn collector_merges_occurrences_in_first_seen_order() {
+        let first = Message::error(MessageCategory::File, "first");
+        let mut summary = Message::error(MessageCategory::File, "summary");
+        summary.override_occurrence_count(37);
+
+        let mut messages = MessageCollector::new();
+        assert!(messages.is_empty());
+        messages.push(summary.clone());
+        messages.push(first.clone());
+        messages.extend(MessageCollector::from(summary.clone()));
+        messages.push(summary.clone());
+
+        let mut combined = summary.clone();
+        combined.override_occurrence_count(111);
+        let mut borrowed = (&messages).into_iter();
+        assert_eq!(borrowed.next(), Some(&combined));
+        assert_eq!(borrowed.next(), Some(&first));
+        assert_eq!(borrowed.next(), None);
+        assert_eq!(
+            messages,
+            [summary.clone(), first.clone(), summary.clone(), summary]
+                .into_iter()
+                .collect::<MessageCollector>()
+        );
+        assert_eq!(messages.into_iter().collect::<Vec<_>>(), [combined, first]);
+    }
+
+    #[test]
+    fn collector_keeps_diagnostics_with_different_details_separate() {
+        let base = Message::error_with_param(MessageCategory::File, "key", "name", "value");
+        let mut different_level = base.clone();
+        different_level.level = MessageLevel::Warning;
+        let mut different_category = base.clone();
+        different_category.category = MessageCategory::Component;
+        let mut different_object = base.clone();
+        different_object.override_object_path(Some(Path::new("object")));
+        let mut different_item = base.clone();
+        different_item.override_item_path(Some(Path::new("item")));
+        let mut different_detail = base.clone();
+        different_detail.extra_detail = Some("detail".into());
+        let different_key =
+            Message::error_with_param(MessageCategory::File, "other_key", "name", "value");
+        let different_param =
+            Message::error_with_param(MessageCategory::File, "key", "name", "other_value");
+
+        let distinct = [
+            base,
+            different_level,
+            different_category,
+            different_object,
+            different_item,
+            different_detail,
+            different_key,
+            different_param,
+        ];
+        let messages: MessageCollector = distinct.iter().cloned().collect();
+        assert_eq!(messages.as_slice(), &distinct);
+    }
+
+    #[test]
+    fn collector_merges_equal_parameters_and_saturates_occurrence_counts() {
+        let mut first = Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "key".into(),
+            [("a".into(), "1".into()), ("b".into(), "2".into())].into(),
+            None,
+        );
+        first.override_occurrence_count(u64::MAX);
+        let duplicate = Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "key".into(),
+            [("b".into(), "2".into()), ("a".into(), "1".into())].into(),
+            None,
+        );
+        let messages: MessageCollector = [first.clone(), duplicate].into_iter().collect();
+        assert_eq!(messages.as_slice(), &[first]);
+    }
 
     #[test]
     fn all_constructors_default_to_one_occurrence() {

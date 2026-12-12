@@ -16,7 +16,7 @@ use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
 use hrafnix_keys::{parameter_key, project_key};
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCollector};
 use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
 use std::{
@@ -2219,13 +2219,16 @@ fn read(
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
-fn write(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Result<(), Vec<Message>> {
+fn write(
+    root: &str,
+    project_root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(), MessageCollector> {
     if root == "model" {
-        let file = read_model_file(project_root, file_name).map_err(|error| vec![error])?;
+        let file = read_model_file(project_root, file_name)?;
         write_model_file(&file, project_root, file_name)
     } else {
-        let file =
-            read_component_file(project_root, file_name, None).map_err(|error| vec![error])?;
+        let file = read_component_file(project_root, file_name, None)?;
         write_component_file(&file, project_root, file_name)
     }
 }
@@ -2903,7 +2906,7 @@ fn instance_icon_paths_must_be_direct_icon_files() {
             assert_eq!(params["path"].as_str(), invalid);
 
             let errors = write(root, &directory.path, file_name).unwrap_err();
-            assert_eq!(errors, vec![error], "{root}: {invalid}");
+            assert_eq!(errors, MessageCollector::from(error), "{root}: {invalid}");
             assert_eq!(fs::read_to_string(&path).unwrap(), original, "{root}");
         }
     }

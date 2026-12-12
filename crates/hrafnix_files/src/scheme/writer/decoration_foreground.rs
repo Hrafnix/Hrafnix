@@ -117,9 +117,7 @@ mod tests {
     use hrafnix_domain::constant::decoration_foreground::{
         ForegroundDecoration, ForegroundDecorationKind, ImageDecoration, ImageFit, TextDecoration,
     };
-    use hrafnix_domain::constant::{
-        dimension::Dimension, font_size::FontSize, position::Position,
-    };
+    use hrafnix_domain::constant::{dimension::Dimension, font_size::FontSize, position::Position};
     use serde_json::{Value, json};
 
     /// Checks the exact wire format and reads it back through the independent reader.

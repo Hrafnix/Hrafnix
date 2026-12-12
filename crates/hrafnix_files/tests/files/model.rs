@@ -116,7 +116,8 @@ fn opening_fifo_does_not_block() {
 #[test]
 fn directory_access_failure_does_not_replace_existing_file() {
     common::assert_save_error_preserves_file("models", |root, file_name| {
-        write_model_file(&minimal_model(), root, file_name).map_err(|mut errors| errors.remove(0))
+        write_model_file(&minimal_model(), root, file_name)
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -124,7 +125,7 @@ fn directory_access_failure_does_not_replace_existing_file() {
 fn read_only_model_file_is_not_replaced() {
     common::assert_read_only_file_preserved("models/read_only.hxm", |root| {
         write_model_file(&minimal_model(), root, Utf8Path::new("read_only.hxm"))
-            .map_err(|mut errors| errors.remove(0))
+            .map_err(|errors| errors.into_iter().next().unwrap())
     });
 }
 
@@ -306,7 +307,7 @@ fn writing_long_filenames_succeeds() {
         "hxm",
         |root, file_name| {
             write_model_file(&minimal_model(), root, file_name)
-                .map_err(|mut errors| errors.remove(0))
+                .map_err(|errors| errors.into_iter().next().unwrap())
         },
         |root, file_name| read_model_file(root, file_name).map(|_| ()),
     );
