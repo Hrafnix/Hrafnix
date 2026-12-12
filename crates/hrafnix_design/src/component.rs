@@ -2125,15 +2125,48 @@ impl Component {
         ComponentFile::try_from(&self.snapshot())?.validate()
     }
 
+    /// Verifies the current snapshot without touching disk.
+    ///
+    /// Evaluates parameter and variable defaults, then the parameter expressions of immediate
+    /// instances. Does not load referenced component sources. If an expression stage fails,
+    /// dependent stages are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns the collected file and expression diagnostics if verification fails.
+    pub fn verify(&self) -> Result<(), MessageCollector> {
+        let snapshot = self.snapshot();
+        let mut diagnostics = ComponentFile::try_from(&snapshot)
+            .map_err(MessageCollector::from)
+            .and_then(|file| file.validate())
+            .err()
+            .unwrap_or_default();
+        crate::verification::verify_expressions(
+            snapshot.parameter_definition(),
+            snapshot.variable_definition(),
+            None,
+            snapshot.components(),
+            &mut diagnostics,
+        );
+        if diagnostics.is_empty() {
+            Ok(())
+        } else {
+            Err(diagnostics)
+        }
+    }
+
     /// Atomically writes current state and refreshes the project's cache.
     ///
-    /// Creates `components/` if necessary and replaces an existing destination
-    /// without checking for external changes. Rejects write-scope semantic and canvas
+    /// Loaded documents reject external changes since opening or the last save.
+    /// Forks exclusively create their first file; project copies initially replace
+    /// their destination. Creates `components/` when needed for an initial save.
+    /// Use [`Self::save_overwriting`] to explicitly replace an externally changed file.
+    /// Rejects write-scope semantic and canvas
     /// errors. Unlike full validation, saving allows unsatisfied required connections.
     ///
     /// # Errors
     ///
-    /// Returns derivation, write-scope validation, or I/O errors.
+    /// Returns external-change conflicts, derivation, write-scope validation, or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save(false)
     }
@@ -5364,5 +5397,51 @@ mod history_tests {
         assert_eq!(copy.status(), before);
         assert!(!copy.file_path().exists());
         assert!(!source.file_path().exists());
+    }
+
+    #[test]
+    fn verify_combines_file_and_expression_diagnostics_without_editing() {
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_keys::{parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        component.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("example.svg".into()),
+        ));
+        component.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_input"),
+                    NumberDefinition::new_with_default("Input", "2.0"),
+                )
+                .finish(),
+        );
+        component.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_output"),
+                    NumberDefinition::new_with_default("Output", "p_input / 0.0"),
+                )
+                .finish(),
+        );
+        let status = component.status();
+        let bytes = fs::read(component.file_path()).unwrap();
+
+        let diagnostics = component.verify().unwrap_err();
+        assert!(diagnostics.iter().any(|message| {
+            message.translate_data().message_key() == "files_component_dimensions_too_small"
+        }));
+        assert!(
+            diagnostics.iter().any(|message| {
+                message.translate_data().message_key()
+                    == "expression_engine_evaluation_division_by_zero"
+            }),
+            "{diagnostics:?}"
+        );
+        assert_eq!(component.status(), status);
+        assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
     }
 }
