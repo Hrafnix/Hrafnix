@@ -10,6 +10,8 @@
 //! Model and component documents and their struct contents must be JSON objects;
 //! positional arrays are rejected. Writers atomically replace the destination
 //! with pretty-printed JSON without a final newline.
+//! Validation and writes require component instances, interfaces, and both
+//! decoration layers to share a single ID namespace within each document.
 //!
 //! Model and component reads and writes accept only a file name directly within
 //! `<root>/models/` ending in `.hxm` and `<root>/components/` ending in `.hxc`,
@@ -289,7 +291,7 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, unknown port types, undersized component
+//! (duplicate document object or port IDs, unknown port types, undersized component
 //! dimensions below 10x10, invalid component source
 //! file names, unknown or duplicate interface port references, connections to
 //! unknown components or ports, self-connections, duplicate connections except

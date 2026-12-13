@@ -123,7 +123,7 @@ impl ComponentFile {
     ///
     /// # Errors
     ///
-    /// Returns all localized errors for duplicate component or port identifiers,
+    /// Returns all localized errors for duplicate document object or port identifiers,
     /// unknown port types, undersized component or instance dimensions (below 10x10),
     /// invalid icon references (built-in icons on component files or file-backed
     /// instances, or invalid icon file names),

@@ -50,8 +50,8 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 ///
 /// # Errors
 ///
-/// Returns localized errors if `root` is relative, `file_name` is invalid, component
-/// or port identifiers are duplicated, component instance dimensions are smaller
+/// Returns localized errors if `root` is relative, `file_name` is invalid, document
+/// object or port identifiers are duplicated, component instance dimensions are smaller
 /// than 10x10, component source paths or connection endpoints
 /// are invalid or incompatible, any port has an unknown type, saved required-port
 /// groups are invalid, canvas elements

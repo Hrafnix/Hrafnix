@@ -1492,6 +1492,21 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_duplicate_document_id",
+        HashMap::from([
+            ("en", "Duplicate document object ID '%{key}'"),
+            ("zh", "文档对象 ID“%{key}”重复"),
+            ("de", "Doppelte Dokumentobjekt-ID '%{key}'"),
+            ("es", "ID de objeto del documento duplicado '%{key}'"),
+            ("fr", "Identifiant d’objet du document en double '%{key}'"),
+            (
+                "ja",
+                "ドキュメント内のオブジェクト ID '%{key}' が重複しています",
+            ),
+            ("ko", "문서 객체 ID '%{key}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_duplicate_parameter_key",
         HashMap::from([
             ("en", "Duplicate parameter key '%{key}'"),

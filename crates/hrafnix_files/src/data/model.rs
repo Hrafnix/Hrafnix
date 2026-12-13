@@ -77,7 +77,7 @@ impl ModelFile {
     ///
     /// # Errors
     ///
-    /// Returns all localized errors for duplicate component or port identifiers,
+    /// Returns all localized errors for duplicate document object or port identifiers,
     /// unknown port types, undersized component instance dimensions (below 10x10),
     /// invalid instance icon references (built-in icons on file-backed instances or
     /// invalid icon file names),

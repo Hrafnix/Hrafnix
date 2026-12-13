@@ -7,7 +7,7 @@ use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use hrafnix_domain::connections::{can_connect, interface_matches};
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_domain::constant::{Dimension, Position, Rotation};
+use hrafnix_domain::constant::{BackgroundDecoration, Dimension, Position, Rotation};
 use hrafnix_domain::port::PortType;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_domain::{Icon, MINIMUM_COMPONENT_SIZE};
@@ -81,6 +81,21 @@ pub(crate) fn collect_component_errors(
         component.ports(),
         &mut errors,
     );
+    collect_decoration_id_errors(
+        component
+            .components()
+            .iter()
+            .map(|instance| instance.id().as_str())
+            .chain(
+                component
+                    .interface_components()
+                    .iter()
+                    .map(|interface| interface.id().as_str()),
+            ),
+        component.foreground_decorations(),
+        component.background_decorations(),
+        &mut errors,
+    );
     collect_component_multi_port_errors(component.ports(), &mut errors);
     collect_connection_endpoint_errors(
         component.connections(),
@@ -112,6 +127,15 @@ pub(crate) fn collect_component_errors(
 /// Collects semantic and canvas validation errors for a model file.
 pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) -> MessageCollector {
     let mut errors = collect_component_instance_errors(model.components());
+    collect_decoration_id_errors(
+        model
+            .components()
+            .iter()
+            .map(|instance| instance.id().as_str()),
+        model.foreground_decorations(),
+        model.background_decorations(),
+        &mut errors,
+    );
     collect_connection_endpoint_errors(
         model.connections(),
         &connection_endpoints(model.components(), &[], &[]),
@@ -133,6 +157,25 @@ pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) ->
         &mut errors,
     );
     errors
+}
+
+/// Checks decorations against both decoration lists and the document's nodes.
+fn collect_decoration_id_errors<'a>(
+    node_ids: impl IntoIterator<Item = &'a str>,
+    foreground: &'a [ForegroundDecoration],
+    background: &'a [BackgroundDecoration],
+    errors: &mut MessageCollector,
+) {
+    let mut used: BTreeSet<_> = node_ids.into_iter().collect();
+    for id in foreground
+        .iter()
+        .map(|decoration| decoration.id().as_str())
+        .chain(background.iter().map(|decoration| decoration.id().as_str()))
+    {
+        if !used.insert(id) {
+            errors.push(duplicate_key_error("files_duplicate_document_id", &id));
+        }
+    }
 }
 
 /// Appends semantic validation errors for a component's ports, nested instances,

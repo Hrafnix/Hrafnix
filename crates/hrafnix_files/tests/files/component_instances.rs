@@ -245,6 +245,83 @@ pub(super) fn interface_document() -> Value {
 }
 
 #[test]
+fn decoration_id_collisions_can_be_read_but_not_validated_or_written() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "duplicate_objects");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        let original = if root == "model" {
+            document(root, instances_json())
+        } else {
+            interface_document()
+        };
+        for (foreground_ids, background_ids) in [
+            (&["label", "label"][..], &[][..]),
+            (&[][..], &["frame", "frame"][..]),
+            (&["shared"][..], &["shared"][..]),
+            (&["heater"][..], &[][..]),
+            (&[][..], &["heater"][..]),
+        ]
+        .into_iter()
+        .chain((root == "component").then_some((&[][..], &["inlet"][..])))
+        {
+            let mut document = original.clone();
+            document[root]["foreground_decorations"] = json!(
+                foreground_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(index, id)| json!({
+                        "id": id,
+                        "position": {"x": index * 100, "y": 1000},
+                        "dimensions": {"width": 20, "height": 20},
+                        "kind": {"Text": {"text": "Label", "font_size": 1000}}
+                    }))
+                    .collect::<Vec<_>>()
+            );
+            document[root]["background_decorations"] = json!(
+                background_ids
+                    .iter()
+                    .map(|id| json!({
+                        "id": id,
+                        "position": {"x": 0, "y": 2000},
+                        "dimensions": {"width": 20, "height": 20},
+                        "kind": "Frame"
+                    }))
+                    .collect::<Vec<_>>()
+            );
+            let contents = serde_json::to_string(&document).unwrap();
+            fs::write(&path, &contents).unwrap();
+            let (validation, write) = if root == "model" {
+                let file = read_model_file(&directory.path, &file_name).unwrap();
+                (
+                    file.validate(),
+                    write_model_file(&file, &directory.path, &file_name),
+                )
+            } else {
+                let file = read_component_file(&directory.path, &file_name, None).unwrap();
+                (
+                    file.validate(),
+                    write_component_file(&file, &directory.path, &file_name),
+                )
+            };
+            for result in [validation, write] {
+                let errors = result.unwrap_err();
+                assert!(
+                    errors.iter().any(|error| {
+                        error.translate_data().message_key().as_str()
+                            == "files_duplicate_document_id"
+                    }),
+                    "{root}: {foreground_ids:?}, {background_ids:?}: {errors:?}"
+                );
+            }
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+        }
+    }
+}
+
+#[test]
 fn interface_components_connect_exposed_ports_to_nested_components_and_round_trip() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("interfaces.hxc");

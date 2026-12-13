@@ -102,9 +102,9 @@ pub fn read_component_file(
 /// # Errors
 ///
 /// Returns localized errors if `root` is relative, `file_name` is invalid, the
-/// source does not match the destination, component or port identifiers, component
-/// dimensions (must be at least 10x10), component
-/// source paths or interface port references are invalid, connection endpoints
+/// source does not match the destination, document object or port identifiers are
+/// duplicated, component dimensions (must be at least 10x10), component source
+/// paths or interface port references are invalid, connection endpoints
 /// are missing or have incompatible types, any declared port is a multiport or
 /// has an unknown type, saved required-port groups are invalid,
 /// canvas elements overlap, serialization fails, or atomic file replacement fails.
