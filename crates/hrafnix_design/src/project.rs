@@ -1,3 +1,4 @@
+use crate::model::Model;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_common::paths::{
     get_components_dir, get_data_dir, get_dependencies_dir, get_manifest_file, get_models_dir,
@@ -169,6 +170,11 @@ pub struct Project {
 }
 
 impl Project {
+    /// Returns the shared project context for open design objects.
+    pub(crate) const fn data(&self) -> &ProjectData {
+        &self.data
+    }
+
     /// Opens a project using package metadata and dependencies from
     /// `<working_directory>/hrafnix.toml`.
     ///
@@ -307,6 +313,21 @@ impl Project {
     #[must_use]
     pub fn models_dir(&self) -> Utf8PathBuf {
         self.data.models_dir()
+    }
+
+    /// Opens a model through the project's file cache, or starts an empty model
+    /// in memory if its file is missing on disk.
+    ///
+    /// The filename must be a single `snake_case` `.hxm` filename under `models/`.
+    /// A new model uses the filename stem as its display name. Nothing is written
+    /// until [`Model::save`] is called. Opening an existing model does not resolve
+    /// component sources or run semantic or canvas validation.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized filename, I/O, or schema errors while checking or loading the file.
+    pub fn open_model(&self, file_name: &Utf8Path) -> Result<Model, Message> {
+        Model::open(self.data().clone(), file_name)
     }
 
     /// Returns the path to `<project>/hrafnix.toml` holding project data.

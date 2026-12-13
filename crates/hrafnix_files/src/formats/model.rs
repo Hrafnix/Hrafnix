@@ -2,7 +2,7 @@ use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
     MODEL_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
-    write_string_to_file,
+    regular_file_exists, write_string_to_file,
 };
 use crate::common::validate::{ValidationScope, validate_model_file};
 use crate::common::version::ensure_version_supported;
@@ -13,6 +13,20 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
+
+/// Checks whether `<root>/models/<file_name>` is a regular file on disk.
+///
+/// Does not consult the cache or read file contents. Returns `Ok(false)` if missing.
+///
+/// # Errors
+///
+/// Returns a localized error for an invalid root or filename, a non-file entry,
+/// or an I/O error while checking the path.
+pub fn model_file_exists(root: &Utf8Path, file_name: &Utf8Path) -> Result<bool, Message> {
+    ensure_absolute_path(root)?;
+    ensure_file_name(file_name, MODEL_EXTENSION)?;
+    regular_file_exists(&get_models_dir(root).join(file_name))
+}
 
 /// Reads a model file from `<root>/models/<file_name>` using an absolute project root
 /// and a `snake_case` `.hxm` file name directly within `models/` (see the

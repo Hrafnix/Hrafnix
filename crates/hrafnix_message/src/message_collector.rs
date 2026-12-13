@@ -1,7 +1,7 @@
 use crate::message::{Message, MessageCategory, MessageLevel};
 use crate::path::Path;
 use hrafnix_shareable_string::ShareableString;
-use std::collections::{BTreeMap, btree_map::Entry};
+use std::collections::{HashMap, hash_map::Entry};
 use std::fmt;
 
 /// Collects distinct diagnostics in first-seen order.
@@ -12,23 +12,23 @@ use std::fmt;
 /// An identity index avoids scanning previously collected diagnostics on each insertion.
 #[derive(Default, Clone, PartialEq, Eq)]
 pub struct MessageCollector {
-    /// Diagnostic keys in first-seen order.
-    ordered_keys: Vec<DiagnosticKey>,
-    /// The collected diagnostics keyed by identity.
-    messages: BTreeMap<DiagnosticKey, Message>,
+    /// The collected diagnostics in first-seen order.
+    messages: Vec<Message>,
+    /// Positions by diagnostic identity.
+    positions: HashMap<DiagnosticKey, usize>,
 }
 
 /// The identity of a diagnostic, excluding its occurrence count.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct DiagnosticKey {
-    /// Severity level.
-    level: MessageLevel,
-    /// Diagnostic category.
-    category: MessageCategory,
     /// Path to the object.
     object_path: Option<Box<Path>>,
     /// Path to the item.
     item_path: Option<Box<Path>>,
+    /// Severity level.
+    level: MessageLevel,
+    /// Diagnostic category.
+    category: MessageCategory,
     /// Translation lookup key.
     message_key: ShareableString,
     /// Translation parameters in name order.
@@ -47,10 +47,10 @@ impl From<&Message> for DiagnosticKey {
             .collect();
         message_params.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         Self {
-            level: message.level(),
-            category: message.category(),
             object_path: message.object_path().cloned().map(Box::new),
             item_path: message.item_path().cloned().map(Box::new),
+            level: message.level(),
+            category: message.category(),
             message_key: translate_data.message_key().clone(),
             message_params,
             extra_detail: message.extra_detail().cloned(),
@@ -69,27 +69,35 @@ impl fmt::Debug for MessageCollector {
 impl MessageCollector {
     /// Creates an empty collector.
     #[must_use]
-    pub const fn new() -> Self {
+    pub fn new() -> Self {
         Self {
-            ordered_keys: Vec::new(),
-            messages: BTreeMap::new(),
+            messages: Vec::new(),
+            positions: HashMap::new(),
         }
     }
 
     /// Appends a new diagnostic or adds its occurrences to an existing match.
     pub fn push(&mut self, message: Message) {
-        match self.messages.entry(DiagnosticKey::from(&message)) {
-            Entry::Occupied(mut entry) => {
-                let first = entry.get_mut();
-                first.override_occurrence_count(
-                    first
-                        .occurrence_count()
-                        .saturating_add(message.occurrence_count()),
+        let key = DiagnosticKey::from(&message);
+        match self.positions.entry(key) {
+            Entry::Occupied(entry) => {
+                let first = self.messages.get_mut(*entry.get());
+                debug_assert!(
+                    first.is_some(),
+                    "diagnostic position must refer to a message"
                 );
+                if let Some(first) = first {
+                    first.override_occurrence_count(
+                        first
+                            .occurrence_count()
+                            .saturating_add(message.occurrence_count()),
+                    );
+                }
             }
             Entry::Vacant(entry) => {
-                self.ordered_keys.push(entry.key().clone());
-                entry.insert(message);
+                let position = self.messages.len();
+                self.messages.push(message);
+                entry.insert(position);
             }
         }
     }
@@ -97,21 +105,19 @@ impl MessageCollector {
     /// Returns the number of distinct diagnostics.
     #[must_use]
     pub const fn len(&self) -> usize {
-        self.ordered_keys.len()
+        self.messages.len()
     }
 
     /// Returns whether there are no collected diagnostics.
     #[must_use]
     pub const fn is_empty(&self) -> bool {
-        self.ordered_keys.is_empty()
+        self.messages.is_empty()
     }
 
     /// Returns the diagnostic at the given first-seen position, if present.
     #[must_use]
     pub fn get(&self, index: usize) -> Option<&Message> {
-        self.ordered_keys
-            .get(index)
-            .and_then(|key| self.messages.get(key))
+        self.messages.get(index)
     }
 
     /// Returns the first collected diagnostic, if present.
@@ -124,8 +130,7 @@ impl MessageCollector {
     #[must_use]
     pub fn iter(&self) -> MessageIter<'_> {
         MessageIter {
-            keys: self.ordered_keys.iter(),
-            messages: &self.messages,
+            messages: self.messages.iter(),
         }
     }
 }
@@ -160,8 +165,7 @@ impl IntoIterator for MessageCollector {
 
     fn into_iter(self) -> Self::IntoIter {
         MessageIntoIter {
-            keys: self.ordered_keys.into_iter(),
-            messages: self.messages,
+            messages: self.messages.into_iter(),
         }
     }
 }
@@ -178,10 +182,8 @@ impl<'a> IntoIterator for &'a MessageCollector {
 /// Iterates over borrowed diagnostics in first-seen order.
 #[derive(Clone)]
 pub struct MessageIter<'a> {
-    /// The remaining ordered keys.
-    keys: std::slice::Iter<'a, DiagnosticKey>,
-    /// The diagnostics keyed by identity.
-    messages: &'a BTreeMap<DiagnosticKey, Message>,
+    /// The remaining diagnostics.
+    messages: std::slice::Iter<'a, Message>,
 }
 
 impl fmt::Debug for MessageIter<'_> {
@@ -194,17 +196,17 @@ impl<'a> Iterator for MessageIter<'a> {
     type Item = &'a Message;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.keys.next().and_then(|key| self.messages.get(key))
+        self.messages.next()
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.keys.size_hint()
+        self.messages.size_hint()
     }
 }
 
 impl DoubleEndedIterator for MessageIter<'_> {
     fn next_back(&mut self) -> Option<Self::Item> {
-        self.keys.next_back().and_then(|key| self.messages.get(key))
+        self.messages.next_back()
     }
 }
 
@@ -214,29 +216,25 @@ impl std::iter::FusedIterator for MessageIter<'_> {}
 /// Iterates over owned diagnostics in first-seen order.
 #[derive(Debug)]
 pub struct MessageIntoIter {
-    /// The remaining ordered keys.
-    keys: std::vec::IntoIter<DiagnosticKey>,
-    /// The remaining diagnostics keyed by identity.
-    messages: BTreeMap<DiagnosticKey, Message>,
+    /// The remaining diagnostics.
+    messages: std::vec::IntoIter<Message>,
 }
 
 impl Iterator for MessageIntoIter {
     type Item = Message;
 
     fn next(&mut self) -> Option<Self::Item> {
-        self.keys.next().and_then(|key| self.messages.remove(&key))
+        self.messages.next()
     }
 
     fn size_hint(&self) -> (usize, Option<usize>) {
-        self.keys.size_hint()
+        self.messages.size_hint()
     }
 }
 
 impl DoubleEndedIterator for MessageIntoIter {
     fn next_back(&mut self) -> Option<Self::Item> {
-        self.keys
-            .next_back()
-            .and_then(|key| self.messages.remove(&key))
+        self.messages.next_back()
     }
 }
 

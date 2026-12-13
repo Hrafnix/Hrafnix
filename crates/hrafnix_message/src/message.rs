@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::fmt;
 
 /// An enumeration representing the level of message.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MessageLevel {
     /// A message that is for debugging purposes.
     Debug,
@@ -29,7 +29,7 @@ impl fmt::Display for MessageLevel {
 }
 
 /// A message that is associated with a specific category.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum MessageCategory {
     /// A message related to reading or writing files.
     File,
