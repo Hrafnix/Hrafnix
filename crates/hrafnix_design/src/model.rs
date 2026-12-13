@@ -433,21 +433,9 @@ impl ModelData {
         let mut connections = self.connections.write();
         let index = self.replace_instance(&mut components, component)?;
         if let Some(updated) = components.get(index) {
-            Self::remove_dangling_connections(&mut connections, updated);
+            common::remove_dangling_connections(&mut connections, updated);
         }
         Ok(())
-    }
-
-    /// Removes connections attached to a port the instance no longer has.
-    fn remove_dangling_connections(
-        connections: &mut Vec<Connection>,
-        instance: &ComponentInstance,
-    ) {
-        let has_port = |port: &PortKey| instance.ports().iter().any(|value| value.id() == port);
-        connections.retain(|wire| {
-            (wire.from_component() != instance.id() || has_port(wire.from_port()))
-                && (wire.to_component() != instance.id() || has_port(wire.to_port()))
-        });
     }
 
     /// Replaces a uniquely identified component and returns its index.
@@ -766,6 +754,13 @@ impl ModelData {
 /// Separate getter calls are not a transaction; use [`Self::snapshot`]
 /// for a coherent frontend view. No lock guards escape this interface.
 ///
+/// Loading checks filenames and schema but does not run full semantic or canvas
+/// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
+/// publish snapshots without validating the document or repairing related fields.
+/// Single-item commands check their documented preconditions, not the entire document.
+/// Use [`Self::validate`] for full validation. [`Self::save`] rejects write-scope
+/// semantic and canvas errors, but allows unsatisfied required connections.
+///
 /// Stored values are constant snapshots. Edit a separate copy, convert it back,
 /// and apply it through a setter:
 ///
@@ -815,8 +810,8 @@ impl Model {
     /// Atomically writes current state to the model's path and refreshes the project's cache.
     ///
     /// Creates `models/` if necessary and replaces any existing file without
-    /// checking for external changes. Unsatisfied
-    /// required connections are allowed so incomplete drafts can be saved.
+    /// checking for external changes. Rejects write-scope semantic and canvas errors.
+    /// Unsatisfied required connections are allowed so incomplete drafts can be saved.
     ///
     /// # Errors
     ///
@@ -1019,8 +1014,8 @@ impl Model {
 
     /// Replaces foreground decorations with constant snapshots.
     ///
-    /// Not checked, so invalid states can be loaded and fixed in place; [`Self::validate`]
-    /// reports problems and [`Self::save`] rejects them.
+    /// Not checked, so invalid drafts can be repaired in place. [`Self::validate`]
+    /// reports problems and [`Self::save`] rejects write-scope errors.
     pub fn set_foreground_decorations(&self, decorations: Vec<ForegroundDecoration>) {
         self.data.set_foreground_decorations(decorations);
     }
@@ -1095,8 +1090,8 @@ impl Model {
 
     /// Replaces background decorations with constant snapshots.
     ///
-    /// Not checked, so invalid states can be loaded and fixed in place; [`Self::validate`]
-    /// reports problems and [`Self::save`] rejects them.
+    /// Not checked, so invalid drafts can be repaired in place. [`Self::validate`]
+    /// reports problems and [`Self::save`] rejects write-scope errors.
     pub fn set_background_decorations(&self, decorations: Vec<BackgroundDecoration>) {
         self.data.set_background_decorations(decorations);
     }
@@ -1177,8 +1172,9 @@ impl Model {
 
     /// Replaces component instances with constant snapshots.
     ///
-    /// Not checked and leaves connections untouched, so invalid states can be loaded
-    /// and fixed in place; [`Self::validate`] reports problems and [`Self::save`] rejects them.
+    /// Not checked and leaves connections untouched, so invalid drafts can be repaired
+    /// in place. [`Self::validate`] reports problems and [`Self::save`] rejects
+    /// write-scope errors.
     pub fn set_components(&self, components: Vec<ComponentInstance>) {
         self.data.set_components(components);
     }
@@ -1266,8 +1262,8 @@ impl Model {
 
     /// Replaces connections with constant snapshots.
     ///
-    /// Not checked, so invalid states can be loaded and fixed in place; [`Self::validate`]
-    /// reports problems and [`Self::save`] rejects them.
+    /// Not checked, so invalid drafts can be repaired in place. [`Self::validate`]
+    /// reports problems and [`Self::save`] rejects write-scope errors.
     pub fn set_connections(&self, connections: Vec<Connection>) {
         self.data.set_connections(connections);
     }

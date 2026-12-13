@@ -17,6 +17,15 @@ use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use std::collections::HashMap;
 
+/// Checks that the name identifies a single local `.hxc` file.
+///
+/// # Errors
+///
+/// Returns a localized error for an invalid filename.
+pub fn validate_file_name(file_name: &Utf8Path) -> Result<(), Message> {
+    ensure_file_name(file_name, COMPONENT_EXTENSION)
+}
+
 /// Checks whether `<root>/components/<file_name>` is a regular file on disk.
 ///
 /// Does not consult the cache or read file contents. Returns `Ok(false)` if missing.

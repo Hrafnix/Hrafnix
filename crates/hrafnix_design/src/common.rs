@@ -104,6 +104,18 @@ pub(super) fn ensure_document_id_available(
     Ok(())
 }
 
+/// Removes connections attached to a port the instance no longer has.
+pub(super) fn remove_dangling_connections(
+    connections: &mut Vec<Connection>,
+    instance: &ComponentInstance,
+) {
+    let has_port = |port: &PortKey| instance.ports().iter().any(|value| value.id() == port);
+    connections.retain(|wire| {
+        (wire.from_component() != instance.id() || has_port(wire.from_port()))
+            && (wire.to_component() != instance.id() || has_port(wire.to_port()))
+    });
+}
+
 /// Creates a missing-decoration diagnostic for the containing document.
 pub(super) fn decoration_not_found(id: &str, message_key: &'static str) -> Message {
     Message::error_with_param(MessageCategory::Component, message_key, "id", id)
@@ -169,6 +181,21 @@ pub(super) fn component_not_found(id: &ComponentKey, message_key: &'static str) 
     Message::error_with_param(MessageCategory::Component, message_key, "id", id.as_str())
 }
 
+/// Creates a missing-interface diagnostic.
+pub(super) fn interface_component_not_found(id: &ComponentKey) -> Message {
+    component_not_found(id, "component_interface_component_not_found")
+}
+
+/// Creates a missing-exposed-port diagnostic.
+pub(super) fn port_not_found(id: &PortKey) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        "component_port_not_found",
+        "id",
+        id.as_str(),
+    )
+}
+
 /// Creates an invalid-index diagnostic for the containing document.
 pub(super) fn connection_index_out_of_bounds(index: usize, message_key: &'static str) -> Message {
     Message::error_with_param(
@@ -206,6 +233,52 @@ pub(super) fn component_index(
         return Err(duplicate_component_id(id));
     }
     Ok(index)
+}
+
+/// Resolves one interface node without selecting an ambiguous identifier.
+pub(super) fn interface_component_index(
+    interfaces: &[InterfaceComponent],
+    id: &ComponentKey,
+) -> Result<usize, Message> {
+    let mut matches = interfaces
+        .iter()
+        .enumerate()
+        .filter(|(_, interface)| interface.id() == id);
+    let (index, _) = matches
+        .next()
+        .ok_or_else(|| interface_component_not_found(id))?;
+    if matches.next().is_some() {
+        return Err(duplicate_component_id(id));
+    }
+    Ok(index)
+}
+
+/// Resolves one exposed port without selecting an ambiguous identifier.
+pub(super) fn port_index(ports: &[Port], id: &PortKey) -> Result<usize, Message> {
+    let mut matches = ports.iter().enumerate().filter(|(_, port)| port.id() == id);
+    let (index, _) = matches.next().ok_or_else(|| port_not_found(id))?;
+    if matches.next().is_some() {
+        return Err(duplicate_port_id(id));
+    }
+    Ok(index)
+}
+
+/// Rejects an already occupied exposed-port ID.
+pub(super) fn ensure_port_id_available(ports: &[Port], id: &PortKey) -> Result<(), Message> {
+    if ports.iter().any(|port| port.id() == id) {
+        return Err(duplicate_port_id(id));
+    }
+    Ok(())
+}
+
+/// Builds a localized duplicate-port diagnostic.
+fn duplicate_port_id(id: &PortKey) -> Message {
+    Message::error_with_param(
+        MessageCategory::Component,
+        "files_duplicate_port_id",
+        "key",
+        id.as_str(),
+    )
 }
 
 /// Creates a diagnostic for an unknown port on an internal endpoint.
