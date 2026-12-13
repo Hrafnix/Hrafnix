@@ -2,7 +2,7 @@ use hrafnix_shareable_string::ShareableString;
 use std::fmt::{Display, Formatter};
 
 /// A path to a piece of data within the store.
-#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct Path {
     /// The object key part of the path.
     key: ShareableString,
