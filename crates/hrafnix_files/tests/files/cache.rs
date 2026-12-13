@@ -2,8 +2,8 @@
 
 use super::common::{self, TestDirectory};
 use camino::{Utf8Component, Utf8Path, Utf8PathBuf};
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::cache::{CachedFile, FileCache};
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::model::ModelFile;
@@ -186,11 +186,15 @@ fn component_reads_and_writes_require_direct_file_names() {
                 .unwrap_err(),
             component::write_component_file(&cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             shared
                 .write_component_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
         ];
         for error in errors {
             assert_eq!(error.level(), MessageLevel::Error);
@@ -300,11 +304,15 @@ fn model_reads_and_writes_require_direct_file_names() {
             shared.read_model_file(&directory.path, name).unwrap_err(),
             model::write_model_file(&cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             shared
                 .write_model_file(cached.file().clone(), &directory.path, name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
         ];
         for error in errors {
             assert_eq!(error.level(), MessageLevel::Error);
@@ -953,7 +961,7 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
         )
         .unwrap();
 
-        let mut diagnostics = if kind == "model" {
+        let diagnostics = if kind == "model" {
             cache
                 .read_model_file(root, file_name)
                 .unwrap()
@@ -980,14 +988,14 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
                 .unwrap_err()
         };
         assert_eq!(diagnostics, expected);
-        assert_ne!(diagnostics, []);
+        assert!(!diagnostics.is_empty());
         assert!(
             diagnostics
                 .iter()
                 .all(|error| error.level() == MessageLevel::Error)
         );
-        diagnostics[0].override_occurrence_count(99);
-        diagnostics.clear();
+        let mut diagnostic = diagnostics.into_iter().next().unwrap();
+        diagnostic.override_occurrence_count(99);
         fs::remove_file(&path).unwrap();
         let cached = if kind == "model" {
             cache
@@ -1429,14 +1437,18 @@ fn model_and_component_writes_cannot_alias_project_snapshots() {
             shared
                 .write_model_file(source_model.file().clone(), root, file_name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             "hxm",
         ),
         (
             shared
                 .write_component_file(source_component.file().clone(), root, file_name)
                 .unwrap_err()
-                .remove(0),
+                .into_iter()
+                .next()
+                .unwrap(),
             "hxc",
         ),
     ];
@@ -1497,7 +1509,7 @@ fn write_component_file_rejects_mismatched_sources_without_touching_disk_or_cach
         component::write_component_file(source.file(), root, file_name).unwrap_err()
     );
     assert_eq!(errors.len(), 1);
-    let error = &errors[0];
+    let error = errors.first().unwrap();
     assert_eq!(error.level(), MessageLevel::Error);
     assert_eq!(
         error.translate_data().message_key().as_str(),

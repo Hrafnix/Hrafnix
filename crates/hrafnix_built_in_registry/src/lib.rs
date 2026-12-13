@@ -16,7 +16,7 @@
 //! time.
 //!
 //! Every definition also declares a shared
-//! [`MinimumVersion`](hrafnix_common::minimum_version::MinimumVersion) for the
+//! [`MinimumVersion`](hrafnix_domain::minimum_version::MinimumVersion) for the
 //! Hrafnix release it requires, independently of its registry key's version.
 //! Current built-ins require Hrafnix 0.1. Saved instances include this requirement
 //! so containing model and component files can inherit it.

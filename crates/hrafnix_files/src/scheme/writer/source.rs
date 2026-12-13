@@ -3,8 +3,8 @@ use crate::common::serialize::{
     serialize_shareable_string,
 };
 use crate::data::project::ProjectPackage;
-use hrafnix_common::project::PackageVersion;
-use hrafnix_common::source::ComponentSource;
+use hrafnix_domain::project::PackageVersion;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{ComponentKey, PluginKey, ProjectKey};
 use hrafnix_shareable_string::ShareableString;
 use serde::Serialize;
@@ -103,8 +103,8 @@ impl From<PackageVersion> for PackageVersionWriter {
 mod tests {
     use super::ComponentSourceWriter;
     use crate::data::project::ProjectPackage;
-    use hrafnix_common::project::PackageVersion;
-    use hrafnix_common::source::ComponentSource;
+    use hrafnix_domain::project::PackageVersion;
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{builtin_component_key, project_key};
     use serde_json::json;
 

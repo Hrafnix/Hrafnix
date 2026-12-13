@@ -4,19 +4,20 @@ use super::common::{self, TestDirectory, instances_json};
 
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::registry;
-use hrafnix_common::minimum_version::MinimumVersion;
-use hrafnix_common::port::{PortType, PowerKind, SignalKind};
-use hrafnix_common::project::{PackageVersion, ProjectPackage};
-use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{NumberDefinition, ParameterObjectDefinition, UnitDefinition};
 use hrafnix_datastore::frozen::{ItemFrozen, NumberFrozen, ParameterObjectFrozen, UnitFrozen};
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::rotation::Rotation;
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
-use hrafnix_gui_common::Icon;
-use hrafnix_gui_common::constant::rotation::Rotation;
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
 use std::{
@@ -241,6 +242,83 @@ pub(super) fn interface_document() -> Value {
          "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
     ]);
     document
+}
+
+#[test]
+fn decoration_id_collisions_can_be_read_but_not_validated_or_written() {
+    let directory = TestDirectory::new();
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "duplicate_objects");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        let original = if root == "model" {
+            document(root, instances_json())
+        } else {
+            interface_document()
+        };
+        for (foreground_ids, background_ids) in [
+            (&["label", "label"][..], &[][..]),
+            (&[][..], &["frame", "frame"][..]),
+            (&["shared"][..], &["shared"][..]),
+            (&["heater"][..], &[][..]),
+            (&[][..], &["heater"][..]),
+        ]
+        .into_iter()
+        .chain((root == "component").then_some((&[][..], &["inlet"][..])))
+        {
+            let mut document = original.clone();
+            document[root]["foreground_decorations"] = json!(
+                foreground_ids
+                    .iter()
+                    .enumerate()
+                    .map(|(index, id)| json!({
+                        "id": id,
+                        "position": {"x": index * 100, "y": 1000},
+                        "dimensions": {"width": 20, "height": 20},
+                        "kind": {"Text": {"text": "Label", "font_size": 1000}}
+                    }))
+                    .collect::<Vec<_>>()
+            );
+            document[root]["background_decorations"] = json!(
+                background_ids
+                    .iter()
+                    .map(|id| json!({
+                        "id": id,
+                        "position": {"x": 0, "y": 2000},
+                        "dimensions": {"width": 20, "height": 20},
+                        "kind": "Frame"
+                    }))
+                    .collect::<Vec<_>>()
+            );
+            let contents = serde_json::to_string(&document).unwrap();
+            fs::write(&path, &contents).unwrap();
+            let (validation, write) = if root == "model" {
+                let file = read_model_file(&directory.path, &file_name).unwrap();
+                (
+                    file.validate(),
+                    write_model_file(&file, &directory.path, &file_name),
+                )
+            } else {
+                let file = read_component_file(&directory.path, &file_name, None).unwrap();
+                (
+                    file.validate(),
+                    write_component_file(&file, &directory.path, &file_name),
+                )
+            };
+            for result in [validation, write] {
+                let errors = result.unwrap_err();
+                assert!(
+                    errors.iter().any(|error| {
+                        error.translate_data().message_key().as_str()
+                            == "files_duplicate_document_id"
+                    }),
+                    "{root}: {foreground_ids:?}, {background_ids:?}: {errors:?}"
+                );
+            }
+            assert_eq!(fs::read_to_string(&path).unwrap(), contents);
+        }
+    }
 }
 
 #[test]
@@ -537,7 +615,7 @@ fn connections_must_reference_existing_components_and_ports() {
                     .validate()
                     .unwrap_err()
             };
-            let params = errors[0].translate_data().message_params();
+            let params = errors.first().unwrap().translate_data().message_params();
             assert_eq!(params["component"], expected.1, "{root}{pointer}");
             match expected.2 {
                 Some(port) => assert_eq!(params["port"], port, "{root}{pointer}"),
@@ -609,7 +687,7 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
             )
         };
         assert_eq!(errors.len(), 1);
-        let error = &errors[0];
+        let error = errors.first().unwrap();
         assert_eq!(error.level(), hrafnix_message::message::MessageLevel::Error);
         assert_eq!(
             error.category(),
@@ -1051,7 +1129,7 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
                         .validate()
                         .unwrap_err()
                 };
-                let params = errors[0].translate_data().message_params();
+                let params = errors.first().unwrap().translate_data().message_params();
                 assert_eq!(params.len(), 4);
                 assert_eq!(params["from_component"], "temperature_sensor");
                 assert_eq!(params["from_port"], "temperature");
@@ -1175,7 +1253,7 @@ fn component_files_cannot_declare_multi_ports() {
         );
         let component = read_component_file(&directory.path, file_name, None).unwrap();
         let errors = component.validate().unwrap_err();
-        let params = errors[0].translate_data().message_params();
+        let params = errors.first().unwrap().translate_data().message_params();
         assert_eq!(params["port"], "setpoint");
         assert_eq!(params["type"], multi);
     }
@@ -1712,7 +1790,7 @@ fn component_instance_dimensions_must_be_at_least_10x10() {
             );
             let errors = write(root, &directory.path, file_name).unwrap_err();
             assert_eq!(errors.len(), 1);
-            let params = errors[0].translate_data().message_params();
+            let params = errors.first().unwrap().translate_data().message_params();
             assert_eq!(params["component"].as_str(), "temperature_sensor");
             assert_eq!(params["width"].as_str(), width.to_string());
             assert_eq!(params["height"].as_str(), height.to_string());
@@ -1997,13 +2075,13 @@ fn builtin_partner_connections(
 ) -> Value {
     let ports = definition.ports();
     let partner = |port: &hrafnix_built_in_registry::definitions::PortDefinition| {
-        if hrafnix_common::connections::can_connect(port.port_type(), port.port_type()) {
+        if hrafnix_domain::connections::can_connect(port.port_type(), port.port_type()) {
             port.id()
         } else {
             ports
                 .iter()
                 .find(|other| {
-                    hrafnix_common::connections::can_connect(port.port_type(), other.port_type())
+                    hrafnix_domain::connections::can_connect(port.port_type(), other.port_type())
                 })
                 .expect("built-in required ports need a compatible partner port")
                 .id()
@@ -2219,13 +2297,16 @@ fn read(
 }
 
 /// Saves a seeded document unchanged through its public reader and writer.
-fn write(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Result<(), Vec<Message>> {
+fn write(
+    root: &str,
+    project_root: &Utf8Path,
+    file_name: &Utf8Path,
+) -> Result<(), MessageCollector> {
     if root == "model" {
-        let file = read_model_file(project_root, file_name).map_err(|error| vec![error])?;
+        let file = read_model_file(project_root, file_name)?;
         write_model_file(&file, project_root, file_name)
     } else {
-        let file =
-            read_component_file(project_root, file_name, None).map_err(|error| vec![error])?;
+        let file = read_component_file(project_root, file_name, None)?;
         write_component_file(&file, project_root, file_name)
     }
 }
@@ -2903,7 +2984,7 @@ fn instance_icon_paths_must_be_direct_icon_files() {
             assert_eq!(params["path"].as_str(), invalid);
 
             let errors = write(root, &directory.path, file_name).unwrap_err();
-            assert_eq!(errors, vec![error], "{root}: {invalid}");
+            assert_eq!(errors, MessageCollector::from(error), "{root}: {invalid}");
             assert_eq!(fs::read_to_string(&path).unwrap(), original, "{root}");
         }
     }

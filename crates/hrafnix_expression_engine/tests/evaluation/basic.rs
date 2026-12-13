@@ -453,7 +453,7 @@ fn tables_reject_padded_missing_cells() {
                     };
                     assert_eq!(errors.len(), 1);
                     assert_eq!(
-                        errors[0].translate_data().message_key(),
+                        errors.first().unwrap().translate_data().message_key(),
                         "expression_engine_parser_expected_expression"
                     );
                 }

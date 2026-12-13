@@ -3,12 +3,13 @@ use crate::data::{
     component_instance::ComponentInstance, connection::Connection,
     interface_component::InterfaceComponent, port::Port,
 };
-use hrafnix_common::{
+use hrafnix_domain::{
     connections::{can_connect, interface_matches},
     port::PortType,
 };
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -611,7 +612,7 @@ pub(crate) fn collect_required_port_errors(
     ports: &[Port],
     connections: &[Connection],
     check_connections: bool,
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     let graph = check_connections.then(|| Graph::new(components, interfaces, ports, connections));
     for component in components {

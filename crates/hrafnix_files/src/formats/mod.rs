@@ -10,6 +10,8 @@
 //! Model and component documents and their struct contents must be JSON objects;
 //! positional arrays are rejected. Writers atomically replace the destination
 //! with pretty-printed JSON without a final newline.
+//! Validation and writes require component instances, interfaces, and both
+//! decoration layers to share a single ID namespace within each document.
 //!
 //! Model and component reads and writes accept only a file name directly within
 //! `<root>/models/` ending in `.hxm` and `<root>/components/` ending in `.hxc`,
@@ -24,7 +26,7 @@
 //!
 //! Metadata retains required unsigned 16-bit `minimum-version-major` and
 //! `minimum-version-minor` fields. In memory these form a shared
-//! [`hrafnix_common::minimum_version::MinimumVersion`].
+//! [`hrafnix_domain::minimum_version::MinimumVersion`].
 //! Model and component files always use the lowest version able to open them:
 //! the current file format's requirement (Hrafnix 0.1 for version 1), raised only
 //! to the highest complete version required by the file's saved child instances,
@@ -36,7 +38,7 @@
 //!
 //! After loading, reads reject files whose derived requirement is newer than the
 //! running build
-//! ([`MinimumVersion::CURRENT`](hrafnix_common::minimum_version::MinimumVersion::CURRENT)),
+//! ([`MinimumVersion::CURRENT`](hrafnix_domain::minimum_version::MinimumVersion::CURRENT)),
 //! which happens when a saved child instance needs a newer Hrafnix. Unsupported
 //! formats are already rejected by the `file-version` tag before loading.
 //!
@@ -243,9 +245,9 @@
 //! `system`, `empty`, and `modelica` are not supported.
 //! Petri-net ports formerly tagged `power` or `power-multi` are rejected; use
 //! `petri-net` or `petri-net-multi` respectively, retaining `kind: "petri_net"`.
-//! In memory, [`hrafnix_common::port::PortType`] carries its supported domain;
+//! In memory, [`hrafnix_domain::port::PortType`] carries its supported domain;
 //! ports do not store a separate, freely interchangeable kind.
-//! [`hrafnix_common::port::PortType::Unknown`] is a temporary placeholder.
+//! [`hrafnix_domain::port::PortType::Unknown`] is a temporary placeholder.
 //! Readers retain `{"type":"unknown","kind":"unknown"}` so it can be repaired;
 //! validation and writing reject any unknown port in definitions or instance
 //! snapshots.
@@ -289,7 +291,7 @@
 //! Component and model readers return the loaded data without running semantic
 //! or canvas validation. Call [`crate::data::component::ComponentFile::validate`] or
 //! [`crate::data::model::ModelFile::validate`] explicitly to collect validation errors
-//! (duplicate component or port IDs, unknown port types, undersized component
+//! (duplicate document object or port IDs, unknown port types, undersized component
 //! dimensions below 10x10, invalid component source
 //! file names, unknown or duplicate interface port references, connections to
 //! unknown components or ports, self-connections, duplicate connections except
@@ -297,9 +299,9 @@
 //! foreground decorations, components, interface components, and connection
 //! midpoints) so callers can surface them for
 //! repair. Writing rejects files while those errors remain.
-//! Connection compatibility uses [`hrafnix_common::connections::can_connect`]
+//! Connection compatibility uses [`hrafnix_domain::connections::can_connect`]
 //! for instance-to-instance and interface-to-interface links, and
-//! [`hrafnix_common::connections::interface_matches`] for interface-to-instance
+//! [`hrafnix_domain::connections::interface_matches`] for interface-to-instance
 //! links. These are order-independent pairwise checks; driver/peer counts and
 //! other graph-wide rules are not checked.
 //! Overlaps are aggregated into one error per file with the total overlapping-pair
@@ -326,20 +328,18 @@ mod tests {
     use crate::data::port::Port;
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
-    use hrafnix_common::minimum_version::MinimumVersion;
-    use hrafnix_common::port::{PortType, SignalKind};
-    use hrafnix_common::project::{PackageVersion, ProjectPackage};
-    use hrafnix_common::source::ComponentSource;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
-    use hrafnix_gui_common::constant::PortGuiMetadata;
-    use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
-    use hrafnix_gui_common::constant::port_location::PortLocation;
-    use hrafnix_gui_common::constant::{
-        dimension::Dimension, position::Position, rotation::Rotation,
-    };
+    use hrafnix_domain::constant::PortGuiMetadata;
+    use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+    use hrafnix_domain::constant::port_location::PortLocation;
+    use hrafnix_domain::constant::{dimension::Dimension, position::Position, rotation::Rotation};
+    use hrafnix_domain::minimum_version::MinimumVersion;
+    use hrafnix_domain::port::{PortType, SignalKind};
+    use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{component_key, port_key, project_key};
     use hrafnix_message::message::{MessageCategory, MessageLevel};
     use std::collections::BTreeMap;
@@ -423,7 +423,7 @@ mod tests {
             };
             let gui_metadata = GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             );
             // Construct this invalid snapshot directly to exercise write preflight validation.
             let instance = ComponentInstance::new(
@@ -489,7 +489,7 @@ mod tests {
             }
             .unwrap_err();
             assert_eq!(errors.len(), 1);
-            let error = &errors[0];
+            let error = errors.first().unwrap();
 
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
@@ -549,7 +549,7 @@ mod tests {
             "component-and-snapshot",
             "model-snapshot",
         ] {
-            let expected_error_count = if target == "component-and-snapshot" {
+            let expected_occurrence_count = if target == "component-and-snapshot" {
                 2
             } else {
                 1
@@ -569,7 +569,7 @@ mod tests {
             };
             let gui_metadata = GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             );
             let instance = ComponentInstance::new(
                 component_key!("example").into(),
@@ -587,7 +587,7 @@ mod tests {
                 Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
-            let errors = if target == "model-snapshot" {
+            let (validation_errors, write_errors) = if target == "model-snapshot" {
                 let model = ModelFile::new(
                     metadata,
                     Vec::new(),
@@ -599,8 +599,11 @@ mod tests {
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
                 );
-                assert_eq!(model.validate().unwrap_err().len(), expected_error_count);
-                write_model_file(&model, &directory.path, &directory.file_name(subdir))
+                (
+                    model.validate().unwrap_err(),
+                    write_model_file(&model, &directory.path, &directory.file_name(subdir))
+                        .unwrap_err(),
+                )
             } else {
                 let component = ComponentFile::new(
                     metadata,
@@ -621,20 +624,20 @@ mod tests {
                     VariableObjectDefinition::default(),
                 )
                 .unwrap();
-                assert_eq!(
-                    component.validate().unwrap_err().len(),
-                    expected_error_count
-                );
-                write_component_file(&component, &directory.path, &directory.file_name(subdir))
-            }
-            .unwrap_err();
-            assert_eq!(errors.len(), expected_error_count);
-            for error in errors {
-                assert_eq!(error.level(), MessageLevel::Error);
-                assert_eq!(error.category(), MessageCategory::File);
-                assert_eq!(error.translate_data().message_key().as_str(), message_key);
-                assert_eq!(error.translate_data().message_params()["key"], "flow");
-            }
+                (
+                    component.validate().unwrap_err(),
+                    write_component_file(&component, &directory.path, &directory.file_name(subdir))
+                        .unwrap_err(),
+                )
+            };
+            assert_eq!(validation_errors, write_errors);
+            assert_eq!(write_errors.len(), 1);
+            let error = write_errors.first().unwrap();
+            assert_eq!(error.occurrence_count(), expected_occurrence_count);
+            assert_eq!(error.level(), MessageLevel::Error);
+            assert_eq!(error.category(), MessageCategory::File);
+            assert_eq!(error.translate_data().message_key().as_str(), message_key);
+            assert_eq!(error.translate_data().message_params()["key"], "flow");
             assert_eq!(fs::read(&path).unwrap(), original);
             assert_eq!(
                 fs::read_dir(directory.path.join(subdir)).unwrap().count(),
@@ -660,7 +663,7 @@ mod tests {
         };
         let gui_metadata = GuiMetadata::new(
             Dimension::new(10, 10),
-            hrafnix_gui_common::Icon::File("icon.svg".into()),
+            hrafnix_domain::Icon::File("icon.svg".into()),
         );
         let instance = ComponentInstance::new(
             component_key!("heater").into(),
@@ -736,7 +739,7 @@ mod tests {
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
-            let error = &errors[0];
+            let error = errors.first().unwrap();
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
             assert_eq!(error.translate_data().message_key().as_str(), expected_key);
@@ -761,7 +764,7 @@ mod tests {
             source,
             GuiMetadata::new(
                 Dimension::new(10, 10),
-                hrafnix_gui_common::Icon::File("icon.svg".into()),
+                hrafnix_domain::Icon::File("icon.svg".into()),
             ),
             Vec::new(),
             Vec::new(),
@@ -814,7 +817,7 @@ mod tests {
             )
             .unwrap_err();
             assert_eq!(errors.len(), 1);
-            let error = &errors[0];
+            let error = errors.first().unwrap();
             assert_eq!(error.level(), MessageLevel::Error);
             assert_eq!(error.category(), MessageCategory::File);
             assert_eq!(
@@ -852,7 +855,7 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(errors.len(), 1);
-        let error = &errors[0];
+        let error = errors.first().unwrap();
         assert_eq!(
             error.translate_data().message_key().as_str(),
             "files_io_invalid_input"

@@ -45,7 +45,12 @@ fn assert_message_parameter(message: &Message, key: &str, parameter: &str, value
     );
 }
 
-fn has_message_parameter(messages: &[Message], key: &str, parameter: &str, value: &str) -> bool {
+fn has_message_parameter(
+    messages: &MessageCollector,
+    key: &str,
+    parameter: &str,
+    value: &str,
+) -> bool {
     messages.iter().any(|message| {
         message.translate_data().message_key() == key
             && message
@@ -104,7 +109,7 @@ fn reports_missing_global() {
 
     assert_eq!(errors.len(), 1);
     assert_message_parameter(
-        &errors[0],
+        errors.first().unwrap(),
         "expression_engine_evaluation_missing_required_global",
         "global",
         "g_missing",
@@ -123,7 +128,7 @@ fn reports_missing_parameter_when_none_supplied() {
 
     assert_eq!(errors.len(), 1);
     assert_message_parameter(
-        &errors[0],
+        errors.first().unwrap(),
         "expression_engine_evaluation_missing_required_parameter",
         "parameter",
         "p_missing",
@@ -142,7 +147,7 @@ fn reports_missing_variable_when_none_supplied() {
 
     assert_eq!(errors.len(), 1);
     assert_message_parameter(
-        &errors[0],
+        errors.first().unwrap(),
         "expression_engine_evaluation_missing_required_variable",
         "variable",
         "v_missing",
@@ -161,7 +166,7 @@ fn reports_missing_function() {
 
     assert_eq!(errors.len(), 1);
     assert_message_parameter(
-        &errors[0],
+        errors.first().unwrap(),
         "expression_engine_evaluation_missing_required_function",
         "function",
         "not_a_real_function",
@@ -301,7 +306,7 @@ fn missing_indexed_reference_is_reported() {
 
     assert_eq!(errors.len(), 1);
     assert_message_parameter(
-        &errors[0],
+        errors.first().unwrap(),
         "expression_engine_evaluation_missing_required_parameter",
         "parameter",
         "p_table",

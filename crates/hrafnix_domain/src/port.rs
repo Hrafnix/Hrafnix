@@ -8,7 +8,7 @@
 /// A power domain cannot be used with a signal role:
 ///
 /// ```compile_fail
-/// use hrafnix_common::port::{PortType, PowerKind};
+/// use hrafnix_domain::port::{PortType, PowerKind};
 ///
 /// let _ = PortType::Input(PowerKind::Hydraulic);
 /// ```
@@ -16,7 +16,7 @@
 /// A signal domain cannot be used with a power role:
 ///
 /// ```compile_fail
-/// use hrafnix_common::port::{PortType, SignalKind};
+/// use hrafnix_domain::port::{PortType, SignalKind};
 ///
 /// let _ = PortType::Power(SignalKind::Scalar);
 /// ```
@@ -24,7 +24,7 @@
 /// Petri-net connections are not physical power connections:
 ///
 /// ```compile_fail
-/// use hrafnix_common::port::PortType;
+/// use hrafnix_domain::port::PortType;
 ///
 /// let _ = PortType::Power(PortType::PetriNet);
 /// ```

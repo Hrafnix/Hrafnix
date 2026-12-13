@@ -12,6 +12,7 @@ use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 
 /// Reads a model file from `<root>/models/<file_name>` using an absolute project root
 /// and a `snake_case` `.hxm` file name directly within `models/` (see the
@@ -49,8 +50,8 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
 ///
 /// # Errors
 ///
-/// Returns localized errors if `root` is relative, `file_name` is invalid, component
-/// or port identifiers are duplicated, component instance dimensions are smaller
+/// Returns localized errors if `root` is relative, `file_name` is invalid, document
+/// object or port identifiers are duplicated, component instance dimensions are smaller
 /// than 10x10, component source paths or connection endpoints
 /// are invalid or incompatible, any port has an unknown type, saved required-port
 /// groups are invalid, canvas elements
@@ -61,7 +62,7 @@ pub fn write_model_file(
     model_file: &ModelFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), Vec<Message>> {
+) -> Result<(), MessageCollector> {
     write_model(model_file, root, file_name).map_err(|failure| failure.error)
 }
 
@@ -71,15 +72,15 @@ pub(crate) fn write_model(
     model_file: &ModelFile,
     root: &Utf8Path,
     file_name: &Utf8Path,
-) -> Result<(), WriteFailure<Vec<Message>>> {
-    ensure_absolute_path(root).map_err(|error| vec![error])?;
-    ensure_file_name(file_name, MODEL_EXTENSION).map_err(|error| vec![error])?;
+) -> Result<(), WriteFailure<MessageCollector>> {
+    ensure_absolute_path(root).map_err(MessageCollector::from)?;
+    ensure_file_name(file_name, MODEL_EXTENSION).map_err(MessageCollector::from)?;
     let path = get_models_dir(root).join(file_name);
     validate_model_file(model_file, ValidationScope::Write)?;
     let model_writer = ModelWriter::from(model_file);
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)
-        .map_err(|error| vec![json_serialization_error(&path, error)])?;
+        .map_err(|error| MessageCollector::from(json_serialization_error(&path, error)))?;
     write_string_to_file(model_serialized.as_str(), &path)
-        .map_err(|failure| failure.map(|error| vec![error]))
+        .map_err(|failure| failure.map(MessageCollector::from))
 }

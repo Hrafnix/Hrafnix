@@ -6,13 +6,14 @@ use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
-use hrafnix_common::source::ComponentSource;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
-use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
-use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_gui_common::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
+use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_domain::constant::metadata_gui::GuiMetadata;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::PortKey;
 use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeSet;
 
@@ -122,7 +123,7 @@ impl ComponentFile {
     ///
     /// # Errors
     ///
-    /// Returns all localized errors for duplicate component or port identifiers,
+    /// Returns all localized errors for duplicate document object or port identifiers,
     /// unknown port types, undersized component or instance dimensions (below 10x10),
     /// invalid icon references (built-in icons on component files or file-backed
     /// instances, or invalid icon file names),
@@ -133,7 +134,8 @@ impl ComponentFile {
     /// writes), and
     /// overlapping canvas elements. Overlaps are aggregated into one error with the total pair count in
     /// [`Message::occurrence_count`].
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
+    /// Identical diagnostics are grouped in the returned [`MessageCollector`].
+    pub fn validate(&self) -> Result<(), MessageCollector> {
         validate_component_file(self, ValidationScope::Full)
     }
 

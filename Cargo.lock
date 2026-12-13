@@ -342,10 +342,9 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "glob",
- "hrafnix_common",
  "hrafnix_datastore",
+ "hrafnix_domain",
  "hrafnix_expression_engine",
- "hrafnix_gui_common",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_units",
@@ -356,9 +355,6 @@ name = "hrafnix_common"
 version = "0.1.0"
 dependencies = [
  "camino",
- "hrafnix_keys",
- "hrafnix_message",
- "hrafnix_shareable_string",
 ]
 
 [[package]]
@@ -379,12 +375,24 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_common",
+ "hrafnix_domain",
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "parking_lot",
+]
+
+[[package]]
+name = "hrafnix_domain"
+version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_datastore",
+ "hrafnix_keys",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
 ]
 
 [[package]]
@@ -412,7 +420,7 @@ dependencies = [
  "hrafnix_built_in_registry",
  "hrafnix_common",
  "hrafnix_datastore",
- "hrafnix_gui_common",
+ "hrafnix_domain",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
@@ -422,14 +430,6 @@ dependencies = [
  "serde",
  "serde_json",
  "toml",
-]
-
-[[package]]
-name = "hrafnix_gui_common"
-version = "0.1.0"
-dependencies = [
- "camino",
- "hrafnix_shareable_string",
 ]
 
 [[package]]

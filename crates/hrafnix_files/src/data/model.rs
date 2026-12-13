@@ -6,9 +6,9 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
-use hrafnix_gui_common::constant::decoration_background::BackgroundDecoration;
-use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_message::message::Message;
+use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
+use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 
 /// Represents User Model data from a Hrafnix model file.
@@ -77,15 +77,17 @@ impl ModelFile {
     ///
     /// # Errors
     ///
-    /// Returns all localized errors for duplicate component or port identifiers,
+    /// Returns all localized errors for duplicate document object or port identifiers,
     /// unknown port types, undersized component instance dimensions (below 10x10),
     /// invalid instance icon references (built-in icons on file-backed instances or
     /// invalid icon file names),
     /// invalid component source file names, unknown or incompatible
     /// connection endpoints, invalid required-port groups, missing required
     /// connections (not checked by writes), and overlapping canvas elements. Overlaps are aggregated
-    /// into one error with the total pair count in [`Message::occurrence_count`].
-    pub fn validate(&self) -> Result<(), Vec<Message>> {
+    /// into one error with the total pair count in
+    /// [`Message::occurrence_count`](hrafnix_message::message::Message::occurrence_count).
+    /// Identical diagnostics are grouped in the returned [`MessageCollector`].
+    pub fn validate(&self) -> Result<(), MessageCollector> {
         validate_model_file(self, ValidationScope::Full)
     }
 
@@ -193,11 +195,11 @@ mod tests {
     use crate::data::component_instance::tests::instance_requiring;
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
-    use hrafnix_common::minimum_version::MinimumVersion;
     use hrafnix_datastore::definition::{
         GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::GlobalObjectFrozen;
+    use hrafnix_domain::minimum_version::MinimumVersion;
     use std::collections::BTreeMap;
 
     fn model(saved: MinimumVersion, children: &[MinimumVersion]) -> ModelFile {

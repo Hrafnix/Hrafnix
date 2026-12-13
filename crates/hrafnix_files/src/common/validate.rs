@@ -5,14 +5,15 @@ use crate::data::connection::Connection;
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
-use hrafnix_common::connections::{can_connect, interface_matches};
-use hrafnix_common::port::PortType;
-use hrafnix_common::source::ComponentSource;
-use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration;
-use hrafnix_gui_common::constant::{Dimension, Position, Rotation};
-use hrafnix_gui_common::{Icon, MINIMUM_COMPONENT_SIZE};
+use hrafnix_domain::connections::{can_connect, interface_matches};
+use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
+use hrafnix_domain::constant::{BackgroundDecoration, Dimension, Position, Rotation};
+use hrafnix_domain::port::PortType;
+use hrafnix_domain::source::ComponentSource;
+use hrafnix_domain::{Icon, MINIMUM_COMPONENT_SIZE};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
 
@@ -30,7 +31,7 @@ pub(crate) enum ValidationScope {
 pub(crate) fn validate_component_file(
     component: &ComponentFile,
     scope: ValidationScope,
-) -> Result<(), Vec<Message>> {
+) -> Result<(), MessageCollector> {
     let errors = collect_component_errors(component, scope);
     if errors.is_empty() {
         Ok(())
@@ -43,7 +44,7 @@ pub(crate) fn validate_component_file(
 pub(crate) fn validate_model_file(
     model: &ModelFile,
     scope: ValidationScope,
-) -> Result<(), Vec<Message>> {
+) -> Result<(), MessageCollector> {
     let errors = collect_model_errors(model, scope);
     if errors.is_empty() {
         Ok(())
@@ -56,8 +57,8 @@ pub(crate) fn validate_model_file(
 pub(crate) fn collect_component_errors(
     component: &ComponentFile,
     scope: ValidationScope,
-) -> Vec<Message> {
-    let mut errors = Vec::new();
+) -> MessageCollector {
+    let mut errors = MessageCollector::new();
     collect_component_dimension_errors(component.gui_metadata().dimensions(), &mut errors);
     match component.gui_metadata().icon() {
         Icon::Builtin => errors.push(Message::error(
@@ -78,6 +79,21 @@ pub(crate) fn collect_component_errors(
         component.interface_components(),
         component.components(),
         component.ports(),
+        &mut errors,
+    );
+    collect_decoration_id_errors(
+        component
+            .components()
+            .iter()
+            .map(|instance| instance.id().as_str())
+            .chain(
+                component
+                    .interface_components()
+                    .iter()
+                    .map(|interface| interface.id().as_str()),
+            ),
+        component.foreground_decorations(),
+        component.background_decorations(),
         &mut errors,
     );
     collect_component_multi_port_errors(component.ports(), &mut errors);
@@ -109,8 +125,17 @@ pub(crate) fn collect_component_errors(
 }
 
 /// Collects semantic and canvas validation errors for a model file.
-pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) -> Vec<Message> {
+pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) -> MessageCollector {
     let mut errors = collect_component_instance_errors(model.components());
+    collect_decoration_id_errors(
+        model
+            .components()
+            .iter()
+            .map(|instance| instance.id().as_str()),
+        model.foreground_decorations(),
+        model.background_decorations(),
+        &mut errors,
+    );
     collect_connection_endpoint_errors(
         model.connections(),
         &connection_endpoints(model.components(), &[], &[]),
@@ -134,13 +159,32 @@ pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) ->
     errors
 }
 
+/// Checks decorations against both decoration lists and the document's nodes.
+fn collect_decoration_id_errors<'a>(
+    node_ids: impl IntoIterator<Item = &'a str>,
+    foreground: &'a [ForegroundDecoration],
+    background: &'a [BackgroundDecoration],
+    errors: &mut MessageCollector,
+) {
+    let mut used: BTreeSet<_> = node_ids.into_iter().collect();
+    for id in foreground
+        .iter()
+        .map(|decoration| decoration.id().as_str())
+        .chain(background.iter().map(|decoration| decoration.id().as_str()))
+    {
+        if !used.insert(id) {
+            errors.push(duplicate_key_error("files_duplicate_document_id", &id));
+        }
+    }
+}
+
 /// Appends semantic validation errors for a component's ports, nested instances,
 /// and interface components.
 fn collect_component_interface_errors(
     interfaces: &[InterfaceComponent],
     components: &[ComponentInstance],
     ports: &[Port],
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     collect_port_errors(ports, errors);
     for component in components {
@@ -179,8 +223,8 @@ fn collect_component_interface_errors(
 /// component identifiers, repeated port identifiers or unknown types within snapshots,
 /// structurally invalid component source paths, built-in icons without built-in
 /// sources, and undersized component dimensions.
-fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Message> {
-    let mut errors = Vec::new();
+fn collect_component_instance_errors(components: &[ComponentInstance]) -> MessageCollector {
+    let mut errors = MessageCollector::new();
     collect_duplicate_keys(
         components.iter().map(ComponentInstance::id),
         "files_duplicate_component_id",
@@ -200,7 +244,7 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Vec<Me
 /// valid file name directly within `data/icons/`.
 fn collect_component_instance_icon_errors(
     components: &[ComponentInstance],
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     for component in components {
         match component.gui_metadata().icon() {
@@ -230,7 +274,7 @@ fn collect_component_instance_icon_errors(
 }
 
 /// Appends duplicate-ID and unknown-type errors for one port scope.
-fn collect_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
+fn collect_port_errors(ports: &[Port], errors: &mut MessageCollector) {
     collect_duplicate_keys(
         ports.iter().map(Port::id),
         "files_duplicate_port_id",
@@ -250,7 +294,7 @@ fn collect_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
 
 /// Appends a validation error if a component definition's dimensions are smaller
 /// than [`MINIMUM_COMPONENT_SIZE`] on either axis.
-fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut Vec<Message>) {
+fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut MessageCollector) {
     if dimensions.width() < MINIMUM_COMPONENT_SIZE || dimensions.height() < MINIMUM_COMPONENT_SIZE {
         errors.push(Message::new_with_params(
             MessageLevel::Error,
@@ -270,7 +314,7 @@ fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut Vec<Me
 /// than [`MINIMUM_COMPONENT_SIZE`] on either axis.
 fn collect_component_instance_dimension_errors(
     components: &[ComponentInstance],
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     for component in components {
         let dimensions = component.gui_metadata().dimensions();
@@ -297,7 +341,7 @@ fn collect_component_instance_dimension_errors(
 /// path is not a valid `.hxc` file name directly within `components/`.
 fn collect_component_source_path_errors(
     components: &[ComponentInstance],
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     for component in components {
         let path = match component.source() {
@@ -402,7 +446,7 @@ pub(super) const fn is_multi_port(port_type: PortType) -> bool {
 /// Each connection to a multiport gets its own subport, which a component file's
 /// fixed internal wiring cannot provide. Its exposed ports are therefore single;
 /// one may still attach to a nested multiport, using one subport.
-fn collect_component_multi_port_errors(ports: &[Port], errors: &mut Vec<Message>) {
+fn collect_component_multi_port_errors(ports: &[Port], errors: &mut MessageCollector) {
     for port in ports {
         if is_multi_port(port.port_type()) {
             errors.push(Message::new_with_params(
@@ -423,7 +467,7 @@ fn collect_component_multi_port_errors(ports: &[Port], errors: &mut Vec<Message>
 fn collect_connection_endpoint_errors(
     connections: &[Connection],
     endpoints: &ConnectionEndpoints<'_>,
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     let mut seen_connections = BTreeSet::new();
     for connection in connections {
@@ -531,7 +575,7 @@ fn resolve_connection_endpoint(
     component: &ComponentKey,
     port: &PortKey,
     endpoints: &ConnectionEndpoints<'_>,
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) -> Option<ConnectionPort> {
     let Some(ports) = endpoints.get(component) else {
         errors.push(Message::error_with_param(
@@ -677,7 +721,7 @@ fn collect_canvas_overlap_errors(
     components: &[ComponentInstance],
     interface_components: &[InterfaceComponent],
     connections: &[Connection],
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     let mut items: Vec<(CanvasElement<'_>, CanvasBounds)> = Vec::new();
     for decoration in foreground_decorations {
@@ -925,7 +969,7 @@ impl CanvasEndpointCounts {
 fn collect_duplicate_keys<'a, K: Ord + Display + 'a>(
     keys: impl IntoIterator<Item = &'a K>,
     message_key: &'static str,
-    errors: &mut Vec<Message>,
+    errors: &mut MessageCollector,
 ) {
     let mut seen = BTreeSet::new();
     for key in keys {
@@ -1302,7 +1346,7 @@ mod tests {
 
     #[test]
     fn unknown_interface_ports_have_localized_diagnostics() {
-        use hrafnix_gui_common::constant::{position::Position, rotation::Rotation};
+        use hrafnix_domain::constant::{position::Position, rotation::Rotation};
         use hrafnix_keys::{component_key, port_key};
 
         let interfaces = [InterfaceComponent::new(
@@ -1311,11 +1355,11 @@ mod tests {
             Position::new(0, 0),
             Rotation::Degrees0,
         )];
-        let mut errors = Vec::new();
+        let mut errors = MessageCollector::new();
         collect_component_interface_errors(&interfaces, &[], &[], &mut errors);
         assert_eq!(errors.len(), 1);
         assert_translates_everywhere(
-            &errors[0],
+            errors.first().unwrap(),
             "Interface component references unknown port 'flow'",
         );
     }
@@ -1378,11 +1422,11 @@ mod tests {
 
     #[test]
     fn canvas_overlap_errors_have_localized_diagnostics() {
-        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
-        use hrafnix_gui_common::constant::decoration_foreground::{
+        use hrafnix_domain::constant::connection_line::ConnectionLine;
+        use hrafnix_domain::constant::decoration_foreground::{
             ForegroundDecorationKind, TextDecoration,
         };
-        use hrafnix_gui_common::constant::font_size::FontSize;
+        use hrafnix_domain::constant::font_size::FontSize;
         use hrafnix_keys::{component_key, port_key};
 
         let decorations = [ForegroundDecoration::new(
@@ -1401,19 +1445,19 @@ mod tests {
             port_key!("in_port").into(),
             ConnectionLine::new(vec![Position::new(50, 25)]),
         )];
-        let mut errors = Vec::new();
+        let mut errors = MessageCollector::new();
         collect_canvas_overlap_errors(&decorations, &[], &[], &connections, &mut errors);
         assert_eq!(errors.len(), 1);
-        assert_eq!(errors[0].occurrence_count(), 1);
+        assert_eq!(errors.first().unwrap().occurrence_count(), 1);
         assert_translates_everywhere(
-            &errors[0],
+            errors.first().unwrap(),
             "Canvas elements 'foreground_decoration:label' and 'connection:a.out-b.in_port[0]' overlap",
         );
     }
 
     #[test]
     fn canvas_overlap_summary_counts_repeated_bend_points_and_preserves_other_errors() {
-        use hrafnix_gui_common::constant::connection_line::ConnectionLine;
+        use hrafnix_domain::constant::connection_line::ConnectionLine;
         use hrafnix_keys::{component_key, port_key};
 
         let connections = [
@@ -1442,14 +1486,14 @@ mod tests {
         assert_eq!(connections[0].line().midpoints().len(), 4);
         assert_eq!(connections[1].line().midpoints(), &[Position::new(10, 10)]);
         let semantic_error = duplicate_key_error("files_duplicate_component_id", &"a");
-        let mut errors = vec![semantic_error.clone()];
+        let mut errors = MessageCollector::from(semantic_error.clone());
         collect_canvas_overlap_errors(&[], &[], &[], &connections, &mut errors);
         assert_eq!(errors.len(), 2);
-        assert_eq!(errors[0], semantic_error);
-        assert_eq!(errors[0].occurrence_count(), 1);
-        assert_eq!(errors[1].occurrence_count(), 2);
+        assert_eq!(errors.first(), Some(&semantic_error));
+        assert_eq!(errors.first().unwrap().occurrence_count(), 1);
+        assert_eq!(errors.get(1).unwrap().occurrence_count(), 2);
         assert_translates_everywhere(
-            &errors[1],
+            errors.get(1).unwrap(),
             "Canvas elements 'connection:a.out-b.in_port[1]' and 'connection:a.out-b.in_port[3]' overlap",
         );
     }

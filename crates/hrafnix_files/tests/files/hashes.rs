@@ -11,7 +11,7 @@ use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::{read_component_file, write_component_file};
 use hrafnix_files::formats::model::{read_model_file, write_model_file};
 use hrafnix_keys::PortKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use serde_json::{Value, json};
 use std::fs;
@@ -23,7 +23,7 @@ type Hashes = ([u8; 32], Option<[u8; 32]>);
 /// the file to have no validation errors.
 fn read_hashes(root: &str, project_root: &Utf8Path, file_name: &Utf8Path) -> Hashes {
     let (hashes, errors) = read_hashes_with_errors(root, project_root, file_name);
-    assert_eq!(errors, []);
+    assert!(errors.is_empty());
     hashes
 }
 
@@ -32,18 +32,18 @@ fn read_hashes_with_errors(
     root: &str,
     project_root: &Utf8Path,
     file_name: &Utf8Path,
-) -> (Hashes, Vec<Message>) {
+) -> (Hashes, MessageCollector) {
     if root == "model" {
         let model = read_model_file(project_root, file_name).unwrap();
         let errors = match model.validate() {
-            Ok(()) => Vec::new(),
+            Ok(()) => MessageCollector::new(),
             Err(errors) => errors,
         };
         ((model.file_hash(), None), errors)
     } else {
         let component = read_component_file(project_root, file_name, None).unwrap();
         let errors = match component.validate() {
-            Ok(()) => Vec::new(),
+            Ok(()) => MessageCollector::new(),
             Err(errors) => errors,
         };
         (
@@ -138,15 +138,15 @@ fn assert_interned(value: &ShareableString, store: &SharedStringStore) {
 
 /// Checks the string-bearing sections shared by both document types.
 fn assert_interned_sections(
-    foreground: &[hrafnix_gui_common::constant::decoration_foreground::ForegroundDecoration],
-    background: &[hrafnix_gui_common::constant::decoration_background::BackgroundDecoration],
+    foreground: &[hrafnix_domain::constant::decoration_foreground::ForegroundDecoration],
+    background: &[hrafnix_domain::constant::decoration_background::BackgroundDecoration],
     components: &[hrafnix_files::data::component_instance::ComponentInstance],
     connections: &[hrafnix_files::data::connection::Connection],
     translations: &hrafnix_files::data::translations::TranslationsFile,
     store: &SharedStringStore,
 ) {
-    use hrafnix_common::source::ComponentSource;
-    use hrafnix_gui_common::constant::decoration_foreground::ForegroundDecorationKind;
+    use hrafnix_domain::constant::decoration_foreground::ForegroundDecorationKind;
+    use hrafnix_domain::source::ComponentSource;
 
     for decoration in foreground {
         assert_interned(decoration.id(), store);
@@ -258,9 +258,9 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.variable_definition().clone(),
             )
         } else {
-            let package = hrafnix_common::project::ProjectPackage::new(
+            let package = hrafnix_domain::project::ProjectPackage::new(
                 hrafnix_keys::project_key!("sensors").into(),
-                hrafnix_common::project::PackageVersion::from_parts(1, 2, 3),
+                hrafnix_domain::project::PackageVersion::from_parts(1, 2, 3),
             );
             let original = read_component_file(&directory.path, file_name, Some(&package)).unwrap();
             assert_eq!(original.validate(), Ok(()));
@@ -283,7 +283,7 @@ fn laundering_recursively_interns_strings_and_preserves_file_data() {
                 file.translations(),
                 &store,
             );
-            let hrafnix_common::source::ComponentSource::ExternalFile { package, .. } =
+            let hrafnix_domain::source::ComponentSource::ExternalFile { package, .. } =
                 file.source()
             else {
                 panic!("expected packaged source");
@@ -667,9 +667,9 @@ fn component_file_hash_includes_loaded_provenance() {
     let with_package = read_component_file(
         &directory.path,
         first,
-        Some(&hrafnix_common::project::ProjectPackage::new(
+        Some(&hrafnix_domain::project::ProjectPackage::new(
             hrafnix_keys::project_key!("package").into(),
-            hrafnix_common::project::PackageVersion::from_parts(1, 0, 0),
+            hrafnix_domain::project::PackageVersion::from_parts(1, 0, 0),
         )),
     )
     .unwrap();

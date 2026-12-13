@@ -1,6 +1,6 @@
 //! Public metadata and decoration conversions, edits, and string interning.
 
-use hrafnix_gui_common::{Icon, constant, editable};
+use hrafnix_domain::{Icon, constant, editable};
 use hrafnix_shareable_string::SharedStringStore;
 
 #[test]

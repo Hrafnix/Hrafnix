@@ -1,5 +1,5 @@
 [package]
-name = "hrafnix_gui_common"
+name = "hrafnix_domain"
 version.workspace = true
 rust-version.workspace = true
 edition.workspace = true
@@ -8,6 +8,10 @@ publish.workspace = true
 
 [dependencies]
 camino.workspace = true
+
+hrafnix_datastore.workspace = true
+hrafnix_keys.workspace = true
+hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
 
 [lints]

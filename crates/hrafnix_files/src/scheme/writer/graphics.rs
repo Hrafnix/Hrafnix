@@ -1,4 +1,4 @@
-use hrafnix_gui_common::constant::{
+use hrafnix_domain::constant::{
     dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
 };
 use serde::Serialize;
@@ -74,7 +74,7 @@ impl From<&FontSize> for FontSizeWriter {
 #[cfg(test)]
 mod tests {
     use super::{DimensionWriter, FontSizeWriter, PositionWriter, RotationWriter};
-    use hrafnix_gui_common::constant::{
+    use hrafnix_domain::constant::{
         dimension::Dimension, font_size::FontSize, position::Position, rotation::Rotation,
     };
     use serde_json::json;

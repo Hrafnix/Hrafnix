@@ -1,9 +1,9 @@
 use hrafnix_keys::ProjectKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
-pub use hrafnix_common::project::{PackageVersion, ProjectPackage};
+pub use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 
 /// Project information stored in a Hrafnix TOML manifest.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
@@ -39,7 +39,7 @@ impl ProjectFile {
         clippy::unnecessary_wraps,
         reason = "Projects are valid by construction; keep the same validation API as other files."
     )]
-    pub const fn validate(&self) -> Result<(), Vec<Message>> {
+    pub const fn validate(&self) -> Result<(), MessageCollector> {
         Ok(())
     }
 

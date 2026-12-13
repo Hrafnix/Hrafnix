@@ -8,6 +8,7 @@
 
 // Errors
 pub use hrafnix_message::message::Message;
+pub use hrafnix_message::message_collector::MessageCollector;
 
 // Definitions
 pub use crate::BasicDefinition;
