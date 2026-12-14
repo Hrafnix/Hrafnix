@@ -14,6 +14,15 @@ use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
 
+/// Checks that the name identifies a single local `.hxm` file.
+///
+/// # Errors
+///
+/// Returns a localized error for an invalid filename.
+pub fn validate_file_name(file_name: &Utf8Path) -> Result<(), Message> {
+    ensure_file_name(file_name, MODEL_EXTENSION)
+}
+
 /// Checks whether `<root>/models/<file_name>` is a regular file on disk.
 ///
 /// Does not consult the cache or read file contents. Returns `Ok(false)` if missing.
@@ -24,7 +33,7 @@ use hrafnix_message::message_collector::MessageCollector;
 /// or an I/O error while checking the path.
 pub fn model_file_exists(root: &Utf8Path, file_name: &Utf8Path) -> Result<bool, Message> {
     ensure_absolute_path(root)?;
-    ensure_file_name(file_name, MODEL_EXTENSION)?;
+    validate_file_name(file_name)?;
     regular_file_exists(&get_models_dir(root).join(file_name))
 }
 
@@ -46,7 +55,7 @@ pub fn model_file_exists(root: &Utf8Path, file_name: &Utf8Path) -> Result<bool, 
 /// child instance requiring a newer Hrafnix than this build.
 pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFile, Message> {
     ensure_absolute_path(root)?;
-    ensure_file_name(file_name, MODEL_EXTENSION)?;
+    validate_file_name(file_name)?;
     let path = get_models_dir(root).join(file_name);
     let model_string = read_file_to_string(&path)?;
 
@@ -88,7 +97,7 @@ pub(crate) fn write_model(
     file_name: &Utf8Path,
 ) -> Result<(), WriteFailure<MessageCollector>> {
     ensure_absolute_path(root).map_err(MessageCollector::from)?;
-    ensure_file_name(file_name, MODEL_EXTENSION).map_err(MessageCollector::from)?;
+    validate_file_name(file_name).map_err(MessageCollector::from)?;
     let path = get_models_dir(root).join(file_name);
     validate_model_file(model_file, ValidationScope::Write)?;
     let model_writer = ModelWriter::from(model_file);

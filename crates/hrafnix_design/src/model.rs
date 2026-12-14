@@ -11,7 +11,7 @@ use hrafnix_domain::constant::{
 use hrafnix_domain::editable;
 use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
 use hrafnix_files::data::model::ModelFile;
-use hrafnix_files::formats::model::model_file_exists;
+use hrafnix_files::formats::model::{model_file_exists, validate_file_name};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
@@ -74,6 +74,27 @@ impl ModelData {
             parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
             project_data,
+        }
+    }
+
+    /// Copies coherent document state into fresh locks while sharing project resources.
+    fn fork(&self) -> Self {
+        let _mutation = self.mutation_lock.lock();
+        Self {
+            mutation_lock: Arc::new(Mutex::new(())),
+            file_name: Arc::clone(&self.file_name),
+            project_data: self.project_data.clone(),
+            file_path: Arc::clone(&self.file_path),
+            source_hash: self.source_hash,
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            global_settings: Arc::new(RwLock::new(self.global_settings())),
+            components: Arc::new(RwLock::new(self.components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         }
     }
 
@@ -626,8 +647,22 @@ impl ModelData {
         )
     }
 
-    /// Saves exactly one coherent editing state through the project's write-through cache.
+    /// Writes a snapshot to the model's current destination.
     pub(crate) fn save(&self) -> Result<(), MessageCollector> {
+        self.write_to(&self.file_name)
+    }
+
+    /// Writes a snapshot under the given local filename and adopts it on success.
+    fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        validate_file_name(file_name)?;
+        self.write_to(file_name)?;
+        self.file_path = Arc::new(self.project_data.models_dir().join(file_name));
+        self.file_name = Arc::new(file_name.to_owned());
+        Ok(())
+    }
+
+    /// Saves exactly one coherent editing state through the project's write-through cache.
+    fn write_to(&self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         let _mutation = self.mutation_lock.lock();
         let file = ModelFile::from(&self.snapshot_locked());
         let models_dir = self.project_data.models_dir();
@@ -646,7 +681,7 @@ impl ModelData {
         self.project_data.file_cache().write_model_file(
             file,
             self.project_data.working_directory(),
-            &self.file_name,
+            file_name,
         )
     }
 
@@ -753,6 +788,7 @@ impl ModelData {
 /// Fields have independent read locks; commands and coherent snapshots are serialized.
 /// Separate getter calls are not a transaction; use [`Self::snapshot`]
 /// for a coherent frontend view. No lock guards escape this interface.
+/// Use [`Self::fork`] instead of cloning for independent editing state.
 ///
 /// Loading checks filenames and schema but does not run full semantic or canvas
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
@@ -792,6 +828,17 @@ pub struct Model {
 }
 
 impl Model {
+    /// Copies coherent state into an independently editable handle without accessing disk.
+    ///
+    /// The fork retains the current path until saved elsewhere with [`Self::save_as`].
+    /// Its original source hash is unchanged.
+    #[must_use]
+    pub fn fork(&self) -> Self {
+        Self {
+            data: self.data.fork(),
+        }
+    }
+
     /// Returns a coherent immutable snapshot of the current editing state.
     #[must_use]
     pub fn snapshot(&self) -> constant::Model {
@@ -807,6 +854,35 @@ impl Model {
         ModelFile::from(&self.snapshot()).validate()
     }
 
+    /// Verifies the current snapshot without touching disk.
+    ///
+    /// Evaluates parameter and variable defaults, model global settings, and the parameter
+    /// expressions of immediate instances in that order. Does not load referenced component
+    /// sources. If an expression stage fails, dependent stages are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns the collected file and expression diagnostics if verification fails.
+    pub fn verify(&self) -> Result<(), MessageCollector> {
+        let snapshot = self.snapshot();
+        let mut diagnostics = ModelFile::from(&snapshot)
+            .validate()
+            .err()
+            .unwrap_or_default();
+        crate::verification::verify_expressions(
+            snapshot.parameter_definition(),
+            snapshot.variable_definition(),
+            Some(snapshot.global_settings()),
+            snapshot.components(),
+            &mut diagnostics,
+        );
+        if diagnostics.is_empty() {
+            Ok(())
+        } else {
+            Err(diagnostics)
+        }
+    }
+
     /// Atomically writes current state to the model's path and refreshes the project's cache.
     ///
     /// Creates `models/` if necessary and replaces any existing file without
@@ -818,6 +894,19 @@ impl Model {
     /// Returns write-scope validation or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save()
+    }
+
+    /// Atomically writes current state to the given single `.hxm` filename in this project.
+    ///
+    /// The current filename is allowed. Uses the same validation and replacement rules as
+    /// [`Self::save`]. On success, subsequent saves on this handle use the given filename.
+    /// The source hash and destinations of existing clones are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns filename, write-scope validation, or I/O errors.
+    pub fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        self.data.save_as(file_name)
     }
 
     /// Inserts a constant instance atomically.
@@ -3026,5 +3115,158 @@ mod tests {
             model.foreground_decorations().len() + model.background_decorations().len(),
             1
         );
+    }
+
+    #[test]
+    fn model_fork_save_as_rebinds_subsequent_saves() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let current_name = Utf8Path::new("example.hxm");
+        let mut source = project.open_model(current_name).unwrap();
+        for (name, key) in [
+            ("nested/copy.hxm", "files_invalid_file_name"),
+            ("copy.hxc", "files_invalid_file_name"),
+        ] {
+            let errors = source.save_as(Utf8Path::new(name)).unwrap_err();
+            assert!(
+                errors
+                    .iter()
+                    .any(|error| error.translate_data().message_key() == key)
+            );
+        }
+
+        let bytes = fs::read(source.file_path()).unwrap();
+        source.set_name("Before fork");
+        source
+            .add_component(test_component(
+                &source,
+                component_key!("child").into(),
+                Position::new(0, 0),
+            ))
+            .unwrap();
+        let name = Utf8Path::new("copy.hxm");
+        let destination = project.models_dir().join(name);
+        let mut fork = source.fork();
+        assert_eq!(fork.snapshot(), source.snapshot());
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.file_path(), source.file_path());
+        assert!(!destination.exists());
+        source.set_name("Source only");
+        fork.set_name("Fork only");
+        fork.remove_component(&component_key!("child").into())
+            .unwrap();
+        assert_eq!(source.components().len(), 1);
+
+        let blocked = Utf8Path::new("blocked.hxm");
+        fs::create_dir(project.models_dir().join(blocked)).unwrap();
+        assert!(fork.save_as(blocked).is_err());
+        assert_eq!(fork.file_path(), source.file_path());
+
+        fs::write(&destination, MODEL).unwrap();
+        assert_eq!(project.open_model(name).unwrap().name(), "Example");
+        fork.save_as(name).unwrap();
+        assert_eq!(project.open_model(name).unwrap().name(), "Fork only");
+        assert_eq!(fork.file_path(), destination);
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(source.file_path(), project.models_dir().join(current_name));
+        assert_eq!(source.name(), "Source only");
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+
+        fork.set_name("Saved again");
+        fork.save().unwrap();
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+        source.save_as(current_name).unwrap();
+        assert_eq!(
+            project.open_model(current_name).unwrap().name(),
+            "Source only"
+        );
+        assert_eq!(project.open_model(name).unwrap().name(), "Saved again");
+    }
+
+    #[test]
+    fn verify_evaluates_globals_and_reports_each_failing_immediate_instance() {
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_datastore::frozen::ParameterObjectFrozen;
+        use hrafnix_domain::Icon;
+        use hrafnix_domain::constant::{Dimension, GuiMetadata, Rotation};
+        use hrafnix_domain::source::ComponentSource;
+        use hrafnix_keys::{global_key, parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        model.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_input"),
+                    NumberDefinition::new_with_default("Input", "2.0"),
+                )
+                .finish(),
+        );
+        model.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_output"),
+                    NumberDefinition::new_with_default("Output", "p_input * 2.0"),
+                )
+                .finish(),
+        );
+        model.set_global_settings(GlobalObjectFrozen::new(
+            GlobalObjectDefinition::builder()
+                .with(
+                    global_key!("g_scale"),
+                    NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
+                )
+                .finish(),
+        ));
+        let child = |id, position, expression| {
+            ComponentInstance::new(
+                id,
+                ComponentSource::File {
+                    path: "child.hxc".into(),
+                },
+                model.metadata(),
+                position,
+                Rotation::Degrees0,
+                GuiMetadata::new(Dimension::new(20, 20), Icon::File("child.svg".into())),
+                Vec::new(),
+                ParameterObjectFrozen::new(
+                    ParameterObjectDefinition::builder()
+                        .with(
+                            parameter_key!("p_scale"),
+                            NumberDefinition::new_with_default("Scale", expression),
+                        )
+                        .finish(),
+                ),
+                Vec::new(),
+            )
+        };
+        model
+            .add_component(child(
+                component_key!("valid").into(),
+                Position::new(50, 0),
+                "g_scale + v_output + p_input",
+            ))
+            .unwrap();
+        assert_eq!(model.verify(), Ok(()));
+
+        for id in [component_key!("first"), component_key!("second")] {
+            model
+                .add_component(child(id.into(), Position::new(0, 0), "g_scale / 0.0"))
+                .unwrap();
+        }
+
+        let diagnostics = model.verify().unwrap_err();
+        assert!(
+            diagnostics.iter().any(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
+        let failing_instances: Vec<_> = diagnostics
+            .iter()
+            .filter(|message| message.category() == MessageCategory::ExpressionEvaluation)
+            .map(|message| message.object_path().unwrap().object_key().as_str())
+            .collect();
+        assert_eq!(failing_instances, ["first", "second"]);
     }
 }

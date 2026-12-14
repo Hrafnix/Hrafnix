@@ -103,6 +103,32 @@ impl ComponentData {
         })
     }
 
+    /// Copies coherent definition state into fresh locks within the same project.
+    fn fork(&self) -> Self {
+        let _edits = self.edits.lock();
+        Self {
+            edits: Arc::new(Mutex::new(())),
+            file_name: Arc::clone(&self.file_name),
+            project_data: self.project_data.clone(),
+            file_path: Arc::clone(&self.file_path),
+            source: Arc::clone(&self.source),
+            source_hash: self.source_hash,
+            source_interface_hash: self.source_interface_hash,
+            source_required_port_groups: Arc::clone(&self.source_required_port_groups),
+            metadata: Arc::new(RwLock::new(self.metadata())),
+            gui_metadata: Arc::new(RwLock::new(self.gui_metadata())),
+            ports: Arc::new(RwLock::new(self.ports())),
+            foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
+            background_decorations: Arc::new(RwLock::new(self.background_decorations())),
+            components: Arc::new(RwLock::new(self.components())),
+            interface_components: Arc::new(RwLock::new(self.interface_components())),
+            connections: Arc::new(RwLock::new(self.connections())),
+            translations: Arc::new(RwLock::new(self.translations())),
+            parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
+            variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+        }
+    }
+
     /// Copies only definition data into the target project, rebinding root provenance.
     ///
     /// # Errors
@@ -806,14 +832,14 @@ impl ComponentData {
     /// Returns a coherent snapshot of the current editing state.
     pub(crate) fn snapshot(&self) -> constant::Component {
         let _edits = self.edits.lock();
-        self.snapshot_locked()
+        self.snapshot_locked(self.source().clone())
     }
 
-    /// Captures all fields; callers hold the edit lock.
-    fn snapshot_locked(&self) -> constant::Component {
+    /// Captures all fields with the selected root provenance; callers hold the edit lock.
+    fn snapshot_locked(&self, source: ComponentSource) -> constant::Component {
         constant::Component::new(
             self.metadata(),
-            self.source().clone(),
+            source,
             self.gui_metadata(),
             self.ports(),
             self.foreground_decorations(),
@@ -829,8 +855,30 @@ impl ComponentData {
 
     /// Saves a coherent current snapshot, deriving current required flags/groups.
     pub(crate) fn save(&self) -> Result<(), MessageCollector> {
+        self.write_to(&self.file_name, self.source().clone())
+    }
+
+    /// Writes a snapshot under the given local filename and adopts it on success.
+    fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        hrafnix_files::formats::component::validate_file_name(file_name)?;
+        let source = ComponentSource::File {
+            path: file_name.to_owned(),
+        };
+        self.write_to(file_name, source.clone())?;
+        self.file_path = Arc::new(self.project_data.components_dir().join(file_name));
+        self.file_name = Arc::new(file_name.to_owned());
+        self.source = Arc::new(source);
+        Ok(())
+    }
+
+    /// Writes one coherent snapshot through the project's cache.
+    fn write_to(
+        &self,
+        file_name: &Utf8Path,
+        source: ComponentSource,
+    ) -> Result<(), MessageCollector> {
         let _edits = self.edits.lock();
-        let file = ComponentFile::try_from(&self.snapshot_locked())?;
+        let file = ComponentFile::try_from(&self.snapshot_locked(source))?;
         let directory = self.project_data.components_dir();
         if !directory.exists() {
             file.validate_for_write()?;
@@ -847,7 +895,7 @@ impl ComponentData {
         self.project_data.file_cache().write_component_file(
             file,
             self.project_data.working_directory(),
-            &self.file_name,
+            file_name,
         )
     }
 
@@ -1217,6 +1265,17 @@ pub struct Component {
 }
 
 impl Component {
+    /// Copies coherent state into an independently editable handle without accessing disk.
+    ///
+    /// The fork retains the current path and root provenance until saved elsewhere with
+    /// [`Self::save_as`].
+    #[must_use]
+    pub fn fork(&self) -> Self {
+        Self {
+            data: self.data.fork(),
+        }
+    }
+
     /// Copies current definition data into an independent handle owned by `project`.
     ///
     /// Does no file/cache I/O and does not inspect or merge an existing destination.
@@ -1269,6 +1328,36 @@ impl Component {
         ComponentFile::try_from(&self.snapshot())?.validate()
     }
 
+    /// Verifies the current snapshot without touching disk.
+    ///
+    /// Evaluates parameter and variable defaults, then the parameter expressions of immediate
+    /// instances. Does not load referenced component sources. If an expression stage fails,
+    /// dependent stages are skipped.
+    ///
+    /// # Errors
+    ///
+    /// Returns the collected file and expression diagnostics if verification fails.
+    pub fn verify(&self) -> Result<(), MessageCollector> {
+        let snapshot = self.snapshot();
+        let mut diagnostics = ComponentFile::try_from(&snapshot)
+            .map_err(MessageCollector::from)
+            .and_then(|file| file.validate())
+            .err()
+            .unwrap_or_default();
+        crate::verification::verify_expressions(
+            snapshot.parameter_definition(),
+            snapshot.variable_definition(),
+            None,
+            snapshot.components(),
+            &mut diagnostics,
+        );
+        if diagnostics.is_empty() {
+            Ok(())
+        } else {
+            Err(diagnostics)
+        }
+    }
+
     /// Atomically writes current state and refreshes the project's cache.
     ///
     /// Creates `components/` if necessary and replaces an existing destination
@@ -1280,6 +1369,19 @@ impl Component {
     /// Returns derivation, write-scope validation, or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save()
+    }
+
+    /// Atomically writes current state to the given single `.hxc` filename in this project.
+    ///
+    /// The current filename is allowed. Uses the same validation and replacement rules as
+    /// [`Self::save`]. On success, this handle's destination and root provenance use the given
+    /// filename. Nested sources, original hashes, and existing clones' destinations are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns filename, derivation, write-scope validation, or I/O errors.
+    pub fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        self.data.save_as(file_name)
     }
 
     /// Creates a detached instance of the current external interface with default parameters.
@@ -3380,5 +3482,124 @@ mod tests {
             Component::open(&source_project, name).unwrap().name(),
             "Copy only"
         );
+    }
+
+    #[test]
+    fn component_fork_save_as_rebinds_subsequent_saves_and_provenance() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let current_name = Utf8Path::new("example.hxc");
+        let mut source = project.open_component(current_name).unwrap();
+        for (name, key) in [
+            ("../copy.hxc", "files_invalid_file_name"),
+            ("copy.hxm", "files_invalid_file_name"),
+        ] {
+            let errors = source.save_as(Utf8Path::new(name)).unwrap_err();
+            assert!(
+                errors
+                    .iter()
+                    .any(|error| error.translate_data().message_key() == key)
+            );
+        }
+
+        let bytes = fs::read(source.file_path()).unwrap();
+        source.set_name("Before fork");
+        let name = Utf8Path::new("copy.hxc");
+        let destination = project.components_dir().join(name);
+        let mut fork = source.fork();
+        assert_eq!(fork.file_path(), source.file_path());
+        assert_eq!(fork.snapshot(), source.snapshot());
+        assert!(!destination.exists());
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.source_interface_hash(), source.source_interface_hash());
+        assert_eq!(
+            fork.source_required_port_groups(),
+            source.source_required_port_groups()
+        );
+        assert_eq!(fork.name(), "Before fork");
+        source.set_name("Source only");
+        fork.set_name("Fork only");
+
+        let blocked = Utf8Path::new("blocked.hxc");
+        fs::create_dir(project.components_dir().join(blocked)).unwrap();
+        assert!(fork.save_as(blocked).is_err());
+        assert_eq!(fork.file_path(), source.file_path());
+        assert_eq!(fork.source(), source.source());
+
+        fs::write(&destination, COMPONENT).unwrap();
+        assert_eq!(project.open_component(name).unwrap().name(), "Example");
+        fork.save_as(name).unwrap();
+        let saved = project.open_component(name).unwrap();
+        assert_eq!(saved.name(), "Fork only");
+        assert_eq!(
+            saved.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        assert_eq!(fork.source(), saved.source());
+        assert_eq!(fork.file_path(), destination);
+        assert_eq!(
+            source.file_path(),
+            project.components_dir().join(current_name)
+        );
+        assert_eq!(source.name(), "Source only");
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+
+        fork.set_name("Saved again");
+        fork.save().unwrap();
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+        source.save_as(current_name).unwrap();
+        assert_eq!(
+            project.open_component(current_name).unwrap().name(),
+            "Source only"
+        );
+        assert_eq!(project.open_component(name).unwrap().name(), "Saved again");
+    }
+
+    #[test]
+    fn verify_combines_file_and_expression_diagnostics_without_editing() {
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_keys::{parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
+        component.set_gui_metadata(GuiMetadata::new(
+            Dimension::new(1, 1),
+            Icon::File("example.svg".into()),
+        ));
+        component.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_input"),
+                    NumberDefinition::new_with_default("Input", "2.0"),
+                )
+                .finish(),
+        );
+        component.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_output"),
+                    NumberDefinition::new_with_default("Output", "p_input / 0.0"),
+                )
+                .finish(),
+        );
+        let snapshot = component.snapshot();
+        let bytes = fs::read(component.file_path()).unwrap();
+
+        let diagnostics = component.verify().unwrap_err();
+        assert!(diagnostics.iter().any(|message| {
+            message.translate_data().message_key() == "files_component_dimensions_too_small"
+        }));
+        assert!(
+            diagnostics.iter().any(|message| {
+                message.translate_data().message_key()
+                    == "expression_engine_evaluation_division_by_zero"
+            }),
+            "{diagnostics:?}"
+        );
+        assert_eq!(component.snapshot(), snapshot);
+        assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
     }
 }
