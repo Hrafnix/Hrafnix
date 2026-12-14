@@ -655,9 +655,11 @@ impl ModelData {
     /// Writes a snapshot under the given local filename and adopts it on success.
     fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         validate_file_name(file_name)?;
-        self.write_to(file_name)?;
-        self.file_path = Arc::new(self.project_data.models_dir().join(file_name));
-        self.file_name = Arc::new(file_name.to_owned());
+        let mut fork = self.fork();
+        fork.write_to(file_name)?;
+        fork.file_path = Arc::new(fork.project_data.models_dir().join(file_name));
+        fork.file_name = Arc::new(file_name.to_owned());
+        *self = fork;
         Ok(())
     }
 
@@ -899,8 +901,9 @@ impl Model {
     /// Atomically writes current state to the given single `.hxm` filename in this project.
     ///
     /// The current filename is allowed. Uses the same validation and replacement rules as
-    /// [`Self::save`]. On success, subsequent saves on this handle use the given filename.
-    /// The source hash and destinations of existing clones are unchanged.
+    /// [`Self::save`]. Only on success does this handle detach its editable state from
+    /// existing clones and adopt the new filename. Its source hash and the destinations
+    /// of existing clones are unchanged.
     ///
     /// # Errors
     ///
@@ -3181,6 +3184,40 @@ mod tests {
             "Source only"
         );
         assert_eq!(project.open_model(name).unwrap().name(), "Saved again");
+    }
+
+    #[test]
+    fn model_save_as_detaches_existing_clones_only_on_success() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let original_name = Utf8Path::new("example.hxm");
+        let copy_name = Utf8Path::new("copy.hxm");
+        let original = project.open_model(original_name).unwrap();
+        let mut copy = original.clone();
+
+        let blocked = Utf8Path::new("blocked.hxm");
+        fs::create_dir(project.models_dir().join(blocked)).unwrap();
+        assert!(copy.save_as(blocked).is_err());
+        assert_eq!(copy.file_path(), original.file_path());
+        copy.set_name("After failed save as");
+        assert_eq!(original.name(), "After failed save as");
+
+        original.set_name("Before save as");
+        copy.save_as(copy_name).unwrap();
+        assert_eq!(
+            project.open_model(copy_name).unwrap().name(),
+            "Before save as"
+        );
+        assert_eq!(copy.source_hash(), original.source_hash());
+        assert_eq!(
+            original.file_path(),
+            project.models_dir().join(original_name)
+        );
+
+        copy.set_name("Copy only");
+        assert_eq!(original.name(), "Before save as");
+        original.set_name("Original only");
+        assert_eq!(copy.name(), "Copy only");
     }
 
     #[test]
