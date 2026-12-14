@@ -11,7 +11,7 @@ use hrafnix_domain::constant::{
 use hrafnix_domain::editable;
 use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
 use hrafnix_files::data::model::ModelFile;
-use hrafnix_files::formats::model::model_file_exists;
+use hrafnix_files::formats::model::{model_file_exists, validate_file_name};
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
@@ -647,8 +647,22 @@ impl ModelData {
         )
     }
 
-    /// Saves exactly one coherent editing state through the project's write-through cache.
+    /// Writes a snapshot to the model's current destination.
     pub(crate) fn save(&self) -> Result<(), MessageCollector> {
+        self.write_to(&self.file_name)
+    }
+
+    /// Writes a snapshot under the given local filename and adopts it on success.
+    fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        validate_file_name(file_name)?;
+        self.write_to(file_name)?;
+        self.file_path = Arc::new(self.project_data.models_dir().join(file_name));
+        self.file_name = Arc::new(file_name.to_owned());
+        Ok(())
+    }
+
+    /// Saves exactly one coherent editing state through the project's write-through cache.
+    fn write_to(&self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         let _mutation = self.mutation_lock.lock();
         let file = ModelFile::from(&self.snapshot_locked());
         let models_dir = self.project_data.models_dir();
@@ -667,7 +681,7 @@ impl ModelData {
         self.project_data.file_cache().write_model_file(
             file,
             self.project_data.working_directory(),
-            &self.file_name,
+            file_name,
         )
     }
 
@@ -816,8 +830,8 @@ pub struct Model {
 impl Model {
     /// Copies coherent state into an independently editable handle without accessing disk.
     ///
-    /// The fork retains the current path and source hash.
-    /// [`Self::save`] still writes to the original path.
+    /// The fork retains the current path until saved elsewhere with [`Self::save_as`].
+    /// Its original source hash is unchanged.
     #[must_use]
     pub fn fork(&self) -> Self {
         Self {
@@ -880,6 +894,19 @@ impl Model {
     /// Returns write-scope validation or I/O errors.
     pub fn save(&self) -> Result<(), MessageCollector> {
         self.data.save()
+    }
+
+    /// Atomically writes current state to the given single `.hxm` filename in this project.
+    ///
+    /// The current filename is allowed. Uses the same validation and replacement rules as
+    /// [`Self::save`]. On success, subsequent saves on this handle use the given filename.
+    /// The source hash and destinations of existing clones are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns filename, write-scope validation, or I/O errors.
+    pub fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
+        self.data.save_as(file_name)
     }
 
     /// Inserts a constant instance atomically.
@@ -3088,6 +3115,72 @@ mod tests {
             model.foreground_decorations().len() + model.background_decorations().len(),
             1
         );
+    }
+
+    #[test]
+    fn model_fork_save_as_rebinds_subsequent_saves() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let current_name = Utf8Path::new("example.hxm");
+        let mut source = project.open_model(current_name).unwrap();
+        for (name, key) in [
+            ("nested/copy.hxm", "files_invalid_file_name"),
+            ("copy.hxc", "files_invalid_file_name"),
+        ] {
+            let errors = source.save_as(Utf8Path::new(name)).unwrap_err();
+            assert!(
+                errors
+                    .iter()
+                    .any(|error| error.translate_data().message_key() == key)
+            );
+        }
+
+        let bytes = fs::read(source.file_path()).unwrap();
+        source.set_name("Before fork");
+        source
+            .add_component(test_component(
+                &source,
+                component_key!("child").into(),
+                Position::new(0, 0),
+            ))
+            .unwrap();
+        let name = Utf8Path::new("copy.hxm");
+        let destination = project.models_dir().join(name);
+        let mut fork = source.fork();
+        assert_eq!(fork.snapshot(), source.snapshot());
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.file_path(), source.file_path());
+        assert!(!destination.exists());
+        source.set_name("Source only");
+        fork.set_name("Fork only");
+        fork.remove_component(&component_key!("child").into())
+            .unwrap();
+        assert_eq!(source.components().len(), 1);
+
+        let blocked = Utf8Path::new("blocked.hxm");
+        fs::create_dir(project.models_dir().join(blocked)).unwrap();
+        assert!(fork.save_as(blocked).is_err());
+        assert_eq!(fork.file_path(), source.file_path());
+
+        fs::write(&destination, MODEL).unwrap();
+        assert_eq!(project.open_model(name).unwrap().name(), "Example");
+        fork.save_as(name).unwrap();
+        assert_eq!(project.open_model(name).unwrap().name(), "Fork only");
+        assert_eq!(fork.file_path(), destination);
+        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(source.file_path(), project.models_dir().join(current_name));
+        assert_eq!(source.name(), "Source only");
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+
+        fork.set_name("Saved again");
+        fork.save().unwrap();
+        assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
+        source.save_as(current_name).unwrap();
+        assert_eq!(
+            project.open_model(current_name).unwrap().name(),
+            "Source only"
+        );
+        assert_eq!(project.open_model(name).unwrap().name(), "Saved again");
     }
 
     #[test]
