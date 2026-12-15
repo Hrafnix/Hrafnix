@@ -60,14 +60,14 @@ fn validate_key(key: &ShareableString) -> Result<(), Message> {
     if s.is_empty() {
         Err(Message::error(
             MessageCategory::Project,
-            "project_key_empty",
+            "design_project_key_empty",
         ))
     } else if is_valid_project_key(s) {
         Ok(())
     } else {
         Err(Message::error_with_param(
             MessageCategory::Project,
-            "project_key_invalid_format",
+            "design_project_key_invalid_format",
             "key",
             s,
         ))
@@ -624,7 +624,7 @@ mod tests {
                 let error = ProjectKey::new(key.clone().into()).unwrap_err();
                 assert_eq!(
                     error.translate_data().message_key().as_str(),
-                    "project_key_invalid_format"
+                    "design_project_key_invalid_format"
                 );
                 assert_eq!(error.translate_data().message_params()["key"], key);
             }
@@ -704,10 +704,10 @@ mod tests {
     #[test]
     fn invalid_keys_return_localized_project_errors() {
         for (text, key) in [
-            ("", "project_key_empty"),
-            ("Invalid", "project_key_invalid_format"),
-            ("a.b", "project_key_invalid_format"),
-            ("@scope/", "project_key_invalid_format"),
+            ("", "design_project_key_empty"),
+            ("Invalid", "design_project_key_invalid_format"),
+            ("a.b", "design_project_key_invalid_format"),
+            ("@scope/", "design_project_key_invalid_format"),
         ] {
             let error = ProjectKey::new(text.into()).unwrap_err();
             assert_eq!(error.level(), MessageLevel::Error);

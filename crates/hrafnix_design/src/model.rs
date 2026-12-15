@@ -235,10 +235,13 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn foreground_decoration(&self, id: &str) -> Result<ForegroundDecoration, Message> {
         let decorations = self.foreground_decorations.read();
-        let index =
-            common::decoration_index(&decorations, id, "model_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &decorations,
+            id,
+            "design_model_foreground_decoration_not_found",
+        )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "model_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_model_foreground_decoration_not_found")
         })
     }
 
@@ -273,7 +276,7 @@ impl ModelData {
             &mut self.foreground_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "model_foreground_decoration_not_found",
+            "design_model_foreground_decoration_not_found",
         )
     }
 
@@ -288,8 +291,11 @@ impl ModelData {
         let mut foreground = self.foreground_decorations.write();
         let background = self.background_decorations.read();
         let components = self.components.read();
-        let index =
-            common::decoration_index(&foreground, id, "model_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &foreground,
+            id,
+            "design_model_foreground_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -301,7 +307,7 @@ impl ModelData {
             new_id.as_str(),
         )?;
         let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_model_foreground_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -317,7 +323,7 @@ impl ModelData {
         common::remove_decoration(
             &mut self.foreground_decorations.write(),
             id,
-            "model_foreground_decoration_not_found",
+            "design_model_foreground_decoration_not_found",
         )
     }
 
@@ -343,10 +349,13 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn background_decoration(&self, id: &str) -> Result<BackgroundDecoration, Message> {
         let decorations = self.background_decorations.read();
-        let index =
-            common::decoration_index(&decorations, id, "model_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &decorations,
+            id,
+            "design_model_background_decoration_not_found",
+        )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "model_background_decoration_not_found")
+            common::decoration_not_found(id, "design_model_background_decoration_not_found")
         })
     }
 
@@ -381,7 +390,7 @@ impl ModelData {
             &mut self.background_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "model_background_decoration_not_found",
+            "design_model_background_decoration_not_found",
         )
     }
 
@@ -396,8 +405,11 @@ impl ModelData {
         let foreground = self.foreground_decorations.read();
         let mut background = self.background_decorations.write();
         let components = self.components.read();
-        let index =
-            common::decoration_index(&background, id, "model_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &background,
+            id,
+            "design_model_background_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -409,7 +421,7 @@ impl ModelData {
             new_id.as_str(),
         )?;
         let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_background_decoration_not_found")
+            common::decoration_not_found(id, "design_model_background_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -425,7 +437,7 @@ impl ModelData {
         common::remove_decoration(
             &mut self.background_decorations.write(),
             id,
-            "model_background_decoration_not_found",
+            "design_model_background_decoration_not_found",
         )
     }
 
@@ -476,11 +488,11 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let components = self.components.read();
-        let index = common::component_index(&components, id, "model_component_not_found")?;
+        let index = common::component_index(&components, id, "design_model_component_not_found")?;
         components
             .get(index)
             .cloned()
-            .ok_or_else(|| common::component_not_found(id, "model_component_not_found"))
+            .ok_or_else(|| common::component_not_found(id, "design_model_component_not_found"))
     }
 
     /// Replaces only the component matching the snapshot's ID and removes its
@@ -506,10 +518,13 @@ impl ModelData {
         components: &mut [ComponentInstance],
         mut component: ComponentInstance,
     ) -> Result<usize, Message> {
-        let index =
-            common::component_index(components, component.id(), "model_component_not_found")?;
+        let index = common::component_index(
+            components,
+            component.id(),
+            "design_model_component_not_found",
+        )?;
         let existing = components.get_mut(index).ok_or_else(|| {
-            common::component_not_found(component.id(), "model_component_not_found")
+            common::component_not_found(component.id(), "design_model_component_not_found")
         })?;
         component.launder(self.shared_string_store());
         *existing = component;
@@ -566,7 +581,7 @@ impl ModelData {
                 &[],
                 endpoint.component(),
                 endpoint.port(),
-                "model_component_not_found",
+                "design_model_component_not_found",
             )?;
         }
         Ok(())
@@ -588,7 +603,7 @@ impl ModelData {
             original_to,
             new_from,
             new_to,
-            "model_connection_not_found",
+            "design_model_connection_not_found",
             self.shared_string_store(),
         )
     }
@@ -606,7 +621,7 @@ impl ModelData {
             .iter_mut()
             .find(|connection| common::connection_matches(connection, from, to))
             .ok_or_else(|| {
-                common::connection_endpoint_error(from, to, "model_connection_not_found")
+                common::connection_endpoint_error(from, to, "design_model_connection_not_found")
             })?;
         *connection = Connection::from_endpoints(
             connection.from_endpoint().clone(),
@@ -631,7 +646,7 @@ impl ModelData {
             &mut self.connections.write(),
             from,
             to,
-            "model_connection_not_found",
+            "design_model_connection_not_found",
         )
     }
 
@@ -642,7 +657,10 @@ impl ModelData {
     /// Returns a localized error if the index is out of bounds.
     pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
         self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
+            common::connection_index_out_of_bounds(
+                index,
+                "design_model_connection_index_out_of_bounds",
+            )
         })
     }
 
@@ -718,9 +736,9 @@ impl ModelData {
     fn revert_to_last_save(&self) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
         let baseline = self.saved_snapshot.read();
-        let saved = baseline
-            .as_deref()
-            .ok_or_else(|| Message::error(MessageCategory::File, "model_no_saved_snapshot"))?;
+        let saved = baseline.as_deref().ok_or_else(|| {
+            Message::error(MessageCategory::File, "design_model_no_saved_snapshot")
+        })?;
 
         *self.metadata.write() = saved.metadata().clone();
         *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
@@ -856,14 +874,14 @@ impl ModelData {
         id: &ComponentKey,
         mut new_id: ComponentKey,
     ) -> Result<(), Message> {
-        let index = common::component_index(components, id, "model_component_not_found")?;
+        let index = common::component_index(components, id, "design_model_component_not_found")?;
         if id == &new_id {
             return Ok(());
         }
         common::ensure_component_id_available(foreground, background, components, &[], &new_id)?;
         let instance = components
             .get_mut(index)
-            .ok_or_else(|| common::component_not_found(id, "model_component_not_found"))?;
+            .ok_or_else(|| common::component_not_found(id, "design_model_component_not_found"))?;
         new_id.launder(self.shared_string_store());
         let mut component: editable::ComponentInstance = instance.clone().into();
         component.set_id(new_id.clone());
@@ -876,7 +894,7 @@ impl ModelData {
     pub(crate) fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let _mutation = self.mutation_lock.lock();
         let mut components = self.components.write();
-        let index = common::component_index(&components, id, "model_component_not_found")?;
+        let index = common::component_index(&components, id, "design_model_component_not_found")?;
         let mut connections = self.connections.write();
         let removed = components.remove(index);
         Self::remove_incident_connections(&mut connections, id);
@@ -1767,7 +1785,7 @@ mod tests {
                 from,
                 from.clone(),
                 to.clone(),
-                "model_connection_not_found",
+                "design_model_connection_not_found",
             ),
         ] {
             let error = model
@@ -1857,11 +1875,15 @@ mod tests {
         let first_id: ComponentKey = component_key!("first").into();
         let first = test_component(&model, first_id.clone(), Position::new(10, 10));
         for (components, id, key) in [
-            (Vec::new(), first_id.clone(), "model_component_not_found"),
+            (
+                Vec::new(),
+                first_id.clone(),
+                "design_model_component_not_found",
+            ),
             (
                 vec![first.clone()],
                 component_key!("missing").into(),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 vec![first.clone(), first.clone()],
@@ -1939,7 +1961,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key(),
-            "model_connection_not_found"
+            "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), before);
     }
@@ -1955,7 +1977,7 @@ mod tests {
                 let error = model.connection(index).unwrap_err();
                 assert_eq!(
                     error.translate_data().message_key().as_str(),
-                    "model_connection_index_out_of_bounds"
+                    "design_model_connection_index_out_of_bounds"
                 );
                 assert_eq!(model.connections(), connections);
             }
@@ -2110,14 +2132,14 @@ mod tests {
                 port_key!("out"),
                 component_key!("second"),
                 port_key!("in"),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 component_key!("first"),
                 port_key!("out"),
                 component_key!("missing"),
                 port_key!("in"),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 component_key!("first"),
@@ -2267,7 +2289,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "model_connection_not_found"
+            "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), remaining);
     }
@@ -2283,7 +2305,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "model_connection_not_found"
+            "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), Vec::<Connection>::new());
 
@@ -2330,7 +2352,7 @@ mod tests {
                 .unwrap_err();
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "model_connection_not_found"
+                "design_model_connection_not_found"
             );
             assert_eq!(model.connections(), vec![original.clone()]);
         }
@@ -2671,7 +2693,7 @@ mod tests {
         let error = model.revert_to_last_save().unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "model_no_saved_snapshot"
+            "design_model_no_saved_snapshot"
         );
         assert_eq!(model.snapshot(), before);
         assert_eq!(project.open_model(file_name).unwrap().name(), "missing");
@@ -3292,11 +3314,15 @@ mod tests {
 
         let fg = test_foreground_decoration("fg", Position::new(0, 0), "Label");
         for (decorations, id, key) in [
-            (Vec::new(), "fg", "model_foreground_decoration_not_found"),
+            (
+                Vec::new(),
+                "fg",
+                "design_model_foreground_decoration_not_found",
+            ),
             (
                 vec![fg.clone()],
                 "missing",
-                "model_foreground_decoration_not_found",
+                "design_model_foreground_decoration_not_found",
             ),
             (vec![fg.clone(), fg], "fg", "files_duplicate_document_id"),
         ] {
@@ -3346,11 +3372,15 @@ mod tests {
 
         let bg = test_background_decoration("bg", Position::new(0, 0));
         for (decorations, id, key) in [
-            (Vec::new(), "bg", "model_background_decoration_not_found"),
+            (
+                Vec::new(),
+                "bg",
+                "design_model_background_decoration_not_found",
+            ),
             (
                 vec![bg.clone()],
                 "missing",
-                "model_background_decoration_not_found",
+                "design_model_background_decoration_not_found",
             ),
             (vec![bg.clone(), bg], "bg", "files_duplicate_document_id"),
         ] {

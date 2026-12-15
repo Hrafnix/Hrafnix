@@ -182,14 +182,14 @@ pub(super) fn component_not_found(id: &ComponentKey, message_key: &'static str) 
 
 /// Creates a missing-interface diagnostic.
 pub(super) fn interface_component_not_found(id: &ComponentKey) -> Message {
-    component_not_found(id, "component_interface_component_not_found")
+    component_not_found(id, "design_component_interface_component_not_found")
 }
 
 /// Creates a missing-exposed-port diagnostic.
 pub(super) fn port_not_found(id: &PortKey) -> Message {
     Message::error_with_param(
         MessageCategory::Component,
-        "component_port_not_found",
+        "design_component_port_not_found",
         "id",
         id.as_str(),
     )

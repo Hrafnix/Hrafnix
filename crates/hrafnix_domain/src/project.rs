@@ -121,7 +121,7 @@ impl FromStr for PackageVersion {
         let invalid_version = || {
             Message::error_with_param(
                 MessageCategory::Project,
-                "project_version_invalid_format",
+                "design_project_version_invalid_format",
                 "version",
                 version,
             )
@@ -226,7 +226,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project, "{text}");
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_version_invalid_format",
+                "design_project_version_invalid_format",
                 "{text}"
             );
             assert_eq!(error.translate_data().message_params()["version"], text);

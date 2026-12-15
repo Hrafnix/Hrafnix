@@ -24,7 +24,7 @@ fn resolve_working_directory(path: Utf8PathBuf) -> Result<Utf8PathBuf, Message> 
         .map_err(|error| {
             Message::error_with_param(
                 MessageCategory::Project,
-                "project_working_directory_resolve_failed",
+                "design_project_working_directory_resolve_failed",
                 "error",
                 error.to_string(),
             )
@@ -36,7 +36,7 @@ fn ensure_working_directory(path: &Utf8Path) -> Result<(), Message> {
     std::fs::create_dir_all(path).map_err(|error| {
         Message::error_with_param(
             MessageCategory::Project,
-            "project_create_working_directory_failed",
+            "design_project_create_working_directory_failed",
             "error",
             error.to_string(),
         )
@@ -174,7 +174,7 @@ impl ProjectData {
         if self.dependencies.contains_key(&name) {
             return Err(Message::error_with_param(
                 MessageCategory::Project,
-                "project_self_dependency",
+                "design_project_self_dependency",
                 "key",
                 name.as_str(),
             ));
@@ -270,7 +270,7 @@ impl Project {
             Ok(_) => {
                 return Err(Message::error_with_param(
                     MessageCategory::Project,
-                    "project_create_manifest_exists",
+                    "design_project_create_manifest_exists",
                     "path",
                     manifest_path.as_str(),
                 ));
@@ -280,7 +280,7 @@ impl Project {
                 return Err(Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::Project,
-                    "project_create_manifest_check_failed".into(),
+                    "design_project_create_manifest_check_failed".into(),
                     HashMap::from([
                         ("path".into(), manifest_path.as_str().into()),
                         ("error".into(), error.to_string().into()),
@@ -608,7 +608,7 @@ mod tests {
         assert!(
             project
                 .translation_map()
-                .get_translation("project_key_empty", "en", None)
+                .get_translation("design_project_key_empty", "en", None)
                 .is_some()
         );
         let error = project.set_version("invalid").unwrap_err();
@@ -723,7 +723,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_working_directory_resolve_failed"
+                "design_project_working_directory_resolve_failed"
             );
             assert_ne!(
                 error.translate_data().message_params()["error"].as_str(),
@@ -910,7 +910,7 @@ mod tests {
         let error = project.save().unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_working_directory_failed"
+            "design_project_create_working_directory_failed"
         );
         assert_eq!(fs::read_to_string(&root).unwrap(), "existing data");
         assert!(project.data.save_lock.try_lock().is_some());
@@ -983,7 +983,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_self_dependency"
+            "design_project_self_dependency"
         );
         assert_eq!(
             error.translate_data().message_params()["key"],
@@ -1014,7 +1014,7 @@ mod tests {
             assert!(
                 project
                     .translation_map()
-                    .get_translation("project_key_empty", "en", None)
+                    .get_translation("design_project_key_empty", "en", None)
                     .is_some()
             );
             let error = project.set_version("invalid").unwrap_err();
@@ -1044,7 +1044,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_create_working_directory_failed"
+                "design_project_create_working_directory_failed"
             );
             assert_ne!(
                 error.translate_data().message_params()["error"].as_str(),
@@ -1063,7 +1063,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_manifest_exists"
+            "design_project_create_manifest_exists"
         );
         assert_eq!(
             error.translate_data().message_params()["path"],
@@ -1084,7 +1084,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_manifest_exists"
+            "design_project_create_manifest_exists"
         );
         assert!(
             fs::symlink_metadata(&path)
@@ -1114,7 +1114,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_create_manifest_check_failed"
+                "design_project_create_manifest_check_failed"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"],
@@ -1205,7 +1205,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_version_invalid_format"
+                "design_project_version_invalid_format"
             );
             assert_eq!(error.translate_data().message_params()["version"], version);
             assert_eq!(*project.metadata.read(), original);

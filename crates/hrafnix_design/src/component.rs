@@ -384,10 +384,10 @@ impl ComponentData {
         let index = common::decoration_index(
             &decorations,
             id,
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "component_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_component_foreground_decoration_not_found")
         })
     }
 
@@ -423,7 +423,7 @@ impl ComponentData {
             &mut self.foreground_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )
     }
 
@@ -439,8 +439,11 @@ impl ComponentData {
         let background = self.background_decorations.read();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&foreground, id, "component_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &foreground,
+            id,
+            "design_component_foreground_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -452,7 +455,7 @@ impl ComponentData {
             new_id.as_str(),
         )?;
         let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_component_foreground_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -468,7 +471,7 @@ impl ComponentData {
         common::remove_decoration(
             &mut self.foreground_decorations.write(),
             id,
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )
     }
 
@@ -492,10 +495,10 @@ impl ComponentData {
         let index = common::decoration_index(
             &decorations,
             id,
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "component_background_decoration_not_found")
+            common::decoration_not_found(id, "design_component_background_decoration_not_found")
         })
     }
 
@@ -531,7 +534,7 @@ impl ComponentData {
             &mut self.background_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )
     }
 
@@ -547,8 +550,11 @@ impl ComponentData {
         let mut background = self.background_decorations.write();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&background, id, "component_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &background,
+            id,
+            "design_component_background_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -560,7 +566,7 @@ impl ComponentData {
             new_id.as_str(),
         )?;
         let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_background_decoration_not_found")
+            common::decoration_not_found(id, "design_component_background_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -576,7 +582,7 @@ impl ComponentData {
         common::remove_decoration(
             &mut self.background_decorations.write(),
             id,
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )
     }
 
@@ -610,11 +616,12 @@ impl ComponentData {
     /// Rejects missing or ambiguous instance identifiers.
     pub(crate) fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let components = self.components.read();
-        let index = common::component_index(&components, id, "component_instance_not_found")?;
+        let index =
+            common::component_index(&components, id, "design_component_instance_not_found")?;
         components
             .get(index)
             .cloned()
-            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))
+            .ok_or_else(|| common::component_not_found(id, "design_component_instance_not_found"))
     }
 
     /// Updates only the nested instance matching the constant snapshot's identifier.
@@ -643,7 +650,7 @@ impl ComponentData {
     ) -> Result<usize, Message> {
         let index = Self::removable_instance_index(components, interfaces, component.id())?;
         let existing = components.get_mut(index).ok_or_else(|| {
-            common::component_not_found(component.id(), "component_instance_not_found")
+            common::component_not_found(component.id(), "design_component_instance_not_found")
         })?;
         component.launder(self.shared_string_store());
         *existing = component;
@@ -769,7 +776,7 @@ impl ComponentData {
                 &ports,
                 endpoint.component(),
                 endpoint.port(),
-                "component_instance_not_found",
+                "design_component_instance_not_found",
             )?;
         }
         Ok(())
@@ -791,7 +798,7 @@ impl ComponentData {
             original_to,
             new_from,
             new_to,
-            "component_connection_not_found",
+            "design_component_connection_not_found",
             self.shared_string_store(),
         )
     }
@@ -809,7 +816,7 @@ impl ComponentData {
             .iter_mut()
             .find(|connection| common::connection_matches(connection, from, to))
             .ok_or_else(|| {
-                common::connection_endpoint_error(from, to, "component_connection_not_found")
+                common::connection_endpoint_error(from, to, "design_component_connection_not_found")
             })?;
         *connection = Connection::from_endpoints(
             connection.from_endpoint().clone(),
@@ -831,7 +838,12 @@ impl ComponentData {
     ) -> Result<Connection, Message> {
         let _edits = self.edits.lock();
         common::edit(&self.connections, |connections| {
-            common::remove_connection(connections, from, to, "component_connection_not_found")
+            common::remove_connection(
+                connections,
+                from,
+                to,
+                "design_component_connection_not_found",
+            )
         })
     }
 
@@ -844,7 +856,7 @@ impl ComponentData {
         self.connections.read().get(index).cloned().ok_or_else(|| {
             common::connection_index_out_of_bounds(
                 index,
-                "component_connection_index_out_of_bounds",
+                "design_component_connection_index_out_of_bounds",
             )
         })
     }
@@ -909,9 +921,9 @@ impl ComponentData {
     fn revert_to_last_save(&self) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let baseline = self.saved_snapshot.read();
-        let saved = baseline
-            .as_deref()
-            .ok_or_else(|| Message::error(MessageCategory::File, "component_no_saved_snapshot"))?;
+        let saved = baseline.as_deref().ok_or_else(|| {
+            Message::error(MessageCategory::File, "design_component_no_saved_snapshot")
+        })?;
 
         *self.metadata.write() = saved.metadata().clone();
         *self.gui_metadata.write() = saved.gui_metadata().clone();
@@ -1059,9 +1071,9 @@ impl ComponentData {
             &interfaces,
             &new_id,
         )?;
-        let instance = components
-            .get_mut(index)
-            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))?;
+        let instance = components.get_mut(index).ok_or_else(|| {
+            common::component_not_found(id, "design_component_instance_not_found")
+        })?;
         let mut connections = self.connections.write();
         new_id.launder(self.shared_string_store());
         let mut edited: editable::ComponentInstance = instance.clone().into();
@@ -1183,7 +1195,7 @@ impl ComponentData {
         interfaces: &[InterfaceComponent],
         id: &ComponentKey,
     ) -> Result<usize, Message> {
-        let index = common::component_index(components, id, "component_instance_not_found")?;
+        let index = common::component_index(components, id, "design_component_instance_not_found")?;
         common::ensure_component_id_available(&[], &[], &[], interfaces, id)?;
         Ok(index)
     }
@@ -2385,12 +2397,12 @@ mod tests {
             (
                 Vec::new(),
                 "fg",
-                "component_foreground_decoration_not_found",
+                "design_component_foreground_decoration_not_found",
             ),
             (
                 vec![fg.clone()],
                 "missing",
-                "component_foreground_decoration_not_found",
+                "design_component_foreground_decoration_not_found",
             ),
             (vec![fg.clone(), fg], "fg", "files_duplicate_document_id"),
         ] {
@@ -2416,12 +2428,12 @@ mod tests {
             (
                 Vec::new(),
                 "bg",
-                "component_background_decoration_not_found",
+                "design_component_background_decoration_not_found",
             ),
             (
                 vec![bg.clone()],
                 "missing",
-                "component_background_decoration_not_found",
+                "design_component_background_decoration_not_found",
             ),
             (vec![bg.clone(), bg], "bg", "files_duplicate_document_id"),
         ] {
@@ -2712,7 +2724,10 @@ mod tests {
         );
 
         for (port, key) in [
-            (port_key!("missing").into(), "component_port_not_found"),
+            (
+                port_key!("missing").into(),
+                "design_component_port_not_found",
+            ),
             (
                 port_key!("out").into(),
                 "files_duplicate_interface_component_port",
@@ -3173,7 +3188,7 @@ mod tests {
         let missing = component.connection(usize::MAX).unwrap_err();
         assert_eq!(
             missing.translate_data().message_key().as_str(),
-            "component_connection_index_out_of_bounds"
+            "design_component_connection_index_out_of_bounds"
         );
     }
 
@@ -3279,7 +3294,7 @@ mod tests {
                 .unwrap_err();
             assert_eq!(
                 error.translate_data().message_key(),
-                "component_connection_not_found"
+                "design_component_connection_not_found"
             );
             assert_eq!(component.connections(), initial);
         }
@@ -3427,7 +3442,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_instance_not_found"
+            "design_component_instance_not_found"
         );
         assert_eq!(
             component
@@ -3436,7 +3451,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_interface_component_not_found"
+            "design_component_interface_component_not_found"
         );
         assert_eq!(
             component
@@ -3445,7 +3460,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_port_not_found"
+            "design_component_port_not_found"
         );
         let ports = component.ports();
         let interfaces = component.interface_components();
@@ -3458,7 +3473,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_port_not_found"
+            "design_component_port_not_found"
         );
         assert_eq!(component.ports(), ports);
         let mut interface: editable::InterfaceComponent = component
@@ -3473,7 +3488,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_interface_component_not_found"
+            "design_component_interface_component_not_found"
         );
         assert_eq!(component.interface_components(), interfaces);
         assert_eq!(
@@ -3483,7 +3498,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_instance_not_found"
+            "design_component_instance_not_found"
         );
         assert_eq!(component.components(), Vec::<ComponentInstance>::new());
         let input = component.port(&port_key!("in").into()).unwrap();
@@ -3532,7 +3547,7 @@ mod tests {
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "component_connection_not_found"
+            "design_component_connection_not_found"
         );
         assert_eq!(component.connections(), Vec::<Connection>::new());
     }
@@ -3726,7 +3741,7 @@ mod tests {
         let error = component.revert_to_last_save().unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "component_no_saved_snapshot"
+            "design_component_no_saved_snapshot"
         );
         assert_eq!(component.snapshot(), before);
         assert_eq!(

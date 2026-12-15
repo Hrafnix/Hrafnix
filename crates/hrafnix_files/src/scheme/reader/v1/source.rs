@@ -161,10 +161,10 @@ mod tests {
     #[test]
     fn rejects_invalid_package_names() {
         for (name, message_key) in [
-            ("", "project_key_empty"),
-            ("example.package", "project_key_invalid_format"),
-            ("@scope/Invalid", "project_key_invalid_format"),
-            ("con", "project_key_invalid_format"),
+            ("", "design_project_key_empty"),
+            ("example.package", "design_project_key_invalid_format"),
+            ("@scope/Invalid", "design_project_key_invalid_format"),
+            ("con", "design_project_key_invalid_format"),
         ] {
             let reader: RootObject<ComponentSourceReaderV1> = serde_json::from_value(json!({
                 "type": "external_file", "path": "example.hxc",
