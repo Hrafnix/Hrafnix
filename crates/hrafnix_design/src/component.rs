@@ -36,6 +36,8 @@ pub(crate) struct ComponentData {
     source: Arc<ComponentSource>,
     /// Original file hash, unaffected by edits.
     source_hash: [u8; 32],
+    /// Editable snapshot at the last successful load or save, if any.
+    saved_snapshot: Arc<RwLock<Option<Arc<constant::Component>>>>,
     /// Original external-interface hash, unaffected by edits.
     source_interface_hash: [u8; 32],
     /// Original derived port requirements, not live editing-state requirements.
@@ -72,7 +74,12 @@ impl ComponentData {
             let cached = project_data
                 .file_cache()
                 .read_component_file(root, file_name, None)?;
-            return Ok(Self::from_file(project_data, file_name, cached.file()));
+            return Ok(Self::from_file(
+                project_data,
+                file_name,
+                cached.file(),
+                false,
+            ));
         }
 
         project_data
@@ -94,17 +101,23 @@ impl ComponentData {
         let mut file =
             ComponentFile::try_from(&constant::Component::empty(metadata, source, gui_metadata))?;
         file.launder(project_data.shared_string_store());
-        Ok(Self::from_file(project_data, file_name, &file))
+        Ok(Self::from_file(project_data, file_name, &file, true))
     }
 
     /// Initializes editable state and source baselines from a component snapshot.
-    fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ComponentFile) -> Self {
+    fn from_file(
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+        file: &ComponentFile,
+        in_memory: bool,
+    ) -> Self {
         Self {
             edits: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
             source_hash: file.file_hash(),
+            saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             source_interface_hash: file.interface_hash(),
             source_required_port_groups: Arc::new(file.required_port_groups().to_vec()),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
@@ -138,6 +151,7 @@ impl ComponentData {
             file_path: Arc::clone(&self.file_path),
             source: Arc::clone(&self.source),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             source_interface_hash: self.source_interface_hash,
             source_required_port_groups: Arc::clone(&self.source_required_port_groups),
             metadata: Arc::new(RwLock::new(self.metadata())),
@@ -182,6 +196,7 @@ impl ComponentData {
                 path: file_name.to_owned(),
             }),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(None)),
             source_interface_hash: self.source_interface_hash,
             source_required_port_groups: Arc::new(source_required_port_groups),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
@@ -876,6 +891,20 @@ impl ComponentData {
         self.snapshot_locked(self.source().clone())
     }
 
+    /// Whether this editing state has no loaded or saved baseline.
+    fn is_in_memory(&self) -> bool {
+        self.saved_snapshot.read().is_none()
+    }
+
+    /// Compares the current editing state with its saved baseline.
+    fn is_out_of_date(&self) -> bool {
+        let _edits = self.edits.lock();
+        self.saved_snapshot
+            .read()
+            .as_deref()
+            .is_none_or(|saved| *saved != self.snapshot_locked(self.source().clone()))
+    }
+
     /// Captures all fields with the selected root provenance; callers hold the edit lock.
     fn snapshot_locked(&self, source: ComponentSource) -> constant::Component {
         constant::Component::new(
@@ -921,7 +950,8 @@ impl ComponentData {
         source: ComponentSource,
     ) -> Result<(), MessageCollector> {
         let _edits = self.edits.lock();
-        let file = ComponentFile::try_from(&self.snapshot_locked(source))?;
+        let snapshot = self.snapshot_locked(source);
+        let file = ComponentFile::try_from(&snapshot)?;
         let directory = self.project_data.components_dir();
         if !directory.exists() {
             file.validate_for_write()?;
@@ -939,7 +969,9 @@ impl ComponentData {
             file,
             self.project_data.working_directory(),
             file_name,
-        )
+        )?;
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
+        Ok(())
     }
 
     /// Adds a single exposed port.
@@ -1489,6 +1521,25 @@ impl Component {
         Ok(Self {
             data: ComponentData::open(project.data().clone(), file_name)?,
         })
+    }
+
+    /// Returns whether this component was neither loaded from a file nor successfully saved.
+    ///
+    /// A draft or project copy is in memory until its first successful save,
+    /// even if a file already exists at the intended destination.
+    #[must_use]
+    pub fn is_in_memory(&self) -> bool {
+        self.data.is_in_memory()
+    }
+
+    /// Returns whether this component needs saving.
+    ///
+    /// True for an in-memory component or when the current snapshot differs from
+    /// the last loaded or successfully saved editing state. Does not check
+    /// for filesystem changes.
+    #[must_use]
+    pub fn is_out_of_date(&self) -> bool {
+        self.data.is_out_of_date()
     }
 
     /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
@@ -3591,6 +3642,9 @@ mod tests {
         let project = Project::create(directory.path.clone(), "test-project").unwrap();
         let name = Utf8Path::new("new_component.hxc");
         let component = project.open_component(name).unwrap();
+        let clone = component.clone();
+        assert!(component.is_in_memory());
+        assert!(component.is_out_of_date());
         assert_eq!(component.name(), "new_component");
         assert!(
             component
@@ -3621,6 +3675,8 @@ mod tests {
         );
         component.save().unwrap();
 
+        assert!(!clone.is_in_memory());
+        assert!(!clone.is_out_of_date());
         assert!(component.file_path().is_file());
         assert_eq!(
             project.open_component(name).unwrap().name(),
@@ -3921,10 +3977,19 @@ mod tests {
         let copy_name = Utf8Path::new("copy.hxc");
         let original = project.open_component(original_name).unwrap();
         let mut copy = original.clone();
+        assert!(!original.is_in_memory());
+        assert!(!original.is_out_of_date());
+        let initial_name = original.name();
+        original.set_name("Unsaved component rename");
+        assert!(copy.is_out_of_date());
+        original.set_name(initial_name);
+        assert!(!copy.is_out_of_date());
 
         let blocked = Utf8Path::new("blocked.hxc");
         fs::create_dir(project.components_dir().join(blocked)).unwrap();
+        original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
+        assert!(copy.is_out_of_date());
         assert_eq!(copy.file_path(), original.file_path());
         assert_eq!(copy.source(), original.source());
         copy.set_name("After failed save as");
@@ -3932,6 +3997,9 @@ mod tests {
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
+        assert!(original.is_out_of_date());
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
         assert_eq!(
             project.open_component(copy_name).unwrap().name(),
             "Before save as"

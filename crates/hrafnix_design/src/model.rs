@@ -32,6 +32,8 @@ pub(crate) struct ModelData {
     file_path: Arc<Utf8PathBuf>,
     /// Hash of the initial snapshot, unaffected by edits.
     source_hash: [u8; 32],
+    /// Editable snapshot at the last successful load or save, if any.
+    saved_snapshot: Arc<RwLock<Option<Arc<constant::Model>>>>,
     /// Descriptive metadata.
     metadata: Arc<RwLock<Metadata>>,
     /// Text and images in front of the model contents.
@@ -54,12 +56,18 @@ pub(crate) struct ModelData {
 
 impl ModelData {
     /// Initializes editable state from a file snapshot at a validated filename.
-    fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ModelFile) -> Self {
+    fn from_file(
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+        file: &ModelFile,
+        in_memory: bool,
+    ) -> Self {
         Self {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: file.file_hash(),
+            saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             foreground_decorations: Arc::new(RwLock::new(file.foreground_decorations().to_vec())),
             background_decorations: Arc::new(RwLock::new(file.background_decorations().to_vec())),
@@ -86,6 +94,7 @@ impl ModelData {
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
             background_decorations: Arc::new(RwLock::new(self.background_decorations())),
@@ -112,6 +121,7 @@ impl ModelData {
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(None)),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
             foreground_decorations: Arc::new(RwLock::new(
                 snapshot.foreground_decorations().to_vec(),
@@ -690,6 +700,20 @@ impl ModelData {
         self.snapshot_locked()
     }
 
+    /// Whether this editing state has no loaded or saved baseline.
+    fn is_in_memory(&self) -> bool {
+        self.saved_snapshot.read().is_none()
+    }
+
+    /// Compares the current editing state with its saved baseline.
+    fn is_out_of_date(&self) -> bool {
+        let _mutation = self.mutation_lock.lock();
+        self.saved_snapshot
+            .read()
+            .as_deref()
+            .is_none_or(|saved| *saved != self.snapshot_locked())
+    }
+
     /// Returns all current values; callers must hold the mutation lock.
     fn snapshot_locked(&self) -> constant::Model {
         constant::Model::new(
@@ -724,7 +748,8 @@ impl ModelData {
     /// Saves exactly one coherent editing state through the project's write-through cache.
     fn write_to(&self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         let _mutation = self.mutation_lock.lock();
-        let file = ModelFile::from(&self.snapshot_locked());
+        let snapshot = self.snapshot_locked();
+        let file = ModelFile::from(&snapshot);
         let models_dir = self.project_data.models_dir();
         if !models_dir.exists() {
             file.validate_for_write()?;
@@ -742,7 +767,9 @@ impl ModelData {
             file,
             self.project_data.working_directory(),
             file_name,
-        )
+        )?;
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
+        Ok(())
     }
 
     /// Inserts one instance without implicitly replacing an existing identifier.
@@ -1029,7 +1056,7 @@ impl Model {
         let root = project_data.working_directory();
         let data = if model_file_exists(root, file_name)? {
             let cached = project_data.file_cache().read_model_file(root, file_name)?;
-            ModelData::from_file(project_data, file_name, cached.file())
+            ModelData::from_file(project_data, file_name, cached.file(), false)
         } else {
             project_data.file_cache().invalidate_model(root, file_name);
             let metadata = Metadata::new(
@@ -1040,9 +1067,28 @@ impl Model {
             );
             let mut file = ModelFile::from(&constant::Model::empty(metadata));
             file.launder(project_data.shared_string_store());
-            ModelData::from_file(project_data, file_name, &file)
+            ModelData::from_file(project_data, file_name, &file, true)
         };
         Ok(Self { data })
+    }
+
+    /// Returns whether this model was neither loaded from a file nor successfully saved.
+    ///
+    /// A draft or project copy is in memory until its first successful save,
+    /// even if a file already exists at the intended destination.
+    #[must_use]
+    pub fn is_in_memory(&self) -> bool {
+        self.data.is_in_memory()
+    }
+
+    /// Returns whether this model needs saving.
+    ///
+    /// True for an in-memory model or when the current snapshot differs from
+    /// the last loaded or successfully saved editing state. Does not check
+    /// for filesystem changes.
+    #[must_use]
+    pub fn is_out_of_date(&self) -> bool {
+        self.data.is_out_of_date()
     }
 
     /// Returns the absolute path where the model is saved.
@@ -2558,6 +2604,9 @@ mod tests {
         let project = Project::create(directory.path.clone(), "test-project").unwrap();
         let file_name = Utf8Path::new("missing.hxm");
         let model = project.open_model(file_name).unwrap();
+        let clone = model.clone();
+        assert!(model.is_in_memory());
+        assert!(model.is_out_of_date());
         assert_eq!(model.name(), "missing");
         assert_eq!(model.snapshot(), constant::Model::empty(model.metadata()));
         assert_eq!(model.file_path(), project.models_dir().join(file_name));
@@ -2567,6 +2616,8 @@ mod tests {
         assert_eq!(project.open_model(file_name).unwrap().name(), "missing");
         model.save().unwrap();
 
+        assert!(!clone.is_in_memory());
+        assert!(!clone.is_out_of_date());
         assert!(model.file_path().is_file());
         assert_eq!(project.open_model(file_name).unwrap().name(), "Saved model");
     }
@@ -3348,6 +3399,8 @@ mod tests {
             .launder("Unsaved model copy");
 
         let copy = source.copy_to_project(&target_project, name).unwrap();
+        assert!(copy.is_in_memory());
+        assert!(copy.is_out_of_date());
         assert_eq!(copy.file_path(), target_project.models_dir().join(name));
         assert_eq!(copy.snapshot(), before);
         assert_eq!(copy.source_hash(), source.source_hash());
@@ -3358,6 +3411,9 @@ mod tests {
         copy.set_author("Target author");
         assert_eq!(source.snapshot(), before);
         copy.save().unwrap();
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
+        assert!(source.is_out_of_date());
         let saved = target_project.open_model(name).unwrap();
         assert_eq!(saved.name(), "Unsaved model copy");
         assert_eq!(saved.author(), "Target author");
@@ -3450,16 +3506,28 @@ mod tests {
         let copy_name = Utf8Path::new("copy.hxm");
         let original = project.open_model(original_name).unwrap();
         let mut copy = original.clone();
+        assert!(!original.is_in_memory());
+        assert!(!original.is_out_of_date());
+        let initial_name = original.name();
+        original.set_name("Unsaved model rename");
+        assert!(copy.is_out_of_date());
+        original.set_name(initial_name);
+        assert!(!copy.is_out_of_date());
 
         let blocked = Utf8Path::new("blocked.hxm");
         fs::create_dir(project.models_dir().join(blocked)).unwrap();
+        original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
+        assert!(copy.is_out_of_date());
         assert_eq!(copy.file_path(), original.file_path());
         copy.set_name("After failed save as");
         assert_eq!(original.name(), "After failed save as");
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
+        assert!(original.is_out_of_date());
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
         assert_eq!(
             project.open_model(copy_name).unwrap().name(),
             "Before save as"
