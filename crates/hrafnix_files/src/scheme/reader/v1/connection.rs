@@ -174,16 +174,16 @@ mod tests {
                 read(&value).unwrap();
             }
             for (key, diagnostic) in [
-                ("", "datastore_key_empty"),
-                ("true", "datastore_key_reserved"),
-                ("false", "datastore_key_reserved"),
-                ("a_sensor", "datastore_key_invalid_prefix"),
-                ("z_sensor", "datastore_key_invalid_prefix"),
-                ("Sensor", "datastore_key_invalid_character"),
-                ("1sensor", "datastore_key_invalid_character"),
-                ("sensor-out", "datastore_key_invalid_character"),
-                ("sensor out", "datastore_key_invalid_character"),
-                ("sensor\u{3b1}", "datastore_key_invalid_character"),
+                ("", "keys_identifier_empty"),
+                ("true", "keys_identifier_reserved"),
+                ("false", "keys_identifier_reserved"),
+                ("a_sensor", "keys_identifier_invalid_prefix"),
+                ("z_sensor", "keys_identifier_invalid_prefix"),
+                ("Sensor", "keys_identifier_invalid_character"),
+                ("1sensor", "keys_identifier_invalid_character"),
+                ("sensor-out", "keys_identifier_invalid_character"),
+                ("sensor out", "keys_identifier_invalid_character"),
+                ("sensor\u{3b1}", "keys_identifier_invalid_character"),
             ] {
                 let mut value = connection_json();
                 value[field] = json!(key);

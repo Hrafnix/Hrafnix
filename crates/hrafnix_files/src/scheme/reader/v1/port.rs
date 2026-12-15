@@ -258,16 +258,16 @@ mod tests {
             assert_eq!(read(&value).unwrap().id().as_str(), id);
         }
         for (id, diagnostic) in [
-            ("", "datastore_key_empty"),
-            ("true", "datastore_key_reserved"),
-            ("false", "datastore_key_reserved"),
-            ("a_temperature", "datastore_key_invalid_prefix"),
-            ("z_temperature", "datastore_key_invalid_prefix"),
-            ("Temperature", "datastore_key_invalid_character"),
-            ("1temperature", "datastore_key_invalid_character"),
-            ("temperature-out", "datastore_key_invalid_character"),
-            ("temperature out", "datastore_key_invalid_character"),
-            ("temperature \u{3b1}", "datastore_key_invalid_character"),
+            ("", "keys_identifier_empty"),
+            ("true", "keys_identifier_reserved"),
+            ("false", "keys_identifier_reserved"),
+            ("a_temperature", "keys_identifier_invalid_prefix"),
+            ("z_temperature", "keys_identifier_invalid_prefix"),
+            ("Temperature", "keys_identifier_invalid_character"),
+            ("1temperature", "keys_identifier_invalid_character"),
+            ("temperature-out", "keys_identifier_invalid_character"),
+            ("temperature out", "keys_identifier_invalid_character"),
+            ("temperature \u{3b1}", "keys_identifier_invalid_character"),
         ] {
             let mut value = port_json();
             value["id"] = json!(id);

@@ -130,11 +130,11 @@ const TRANSLATION_KEYS: [&str; 259] = [
     "files_duplicate_translation_language",
     "files_table_default_row_width",
     "files_table_unit_count_mismatch",
-    "datastore_key_empty",
-    "datastore_key_invalid_character",
-    "datastore_key_invalid_prefix",
+    "keys_identifier_empty",
+    "keys_identifier_invalid_character",
+    "keys_identifier_invalid_prefix",
     "datastore_key_conflict",
-    "datastore_key_reserved",
+    "keys_identifier_reserved",
     "datastore_key_not_found",
     "datastore_index_not_found",
     "datastore_schema_mismatch",
@@ -145,8 +145,8 @@ const TRANSLATION_KEYS: [&str; 259] = [
     "design_project_create_manifest_exists",
     "design_project_create_manifest_check_failed",
     "design_project_working_directory_resolve_failed",
-    "design_project_key_empty",
-    "design_project_key_invalid_format",
+    "keys_project_key_empty",
+    "keys_project_key_invalid_format",
     "design_project_version_invalid_format",
     "design_project_self_dependency",
     "expression_engine_lexer_invalid_character",
@@ -358,7 +358,7 @@ fn generated_map_selects_each_supported_language() {
         "the locale fixture must cover every supported language"
     );
     for (language, expected_translation) in expected {
-        let translation = map.get_translation("datastore_key_empty", language, None);
+        let translation = map.get_translation("keys_identifier_empty", language, None);
         assert_eq!(
             translation.as_ref().map(ShareableString::as_str),
             Some(expected_translation),

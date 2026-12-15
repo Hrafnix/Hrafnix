@@ -90,7 +90,7 @@ mod tests {
     fn rejects_duplicate_keys_and_wrong_key_namespaces() {
         for (key, diagnostic) in [
             ("p_z", "files_duplicate_parameter_key"),
-            ("v_wrong", "datastore_key_invalid_prefix"),
+            ("v_wrong", "keys_identifier_invalid_prefix"),
         ] {
             let mut value = definitions();
             value[1]["key"] = json!(key);

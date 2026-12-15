@@ -22,12 +22,12 @@ fn validate_variable_key(key: &ShareableString) -> Result<(), Message> {
     if s.is_empty() {
         Err(Message::error(
             MessageCategory::Datastore,
-            "datastore_key_empty",
+            "keys_identifier_empty",
         ))
     } else if !s.starts_with("v_") {
         Err(Message::error_with_param(
             MessageCategory::Datastore,
-            "datastore_key_invalid_prefix",
+            "keys_identifier_invalid_prefix",
             "key",
             s,
         ))
@@ -36,7 +36,7 @@ fn validate_variable_key(key: &ShareableString) -> Result<(), Message> {
     } else {
         Err(Message::error_with_param(
             MessageCategory::Datastore,
-            "datastore_key_invalid_character",
+            "keys_identifier_invalid_character",
             "key",
             s,
         ))

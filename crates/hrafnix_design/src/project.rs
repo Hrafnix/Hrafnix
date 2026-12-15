@@ -608,7 +608,7 @@ mod tests {
         assert!(
             project
                 .translation_map()
-                .get_translation("design_project_key_empty", "en", None)
+                .get_translation("keys_project_key_empty", "en", None)
                 .is_some()
         );
         let error = project.set_version("invalid").unwrap_err();
@@ -1014,7 +1014,7 @@ mod tests {
             assert!(
                 project
                     .translation_map()
-                    .get_translation("design_project_key_empty", "en", None)
+                    .get_translation("keys_project_key_empty", "en", None)
                     .is_some()
             );
             let error = project.set_version("invalid").unwrap_err();

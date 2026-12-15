@@ -4,75 +4,6 @@ use std::collections::HashMap;
 /// Adds translations for datastore messages to the provided translation map.
 pub(crate) fn add_datastore_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
-        "datastore_key_empty",
-        HashMap::from([
-            ("en", "Invalid key: key cannot be empty"),
-            ("zh", "无效键：键不能为空"),
-            (
-                "de",
-                "Ungültiger Schlüssel: Der Schlüssel darf nicht leer sein",
-            ),
-            ("es", "Clave no válida: la clave no puede estar vacía"),
-            ("fr", "Clé non valide : la clé ne peut pas être vide"),
-            ("ja", "無効なキー: キーを空にすることはできません"),
-            ("ko", "잘못된 키: 키는 비워둘 수 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "datastore_key_invalid_character",
-        HashMap::from([
-            (
-                "en",
-                "Invalid key: '%{key}'. Keys must only contain a-z, 0-9 and _",
-            ),
-            ("zh", "无效键：“%{key}”。键只能包含 a-z、0-9 和 _"),
-            (
-                "de",
-                "Ungültiger Schlüssel: '%{key}'. Schlüssel dürfen nur a-z, 0-9 und _ enthalten",
-            ),
-            (
-                "es",
-                "Clave no válida: '%{key}'. Las claves solo pueden contener a-z, 0-9 y _",
-            ),
-            (
-                "fr",
-                "Clé non valide : '%{key}'. Les clés ne peuvent contenir que a-z, 0-9 et _",
-            ),
-            (
-                "ja",
-                "無効なキー: '%{key}'。キーには a-z、0-9、_ のみを使用できます",
-            ),
-            (
-                "ko",
-                "잘못된 키: '%{key}'. 키에는 a-z, 0-9 및 _만 사용할 수 있습니다",
-            ),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "datastore_key_invalid_prefix",
-        HashMap::from([
-            (
-                "en",
-                "Invalid key: '%{key}'. Key is missing the required prefix",
-            ),
-            ("zh", "无效键：“%{key}”。键缺少必需的前缀"),
-            (
-                "de",
-                "Ungültiger Schlüssel: '%{key}'. Dem Schlüssel fehlt das erforderliche Präfix",
-            ),
-            (
-                "es",
-                "Clave no válida: '%{key}'. Falta el prefijo obligatorio en la clave",
-            ),
-            (
-                "fr",
-                "Clé non valide : '%{key}'. Il manque le préfixe requis à la clé",
-            ),
-            ("ja", "無効なキー: '%{key}'。必要な接頭辞がありません"),
-            ("ko", "잘못된 키: '%{key}'. 필요한 접두사가 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "datastore_key_conflict",
         HashMap::from([
             ("en", "Key conflict: %{key}"),
@@ -82,18 +13,6 @@ pub(crate) fn add_datastore_translation_map(translation_map: &mut SharedStringTr
             ("fr", "Conflit de clé : %{key}"),
             ("ja", "キーの競合: %{key}"),
             ("ko", "키 충돌: %{key}"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "datastore_key_reserved",
-        HashMap::from([
-            ("en", "Key reserved: %{key}"),
-            ("zh", "键已保留：%{key}"),
-            ("de", "Schlüssel reserviert: %{key}"),
-            ("es", "Clave reservada: %{key}"),
-            ("fr", "Clé réservée : %{key}"),
-            ("ja", "キーは予約済みです: %{key}"),
-            ("ko", "예약된 키: %{key}"),
         ]),
     );
     translation_map.set_translation_key(
