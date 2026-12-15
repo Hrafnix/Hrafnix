@@ -695,7 +695,7 @@ impl ComponentData {
         common::edit(&self.connections, |value| *value = connections);
     }
 
-    /// Resolves endpoint types and atomically appends a non-duplicate connection.
+    /// Validates both endpoints and atomically appends a non-duplicate connection.
     ///
     /// # Errors
     ///
@@ -706,11 +706,21 @@ impl ComponentData {
         from_port: PortKey,
         to_component: ComponentKey,
         to_port: PortKey,
-    ) -> Result<usize, Message> {
+    ) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
         let ports = self.ports.read();
+        for (id, port) in [(&from_component, &from_port), (&to_component, &to_port)] {
+            common::validate_connection_endpoint(
+                &components,
+                &interfaces,
+                &ports,
+                id,
+                port,
+                "component_instance_not_found",
+            )?;
+        }
         let connection = Connection::new(
             from_component,
             from_port,
@@ -718,33 +728,9 @@ impl ComponentData {
             to_port,
             ConnectionLine::new(Vec::new()),
         );
-        Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
         common::edit(&self.connections, |connections| {
             common::add_connection(connections, connection, self.shared_string_store())
         })
-    }
-
-    /// Resolves both endpoints.
-    fn connection_port_types(
-        components: &[ComponentInstance],
-        interfaces: &[InterfaceComponent],
-        ports: &[Port],
-        connection: &Connection,
-    ) -> Result<(PortType, PortType), Message> {
-        let resolve = |id, port| {
-            common::connection_port_type(
-                components,
-                interfaces,
-                ports,
-                id,
-                port,
-                "component_instance_not_found",
-            )
-        };
-        Ok((
-            resolve(connection.from_component(), connection.from_port())?,
-            resolve(connection.to_component(), connection.to_port())?,
-        ))
     }
 
     /// Removes and returns only the first directed endpoint match.
@@ -1886,9 +1872,8 @@ impl Component {
 
     /// Appends a connection between nested instances or exposed-port interface nodes.
     ///
-    /// Returns its current list index. Duplicate endpoint pairs are rejected in either
-    /// direction. New routes have no bend points. This does not perform full port
-    /// compatibility or canvas validation.
+    /// Duplicate endpoint pairs are rejected in either direction. New routes have no
+    /// bend points. This does not perform full port compatibility or canvas validation.
     ///
     /// # Errors
     ///
@@ -1899,7 +1884,7 @@ impl Component {
         from_port: PortKey,
         to_component: ComponentKey,
         to_port: PortKey,
-    ) -> Result<usize, Message> {
+    ) -> Result<(), Message> {
         self.data
             .add_connection(from_component, from_port, to_component, to_port)
     }
@@ -2959,7 +2944,7 @@ mod tests {
                 port_key!("in").into(),
             )
         };
-        assert_eq!(add().unwrap(), 0);
+        add().unwrap();
         let original = component.connection(0).unwrap();
         assert_eq!(original.line().midpoints(), &[]);
         let mut routed: editable::Connection = original.into();

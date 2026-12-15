@@ -3,7 +3,6 @@ use hrafnix_domain::constant::{
     Metadata, Port,
 };
 use hrafnix_domain::editable;
-use hrafnix_domain::port::PortType;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
@@ -296,15 +295,15 @@ fn connection_port_not_found(component: &ComponentKey, port: &PortKey) -> Messag
     )
 }
 
-/// Resolves a saved port type across the shared instance/interface namespace.
-pub(super) fn connection_port_type(
+/// Checks that an endpoint identifies exactly one node and one of its ports.
+pub(super) fn validate_connection_endpoint(
     components: &[ComponentInstance],
     interfaces: &[InterfaceComponent],
     exposed_ports: &[Port],
     component: &ComponentKey,
     port: &PortKey,
     missing_message_key: &'static str,
-) -> Result<PortType, Message> {
+) -> Result<(), Message> {
     let mut instances = components.iter().filter(|value| value.id() == component);
     let mut interface_nodes = interfaces.iter().filter(|value| value.id() == component);
     let instance = instances.next();
@@ -326,9 +325,9 @@ pub(super) fn connection_port_type(
         return Err(component_not_found(component, missing_message_key));
     };
     let mut matches = ports.iter().filter(|value| value.id() == port);
-    let value = matches
-        .next()
-        .ok_or_else(|| connection_port_not_found(component, port))?;
+    if matches.next().is_none() {
+        return Err(connection_port_not_found(component, port));
+    }
     if matches.next().is_some() {
         return Err(Message::error_with_param(
             MessageCategory::Component,
@@ -337,7 +336,7 @@ pub(super) fn connection_port_type(
             port.as_str(),
         ));
     }
-    Ok(value.port_type())
+    Ok(())
 }
 
 /// Checks a connection's directed endpoint pair.
@@ -355,7 +354,7 @@ pub(super) fn add_connection(
     connections: &mut Vec<Connection>,
     mut connection: Connection,
     store: &SharedStringStore,
-) -> Result<usize, Message> {
+) -> Result<(), Message> {
     let from = (connection.from_component(), connection.from_port());
     let to = (connection.to_component(), connection.to_port());
     if connections
@@ -383,9 +382,8 @@ pub(super) fn add_connection(
         ));
     }
     connection.launder(store);
-    let index = connections.len();
     connections.push(connection);
-    Ok(index)
+    Ok(())
 }
 
 /// Removes the first directed match, preserving the remaining entries' order.
