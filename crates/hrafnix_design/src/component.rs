@@ -695,22 +695,32 @@ impl ComponentData {
         common::edit(&self.connections, |value| *value = connections);
     }
 
-    /// Resolves endpoint types and atomically appends a non-duplicate connection.
+    /// Validates both endpoints and atomically appends a non-duplicate connection.
     ///
     /// # Errors
     ///
-    /// Rejects missing or ambiguous endpoints and duplicate pairs, except input multiports.
+    /// Rejects missing or ambiguous endpoints and duplicate pairs.
     pub(crate) fn add_connection(
         &self,
         from_component: ComponentKey,
         from_port: PortKey,
         to_component: ComponentKey,
         to_port: PortKey,
-    ) -> Result<usize, Message> {
+    ) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
         let ports = self.ports.read();
+        for (id, port) in [(&from_component, &from_port), (&to_component, &to_port)] {
+            common::validate_connection_endpoint(
+                &components,
+                &interfaces,
+                &ports,
+                id,
+                port,
+                "component_instance_not_found",
+            )?;
+        }
         let connection = Connection::new(
             from_component,
             from_port,
@@ -718,40 +728,9 @@ impl ComponentData {
             to_port,
             ConnectionLine::new(Vec::new()),
         );
-        let (from_type, to_type) =
-            Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
         common::edit(&self.connections, |connections| {
-            common::add_connection(
-                connections,
-                connection,
-                from_type,
-                to_type,
-                self.shared_string_store(),
-            )
+            common::add_connection(connections, connection, self.shared_string_store())
         })
-    }
-
-    /// Resolves both endpoints.
-    fn connection_port_types(
-        components: &[ComponentInstance],
-        interfaces: &[InterfaceComponent],
-        ports: &[Port],
-        connection: &Connection,
-    ) -> Result<(PortType, PortType), Message> {
-        let resolve = |id, port| {
-            common::connection_port_type(
-                components,
-                interfaces,
-                ports,
-                id,
-                port,
-                "component_instance_not_found",
-            )
-        };
-        Ok((
-            resolve(connection.from_component(), connection.from_port())?,
-            resolve(connection.to_component(), connection.to_port())?,
-        ))
     }
 
     /// Removes and returns only the first directed endpoint match.
@@ -861,13 +840,15 @@ impl ComponentData {
     /// Writes a snapshot under the given local filename and adopts it on success.
     fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         hrafnix_files::formats::component::validate_file_name(file_name)?;
+        let mut fork = self.fork();
         let source = ComponentSource::File {
             path: file_name.to_owned(),
         };
-        self.write_to(file_name, source.clone())?;
-        self.file_path = Arc::new(self.project_data.components_dir().join(file_name));
-        self.file_name = Arc::new(file_name.to_owned());
-        self.source = Arc::new(source);
+        fork.write_to(file_name, source.clone())?;
+        fork.file_path = Arc::new(fork.project_data.components_dir().join(file_name));
+        fork.file_name = Arc::new(file_name.to_owned());
+        fork.source = Arc::new(source);
+        *self = fork;
         Ok(())
     }
 
@@ -1374,8 +1355,9 @@ impl Component {
     /// Atomically writes current state to the given single `.hxc` filename in this project.
     ///
     /// The current filename is allowed. Uses the same validation and replacement rules as
-    /// [`Self::save`]. On success, this handle's destination and root provenance use the given
-    /// filename. Nested sources, original hashes, and existing clones' destinations are unchanged.
+    /// [`Self::save`]. Only on success does this handle detach its editable state from
+    /// existing clones and adopt the new filename for its destination and root provenance.
+    /// Nested sources, original hashes, and existing clones' destinations are unchanged.
     ///
     /// # Errors
     ///
@@ -1890,9 +1872,8 @@ impl Component {
 
     /// Appends a connection between nested instances or exposed-port interface nodes.
     ///
-    /// Returns its current list index. Duplicate endpoint pairs are rejected in either
-    /// direction unless either saved port type is `InputMulti`. New routes have no bend
-    /// points. This does not perform full port compatibility or canvas validation.
+    /// Duplicate endpoint pairs are rejected in either direction. New routes have no
+    /// bend points. This does not perform full port compatibility or canvas validation.
     ///
     /// # Errors
     ///
@@ -1903,7 +1884,7 @@ impl Component {
         from_port: PortKey,
         to_component: ComponentKey,
         to_port: PortKey,
-    ) -> Result<usize, Message> {
+    ) -> Result<(), Message> {
         self.data
             .add_connection(from_component, from_port, to_component, to_port)
     }
@@ -2963,7 +2944,7 @@ mod tests {
                 port_key!("in").into(),
             )
         };
-        assert_eq!(add().unwrap(), 0);
+        add().unwrap();
         let original = component.connection(0).unwrap();
         assert_eq!(original.line().midpoints(), &[]);
         let mut routed: editable::Connection = original.into();
@@ -3006,8 +2987,11 @@ mod tests {
             .unwrap()
             .set_port_type(PortType::InputMulti(SignalKind::Scalar));
         component.update_component(child.into()).unwrap();
-        assert_eq!(add().unwrap(), 1);
-        let second = component.connection(1).unwrap();
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        assert_eq!(component.connections(), vec![original.clone()]);
         let removed = component
             .remove_connection(
                 original.from_component(),
@@ -3017,7 +3001,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(removed, original);
-        assert_eq!(component.connections(), vec![second]);
+        assert_eq!(component.connections(), Vec::new());
         let missing = component.connection(usize::MAX).unwrap_err();
         assert_eq!(
             missing.translate_data().message_key().as_str(),
@@ -3555,6 +3539,47 @@ mod tests {
             "Source only"
         );
         assert_eq!(project.open_component(name).unwrap().name(), "Saved again");
+    }
+
+    #[test]
+    fn component_save_as_detaches_existing_clones_only_on_success() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let original_name = Utf8Path::new("example.hxc");
+        let copy_name = Utf8Path::new("copy.hxc");
+        let original = project.open_component(original_name).unwrap();
+        let mut copy = original.clone();
+
+        let blocked = Utf8Path::new("blocked.hxc");
+        fs::create_dir(project.components_dir().join(blocked)).unwrap();
+        assert!(copy.save_as(blocked).is_err());
+        assert_eq!(copy.file_path(), original.file_path());
+        assert_eq!(copy.source(), original.source());
+        copy.set_name("After failed save as");
+        assert_eq!(original.name(), "After failed save as");
+
+        original.set_name("Before save as");
+        copy.save_as(copy_name).unwrap();
+        assert_eq!(
+            project.open_component(copy_name).unwrap().name(),
+            "Before save as"
+        );
+        assert_eq!(copy.source_hash(), original.source_hash());
+        assert_eq!(
+            original.file_path(),
+            project.components_dir().join(original_name)
+        );
+        assert_eq!(
+            original.source(),
+            &ComponentSource::File {
+                path: original_name.to_owned(),
+            }
+        );
+
+        copy.set_name("Copy only");
+        assert_eq!(original.name(), "Before save as");
+        original.set_name("Original only");
+        assert_eq!(copy.name(), "Copy only");
     }
 
     #[test]
