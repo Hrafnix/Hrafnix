@@ -1,3 +1,4 @@
+use crate::ValidationMode;
 use crate::common;
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -1366,7 +1367,8 @@ impl ComponentData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] for full validation. [`Self::save`] rejects write-scope
+/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
 /// Edit a detached value and convert it
@@ -1462,43 +1464,17 @@ impl Component {
             .to_vec())
     }
 
-    /// Validates current state, including required connections, without touching disk.
+    /// Runs the selected validation checks on one snapshot without touching disk.
+    ///
+    /// Expression checks evaluate parameter and variable defaults, then the parameter
+    /// expressions of immediate instances. If a stage fails, dependent stages are skipped.
+    /// Referenced component sources are not loaded.
     ///
     /// # Errors
     ///
-    /// Returns derivation, semantic, and canvas errors from the file layer.
-    pub fn validate(&self) -> Result<(), MessageCollector> {
-        ComponentFile::try_from(&self.snapshot())?.validate()
-    }
-
-    /// Verifies the current snapshot without touching disk.
-    ///
-    /// Evaluates parameter and variable defaults, then the parameter expressions of immediate
-    /// instances. Does not load referenced component sources. If an expression stage fails,
-    /// dependent stages are skipped.
-    ///
-    /// # Errors
-    ///
-    /// Returns the collected file and expression diagnostics if verification fails.
-    pub fn verify(&self) -> Result<(), MessageCollector> {
-        let snapshot = self.snapshot();
-        let mut diagnostics = ComponentFile::try_from(&snapshot)
-            .map_err(MessageCollector::from)
-            .and_then(|file| file.validate())
-            .err()
-            .unwrap_or_default();
-        crate::verification::verify_expressions(
-            snapshot.parameter_definition(),
-            snapshot.variable_definition(),
-            None,
-            snapshot.components(),
-            &mut diagnostics,
-        );
-        if diagnostics.is_empty() {
-            Ok(())
-        } else {
-            Err(diagnostics)
-        }
+    /// Returns the collected diagnostics for the selected mode.
+    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
+        crate::validation::validate_component(&self.snapshot(), mode)
     }
 
     /// Atomically writes current state and refreshes the project's cache.
@@ -2119,7 +2095,8 @@ impl Component {
     ///
     /// Endpoints may refer to a nested instance or an interface node. The wire
     /// keeps its list position and bend points, even when both endpoints change.
-    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    /// Connection semantics such as port compatibility are checked by
+    /// [`Self::validate`] with [`ValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -2750,7 +2727,7 @@ mod tests {
             component.connections(),
             vec![wire("entry", "replacement", "child", "in"), incoming]
         );
-        component.validate().unwrap();
+        component.validate(ValidationMode::Structure).unwrap();
         component.save().unwrap();
         let reopened = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
         assert_eq!(reopened.connections(), component.connections());
@@ -3726,10 +3703,10 @@ mod tests {
         .unwrap();
 
         let component = project.open_component(name).unwrap();
-        assert!(component.validate().is_err());
+        assert!(component.validate(ValidationMode::Structure).is_err());
         assert!(component.save().is_err());
         component.set_interface_components(Vec::new());
-        component.validate().unwrap();
+        component.validate(ValidationMode::Structure).unwrap();
         component.save().unwrap();
         assert_eq!(
             project.open_component(name).unwrap().interface_components(),
@@ -3984,7 +3961,8 @@ mod tests {
             .required_port_groups_mut()
             .push(vec![port_key!("in").into()]);
         copy.set_components(vec![child.into()]);
-        assert!(copy.validate().is_err());
+        assert!(copy.validate(ValidationMode::Structure).is_err());
+        copy.validate(ValidationMode::Save).unwrap();
         ComponentFile::try_from(&copy.snapshot())
             .unwrap()
             .validate_for_write()
@@ -3993,7 +3971,7 @@ mod tests {
         assert!(copy.file_path().is_file());
         let reopened = Component::open(&target_project, name).unwrap();
         assert_eq!(reopened.components(), copy.components());
-        assert!(reopened.validate().is_err());
+        assert!(reopened.validate(ValidationMode::Structure).is_err());
     }
 
     #[test]
@@ -4169,7 +4147,7 @@ mod tests {
     }
 
     #[test]
-    fn verify_combines_file_and_expression_diagnostics_without_editing() {
+    fn validation_modes_separate_and_combine_diagnostics_without_editing() {
         use hrafnix_datastore::definition::NumberDefinition;
         use hrafnix_keys::{parameter_key, variable_key};
 
@@ -4199,7 +4177,16 @@ mod tests {
         let snapshot = component.snapshot();
         let bytes = fs::read(component.file_path()).unwrap();
 
-        let diagnostics = component.verify().unwrap_err();
+        let structure = component.validate(ValidationMode::Structure).unwrap_err();
+        assert!(structure.iter().all(|message| {
+            message.translate_data().message_key() == "files_component_dimensions_too_small"
+        }));
+        let expressions = component.validate(ValidationMode::Expression).unwrap_err();
+        assert!(expressions.iter().all(|message| {
+            message.translate_data().message_key()
+                == "expression_engine_evaluation_division_by_zero"
+        }));
+        let diagnostics = component.validate(ValidationMode::Full).unwrap_err();
         assert!(diagnostics.iter().any(|message| {
             message.translate_data().message_key() == "files_component_dimensions_too_small"
         }));

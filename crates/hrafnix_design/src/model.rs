@@ -1,3 +1,4 @@
+use crate::ValidationMode;
 use crate::common;
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -939,7 +940,8 @@ impl ModelData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] for full validation. [`Self::save`] rejects write-scope
+/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
 /// Stored values are constant snapshots. Edit a separate copy, convert it back,
@@ -1012,42 +1014,17 @@ impl Model {
         self.data.snapshot()
     }
 
-    /// Validates current state, including required connections, without touching disk.
+    /// Runs the selected validation checks on one snapshot without touching disk.
+    ///
+    /// Expression checks evaluate parameter and variable defaults, model global settings,
+    /// and the parameter expressions of immediate instances in that order. If a stage
+    /// fails, dependent stages are skipped. Referenced component sources are not loaded.
     ///
     /// # Errors
     ///
-    /// Returns all semantic and canvas errors from the file validator.
-    pub fn validate(&self) -> Result<(), MessageCollector> {
-        ModelFile::from(&self.snapshot()).validate()
-    }
-
-    /// Verifies the current snapshot without touching disk.
-    ///
-    /// Evaluates parameter and variable defaults, model global settings, and the parameter
-    /// expressions of immediate instances in that order. Does not load referenced component
-    /// sources. If an expression stage fails, dependent stages are skipped.
-    ///
-    /// # Errors
-    ///
-    /// Returns the collected file and expression diagnostics if verification fails.
-    pub fn verify(&self) -> Result<(), MessageCollector> {
-        let snapshot = self.snapshot();
-        let mut diagnostics = ModelFile::from(&snapshot)
-            .validate()
-            .err()
-            .unwrap_or_default();
-        crate::verification::verify_expressions(
-            snapshot.parameter_definition(),
-            snapshot.variable_definition(),
-            Some(snapshot.global_settings()),
-            snapshot.components(),
-            &mut diagnostics,
-        );
-        if diagnostics.is_empty() {
-            Ok(())
-        } else {
-            Err(diagnostics)
-        }
+    /// Returns the collected diagnostics for the selected mode.
+    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
+        crate::validation::validate_model(&self.snapshot(), mode)
     }
 
     /// Atomically writes current state to the model's path and refreshes the project's cache.
@@ -1530,7 +1507,8 @@ impl Model {
     /// Reconnects the first wire directed from `original_from` to `original_to`.
     ///
     /// The wire keeps its list position and bend points, even when both endpoints change.
-    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    /// Connection semantics such as port compatibility are checked by
+    /// [`Self::validate`] with [`ValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -3027,7 +3005,7 @@ mod tests {
         let file_name = Utf8Path::new("example.hxm");
         let model = project.open_model(file_name).unwrap();
         model.set_name("Saved");
-        model.validate().unwrap();
+        model.validate(ValidationMode::Structure).unwrap();
         assert_eq!(project.open_model(file_name).unwrap().name(), "Example");
 
         model.save().unwrap();
@@ -3657,7 +3635,7 @@ mod tests {
     }
 
     #[test]
-    fn verify_evaluates_globals_and_reports_each_failing_immediate_instance() {
+    fn validation_evaluates_globals_and_reports_each_failing_immediate_instance() {
         use hrafnix_datastore::definition::NumberDefinition;
         use hrafnix_datastore::frozen::ParameterObjectFrozen;
         use hrafnix_domain::Icon;
@@ -3721,7 +3699,7 @@ mod tests {
                 "g_scale + v_output + p_input",
             ))
             .unwrap();
-        assert_eq!(model.verify(), Ok(()));
+        assert_eq!(model.validate(ValidationMode::Full), Ok(()));
 
         for id in [component_key!("first"), component_key!("second")] {
             model
@@ -3729,7 +3707,19 @@ mod tests {
                 .unwrap();
         }
 
-        let diagnostics = model.verify().unwrap_err();
+        let structure = model.validate(ValidationMode::Structure).unwrap_err();
+        assert!(
+            structure.iter().all(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
+        let expressions = model.validate(ValidationMode::Expression).unwrap_err();
+        assert!(
+            expressions
+                .iter()
+                .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
+        );
+        let diagnostics = model.validate(ValidationMode::Full).unwrap_err();
         assert!(
             diagnostics.iter().any(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
@@ -3741,6 +3731,35 @@ mod tests {
             .map(|message| message.object_path().unwrap().object_key().as_str())
             .collect();
         assert_eq!(failing_instances, ["first", "second"]);
+    }
+
+    #[test]
+    fn save_validation_allows_unconnected_required_ports_but_rejects_write_errors() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let mut required: editable::ComponentInstance =
+            test_component(&model, component_key!("first").into(), Position::new(0, 0)).into();
+        required.ports_mut()[0].set_required(true);
+        model.set_components(vec![required.into()]);
+        model.set_connections(Vec::new());
+
+        model.validate(ValidationMode::Save).unwrap();
+        assert!(model.validate(ValidationMode::Structure).is_err());
+
+        model
+            .add_component(test_component(
+                &model,
+                component_key!("overlap").into(),
+                Position::new(0, 0),
+            ))
+            .unwrap();
+        let errors = model.validate(ValidationMode::Save).unwrap_err();
+        assert!(
+            errors.iter().all(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
     }
 
     #[test]

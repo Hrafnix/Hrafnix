@@ -32,5 +32,7 @@ pub mod model;
 pub mod prelude;
 /// Project context and directory layout shared across open design objects.
 pub mod project;
-/// Expression verification shared by model and component snapshots.
-mod verification;
+/// Validation of model and component snapshots.
+pub mod validation;
+
+pub use validation::ValidationMode;

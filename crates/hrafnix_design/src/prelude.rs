@@ -6,6 +6,7 @@
 //! use hrafnix_design::prelude::*;
 //! ```
 
+pub use crate::ValidationMode;
 pub use crate::component::Component;
 pub use crate::model::Model;
 pub use crate::project::Project;
