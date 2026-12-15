@@ -3088,6 +3088,110 @@ mod tests {
     }
 
     #[test]
+    fn removing_connections_uses_the_first_directed_match_and_preserves_order() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let entry: ComponentKey = component_key!("entry").into();
+        let child: ComponentKey = component_key!("child").into();
+        let exit: ComponentKey = component_key!("exit").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        let routed = |midpoint| {
+            Connection::new(
+                entry.clone(),
+                input.clone(),
+                child.clone(),
+                input.clone(),
+                ConnectionLine::new(vec![midpoint]),
+            )
+        };
+        let first = routed(Position::new(1, 2));
+        let second = routed(Position::new(3, 4));
+        let unrelated = Connection::new(
+            child.clone(),
+            output.clone(),
+            exit.clone(),
+            output.clone(),
+            ConnectionLine::new(Vec::new()),
+        );
+        let initial = vec![first.clone(), unrelated.clone(), second.clone()];
+        component.set_connections(initial.clone());
+        for (from, from_port, to, to_port) in [
+            (&child, &input, &entry, &input),
+            (&exit, &input, &child, &input),
+            (&entry, &output, &child, &input),
+            (&entry, &input, &exit, &input),
+            (&entry, &input, &child, &output),
+        ] {
+            let error = component
+                .remove_connection(from, from_port, to, to_port)
+                .unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key(),
+                "component_connection_not_found"
+            );
+            assert_eq!(component.connections(), initial);
+        }
+
+        assert_eq!(
+            component.remove_connection(&entry, &input, &child, &input),
+            Ok(first)
+        );
+        assert_eq!(
+            component.connections(),
+            vec![unrelated.clone(), second.clone()]
+        );
+        assert_eq!(
+            component.remove_connection(&entry, &input, &child, &input),
+            Ok(second)
+        );
+        assert_eq!(component.connections(), vec![unrelated]);
+    }
+
+    #[test]
+    fn concurrent_connection_addition_and_removal_preserve_other_connections() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let entry: ComponentKey = component_key!("entry").into();
+        let child: ComponentKey = component_key!("child").into();
+        let exit: ComponentKey = component_key!("exit").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        component.set_components(vec![nested(&component, child.clone())]);
+        component
+            .add_connection(entry.clone(), input.clone(), child.clone(), input.clone())
+            .unwrap();
+        component
+            .add_connection(child.clone(), output.clone(), exit.clone(), output.clone())
+            .unwrap();
+        let removed = component.connection(0).unwrap();
+        let retained = component.connection(1).unwrap();
+        let barrier = Barrier::new(2);
+        let clone = component.clone();
+        std::thread::scope(|scope| {
+            let remove = scope.spawn(|| {
+                barrier.wait();
+                clone.remove_connection(&entry, &input, &child, &input)
+            });
+            barrier.wait();
+            component
+                .add_connection(entry.clone(), input.clone(), exit.clone(), output.clone())
+                .unwrap();
+            assert_eq!(remove.join().unwrap(), Ok(removed));
+        });
+        let addition = Connection::new(entry, input, exit, output, ConnectionLine::new(Vec::new()));
+        assert_eq!(component.connections(), vec![retained, addition]);
+    }
+
+    #[test]
     fn connection_endpoint_errors_reject_ambiguous_namespaces_and_wrong_interface_ports() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -3325,6 +3429,57 @@ mod tests {
         assert_eq!(component.description(), "Concurrent description");
         assert_eq!(component.author(), "Hrafnix");
         assert_eq!(component.connections().len(), 1);
+    }
+
+    #[test]
+    fn concurrent_saves_persist_the_latest_edit_across_clones() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = project.open_component(name).unwrap();
+        let barrier = Barrier::new(8);
+        std::thread::scope(|scope| {
+            for worker in 0..8 {
+                let component = component.clone();
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    barrier.wait();
+                    for iteration in 0..4 {
+                        component.set_name(format!("Saved {worker}-{iteration}"));
+                        component.save().unwrap();
+                    }
+                });
+            }
+        });
+
+        let on_disk = hrafnix_files::formats::component::read_component_file(
+            project.working_directory(),
+            name,
+            None,
+        )
+        .unwrap();
+        assert_eq!(on_disk.metadata().display_name(), &component.name());
+        assert_eq!(
+            project.open_component(name).unwrap().name(),
+            component.name()
+        );
+    }
+
+    #[test]
+    fn copying_a_component_rejects_an_invalid_destination_filename() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let invalid = Utf8Path::new("nested/example.hxc");
+        let expected = hrafnix_files::formats::component::validate_file_name(invalid).unwrap_err();
+        assert_eq!(
+            component.copy_to_project(&project, invalid).unwrap_err(),
+            expected
+        );
     }
 
     #[test]
