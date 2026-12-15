@@ -75,6 +75,12 @@ impl Display for ConstParameterKey {
     }
 }
 
+impl AsRef<str> for ConstParameterKey {
+    fn as_ref(&self) -> &str {
+        self.0
+    }
+}
+
 impl From<ConstParameterKey> for ParameterKey {
     fn from(value: ConstParameterKey) -> Self {
         ParameterKey {

@@ -74,6 +74,12 @@ impl Display for ConstGlobalKey {
     }
 }
 
+impl AsRef<str> for ConstGlobalKey {
+    fn as_ref(&self) -> &str {
+        self.0
+    }
+}
+
 impl From<ConstGlobalKey> for GlobalKey {
     fn from(value: ConstGlobalKey) -> Self {
         GlobalKey {

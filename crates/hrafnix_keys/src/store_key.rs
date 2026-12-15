@@ -96,6 +96,12 @@ impl Display for ConstStoreKey {
     }
 }
 
+impl AsRef<str> for ConstStoreKey {
+    fn as_ref(&self) -> &str {
+        self.0
+    }
+}
+
 impl PartialEq<&str> for ConstStoreKey {
     fn eq(&self, other: &&str) -> bool {
         self.0 == *other
