@@ -44,6 +44,11 @@ impl UnitEditable {
     pub fn set<S: Into<ShareableString>>(&mut self, value: S) {
         self.value = value.into();
     }
+
+    /// Resets the value to the definition's default.
+    pub fn reset_to_default(&mut self) {
+        self.value = self.definition.default_value();
+    }
 }
 
 impl PartialEq<&UnitEditable> for UnitEditable {

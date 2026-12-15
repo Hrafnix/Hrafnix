@@ -58,6 +58,12 @@ impl NumberWithUnitsEditable {
     pub fn set_units<S: Into<ShareableString>>(&mut self, units: S) {
         self.units = units.into();
     }
+
+    /// Resets the value and units to the definition's defaults.
+    pub fn reset_to_default(&mut self) {
+        self.value = self.definition.default_value();
+        self.units = self.definition.preferred_units().string_id().into();
+    }
 }
 
 impl PartialEq<&NumberWithUnitsEditable> for NumberWithUnitsEditable {
