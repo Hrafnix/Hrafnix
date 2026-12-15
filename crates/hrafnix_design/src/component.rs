@@ -1180,16 +1180,16 @@ impl ComponentData {
         Ok(())
     }
 
-    /// Removes an interface node and its wires.
-    fn remove_interface_component(&self, id: &ComponentKey) -> Result<(), Message> {
+    /// Returns the removed interface node and discards its incident wires.
+    fn remove_interface_component(&self, id: &ComponentKey) -> Result<InterfaceComponent, Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let mut interfaces = self.interface_components.write();
         let index = Self::checked_interface_index(&components, &interfaces, id)?;
         let mut connections = self.connections.write();
-        interfaces.remove(index);
+        let removed = interfaces.remove(index);
         Self::remove_incident_connections(&mut connections, id);
-        Ok(())
+        Ok(removed)
     }
 
     /// Inserts one nested instance, respecting the shared instance/interface namespace.
@@ -2043,12 +2043,17 @@ impl Component {
         self.data.rename_interface_component(id, new_id)
     }
 
-    /// Removes an interface node and its incident wires, leaving the exposed port.
+    /// Removes and returns an interface node, leaving the exposed port in place.
+    ///
+    /// Incident wires are also removed but not returned.
     ///
     /// # Errors
     ///
     /// Rejects a missing or ambiguous node.
-    pub fn remove_interface_component(&self, id: &ComponentKey) -> Result<(), Message> {
+    pub fn remove_interface_component(
+        &self,
+        id: &ComponentKey,
+    ) -> Result<InterfaceComponent, Message> {
         self.data.remove_interface_component(id)
     }
 
@@ -3018,7 +3023,8 @@ mod tests {
         let mut interface: editable::InterfaceComponent = entry.clone().into();
         interface.set_position(editable::Position::new(20, 40));
         interface.set_port(PortKey::new("out".to_owned().into()).unwrap());
-        component.remove_interface_component(exit.id()).unwrap();
+        let removed_exit = component.remove_interface_component(exit.id()).unwrap();
+        assert_eq!(removed_exit, exit);
         assert_eq!(clone.interface_component(entry.id()).unwrap(), entry);
         component
             .update_interface_component(interface.into())
@@ -3178,10 +3184,13 @@ mod tests {
         assert!(component.interface_component(&renamed_entry).is_err());
         assert_eq!(component.connections(), Vec::<Connection>::new());
         component.add_port(removed_port).unwrap();
-        component.add_interface_component(interface).unwrap();
         component
+            .add_interface_component(interface.clone())
+            .unwrap();
+        let removed_interface = component
             .remove_interface_component(&renamed_entry)
             .unwrap();
+        assert_eq!(removed_interface, interface);
         assert!(component.port(&renamed_input).is_ok());
     }
 
