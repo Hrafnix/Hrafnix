@@ -34,14 +34,14 @@ pub(crate) struct ComponentData {
     file_path: Arc<Utf8PathBuf>,
     /// Local provenance used by snapshots and generated instances.
     source: Arc<ComponentSource>,
-    /// Original file hash, unaffected by edits.
-    source_hash: [u8; 32],
+    /// Last loaded, saved, or initial file hash.
+    source_hash: Arc<RwLock<[u8; 32]>>,
     /// Editable snapshot at the last successful load or save, if any.
     saved_snapshot: Arc<RwLock<Option<Arc<constant::Component>>>>,
-    /// Original external-interface hash, unaffected by edits.
-    source_interface_hash: [u8; 32],
-    /// Original derived port requirements, not live editing-state requirements.
-    source_required_port_groups: Arc<Vec<Vec<PortKey>>>,
+    /// Last loaded, saved, or initial external-interface hash.
+    source_interface_hash: Arc<RwLock<[u8; 32]>>,
+    /// Last loaded, saved, or initial derived port requirements.
+    source_required_port_groups: Arc<RwLock<Vec<Vec<PortKey>>>>,
     /// Descriptive metadata.
     metadata: Arc<RwLock<Metadata>>,
     /// Drawing dimensions and unresolved icon.
@@ -116,10 +116,12 @@ impl ComponentData {
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
-            source_hash: file.file_hash(),
+            source_hash: Arc::new(RwLock::new(file.file_hash())),
             saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
-            source_interface_hash: file.interface_hash(),
-            source_required_port_groups: Arc::new(file.required_port_groups().to_vec()),
+            source_interface_hash: Arc::new(RwLock::new(file.interface_hash())),
+            source_required_port_groups: Arc::new(RwLock::new(
+                file.required_port_groups().to_vec(),
+            )),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             gui_metadata: Arc::new(RwLock::new(file.gui_metadata().clone())),
             ports: Arc::new(RwLock::new(file.ports().iter().map(Into::into).collect())),
@@ -150,10 +152,10 @@ impl ComponentData {
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
             source: Arc::clone(&self.source),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(self.source_hash())),
             saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
-            source_interface_hash: self.source_interface_hash,
-            source_required_port_groups: Arc::clone(&self.source_required_port_groups),
+            source_interface_hash: Arc::new(RwLock::new(self.source_interface_hash())),
+            source_required_port_groups: Arc::new(RwLock::new(self.source_required_port_groups())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             gui_metadata: Arc::new(RwLock::new(self.gui_metadata())),
             ports: Arc::new(RwLock::new(self.ports())),
@@ -180,9 +182,16 @@ impl ComponentData {
     ) -> Result<Self, Message> {
         hrafnix_files::formats::component::validate_file_name(file_name)?;
         let store = project_data.shared_string_store();
-        let mut snapshot = self.snapshot();
+        let (mut snapshot, source_hash, source_interface_hash, mut source_required_port_groups) = {
+            let _edits = self.edits.lock();
+            (
+                self.snapshot_locked(self.source().clone()),
+                self.source_hash(),
+                self.source_interface_hash(),
+                self.source_required_port_groups(),
+            )
+        };
         snapshot.launder(store);
-        let mut source_required_port_groups = self.source_required_port_groups();
         for group in &mut source_required_port_groups {
             for key in group {
                 key.launder(store);
@@ -195,10 +204,10 @@ impl ComponentData {
             source: Arc::new(ComponentSource::File {
                 path: file_name.to_owned(),
             }),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(source_hash)),
             saved_snapshot: Arc::new(RwLock::new(None)),
-            source_interface_hash: self.source_interface_hash,
-            source_required_port_groups: Arc::new(source_required_port_groups),
+            source_interface_hash: Arc::new(RwLock::new(source_interface_hash)),
+            source_required_port_groups: Arc::new(RwLock::new(source_required_port_groups)),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
             gui_metadata: Arc::new(RwLock::new(snapshot.gui_metadata().clone())),
             ports: Arc::new(RwLock::new(snapshot.ports().to_vec())),
@@ -234,18 +243,18 @@ impl ComponentData {
     }
 
     /// Returns the loaded file's hash.
-    pub(crate) const fn source_hash(&self) -> [u8; 32] {
-        self.source_hash
+    pub(crate) fn source_hash(&self) -> [u8; 32] {
+        *self.source_hash.read()
     }
 
     /// Returns the loaded file's external-interface hash.
-    pub(crate) const fn source_interface_hash(&self) -> [u8; 32] {
-        self.source_interface_hash
+    pub(crate) fn source_interface_hash(&self) -> [u8; 32] {
+        *self.source_interface_hash.read()
     }
 
     /// Returns a detached copy of the loaded file's derived requirements.
     pub(crate) fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
-        self.source_required_port_groups.as_ref().clone()
+        self.source_required_port_groups.read().clone()
     }
 
     /// Returns the containing project's interned-string store.
@@ -922,6 +931,21 @@ impl ComponentData {
             .is_none_or(|saved| *saved != self.snapshot_locked(self.source().clone()))
     }
 
+    /// Applies a complete snapshot to every editable field; callers hold the edit lock.
+    fn apply_snapshot(&self, snapshot: &constant::Component) {
+        *self.metadata.write() = snapshot.metadata().clone();
+        *self.gui_metadata.write() = snapshot.gui_metadata().clone();
+        *self.ports.write() = snapshot.ports().to_vec();
+        *self.foreground_decorations.write() = snapshot.foreground_decorations().to_vec();
+        *self.background_decorations.write() = snapshot.background_decorations().to_vec();
+        *self.components.write() = snapshot.components().to_vec();
+        *self.interface_components.write() = snapshot.interface_components().to_vec();
+        *self.connections.write() = snapshot.connections().to_vec();
+        *self.translations.write() = snapshot.translations().clone();
+        *self.parameter_definition.write() = snapshot.parameter_definition().clone();
+        *self.variable_definition.write() = snapshot.variable_definition().clone();
+    }
+
     /// Restores the saved fields under the document edit lock.
     fn revert_to_last_save(&self) -> Result<(), Message> {
         let _edits = self.edits.lock();
@@ -929,18 +953,27 @@ impl ComponentData {
         let saved = baseline.as_deref().ok_or_else(|| {
             Message::error(MessageCategory::File, "design_component_no_saved_snapshot")
         })?;
+        self.apply_snapshot(saved);
+        Ok(())
+    }
 
-        *self.metadata.write() = saved.metadata().clone();
-        *self.gui_metadata.write() = saved.gui_metadata().clone();
-        *self.ports.write() = saved.ports().to_vec();
-        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
-        *self.background_decorations.write() = saved.background_decorations().to_vec();
-        *self.components.write() = saved.components().to_vec();
-        *self.interface_components.write() = saved.interface_components().to_vec();
-        *self.connections.write() = saved.connections().to_vec();
-        *self.translations.write() = saved.translations().clone();
-        *self.parameter_definition.write() = saved.parameter_definition().clone();
-        *self.variable_definition.write() = saved.variable_definition().clone();
+    /// Re-reads the component file from disk, refreshing the cache and saved baseline.
+    fn reload(&self) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let root = self.project_data.working_directory();
+        self.project_data
+            .file_cache()
+            .invalidate_component(root, &self.file_name);
+        let cached =
+            self.project_data
+                .file_cache()
+                .read_component_file(root, &self.file_name, None)?;
+        let snapshot: constant::Component = cached.file().into();
+        self.apply_snapshot(&snapshot);
+        *self.source_hash.write() = cached.file().file_hash();
+        *self.source_interface_hash.write() = cached.file().interface_hash();
+        *self.source_required_port_groups.write() = cached.file().required_port_groups().to_vec();
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
 
@@ -1004,11 +1037,17 @@ impl ComponentData {
                 )
             })?;
         }
+        let file_hash = file.file_hash();
+        let interface_hash = file.interface_hash();
+        let required_port_groups = file.required_port_groups().to_vec();
         self.project_data.file_cache().write_component_file(
             file,
             self.project_data.working_directory(),
             file_name,
         )?;
+        *self.source_hash.write() = file_hash;
+        *self.source_interface_hash.write() = interface_hash;
+        *self.source_required_port_groups.write() = required_port_groups;
         *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
@@ -1358,8 +1397,8 @@ impl ComponentData {
 /// }
 /// ```
 ///
-/// Source hashes and derived requirements describe the initial snapshot, whether
-/// loaded from disk or initialized as an empty draft.
+/// Source hashes and derived requirements describe the last loaded snapshot
+/// (updated by [`Self::reload`]) or the initial snapshot for a new draft.
 /// File conversion, validation, and saving derive current required-port flags/groups.
 /// Editing alone does not recalculate the raw stored flags or resolve nested sources.
 ///
@@ -1598,6 +1637,18 @@ impl Component {
         self.data.revert_to_last_save()
     }
 
+    /// Re-reads the component file from disk, replacing current edits and refreshing
+    /// the project's file cache, saved baseline, and source hashes/requirements across all clones.
+    ///
+    /// Does not modify editable state or the saved baseline if reading fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized I/O or schema errors if the file is missing or cannot be read.
+    pub fn reload(&self) -> Result<(), Message> {
+        self.data.reload()
+    }
+
     /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
@@ -1610,19 +1661,22 @@ impl Component {
         self.data.source()
     }
 
-    /// Returns the initial snapshot's file hash, unaffected by edits.
+    /// Returns the last loaded, saved, or initial snapshot's file hash, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_hash(&self) -> [u8; 32] {
+    pub fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
     }
 
-    /// Returns the original external-interface hash, unaffected by edits.
+    /// Returns the last loaded, saved, or initial external-interface hash, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_interface_hash(&self) -> [u8; 32] {
+    pub fn source_interface_hash(&self) -> [u8; 32] {
         self.data.source_interface_hash()
     }
 
-    /// Returns original derived requirements, not requirements recalculated from edits.
+    /// Returns the last loaded, saved, or initial derived requirements, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
     pub fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
         self.data.source_required_port_groups()
@@ -4090,7 +4144,14 @@ mod tests {
             project.open_component(copy_name).unwrap().name(),
             "Before save as"
         );
-        assert_eq!(copy.source_hash(), original.source_hash());
+        let saved_copy = ComponentFile::try_from(&copy.snapshot()).unwrap();
+        assert_eq!(copy.source_hash(), saved_copy.file_hash());
+        assert_eq!(copy.source_interface_hash(), saved_copy.interface_hash());
+        assert_eq!(
+            copy.source_required_port_groups(),
+            saved_copy.required_port_groups()
+        );
+        assert_ne!(copy.source_hash(), original.source_hash());
         assert_eq!(
             original.file_path(),
             project.components_dir().join(original_name)
@@ -4106,6 +4167,17 @@ mod tests {
         assert_eq!(original.name(), "Before save as");
         original.set_name("Original only");
         assert_eq!(copy.name(), "Copy only");
+        original.save().unwrap();
+        let saved_original = ComponentFile::try_from(&original.snapshot()).unwrap();
+        assert_eq!(original.source_hash(), saved_original.file_hash());
+        assert_eq!(
+            original.source_interface_hash(),
+            saved_original.interface_hash()
+        );
+        assert_eq!(
+            original.source_required_port_groups(),
+            saved_original.required_port_groups()
+        );
     }
 
     #[test]
@@ -4168,5 +4240,67 @@ mod tests {
             component.file_path(),
             project.components_dir().join("renamed.hxc").as_path()
         );
+    }
+
+    #[test]
+    fn reload_reads_external_disk_changes_and_preserves_state_on_error() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let clone = component.clone();
+        component.set_name("Local unsaved edit");
+        assert!(component.is_out_of_date());
+
+        project.save().unwrap();
+        let external_project = Project::open(project.working_directory().to_owned()).unwrap();
+        let external = external_project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        external.set_name("External disk update");
+        external.save().unwrap();
+
+        let original_hash = component.source_hash();
+        let original_interface_hash = component.source_interface_hash();
+        component.reload().unwrap();
+        let reloaded_file = ComponentFile::try_from(&component.snapshot()).unwrap();
+        assert_ne!(reloaded_file.file_hash(), original_hash);
+        assert_ne!(reloaded_file.interface_hash(), original_interface_hash);
+        assert_eq!(component.source_hash(), reloaded_file.file_hash());
+        assert_eq!(clone.source_hash(), reloaded_file.file_hash());
+        assert_eq!(
+            component.source_interface_hash(),
+            reloaded_file.interface_hash()
+        );
+        assert_eq!(
+            clone.source_interface_hash(),
+            reloaded_file.interface_hash()
+        );
+        assert_eq!(
+            component.source_required_port_groups(),
+            reloaded_file.required_port_groups()
+        );
+        assert_eq!(
+            clone.source_required_port_groups(),
+            reloaded_file.required_port_groups()
+        );
+        assert_eq!(component.name(), "External disk update");
+        assert_eq!(clone.name(), "External disk update");
+        assert!(!component.is_in_memory());
+        assert!(!component.is_out_of_date());
+
+        let draft = project
+            .open_component(Utf8Path::new("unsaved.hxc"))
+            .unwrap();
+        let draft_hash = draft.source_hash();
+        let draft_interface_hash = draft.source_interface_hash();
+        draft.set_name("Draft name");
+        assert!(draft.reload().is_err());
+        assert_eq!(draft.name(), "Draft name");
+        assert_eq!(draft.source_hash(), draft_hash);
+        assert_eq!(draft.source_interface_hash(), draft_interface_hash);
+        assert!(draft.is_in_memory());
+        assert!(draft.is_out_of_date());
     }
 }

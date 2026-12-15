@@ -30,8 +30,8 @@ pub(crate) struct ModelData {
     project_data: ProjectData,
     /// Absolute path of the model file.
     file_path: Arc<Utf8PathBuf>,
-    /// Hash of the initial snapshot, unaffected by edits.
-    source_hash: [u8; 32],
+    /// Hash of the last loaded, saved, or initial snapshot.
+    source_hash: Arc<RwLock<[u8; 32]>>,
     /// Editable snapshot at the last successful load or save, if any.
     saved_snapshot: Arc<RwLock<Option<Arc<constant::Model>>>>,
     /// Descriptive metadata.
@@ -66,7 +66,7 @@ impl ModelData {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
-            source_hash: file.file_hash(),
+            source_hash: Arc::new(RwLock::new(file.file_hash())),
             saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             foreground_decorations: Arc::new(RwLock::new(file.foreground_decorations().to_vec())),
@@ -93,7 +93,7 @@ impl ModelData {
             file_name: Arc::clone(&self.file_name),
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(self.source_hash())),
             saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
@@ -114,13 +114,16 @@ impl ModelData {
         file_name: &Utf8Path,
     ) -> Result<Self, Message> {
         validate_file_name(file_name)?;
-        let mut snapshot = self.snapshot();
+        let (mut snapshot, source_hash) = {
+            let _mutation = self.mutation_lock.lock();
+            (self.snapshot_locked(), self.source_hash())
+        };
         snapshot.launder(project_data.shared_string_store());
         Ok(Self {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(source_hash)),
             saved_snapshot: Arc::new(RwLock::new(None)),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
             foreground_decorations: Arc::new(RwLock::new(
@@ -151,10 +154,10 @@ impl ModelData {
         self.file_path.as_path()
     }
 
-    /// Returns the initial snapshot's hash.
+    /// Returns the last loaded, saved, or initial snapshot's hash.
     #[must_use]
-    pub(crate) const fn source_hash(&self) -> [u8; 32] {
-        self.source_hash
+    pub(crate) fn source_hash(&self) -> [u8; 32] {
+        *self.source_hash.read()
     }
 
     /// Returns the project's shared string store for interning edited values.
@@ -738,6 +741,19 @@ impl ModelData {
             .is_none_or(|saved| *saved != self.snapshot_locked())
     }
 
+    /// Applies a complete snapshot to every editable field; callers hold the mutation lock.
+    fn apply_snapshot(&self, snapshot: &constant::Model) {
+        *self.metadata.write() = snapshot.metadata().clone();
+        *self.foreground_decorations.write() = snapshot.foreground_decorations().to_vec();
+        *self.background_decorations.write() = snapshot.background_decorations().to_vec();
+        *self.global_settings.write() = snapshot.global_settings().clone();
+        *self.components.write() = snapshot.components().to_vec();
+        *self.connections.write() = snapshot.connections().to_vec();
+        *self.translations.write() = snapshot.translations().clone();
+        *self.parameter_definition.write() = snapshot.parameter_definition().clone();
+        *self.variable_definition.write() = snapshot.variable_definition().clone();
+    }
+
     /// Restores the saved fields under the document mutation lock.
     fn revert_to_last_save(&self) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
@@ -745,16 +761,25 @@ impl ModelData {
         let saved = baseline.as_deref().ok_or_else(|| {
             Message::error(MessageCategory::File, "design_model_no_saved_snapshot")
         })?;
+        self.apply_snapshot(saved);
+        Ok(())
+    }
 
-        *self.metadata.write() = saved.metadata().clone();
-        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
-        *self.background_decorations.write() = saved.background_decorations().to_vec();
-        *self.global_settings.write() = saved.global_settings().clone();
-        *self.components.write() = saved.components().to_vec();
-        *self.connections.write() = saved.connections().to_vec();
-        *self.translations.write() = saved.translations().clone();
-        *self.parameter_definition.write() = saved.parameter_definition().clone();
-        *self.variable_definition.write() = saved.variable_definition().clone();
+    /// Re-reads the model file from disk, refreshing the cache and saved baseline.
+    fn reload(&self) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let root = self.project_data.working_directory();
+        self.project_data
+            .file_cache()
+            .invalidate_model(root, &self.file_name);
+        let cached = self
+            .project_data
+            .file_cache()
+            .read_model_file(root, &self.file_name)?;
+        let snapshot: constant::Model = cached.file().into();
+        self.apply_snapshot(&snapshot);
+        *self.source_hash.write() = cached.file().file_hash();
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
 
@@ -807,11 +832,13 @@ impl ModelData {
                 )
             })?;
         }
+        let file_hash = file.file_hash();
         self.project_data.file_cache().write_model_file(
             file,
             self.project_data.working_directory(),
             file_name,
         )?;
+        *self.source_hash.write() = file_hash;
         *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
@@ -1152,15 +1179,28 @@ impl Model {
         self.data.revert_to_last_save()
     }
 
+    /// Re-reads the model file from disk, replacing current edits and refreshing
+    /// the project's file cache, saved baseline, and [`Self::source_hash`] across all clones.
+    ///
+    /// Does not modify editable state or the saved baseline if reading fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized I/O or schema errors if the file is missing or cannot be read.
+    pub fn reload(&self) -> Result<(), Message> {
+        self.data.reload()
+    }
+
     /// Returns the absolute path where the model is saved.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
     }
 
-    /// Returns the hash of the initial snapshot, whether loaded or newly initialized.
+    /// Returns the hash of the last loaded, saved, or initial snapshot, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_hash(&self) -> [u8; 32] {
+    pub fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
     }
 
@@ -3583,15 +3623,22 @@ mod tests {
         fs::write(&destination, MODEL).unwrap();
         assert_eq!(project.open_model(name).unwrap().name(), "Example");
         fork.save_as(name).unwrap();
+        let saved_fork_hash = ModelFile::from(&fork.snapshot()).file_hash();
         assert_eq!(project.open_model(name).unwrap().name(), "Fork only");
         assert_eq!(fork.file_path(), destination);
-        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.source_hash(), saved_fork_hash);
+        assert_ne!(fork.source_hash(), source.source_hash());
         assert_eq!(source.file_path(), project.models_dir().join(current_name));
         assert_eq!(source.name(), "Source only");
         assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
 
         fork.set_name("Saved again");
         fork.save().unwrap();
+        assert_eq!(
+            fork.source_hash(),
+            ModelFile::from(&fork.snapshot()).file_hash()
+        );
+        assert_ne!(fork.source_hash(), saved_fork_hash);
         assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
         source.save_as(current_name).unwrap();
         assert_eq!(
@@ -3635,7 +3682,11 @@ mod tests {
             project.open_model(copy_name).unwrap().name(),
             "Before save as"
         );
-        assert_eq!(copy.source_hash(), original.source_hash());
+        assert_eq!(
+            copy.source_hash(),
+            ModelFile::from(&copy.snapshot()).file_hash()
+        );
+        assert_ne!(copy.source_hash(), original.source_hash());
         assert_eq!(
             original.file_path(),
             project.models_dir().join(original_name)
@@ -3746,5 +3797,45 @@ mod tests {
             model.file_path(),
             project.models_dir().join("renamed.hxm").as_path()
         );
+    }
+
+    #[test]
+    fn reload_reads_external_disk_changes_and_preserves_state_on_error() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let clone = model.clone();
+        model.set_name("Local unsaved edit");
+        assert!(model.is_out_of_date());
+
+        // Write an external change directly to disk via a separate handle/project.
+        project.save().unwrap();
+        let external_project = Project::open(project.working_directory().to_owned()).unwrap();
+        let external = external_project
+            .open_model(Utf8Path::new("example.hxm"))
+            .unwrap();
+        external.set_name("External disk update");
+        external.save().unwrap();
+
+        let original_hash = model.source_hash();
+        model.reload().unwrap();
+        let reloaded_hash = ModelFile::from(&model.snapshot()).file_hash();
+        assert_ne!(reloaded_hash, original_hash);
+        assert_eq!(model.source_hash(), reloaded_hash);
+        assert_eq!(clone.source_hash(), reloaded_hash);
+        assert_eq!(model.name(), "External disk update");
+        assert_eq!(clone.name(), "External disk update");
+        assert!(!model.is_in_memory());
+        assert!(!model.is_out_of_date());
+
+        // Failing reload (missing file for an unsaved draft) leaves state intact.
+        let draft = project.open_model(Utf8Path::new("unsaved.hxm")).unwrap();
+        let draft_hash = draft.source_hash();
+        draft.set_name("Draft name");
+        assert!(draft.reload().is_err());
+        assert_eq!(draft.name(), "Draft name");
+        assert_eq!(draft.source_hash(), draft_hash);
+        assert!(draft.is_in_memory());
+        assert!(draft.is_out_of_date());
     }
 }
