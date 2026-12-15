@@ -4,6 +4,24 @@ use std::collections::HashMap;
 /// Adds model editing diagnostics.
 pub(crate) fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "model_no_saved_snapshot",
+        HashMap::from([
+            ("en", "This model has no saved state to revert to"),
+            ("zh", "此模型没有可还原的已保存状态"),
+            (
+                "de",
+                "Für dieses Modell gibt es keinen gespeicherten Stand zur Wiederherstellung",
+            ),
+            (
+                "es",
+                "Este modelo no tiene un estado guardado al que volver",
+            ),
+            ("fr", "Ce modèle n’a aucun état enregistré à restaurer"),
+            ("ja", "このモデルには復元できる保存済みの状態がありません"),
+            ("ko", "이 모델에는 되돌릴 수 있는 저장된 상태가 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "model_connection_index_out_of_bounds",
         HashMap::from([
             ("en", "Connection index %{index} is out of bounds"),

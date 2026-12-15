@@ -714,6 +714,26 @@ impl ModelData {
             .is_none_or(|saved| *saved != self.snapshot_locked())
     }
 
+    /// Restores the saved fields under the document mutation lock.
+    fn revert_to_last_save(&self) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let baseline = self.saved_snapshot.read();
+        let saved = baseline
+            .as_deref()
+            .ok_or_else(|| Message::error(MessageCategory::File, "model_no_saved_snapshot"))?;
+
+        *self.metadata.write() = saved.metadata().clone();
+        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
+        *self.background_decorations.write() = saved.background_decorations().to_vec();
+        *self.global_settings.write() = saved.global_settings().clone();
+        *self.components.write() = saved.components().to_vec();
+        *self.connections.write() = saved.connections().to_vec();
+        *self.translations.write() = saved.translations().clone();
+        *self.parameter_definition.write() = saved.parameter_definition().clone();
+        *self.variable_definition.write() = saved.variable_definition().clone();
+        Ok(())
+    }
+
     /// Returns all current values; callers must hold the mutation lock.
     fn snapshot_locked(&self) -> constant::Model {
         constant::Model::new(
@@ -1089,6 +1109,17 @@ impl Model {
     #[must_use]
     pub fn is_out_of_date(&self) -> bool {
         self.data.is_out_of_date()
+    }
+
+    /// Discards unsaved edits and restores the last loaded or successfully saved state.
+    ///
+    /// Updates all clones sharing this model without reading or writing its file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without modifying an unsaved draft or project copy.
+    pub fn revert_to_last_save(&self) -> Result<(), Message> {
+        self.data.revert_to_last_save()
     }
 
     /// Returns the absolute path where the model is saved.
@@ -2599,6 +2630,29 @@ mod tests {
     }
 
     #[test]
+    fn revert_model_restores_the_latest_save_across_clones_without_disk_access() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let clone = model.clone();
+        let loaded = model.snapshot();
+        model.set_name("Unsaved model");
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(model.snapshot(), loaded);
+
+        model.set_name("Saved model");
+        model.save().unwrap();
+        let saved = model.snapshot();
+        model.set_name("Another edit");
+        fs::remove_file(model.file_path()).unwrap();
+
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(model.snapshot(), saved);
+        assert!(!model.is_out_of_date());
+        assert!(!model.file_path().exists());
+    }
+
+    #[test]
     fn opening_a_missing_model_leaves_it_in_memory_until_saved() {
         let directory = TestDirectory::new();
         let project = Project::create(directory.path.clone(), "test-project").unwrap();
@@ -2613,6 +2667,13 @@ mod tests {
         assert!(!project.models_dir().exists());
 
         model.set_name("Saved model");
+        let before = model.snapshot();
+        let error = model.revert_to_last_save().unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "model_no_saved_snapshot"
+        );
+        assert_eq!(model.snapshot(), before);
         assert_eq!(project.open_model(file_name).unwrap().name(), "missing");
         model.save().unwrap();
 
