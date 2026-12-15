@@ -1080,8 +1080,8 @@ impl ComponentData {
         )
     }
 
-    /// Removes an exposed port and any bound node and wires.
-    fn remove_port(&self, id: &PortKey) -> Result<(), Message> {
+    /// Returns the removed port and discards any bound interface node and its incident wires.
+    fn remove_port(&self, id: &PortKey) -> Result<Port, Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let mut interfaces = self.interface_components.write();
@@ -1092,11 +1092,10 @@ impl ComponentData {
             let mut connections = self.connections.write();
             let removed = interfaces.remove(node_index);
             Self::remove_incident_connections(&mut connections, removed.id());
-            ports.remove(index);
+            Ok(ports.remove(index))
         } else {
-            ports.remove(index);
+            Ok(ports.remove(index))
         }
-        Ok(())
     }
 
     /// Renames a nested instance and updates its wires.
@@ -1789,12 +1788,14 @@ impl Component {
         self.data.rename_port(id, new_id)
     }
 
-    /// Removes an exposed port, its interface node, and that node's incident wires.
+    /// Removes and returns an exposed port.
+    ///
+    /// Any bound interface node and its incident wires are also removed but not returned.
     ///
     /// # Errors
     ///
     /// Rejects a missing or ambiguous port or an ambiguous interface binding.
-    pub fn remove_port(&self, id: &PortKey) -> Result<(), Message> {
+    pub fn remove_port(&self, id: &PortKey) -> Result<Port, Message> {
         self.data.remove_port(id)
     }
 
@@ -3172,10 +3173,11 @@ mod tests {
 
         let port = component.port(&renamed_input).unwrap();
         let interface = component.interface_component(&renamed_entry).unwrap();
-        component.remove_port(&renamed_input).unwrap();
+        let removed_port = component.remove_port(&renamed_input).unwrap();
+        assert_eq!(removed_port, port);
         assert!(component.interface_component(&renamed_entry).is_err());
         assert_eq!(component.connections(), Vec::<Connection>::new());
-        component.add_port(port).unwrap();
+        component.add_port(removed_port).unwrap();
         component.add_interface_component(interface).unwrap();
         component
             .remove_interface_component(&renamed_entry)
