@@ -61,3 +61,51 @@ fn test_editable_table_set_cell_invalid_column() {
         "datastore_key_not_found"
     );
 }
+
+#[test]
+fn test_editable_table_row_and_index_operations_and_reset() {
+    let definition = TableDefinition::new_with_default(
+        "A table",
+        vec![
+            (store_key!("col1"), NumberDefinition::new("Column 1")),
+            (store_key!("col2"), NumberDefinition::new("Column 2")),
+        ],
+        vec![vec!["1", "2"]],
+    );
+    let mut editable = TableFrozen::new(definition).thaw();
+    assert_eq!(editable.row_count(), 1);
+
+    editable.set_rows(vec![
+        vec!["10"],
+        vec!["20", "21", "ignored"],
+        vec!["30", "31"],
+    ]);
+    assert_eq!(editable.row_count(), 3);
+    assert_eq!(editable.cell_by_index(0, 1).map(AsRef::as_ref), Some(""));
+    assert_eq!(editable.row(1).unwrap().len(), 2);
+
+    editable.set_cell_by_index(0, 1, "11").unwrap();
+    assert_eq!(editable.cell_by_index(0, 1).map(AsRef::as_ref), Some("11"));
+    assert!(editable.set_cell_by_index(0, 5, "x").is_err());
+    assert!(editable.set_cell_by_index(5, 0, "x").is_err());
+
+    editable.swap_rows(0, 2).unwrap();
+    assert_eq!(editable.cell_by_index(0, 0).map(AsRef::as_ref), Some("30"));
+    assert_eq!(editable.cell_by_index(2, 0).map(AsRef::as_ref), Some("10"));
+    assert!(editable.swap_rows(0, 9).is_err());
+
+    editable.move_row(2, 0).unwrap();
+    assert_eq!(editable.cell_by_index(0, 0).map(AsRef::as_ref), Some("10"));
+    assert_eq!(editable.cell_by_index(1, 0).map(AsRef::as_ref), Some("30"));
+    assert!(editable.move_row(9, 0).is_err());
+
+    editable.set_parameter("p_ref");
+    editable.clear_rows();
+    assert_eq!(editable.row_count(), 0);
+
+    editable.reset_to_default();
+    assert_eq!(editable.row_count(), 1);
+    assert_eq!(editable.cell_by_index(0, 0).map(AsRef::as_ref), Some("1"));
+    assert_eq!(editable.cell_by_index(0, 1).map(AsRef::as_ref), Some("2"));
+    assert_eq!(editable.parameter().as_ref(), "");
+}

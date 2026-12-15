@@ -110,19 +110,50 @@ impl TableWithUnitsEditable {
         self.definition.count()
     }
 
-    /// Sets the value of a cell (value only; use [`set_column_unit`] to change units).
+    /// Sets the value of a cell by row and column index (value only; use [`set_unit_by_index`] to
+    /// change units).
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message if `row` or `column` is out of bounds.
+    ///
+    /// [`set_unit_by_index`]: Self::set_unit_by_index
+    pub fn set_cell_by_index<S: Into<ShareableString>>(
+        &mut self,
+        row: usize,
+        column: usize,
+        value: S,
+    ) -> Result<(), Message> {
+        let Some(row_data) = self.rows.get_mut(row) else {
+            return Err(Message::error(
+                MessageCategory::Datastore,
+                "datastore_index_not_found",
+            ));
+        };
+        debug_assert_eq!(row_data.len(), self.definition.count());
+        let Some(column_data) = row_data.get_mut(column) else {
+            return Err(Message::error(
+                MessageCategory::Datastore,
+                "datastore_index_not_found",
+            ));
+        };
+        *column_data = value.into();
+        Ok(())
+    }
+
+    /// Sets the value of a cell (value only; use [`set_unit_by_name`] to change units).
     ///
     /// # Errors
     ///
     /// Returns an error message if `column_name` does not match a column in the
     /// table's definition or if the row is out of bounds.
     ///
-    /// [`set_column_unit`]: Self::set_column_unit
-    pub fn set_cell<S: Into<ShareableString>, V: Into<ShareableString>>(
+    /// [`set_unit_by_name`]: Self::set_unit_by_name
+    pub fn set_cell<S1: Into<ShareableString>, S2: Into<ShareableString>>(
         &mut self,
         row: usize,
-        column_name: S,
-        value: V,
+        column_name: S1,
+        value: S2,
     ) -> Result<(), Message> {
         let col_name = column_name.into();
         let Some(column_index) = self.definition.get_column_index_by_name(col_name) else {
@@ -132,23 +163,67 @@ impl TableWithUnitsEditable {
             ));
         };
 
-        if let Some(row_data) = self.rows.get_mut(row) {
-            debug_assert_eq!(row_data.len(), self.definition.count());
-            if let Some(column_data) = row_data.get_mut(column_index) {
-                *column_data = value.into();
-                Ok(())
-            } else {
-                Err(Message::error(
-                    MessageCategory::Datastore,
-                    "datastore_index_not_found",
-                ))
-            }
-        } else {
-            Err(Message::error(
+        self.set_cell_by_index(row, column_index, value)
+    }
+
+    /// Replaces all rows in the table.
+    ///
+    /// Each row is padded with empty strings or truncated to the definition's column count.
+    pub fn set_rows<S: Into<ShareableString>>(&mut self, rows: Vec<Vec<S>>) {
+        let column_count = self.definition.count();
+        self.rows = rows
+            .into_iter()
+            .map(|row| {
+                let mut converted: Vec<ShareableString> = row.into_iter().map(Into::into).collect();
+                converted.resize(column_count, ShareableString::default());
+                converted
+            })
+            .collect();
+    }
+
+    /// Removes all rows from the table.
+    pub fn clear_rows(&mut self) {
+        self.rows.clear();
+    }
+
+    /// Swaps the rows at indices `a` and `b`.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message if either index is out of bounds.
+    pub fn swap_rows(&mut self, a: usize, b: usize) -> Result<(), Message> {
+        if a >= self.rows.len() || b >= self.rows.len() {
+            return Err(Message::error(
                 MessageCategory::Datastore,
                 "datastore_index_not_found",
-            ))
+            ));
         }
+        self.rows.swap(a, b);
+        Ok(())
+    }
+
+    /// Moves the row at index `from` to index `to`, shifting intermediate rows.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error message if either index is out of bounds.
+    pub fn move_row(&mut self, from: usize, to: usize) -> Result<(), Message> {
+        if from >= self.rows.len() || to >= self.rows.len() {
+            return Err(Message::error(
+                MessageCategory::Datastore,
+                "datastore_index_not_found",
+            ));
+        }
+        if from != to {
+            let row = self.rows.remove(from);
+            self.rows.insert(to, row);
+        }
+        Ok(())
+    }
+
+    /// Resets the table rows, column units, and parameter reference to the definition's defaults.
+    pub fn reset_to_default(&mut self) {
+        *self = TableWithUnitsFrozen::new(self.definition.clone()).thaw();
     }
 
     /// Sets the unit for a column by index.
@@ -190,7 +265,7 @@ impl TableWithUnitsEditable {
         self.set_unit_by_index(column_index, unit)
     }
 
-    /// Sets the unit for a column by name.
+    /// Sets the unit for a column by name. Alias for [`Self::set_unit_by_name`].
     ///
     /// # Errors
     ///
