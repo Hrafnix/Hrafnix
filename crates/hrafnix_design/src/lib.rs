@@ -28,6 +28,8 @@ mod common;
 pub mod component;
 /// Independently lockable state of open simulation models.
 pub mod model;
+/// Convenience re-exports for common design types.
+pub mod prelude;
 /// Project context and directory layout shared across open design objects.
 pub mod project;
 /// Expression verification shared by model and component snapshots.
