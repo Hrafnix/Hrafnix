@@ -9,8 +9,11 @@ use hrafnix_domain::constant::{
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
+use hrafnix_domain::{
+    Icon, MINIMUM_COMPONENT_SIZE, minimum_version::MinimumVersion, port::PortType,
+};
 use hrafnix_files::data::component::ComponentFile;
+use hrafnix_files::formats::component::component_file_exists;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
@@ -62,19 +65,41 @@ pub(crate) struct ComponentData {
 }
 
 impl ComponentData {
-    /// Loads a local component through the project's file cache.
-    ///
-    /// # Errors
-    ///
-    /// Propagates localized filename, I/O, or schema errors from the cache.
+    /// Loads a local component or initializes an unsaved draft.
     pub(crate) fn open(project_data: ProjectData, file_name: &Utf8Path) -> Result<Self, Message> {
-        let cached = project_data.file_cache().read_component_file(
-            project_data.working_directory(),
-            file_name,
-            None,
-        )?;
-        let file = cached.file();
-        Ok(Self {
+        let root = project_data.working_directory();
+        if component_file_exists(root, file_name)? {
+            let cached = project_data
+                .file_cache()
+                .read_component_file(root, file_name, None)?;
+            return Ok(Self::from_file(project_data, file_name, cached.file()));
+        }
+
+        project_data
+            .file_cache()
+            .invalidate_component(root, file_name);
+        let metadata = Metadata::new(
+            file_name.file_stem().unwrap_or(file_name.as_str()).into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::CURRENT,
+        );
+        let source = ComponentSource::File {
+            path: file_name.to_owned(),
+        };
+        let gui_metadata = GuiMetadata::new(
+            constant::Dimension::new(MINIMUM_COMPONENT_SIZE, MINIMUM_COMPONENT_SIZE),
+            Icon::File("component.svg".into()),
+        );
+        let mut file =
+            ComponentFile::try_from(&constant::Component::empty(metadata, source, gui_metadata))?;
+        file.launder(project_data.shared_string_store());
+        Ok(Self::from_file(project_data, file_name, &file))
+    }
+
+    /// Initializes editable state and source baselines from a component snapshot.
+    fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ComponentFile) -> Self {
+        Self {
             edits: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
@@ -100,7 +125,7 @@ impl ComponentData {
             parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
             project_data,
-        })
+        }
     }
 
     /// Copies coherent definition state into fresh locks within the same project.
@@ -1225,7 +1250,8 @@ impl ComponentData {
 /// }
 /// ```
 ///
-/// Source hashes and derived requirements describe the original loaded file.
+/// Source hashes and derived requirements describe the initial snapshot, whether
+/// loaded from disk or initialized as an empty draft.
 /// File conversion, validation, and saving derive current required-port flags/groups.
 /// Editing alone does not recalculate the raw stored flags or resolve nested sources.
 ///
@@ -1420,22 +1446,26 @@ impl Component {
         self.data.rename_component(id, new_id)
     }
 
-    /// Opens a local component through the project's shared file cache.
+    /// Opens a local component through the project's shared file cache, or starts an
+    /// empty component in memory if the file is missing.
     ///
     /// `file_name` must be a single `snake_case` `.hxc` filename under `components/`.
-    /// Like file reads, this does not perform full semantic or canvas validation.
+    /// A new component uses the filename stem as its display name, minimum drawing
+    /// dimensions, and an unresolved `component.svg` icon reference. Nothing is
+    /// written until [`Self::save`] is called. Opening an existing component does
+    /// not perform full semantic or canvas validation.
     /// Also available through [`Project::open_component`].
     ///
     /// # Errors
     ///
-    /// Returns localized filename, I/O, or schema errors from the file cache.
+    /// Returns localized filename, I/O, or schema errors while checking or loading the file.
     pub fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
         Ok(Self {
             data: ComponentData::open(project.data().clone(), file_name)?,
         })
     }
 
-    /// Returns the absolute destination, which may not exist yet for an unsaved copy.
+    /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
@@ -1447,7 +1477,7 @@ impl Component {
         self.data.source()
     }
 
-    /// Returns the original file hash, unaffected by edits.
+    /// Returns the initial snapshot's file hash, unaffected by edits.
     #[must_use]
     pub const fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
@@ -3273,14 +3303,75 @@ mod tests {
     }
 
     #[test]
-    fn project_opening_rejects_invalid_names_and_missing_files_with_localized_errors() {
+    fn opening_a_missing_component_leaves_it_in_memory_until_saved() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let name = Utf8Path::new("new_component.hxc");
+        let component = project.open_component(name).unwrap();
+        assert_eq!(component.name(), "new_component");
+        assert!(
+            component
+                .name()
+                .ptr_eq(&project.shared_string_store().get("new_component"))
+        );
+        assert_eq!(component.file_path(), project.components_dir().join(name));
+        assert_eq!(
+            component.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        assert_eq!(
+            component.snapshot(),
+            constant::Component::empty(
+                component.metadata(),
+                component.source().clone(),
+                component.gui_metadata(),
+            )
+        );
+        assert!(!project.components_dir().exists());
+
+        component.set_name("Saved component");
+        assert_eq!(
+            Component::open(&project, name).unwrap().name(),
+            "new_component"
+        );
+        component.save().unwrap();
+
+        assert!(component.file_path().is_file());
+        assert_eq!(
+            project.open_component(name).unwrap().name(),
+            "Saved component"
+        );
+    }
+
+    #[test]
+    fn opening_a_deleted_component_does_not_load_its_cached_snapshot() {
         let directory = TestDirectory::new();
         let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let loaded = project.open_component(name).unwrap();
+        assert_eq!(loaded.name(), "Example");
+        fs::remove_file(loaded.file_path()).unwrap();
+
+        let draft = project.open_component(name).unwrap();
+        assert_eq!(draft.name(), "example");
+        assert_eq!(draft.ports(), Vec::<Port>::new());
+        assert!(!draft.file_path().exists());
+    }
+
+    #[test]
+    fn project_opening_rejects_invalid_names_and_entries_with_localized_errors() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        fs::create_dir(project.components_dir().join("directory.hxc")).unwrap();
+        fs::write(project.components_dir().join("malformed.hxc"), "{").unwrap();
         for name in [
             "../example.hxc",
             "nested/example.hxc",
             "example.hxm",
-            "missing.hxc",
+            "directory.hxc",
+            "malformed.hxc",
         ] {
             let error = project.open_component(Utf8Path::new(name)).unwrap_err();
             assert_eq!(error.category(), MessageCategory::File);
