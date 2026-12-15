@@ -4,6 +4,30 @@ use std::collections::HashMap;
 /// Adds localized user-component editing errors and history labels.
 pub(crate) fn add_component_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "component_no_saved_snapshot",
+        HashMap::from([
+            ("en", "This component has no saved state to revert to"),
+            ("zh", "此组件没有可还原的已保存状态"),
+            (
+                "de",
+                "Für diese Komponente gibt es keinen gespeicherten Stand zur Wiederherstellung",
+            ),
+            (
+                "es",
+                "Este componente no tiene un estado guardado al que volver",
+            ),
+            ("fr", "Ce composant n’a aucun état enregistré à restaurer"),
+            (
+                "ja",
+                "このコンポーネントには復元できる保存済みの状態がありません",
+            ),
+            (
+                "ko",
+                "이 구성 요소에는 되돌릴 수 있는 저장된 상태가 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "component_foreground_decoration_not_found",
         HashMap::from([
             (

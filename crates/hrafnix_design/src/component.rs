@@ -905,6 +905,28 @@ impl ComponentData {
             .is_none_or(|saved| *saved != self.snapshot_locked(self.source().clone()))
     }
 
+    /// Restores the saved fields under the document edit lock.
+    fn revert_to_last_save(&self) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let baseline = self.saved_snapshot.read();
+        let saved = baseline
+            .as_deref()
+            .ok_or_else(|| Message::error(MessageCategory::File, "component_no_saved_snapshot"))?;
+
+        *self.metadata.write() = saved.metadata().clone();
+        *self.gui_metadata.write() = saved.gui_metadata().clone();
+        *self.ports.write() = saved.ports().to_vec();
+        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
+        *self.background_decorations.write() = saved.background_decorations().to_vec();
+        *self.components.write() = saved.components().to_vec();
+        *self.interface_components.write() = saved.interface_components().to_vec();
+        *self.connections.write() = saved.connections().to_vec();
+        *self.translations.write() = saved.translations().clone();
+        *self.parameter_definition.write() = saved.parameter_definition().clone();
+        *self.variable_definition.write() = saved.variable_definition().clone();
+        Ok(())
+    }
+
     /// Captures all fields with the selected root provenance; callers hold the edit lock.
     fn snapshot_locked(&self, source: ComponentSource) -> constant::Component {
         constant::Component::new(
@@ -1540,6 +1562,17 @@ impl Component {
     #[must_use]
     pub fn is_out_of_date(&self) -> bool {
         self.data.is_out_of_date()
+    }
+
+    /// Discards unsaved edits and restores the last loaded or successfully saved state.
+    ///
+    /// Updates all clones sharing this component without reading or writing its file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without modifying an unsaved draft or project copy.
+    pub fn revert_to_last_save(&self) -> Result<(), Message> {
+        self.data.revert_to_last_save()
     }
 
     /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
@@ -3637,6 +3670,26 @@ mod tests {
     }
 
     #[test]
+    fn revert_component_restores_saved_interface_and_wiring_across_clones() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let clone = component.clone();
+        let saved = component.snapshot();
+        component.set_name("Unsaved component");
+        component.set_ports(Vec::new());
+        component.set_interface_components(Vec::new());
+        component.set_connections(Vec::new());
+        assert!(component.is_out_of_date());
+
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(component.snapshot(), saved);
+        assert!(!component.is_out_of_date());
+    }
+
+    #[test]
     fn opening_a_missing_component_leaves_it_in_memory_until_saved() {
         let directory = TestDirectory::new();
         let project = Project::create(directory.path.clone(), "test-project").unwrap();
@@ -3669,6 +3722,13 @@ mod tests {
         assert!(!project.components_dir().exists());
 
         component.set_name("Saved component");
+        let before = component.snapshot();
+        let error = component.revert_to_last_save().unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "component_no_saved_snapshot"
+        );
+        assert_eq!(component.snapshot(), before);
         assert_eq!(
             Component::open(&project, name).unwrap().name(),
             "new_component"

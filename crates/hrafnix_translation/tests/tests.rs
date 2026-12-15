@@ -6,8 +6,9 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 258] = [
+const TRANSLATION_KEYS: [&str; 259] = [
     "model_no_saved_snapshot",
+    "component_no_saved_snapshot",
     "component_foreground_decoration_not_found",
     "component_background_decoration_not_found",
     "model_background_decoration_not_found",
