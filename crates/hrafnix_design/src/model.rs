@@ -139,6 +139,12 @@ impl ModelData {
         })
     }
 
+    /// Returns the validated local filename under `models/`.
+    #[must_use]
+    pub(crate) fn file_name(&self) -> &Utf8Path {
+        self.file_name.as_path()
+    }
+
     /// Returns the absolute document destination.
     #[must_use]
     pub(crate) fn file_path(&self) -> &Utf8Path {
@@ -1127,6 +1133,12 @@ impl Model {
     #[must_use]
     pub fn is_out_of_date(&self) -> bool {
         self.data.is_out_of_date()
+    }
+
+    /// Returns the validated single `.hxm` filename under `models/`.
+    #[must_use]
+    pub fn file_name(&self) -> &Utf8Path {
+        self.data.file_name()
     }
 
     /// Discards unsaved edits and restores the last loaded or successfully saved state.
@@ -3720,5 +3732,19 @@ mod tests {
             .map(|message| message.object_path().unwrap().object_key().as_str())
             .collect();
         assert_eq!(failing_instances, ["first", "second"]);
+    }
+
+    #[test]
+    fn file_name_tracks_open_and_save_as() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let mut model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        assert_eq!(model.file_name(), Utf8Path::new("example.hxm"));
+        model.save_as(Utf8Path::new("renamed.hxm")).unwrap();
+        assert_eq!(model.file_name(), Utf8Path::new("renamed.hxm"));
+        assert_eq!(
+            model.file_path(),
+            project.models_dir().join("renamed.hxm").as_path()
+        );
     }
 }

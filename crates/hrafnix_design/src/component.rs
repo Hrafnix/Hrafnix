@@ -218,6 +218,11 @@ impl ComponentData {
         })
     }
 
+    /// Returns the validated local filename under `components/`.
+    pub(crate) fn file_name(&self) -> &Utf8Path {
+        self.file_name.as_path()
+    }
+
     /// Returns the absolute document destination.
     pub(crate) fn file_path(&self) -> &Utf8Path {
         self.file_path.as_path()
@@ -1574,6 +1579,12 @@ impl Component {
     #[must_use]
     pub fn is_out_of_date(&self) -> bool {
         self.data.is_out_of_date()
+    }
+
+    /// Returns the validated single `.hxc` filename under `components/`.
+    #[must_use]
+    pub fn file_name(&self) -> &Utf8Path {
+        self.data.file_name()
     }
 
     /// Discards unsaved edits and restores the last loaded or successfully saved state.
@@ -4141,5 +4152,21 @@ mod tests {
         );
         assert_eq!(component.snapshot(), snapshot);
         assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn file_name_tracks_open_and_save_as() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let mut component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        assert_eq!(component.file_name(), Utf8Path::new("example.hxc"));
+        component.save_as(Utf8Path::new("renamed.hxc")).unwrap();
+        assert_eq!(component.file_name(), Utf8Path::new("renamed.hxc"));
+        assert_eq!(
+            component.file_path(),
+            project.components_dir().join("renamed.hxc").as_path()
+        );
     }
 }
