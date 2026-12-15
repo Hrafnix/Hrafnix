@@ -1353,38 +1353,25 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
 }
 
 #[test]
-fn duplicate_connections_are_rejected_except_for_input_multi_ports() {
+fn duplicate_connections_are_rejected_for_all_compatible_port_pairs() {
     let directory = TestDirectory::new();
     for root in ["model", "component"] {
         let file_name = file_name_for(root, "duplicate_connections");
-        for (first_role, first_kind, second_role, second_kind, allowed) in [
-            ("output", "signal", "input", "signal", false),
-            ("output", "signal", "input-multi", "signal", true),
-            ("input-multi", "signal", "output", "signal", true),
-            ("power", "hydraulic", "power", "hydraulic", false),
-            ("power-multi", "hydraulic", "power", "hydraulic", false),
-            (
-                "power-multi",
-                "hydraulic",
-                "power-multi",
-                "hydraulic",
-                false,
-            ),
+        for (first_role, first_kind, second_role, second_kind) in [
+            ("output", "signal", "input", "signal"),
+            ("output", "signal", "input-multi", "signal"),
+            ("input-multi", "signal", "output", "signal"),
+            ("power", "hydraulic", "power", "hydraulic"),
+            ("power-multi", "hydraulic", "power", "hydraulic"),
+            ("power-multi", "hydraulic", "power-multi", "hydraulic"),
             (
                 "bidirectional-signal",
                 "signal",
                 "bidirectional-signal",
                 "signal",
-                false,
             ),
-            ("petri-net", "petri_net", "petri-net", "petri_net", false),
-            (
-                "petri-net-multi",
-                "petri_net",
-                "petri-net",
-                "petri_net",
-                false,
-            ),
+            ("petri-net", "petri_net", "petri-net", "petri_net"),
+            ("petri-net-multi", "petri_net", "petri-net", "petri_net"),
         ] {
             for reversed in [false, true] {
                 let mut value = document(root, instances_json());
@@ -1416,11 +1403,7 @@ fn duplicate_connections_are_rejected_except_for_input_multi_ports() {
                     &directory,
                     &file_name,
                     &value,
-                    if allowed {
-                        None
-                    } else {
-                        Some("files_connection_duplicate")
-                    },
+                    Some("files_connection_duplicate"),
                 );
             }
         }
@@ -1460,6 +1443,9 @@ fn file_connection_checks_remain_pairwise_without_graph_limits() {
                 "line": {"midpoints": []}
             }
         ]);
+        assert_connection_document(root, &directory, &file_name, &value, None);
+        // The two different outputs may also share an input multiport.
+        value[root]["components"][1]["ports"][0]["type"] = json!("input-multi");
         assert_connection_document(root, &directory, &file_name, &value, None);
         value[root]["components"][0]["ports"][0]["type"] = json!("unknown");
         value[root]["components"][0]["ports"][0]["kind"] = json!("unknown");

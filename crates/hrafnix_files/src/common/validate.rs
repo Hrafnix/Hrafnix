@@ -535,37 +535,33 @@ fn collect_connection_endpoint_errors(
             ));
             continue;
         }
-        if !matches!(from_type, PortType::InputMulti(_))
-            && !matches!(to_type, PortType::InputMulti(_))
-        {
-            let from_endpoint = (connection.from_component(), connection.from_port());
-            let to_endpoint = (connection.to_component(), connection.to_port());
-            let pair = if from_endpoint <= to_endpoint {
-                (from_endpoint, to_endpoint)
-            } else {
-                (to_endpoint, from_endpoint)
-            };
-            if !seen_connections.insert(pair) {
-                errors.push(Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_connection_duplicate".into(),
-                    [
-                        (
-                            "from_component".into(),
-                            connection.from_component().as_str().into(),
-                        ),
-                        ("from_port".into(), connection.from_port().as_str().into()),
-                        (
-                            "to_component".into(),
-                            connection.to_component().as_str().into(),
-                        ),
-                        ("to_port".into(), connection.to_port().as_str().into()),
-                    ]
-                    .into(),
-                    None,
-                ));
-            }
+        let from_endpoint = (connection.from_component(), connection.from_port());
+        let to_endpoint = (connection.to_component(), connection.to_port());
+        let pair = if from_endpoint <= to_endpoint {
+            (from_endpoint, to_endpoint)
+        } else {
+            (to_endpoint, from_endpoint)
+        };
+        if !seen_connections.insert(pair) {
+            errors.push(Message::new_with_params(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_connection_duplicate".into(),
+                [
+                    (
+                        "from_component".into(),
+                        connection.from_component().as_str().into(),
+                    ),
+                    ("from_port".into(), connection.from_port().as_str().into()),
+                    (
+                        "to_component".into(),
+                        connection.to_component().as_str().into(),
+                    ),
+                    ("to_port".into(), connection.to_port().as_str().into()),
+                ]
+                .into(),
+                None,
+            ));
         }
     }
 }

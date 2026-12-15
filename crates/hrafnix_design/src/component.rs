@@ -699,7 +699,7 @@ impl ComponentData {
     ///
     /// # Errors
     ///
-    /// Rejects missing or ambiguous endpoints and duplicate pairs, except input multiports.
+    /// Rejects missing or ambiguous endpoints and duplicate pairs.
     pub(crate) fn add_connection(
         &self,
         from_component: ComponentKey,
@@ -718,16 +718,9 @@ impl ComponentData {
             to_port,
             ConnectionLine::new(Vec::new()),
         );
-        let (from_type, to_type) =
-            Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
+        Self::connection_port_types(&components, &interfaces, &ports, &connection)?;
         common::edit(&self.connections, |connections| {
-            common::add_connection(
-                connections,
-                connection,
-                from_type,
-                to_type,
-                self.shared_string_store(),
-            )
+            common::add_connection(connections, connection, self.shared_string_store())
         })
     }
 
@@ -1894,8 +1887,8 @@ impl Component {
     /// Appends a connection between nested instances or exposed-port interface nodes.
     ///
     /// Returns its current list index. Duplicate endpoint pairs are rejected in either
-    /// direction unless either saved port type is `InputMulti`. New routes have no bend
-    /// points. This does not perform full port compatibility or canvas validation.
+    /// direction. New routes have no bend points. This does not perform full port
+    /// compatibility or canvas validation.
     ///
     /// # Errors
     ///
@@ -3009,8 +3002,11 @@ mod tests {
             .unwrap()
             .set_port_type(PortType::InputMulti(SignalKind::Scalar));
         component.update_component(child.into()).unwrap();
-        assert_eq!(add().unwrap(), 1);
-        let second = component.connection(1).unwrap();
+        assert_eq!(
+            add().unwrap_err().translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        assert_eq!(component.connections(), vec![original.clone()]);
         let removed = component
             .remove_connection(
                 original.from_component(),
@@ -3020,7 +3016,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(removed, original);
-        assert_eq!(component.connections(), vec![second]);
+        assert_eq!(component.connections(), Vec::new());
         let missing = component.connection(usize::MAX).unwrap_err();
         assert_eq!(
             missing.translate_data().message_key().as_str(),

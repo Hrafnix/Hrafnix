@@ -354,17 +354,13 @@ pub(super) fn connection_matches(
 pub(super) fn add_connection(
     connections: &mut Vec<Connection>,
     mut connection: Connection,
-    from_type: PortType,
-    to_type: PortType,
     store: &SharedStringStore,
 ) -> Result<usize, Message> {
     let from = (connection.from_component(), connection.from_port());
     let to = (connection.to_component(), connection.to_port());
-    if !matches!(from_type, PortType::InputMulti(_))
-        && !matches!(to_type, PortType::InputMulti(_))
-        && connections
-            .iter()
-            .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
+    if connections
+        .iter()
+        .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
     {
         return Err(Message::new_with_params(
             MessageLevel::Error,

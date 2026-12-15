@@ -495,7 +495,7 @@ impl ModelData {
     /// # Errors
     ///
     /// Returns a localized error for missing or ambiguous endpoints, or a duplicate
-    /// pair unless either endpoint is an input multiport. Does not modify state on error.
+    /// pair. Does not modify state on error.
     pub(crate) fn add_connection(
         &self,
         from_component: ComponentKey,
@@ -504,7 +504,7 @@ impl ModelData {
         to_port: PortKey,
     ) -> Result<usize, Message> {
         let _mutation = self.mutation_lock.lock();
-        // Keep endpoint types stable through the duplicate check and append.
+        // Keep endpoints stable through the duplicate check and append.
         let components = self.components.read();
         let connection = Connection::new(
             from_component,
@@ -513,12 +513,10 @@ impl ModelData {
             to_port,
             ConnectionLine::new(Vec::new()),
         );
-        let (from_type, to_type) = Self::connection_port_types(&components, &connection)?;
+        Self::connection_port_types(&components, &connection)?;
         common::add_connection(
             &mut self.connections.write(),
             connection,
-            from_type,
-            to_type,
             self.shared_string_store(),
         )
     }
@@ -1281,7 +1279,7 @@ impl Model {
     ///
     /// The new connection has no bend points. Returns its current list index for
     /// inspection through [`Self::connection`]. Duplicate endpoint pairs are rejected
-    /// in either direction, unless either saved port type is `InputMulti`.
+    /// in either direction.
     /// This resolves endpoint IDs and checks duplicates, but does not perform full
     /// semantic or canvas validation.
     ///
@@ -1308,7 +1306,7 @@ impl Model {
     /// # Errors
     ///
     /// Returns a localized error for missing or ambiguous endpoints, or a duplicate
-    /// pair unless either endpoint is an input multiport. Does not modify state on error.
+    /// pair. Does not modify state on error.
     pub fn add_connection(
         &self,
         from_component: ComponentKey,
@@ -1748,14 +1746,26 @@ mod tests {
     }
 
     #[test]
-    fn input_multi_connection_adds_allow_repeated_pairs_in_either_orientation() {
+    fn input_multi_connection_adds_reject_repeated_pairs_in_either_orientation() {
         let directory = TestDirectory::new();
         let project = directory.project();
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
         set_connection_components(&model);
         set_second_input_type(&model, PortType::InputMulti(SignalKind::Scalar));
         let endpoints = test_connection(Position::new(10, 10));
-        for (expected_index, reverse) in [false, false, true].into_iter().enumerate() {
+        assert_eq!(
+            model
+                .add_connection(
+                    endpoints.from_component().clone(),
+                    endpoints.from_port().clone(),
+                    endpoints.to_component().clone(),
+                    endpoints.to_port().clone(),
+                )
+                .unwrap(),
+            0
+        );
+        let original = model.connection(0).unwrap();
+        for reverse in [false, true] {
             let (from_component, from_port, to_component, to_port) = if reverse {
                 (
                     endpoints.to_component(),
@@ -1771,23 +1781,20 @@ mod tests {
                     endpoints.to_port(),
                 )
             };
-            let index = model
+            let error = model
                 .add_connection(
                     from_component.clone(),
                     from_port.clone(),
                     to_component.clone(),
                     to_port.clone(),
                 )
-                .unwrap();
-            assert_eq!(index, expected_index);
-            let added = model.connection(index).unwrap();
-            assert_eq!(added.from_component(), from_component);
-            assert_eq!(added.from_port(), from_port);
-            assert_eq!(added.to_component(), to_component);
-            assert_eq!(added.to_port(), to_port);
-            assert_eq!(added.line().midpoints(), &[]);
+                .unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_connection_duplicate"
+            );
+            assert_eq!(model.connections(), vec![original.clone()]);
         }
-        assert_eq!(model.connections().len(), 3);
     }
 
     #[test]
@@ -1905,7 +1912,6 @@ mod tests {
                 match result {
                     Ok(index) => indices.push(index),
                     Err(error) => {
-                        assert!(!multi);
                         assert_eq!(
                             error.translate_data().message_key().as_str(),
                             "files_connection_duplicate"
@@ -1913,12 +1919,7 @@ mod tests {
                     }
                 }
             }
-            indices.sort_unstable();
-            if multi {
-                assert_eq!(indices, vec![0, 1]);
-            } else {
-                assert_eq!(indices, vec![0]);
-            }
+            assert_eq!(indices, vec![0]);
             assert_eq!(model.connections().len(), indices.len());
         }
     }
