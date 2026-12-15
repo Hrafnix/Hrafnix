@@ -1,5 +1,5 @@
 use crate::common;
-use crate::project::ProjectData;
+use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
@@ -96,6 +96,37 @@ impl ModelData {
             parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         }
+    }
+
+    /// Copies coherent editing state into fresh locks owned by the destination project.
+    fn copy_to_project(
+        &self,
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        validate_file_name(file_name)?;
+        let mut snapshot = self.snapshot();
+        snapshot.launder(project_data.shared_string_store());
+        Ok(Self {
+            mutation_lock: Arc::new(Mutex::new(())),
+            file_name: Arc::new(file_name.to_owned()),
+            file_path: Arc::new(project_data.models_dir().join(file_name)),
+            source_hash: self.source_hash,
+            metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
+            foreground_decorations: Arc::new(RwLock::new(
+                snapshot.foreground_decorations().to_vec(),
+            )),
+            background_decorations: Arc::new(RwLock::new(
+                snapshot.background_decorations().to_vec(),
+            )),
+            global_settings: Arc::new(RwLock::new(snapshot.global_settings().clone())),
+            components: Arc::new(RwLock::new(snapshot.components().to_vec())),
+            connections: Arc::new(RwLock::new(snapshot.connections().to_vec())),
+            translations: Arc::new(RwLock::new(snapshot.translations().clone())),
+            parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
+            variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
+            project_data,
+        })
     }
 
     /// Returns the absolute document destination.
@@ -825,6 +856,28 @@ impl Model {
         Self {
             data: self.data.fork(),
         }
+    }
+
+    /// Copies current model state into an independent handle owned by `project`.
+    ///
+    /// Does not inspect, merge, or write any destination file. The copy uses the
+    /// target project's string store and retains the original source hash.
+    /// [`Self::save`] creates or replaces the destination file. Component references
+    /// and expressions are unchanged; dependencies, assets, and other files are not copied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for an invalid single `.hxm` destination filename.
+    pub fn copy_to_project(
+        &self,
+        project: &Project,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        Ok(Self {
+            data: self
+                .data
+                .copy_to_project(project.data().clone(), file_name)?,
+        })
     }
 
     /// Returns a coherent immutable snapshot of the current editing state.
@@ -3094,6 +3147,50 @@ mod tests {
         assert_eq!(
             model.foreground_decorations().len() + model.background_decorations().len(),
             1
+        );
+    }
+
+    #[test]
+    fn copying_a_model_to_another_project_preserves_edits_until_saved() {
+        let source_directory = TestDirectory::new();
+        let target_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let target_project = target_directory.project();
+        let name = Utf8Path::new("example.hxm");
+        let source = source_project.open_model(name).unwrap();
+        source.set_name("Unsaved model copy");
+        let before = source.snapshot();
+        let original_destination = fs::read(target_project.models_dir().join(name)).unwrap();
+        let target_name = target_project
+            .shared_string_store()
+            .launder("Unsaved model copy");
+
+        let copy = source.copy_to_project(&target_project, name).unwrap();
+        assert_eq!(copy.file_path(), target_project.models_dir().join(name));
+        assert_eq!(copy.snapshot(), before);
+        assert_eq!(copy.source_hash(), source.source_hash());
+        assert!(copy.name().ptr_eq(&target_name));
+        assert!(!source.name().ptr_eq(&target_name));
+        assert_eq!(fs::read(copy.file_path()).unwrap(), original_destination);
+
+        copy.set_author("Target author");
+        assert_eq!(source.snapshot(), before);
+        copy.save().unwrap();
+        let saved = target_project.open_model(name).unwrap();
+        assert_eq!(saved.name(), "Unsaved model copy");
+        assert_eq!(saved.author(), "Target author");
+        assert_eq!(source_project.open_model(name).unwrap().name(), "Example");
+    }
+
+    #[test]
+    fn copying_a_model_rejects_an_invalid_destination_filename() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let invalid = Utf8Path::new("subdir/example.hxm");
+        assert_eq!(
+            source.copy_to_project(&project, invalid).unwrap_err(),
+            validate_file_name(invalid).unwrap_err()
         );
     }
 
