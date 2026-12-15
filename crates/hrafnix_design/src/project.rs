@@ -7,13 +7,14 @@ use hrafnix_common::paths::{
 use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 use hrafnix_files::cache::FileCache;
 use hrafnix_files::data::project::ProjectFile;
+use hrafnix_files::formats::{component, model};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_translation::generate_translation_map;
 use parking_lot::{Mutex, RwLock};
 use std::collections::{BTreeMap, HashMap};
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
 /// Anchors a project root to the current directory without requiring it to exist.
@@ -40,6 +41,46 @@ fn ensure_working_directory(path: &Utf8Path) -> Result<(), Message> {
             error.to_string(),
         )
     })
+}
+
+/// Finds regular files using the same filename rules as the open methods.
+fn list_document_files(
+    directory: &Utf8Path,
+    validate_file_name: fn(&Utf8Path) -> Result<(), Message>,
+) -> Result<Vec<Utf8PathBuf>, Message> {
+    let io_error = |path: &Utf8Path, error: io::Error| {
+        Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_error".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            Some(error.to_string().into()),
+        )
+    };
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(io_error(directory, error)),
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| io_error(directory, error))?;
+        let Ok(file_name) = entry.file_name().into_string().map(Utf8PathBuf::from) else {
+            continue;
+        };
+        if validate_file_name(&file_name).is_err() {
+            continue;
+        }
+        let path = directory.join(&file_name);
+        match std::fs::metadata(&path) {
+            Ok(metadata) if metadata.is_file() => files.push(file_name),
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(&path, error)),
+        }
+    }
+    files.sort_unstable();
+    Ok(files)
 }
 
 /// Shared interior-mutable project state used by open design objects.
@@ -316,6 +357,30 @@ impl Project {
         self.data.models_dir()
     }
 
+    /// Lists sorted local `.hxm` filenames to pass to [`Self::open_model`].
+    ///
+    /// Scans only the models directory, without reading file contents. A missing
+    /// directory yields an empty list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized diagnostic for other filesystem errors.
+    pub fn list_model_files(&self) -> Result<Vec<Utf8PathBuf>, Message> {
+        list_document_files(&self.models_dir(), model::validate_file_name)
+    }
+
+    /// Lists sorted local `.hxc` filenames to pass to [`Self::open_component`].
+    ///
+    /// Scans only the project's components directory, without reading file
+    /// contents or searching dependencies. A missing directory yields an empty list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized diagnostic for other filesystem errors.
+    pub fn list_component_files(&self) -> Result<Vec<Utf8PathBuf>, Message> {
+        list_document_files(&self.components_dir(), component::validate_file_name)
+    }
+
     /// Opens a model through the project's file cache, or starts an empty model
     /// in memory if its file is missing on disk.
     ///
@@ -443,6 +508,75 @@ mod tests {
     impl Drop for TestDirectory {
         fn drop(&mut self) {
             drop(fs::remove_dir_all(&self.path));
+        }
+    }
+
+    #[test]
+    fn document_discovery_returns_sorted_valid_filenames_without_reading_files() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "discovery").unwrap();
+        for path in [project.models_dir(), project.components_dir()] {
+            fs::create_dir(&path).unwrap();
+            for name in [
+                "zeta.hxm",
+                "alpha_2.hxm",
+                "Upper.hxm",
+                "not-valid.hxm",
+                "wrong.HXM",
+                "zeta.hxc",
+                "alpha_2.hxc",
+                "Upper.hxc",
+                "not-valid.hxc",
+                "wrong.HXC",
+                "other.txt",
+            ] {
+                fs::write(path.join(name), "not a design file").unwrap();
+            }
+            for name in ["nested.hxm", "nested.hxc"] {
+                let nested = path.join(name);
+                fs::create_dir(&nested).unwrap();
+                fs::write(nested.join("hidden.hxm"), "").unwrap();
+                fs::write(nested.join("hidden.hxc"), "").unwrap();
+            }
+        }
+
+        assert_eq!(
+            project.list_model_files().unwrap(),
+            ["alpha_2.hxm", "zeta.hxm"]
+        );
+        assert_eq!(
+            project.list_component_files().unwrap(),
+            ["alpha_2.hxc", "zeta.hxc"]
+        );
+    }
+
+    #[test]
+    fn document_discovery_distinguishes_missing_directories_from_files() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "discovery").unwrap();
+
+        assert_eq!(
+            project.list_model_files().unwrap(),
+            Vec::<Utf8PathBuf>::new()
+        );
+        assert_eq!(
+            project.list_component_files().unwrap(),
+            Vec::<Utf8PathBuf>::new()
+        );
+        assert!(!project.models_dir().exists());
+        assert!(!project.components_dir().exists());
+
+        fs::write(project.models_dir(), "").unwrap();
+        fs::write(project.components_dir(), "").unwrap();
+        for error in [
+            project.list_model_files().unwrap_err(),
+            project.list_component_files().unwrap_err(),
+        ] {
+            assert!(
+                error
+                    .translated_message(project.translation_map(), "en")
+                    .is_some()
+            );
         }
     }
 
