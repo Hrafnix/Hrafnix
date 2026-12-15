@@ -400,7 +400,8 @@ impl Project {
     /// an empty component in memory if its file is missing on disk.
     ///
     /// The filename must be a single `snake_case` `.hxc` filename under `components/`.
-    /// A new component uses the filename stem as its display name. Nothing is
+    /// A new component uses the filename stem as its display name, minimum drawing
+    /// dimensions, and an unresolved `component.svg` icon reference. Nothing is
     /// written until [`Component::save`] is called. Opening an existing component
     /// does not resolve nested sources or run full semantic or canvas validation,
     /// so invalid drafts can be opened and repaired.

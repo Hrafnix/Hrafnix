@@ -1448,18 +1448,7 @@ impl Component {
 
     /// Opens a local component through the project's shared file cache, or starts an
     /// empty component in memory if the file is missing.
-    ///
-    /// `file_name` must be a single `snake_case` `.hxc` filename under `components/`.
-    /// A new component uses the filename stem as its display name, minimum drawing
-    /// dimensions, and an unresolved `component.svg` icon reference. Nothing is
-    /// written until [`Self::save`] is called. Opening an existing component does
-    /// not perform full semantic or canvas validation.
-    /// Also available through [`Project::open_component`].
-    ///
-    /// # Errors
-    ///
-    /// Returns localized filename, I/O, or schema errors while checking or loading the file.
-    pub fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
+    pub(crate) fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
         Ok(Self {
             data: ComponentData::open(project.data().clone(), file_name)?,
         })
