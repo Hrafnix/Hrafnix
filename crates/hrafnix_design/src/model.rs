@@ -720,7 +720,7 @@ impl ModelData {
     }
 
     /// Compares the current editing state with its saved baseline.
-    fn is_out_of_date(&self) -> bool {
+    fn is_dirty(&self) -> bool {
         let _mutation = self.mutation_lock.lock();
         self.saved_snapshot
             .read()
@@ -1145,8 +1145,8 @@ impl Model {
     /// the last loaded or successfully saved editing state. Does not check
     /// for filesystem changes.
     #[must_use]
-    pub fn is_out_of_date(&self) -> bool {
-        self.data.is_out_of_date()
+    pub fn is_dirty(&self) -> bool {
+        self.data.is_dirty()
     }
 
     /// Returns the validated single `.hxm` filename under `models/`.
@@ -2680,7 +2680,7 @@ mod tests {
 
         clone.revert_to_last_save().unwrap();
         assert_eq!(model.snapshot(), saved);
-        assert!(!model.is_out_of_date());
+        assert!(!model.is_dirty());
         assert!(!model.file_path().exists());
     }
 
@@ -2692,7 +2692,7 @@ mod tests {
         let model = project.open_model(file_name).unwrap();
         let clone = model.clone();
         assert!(model.is_in_memory());
-        assert!(model.is_out_of_date());
+        assert!(model.is_dirty());
         assert_eq!(model.name(), "missing");
         assert_eq!(model.snapshot(), constant::Model::empty(model.metadata()));
         assert_eq!(model.file_path(), project.models_dir().join(file_name));
@@ -2710,7 +2710,7 @@ mod tests {
         model.save().unwrap();
 
         assert!(!clone.is_in_memory());
-        assert!(!clone.is_out_of_date());
+        assert!(!clone.is_dirty());
         assert!(model.file_path().is_file());
         assert_eq!(project.open_model(file_name).unwrap().name(), "Saved model");
     }
@@ -3501,7 +3501,7 @@ mod tests {
 
         let copy = source.copy_to_project(&target_project, name).unwrap();
         assert!(copy.is_in_memory());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), target_project.models_dir().join(name));
         assert_eq!(copy.snapshot(), before);
         assert_eq!(copy.source_hash(), source.source_hash());
@@ -3513,8 +3513,8 @@ mod tests {
         assert_eq!(source.snapshot(), before);
         copy.save().unwrap();
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
-        assert!(source.is_out_of_date());
+        assert!(!copy.is_dirty());
+        assert!(source.is_dirty());
         let saved = target_project.open_model(name).unwrap();
         assert_eq!(saved.name(), "Unsaved model copy");
         assert_eq!(saved.author(), "Target author");
@@ -3615,27 +3615,27 @@ mod tests {
         let original = project.open_model(original_name).unwrap();
         let mut copy = original.clone();
         assert!(!original.is_in_memory());
-        assert!(!original.is_out_of_date());
+        assert!(!original.is_dirty());
         let initial_name = original.name();
         original.set_name("Unsaved model rename");
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         original.set_name(initial_name);
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
 
         let blocked = Utf8Path::new("blocked.hxm");
         fs::create_dir(project.models_dir().join(blocked)).unwrap();
         original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), original.file_path());
         copy.set_name("After failed save as");
         assert_eq!(original.name(), "After failed save as");
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
-        assert!(original.is_out_of_date());
+        assert!(original.is_dirty());
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
         assert_eq!(
             project.open_model(copy_name).unwrap().name(),
             "Before save as"
@@ -3764,7 +3764,7 @@ mod tests {
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
         let clone = model.clone();
         model.set_name("Local unsaved edit");
-        assert!(model.is_out_of_date());
+        assert!(model.is_dirty());
 
         // Write an external change directly to disk via a separate handle/project.
         project.save().unwrap();
@@ -3784,7 +3784,7 @@ mod tests {
         assert_eq!(model.name(), "External disk update");
         assert_eq!(clone.name(), "External disk update");
         assert!(!model.is_in_memory());
-        assert!(!model.is_out_of_date());
+        assert!(!model.is_dirty());
 
         // Failing reload (missing file for an unsaved draft) leaves state intact.
         let draft = project.open_model(Utf8Path::new("unsaved.hxm")).unwrap();
@@ -3794,6 +3794,6 @@ mod tests {
         assert_eq!(draft.name(), "Draft name");
         assert_eq!(draft.source_hash(), draft_hash);
         assert!(draft.is_in_memory());
-        assert!(draft.is_out_of_date());
+        assert!(draft.is_dirty());
     }
 }

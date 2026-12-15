@@ -915,7 +915,7 @@ impl ComponentData {
     }
 
     /// Compares the current editing state with its saved baseline.
-    fn is_out_of_date(&self) -> bool {
+    fn is_dirty(&self) -> bool {
         let _edits = self.edits.lock();
         self.saved_snapshot
             .read()
@@ -1605,8 +1605,8 @@ impl Component {
     /// the last loaded or successfully saved editing state. Does not check
     /// for filesystem changes.
     #[must_use]
-    pub fn is_out_of_date(&self) -> bool {
-        self.data.is_out_of_date()
+    pub fn is_dirty(&self) -> bool {
+        self.data.is_dirty()
     }
 
     /// Returns the validated single `.hxc` filename under `components/`.
@@ -3750,11 +3750,11 @@ mod tests {
         component.set_ports(Vec::new());
         component.set_interface_components(Vec::new());
         component.set_connections(Vec::new());
-        assert!(component.is_out_of_date());
+        assert!(component.is_dirty());
 
         clone.revert_to_last_save().unwrap();
         assert_eq!(component.snapshot(), saved);
-        assert!(!component.is_out_of_date());
+        assert!(!component.is_dirty());
     }
 
     #[test]
@@ -3765,7 +3765,7 @@ mod tests {
         let component = project.open_component(name).unwrap();
         let clone = component.clone();
         assert!(component.is_in_memory());
-        assert!(component.is_out_of_date());
+        assert!(component.is_dirty());
         assert_eq!(component.name(), "new_component");
         assert!(
             component
@@ -3804,7 +3804,7 @@ mod tests {
         component.save().unwrap();
 
         assert!(!clone.is_in_memory());
-        assert!(!clone.is_out_of_date());
+        assert!(!clone.is_dirty());
         assert!(component.file_path().is_file());
         assert_eq!(
             project.open_component(name).unwrap().name(),
@@ -4106,18 +4106,18 @@ mod tests {
         let original = project.open_component(original_name).unwrap();
         let mut copy = original.clone();
         assert!(!original.is_in_memory());
-        assert!(!original.is_out_of_date());
+        assert!(!original.is_dirty());
         let initial_name = original.name();
         original.set_name("Unsaved component rename");
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         original.set_name(initial_name);
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
 
         let blocked = Utf8Path::new("blocked.hxc");
         fs::create_dir(project.components_dir().join(blocked)).unwrap();
         original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), original.file_path());
         assert_eq!(copy.source(), original.source());
         copy.set_name("After failed save as");
@@ -4125,9 +4125,9 @@ mod tests {
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
-        assert!(original.is_out_of_date());
+        assert!(original.is_dirty());
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
         assert_eq!(
             project.open_component(copy_name).unwrap().name(),
             "Before save as"
@@ -4239,7 +4239,7 @@ mod tests {
             .unwrap();
         let clone = component.clone();
         component.set_name("Local unsaved edit");
-        assert!(component.is_out_of_date());
+        assert!(component.is_dirty());
 
         project.save().unwrap();
         let external_project = Project::open(project.working_directory().to_owned()).unwrap();
@@ -4276,7 +4276,7 @@ mod tests {
         assert_eq!(component.name(), "External disk update");
         assert_eq!(clone.name(), "External disk update");
         assert!(!component.is_in_memory());
-        assert!(!component.is_out_of_date());
+        assert!(!component.is_dirty());
 
         let draft = project
             .open_component(Utf8Path::new("unsaved.hxc"))
@@ -4289,6 +4289,6 @@ mod tests {
         assert_eq!(draft.source_hash(), draft_hash);
         assert_eq!(draft.source_interface_hash(), draft_interface_hash);
         assert!(draft.is_in_memory());
-        assert!(draft.is_out_of_date());
+        assert!(draft.is_dirty());
     }
 }
