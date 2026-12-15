@@ -33,7 +33,7 @@ pub mod translations;
 
 pub use component::Component;
 pub use component_instance::ComponentInstance;
-pub use connection::Connection;
+pub use connection::{Connection, ConnectionEndpoint};
 pub use connection_line::ConnectionLine;
 pub use decoration_background::{BackgroundDecoration, BackgroundDecorationKind};
 pub use decoration_foreground::{

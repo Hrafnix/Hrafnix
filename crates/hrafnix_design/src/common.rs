@@ -1,6 +1,6 @@
 use hrafnix_domain::constant::{
-    BackgroundDecoration, ComponentInstance, Connection, ForegroundDecoration, InterfaceComponent,
-    Metadata, Port,
+    BackgroundDecoration, ComponentInstance, Connection, ConnectionEndpoint, ForegroundDecoration,
+    InterfaceComponent, Metadata, Port,
 };
 use hrafnix_domain::editable;
 use hrafnix_keys::{ComponentKey, PortKey};
@@ -342,11 +342,10 @@ pub(super) fn validate_connection_endpoint(
 /// Checks a connection's directed endpoint pair.
 pub(super) fn connection_matches(
     connection: &Connection,
-    from: (&ComponentKey, &PortKey),
-    to: (&ComponentKey, &PortKey),
+    from: &ConnectionEndpoint,
+    to: &ConnectionEndpoint,
 ) -> bool {
-    (connection.from_component(), connection.from_port()) == from
-        && (connection.to_component(), connection.to_port()) == to
+    connection.from_endpoint() == from && connection.to_endpoint() == to
 }
 
 /// Checks duplicate rules, interns a constant connection, and appends it.
@@ -355,60 +354,79 @@ pub(super) fn add_connection(
     mut connection: Connection,
     store: &SharedStringStore,
 ) -> Result<(), Message> {
-    let from = (connection.from_component(), connection.from_port());
-    let to = (connection.to_component(), connection.to_port());
-    if connections
-        .iter()
-        .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
-    {
-        return Err(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::Component,
-            "files_connection_duplicate".into(),
-            [
-                (
-                    "from_component".into(),
-                    connection.from_component().as_str().into(),
-                ),
-                ("from_port".into(), connection.from_port().as_str().into()),
-                (
-                    "to_component".into(),
-                    connection.to_component().as_str().into(),
-                ),
-                ("to_port".into(), connection.to_port().as_str().into()),
-            ]
-            .into(),
-            None,
-        ));
-    }
+    ensure_connection_pair_available(
+        connections.iter(),
+        connection.from_endpoint(),
+        connection.to_endpoint(),
+    )?;
     connection.launder(store);
     connections.push(connection);
+    Ok(())
+}
+
+/// Rejects an existing connection between the two endpoints in either direction.
+fn ensure_connection_pair_available<'a>(
+    mut connections: impl Iterator<Item = &'a Connection>,
+    from: &ConnectionEndpoint,
+    to: &ConnectionEndpoint,
+) -> Result<(), Message> {
+    if connections
+        .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
+    {
+        return Err(connection_endpoint_error(
+            from,
+            to,
+            "files_connection_duplicate",
+        ));
+    }
+    Ok(())
+}
+
+/// Replaces the first directed match in place after checking the new pair.
+pub(super) fn set_connection_endpoints(
+    connections: &mut [Connection],
+    original_from: &ConnectionEndpoint,
+    original_to: &ConnectionEndpoint,
+    new_from: ConnectionEndpoint,
+    new_to: ConnectionEndpoint,
+    missing_message_key: &'static str,
+    store: &SharedStringStore,
+) -> Result<(), Message> {
+    let index =
+        first_connection_index(connections, original_from, original_to, missing_message_key)?;
+    ensure_connection_pair_available(
+        connections
+            .iter()
+            .enumerate()
+            .filter_map(|(other, connection)| (other != index).then_some(connection)),
+        &new_from,
+        &new_to,
+    )?;
+    let connection = connections.get_mut(index).ok_or_else(|| {
+        connection_endpoint_error(original_from, original_to, missing_message_key)
+    })?;
+    let mut updated = Connection::from_endpoints(new_from, new_to, connection.line().clone());
+    updated.launder(store);
+    *connection = updated;
     Ok(())
 }
 
 /// Removes the first directed match, preserving the remaining entries' order.
 pub(super) fn remove_connection(
     connections: &mut Vec<Connection>,
-    from_component: &ComponentKey,
-    from_port: &PortKey,
-    to_component: &ComponentKey,
-    to_port: &PortKey,
+    from: &ConnectionEndpoint,
+    to: &ConnectionEndpoint,
     missing_message_key: &'static str,
 ) -> Result<Connection, Message> {
-    let index = first_connection_index(
-        connections,
-        (from_component, from_port),
-        (to_component, to_port),
-        missing_message_key,
-    )?;
+    let index = first_connection_index(connections, from, to, missing_message_key)?;
     Ok(connections.remove(index))
 }
 
 /// Resolves the first connection matching the directed endpoints.
 pub(super) fn first_connection_index(
     connections: &[Connection],
-    from: (&ComponentKey, &PortKey),
-    to: (&ComponentKey, &PortKey),
+    from: &ConnectionEndpoint,
+    to: &ConnectionEndpoint,
     missing_message_key: &'static str,
 ) -> Result<usize, Message> {
     connections
@@ -441,8 +459,8 @@ pub(super) fn rename_connection_node(
 
 /// Builds a localized diagnostic identifying a directed endpoint pair.
 pub(super) fn connection_endpoint_error(
-    from: (&ComponentKey, &PortKey),
-    to: (&ComponentKey, &PortKey),
+    from: &ConnectionEndpoint,
+    to: &ConnectionEndpoint,
     message_key: &'static str,
 ) -> Message {
     Message::new_with_params(
@@ -450,10 +468,10 @@ pub(super) fn connection_endpoint_error(
         MessageCategory::Component,
         message_key.into(),
         [
-            ("from_component".into(), from.0.as_str().into()),
-            ("from_port".into(), from.1.as_str().into()),
-            ("to_component".into(), to.0.as_str().into()),
-            ("to_port".into(), to.1.as_str().into()),
+            ("from_component".into(), from.component().as_str().into()),
+            ("from_port".into(), from.port().as_str().into()),
+            ("to_component".into(), to.component().as_str().into()),
+            ("to_port".into(), to.port().as_str().into()),
         ]
         .into(),
         None,

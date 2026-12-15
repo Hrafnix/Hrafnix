@@ -4,8 +4,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
-    BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
-    GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
+    BackgroundDecoration, ComponentInstance, Connection, ConnectionEndpoint, ConnectionLine,
+    ForegroundDecoration, GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
@@ -727,61 +727,78 @@ impl ComponentData {
     /// Rejects missing or ambiguous endpoints and duplicate pairs.
     pub(crate) fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
         let _edits = self.edits.lock();
-        let components = self.components.read();
-        let interfaces = self.interface_components.read();
-        let ports = self.ports.read();
-        for (id, port) in [(&from_component, &from_port), (&to_component, &to_port)] {
-            common::validate_connection_endpoint(
-                &components,
-                &interfaces,
-                &ports,
-                id,
-                port,
-                "component_instance_not_found",
-            )?;
-        }
-        let connection = Connection::new(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            ConnectionLine::new(Vec::new()),
-        );
+        self.validate_connection_endpoints(&from, &to)?;
+        let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
         common::edit(&self.connections, |connections| {
             common::add_connection(connections, connection, self.shared_string_store())
         })
     }
 
+    /// Resolves both endpoints while the caller holds the component's edit lock.
+    fn validate_connection_endpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        let components = self.components.read();
+        let interfaces = self.interface_components.read();
+        let ports = self.ports.read();
+        for endpoint in [from, to] {
+            common::validate_connection_endpoint(
+                &components,
+                &interfaces,
+                &ports,
+                endpoint.component(),
+                endpoint.port(),
+                "component_instance_not_found",
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Validates and reconnects a wire under a single edit lock.
+    fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        self.validate_connection_endpoints(&new_from, &new_to)?;
+        common::set_connection_endpoints(
+            &mut self.connections.write(),
+            original_from,
+            original_to,
+            new_from,
+            new_to,
+            "component_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
     /// Updates a route while holding the component's edit lock.
     fn set_connection_midpoints(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
         midpoints: Vec<constant::Position>,
     ) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let mut connections = self.connections.write();
-        let from = (from_component, from_port);
-        let to = (to_component, to_port);
         let connection = connections
             .iter_mut()
             .find(|connection| common::connection_matches(connection, from, to))
             .ok_or_else(|| {
                 common::connection_endpoint_error(from, to, "component_connection_not_found")
             })?;
-        *connection = Connection::new(
-            connection.from_component().clone(),
-            connection.from_port().clone(),
-            connection.to_component().clone(),
-            connection.to_port().clone(),
+        *connection = Connection::from_endpoints(
+            connection.from_endpoint().clone(),
+            connection.to_endpoint().clone(),
             ConnectionLine::new(midpoints),
         );
         Ok(())
@@ -794,21 +811,12 @@ impl ComponentData {
     /// Rejects missing connections without modifying state.
     pub(crate) fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _edits = self.edits.lock();
         common::edit(&self.connections, |connections| {
-            common::remove_connection(
-                connections,
-                from_component,
-                from_port,
-                to_component,
-                to_port,
-                "component_connection_not_found",
-            )
+            common::remove_connection(connections, from, to, "component_connection_not_found")
         })
     }
 
@@ -1928,13 +1936,10 @@ impl Component {
     /// Returns localized missing/ambiguous endpoint or duplicate errors, without modifying state.
     pub fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
-        self.data
-            .add_connection(from_component, from_port, to_component, to_port)
+        self.data.add_connection(from, to)
     }
 
     /// Replaces the midpoint list of the first connection matching the directed endpoints.
@@ -1946,22 +1951,36 @@ impl Component {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn set_connection_midpoints(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
         midpoints: Vec<constant::Position>,
     ) -> Result<(), Message> {
-        self.data.set_connection_midpoints(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            midpoints,
-        )
+        self.data.set_connection_midpoints(from, to, midpoints)
     }
 
-    /// Removes and returns the first connection matching all four directed endpoint IDs.
+    /// Reconnects the first wire directed from `original_from` to `original_to`.
+    ///
+    /// Endpoints may refer to a nested instance or an interface node. The wire
+    /// keeps its list position and bend points, even when both endpoints change.
+    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the wire does not exist, a new endpoint
+    /// is missing or ambiguous, or another wire already connects the new
+    /// endpoints in either direction. On error nothing changes.
+    pub fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        self.data
+            .set_connection_endpoints(original_from, original_to, new_from, new_to)
+    }
+
+    /// Removes and returns the first connection matching the directed endpoints.
     ///
     /// Other connections retain their order; subsequent list indices shift.
     ///
@@ -1970,13 +1989,10 @@ impl Component {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
-        self.data
-            .remove_connection(from_component, from_port, to_component, to_port)
+        self.data.remove_connection(from, to)
     }
 
     /// Returns one detached connection by its current, non-stable list index.
@@ -2530,10 +2546,8 @@ mod tests {
             .unwrap();
         component
             .add_connection(
-                entry.clone(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(entry.clone(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap();
         let collision = nested(&component, entry);
@@ -2964,7 +2978,10 @@ mod tests {
             .add_component(nested(&component, child.clone()))
             .unwrap();
         component
-            .add_connection(entry.clone(), input.clone(), child.clone(), input.clone())
+            .add_connection(
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                ConnectionEndpoint::new(child.clone(), input.clone()),
+            )
             .unwrap();
         component
             .rename_port(&input, renamed_input.clone())
@@ -3010,10 +3027,8 @@ mod tests {
         component.set_components(vec![nested(&component, component_key!("child").into())]);
         let add = || {
             component.add_connection(
-                component_key!("entry").into(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
         };
         add().unwrap();
@@ -3022,10 +3037,8 @@ mod tests {
         let midpoint = Position::new(20, 40);
         component
             .set_connection_midpoints(
-                original.from_component(),
-                original.from_port(),
-                original.to_component(),
-                original.to_port(),
+                original.from_endpoint(),
+                original.to_endpoint(),
                 vec![midpoint],
             )
             .unwrap();
@@ -3043,10 +3056,8 @@ mod tests {
         );
         let error = component
             .add_connection(
-                component_key!("child").into(),
-                port_key!("in").into(),
-                component_key!("entry").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
             )
             .unwrap_err();
         assert_eq!(
@@ -3071,12 +3082,7 @@ mod tests {
         );
         assert_eq!(component.connections(), vec![original.clone()]);
         let removed = component
-            .remove_connection(
-                original.from_component(),
-                original.from_port(),
-                original.to_component(),
-                original.to_port(),
-            )
+            .remove_connection(original.from_endpoint(), original.to_endpoint())
             .unwrap();
         assert_eq!(removed, original);
         assert_eq!(component.connections(), Vec::new());
@@ -3084,6 +3090,61 @@ mod tests {
         assert_eq!(
             missing.translate_data().message_key().as_str(),
             "component_connection_index_out_of_bounds"
+        );
+    }
+
+    #[test]
+    fn reconnecting_an_internal_wire_checks_interface_ports_and_keeps_its_route() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let left: ComponentKey = component_key!("left").into();
+        let right: ComponentKey = component_key!("right").into();
+        let entry: ComponentKey = component_key!("entry").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        component.set_components(vec![
+            nested(&component, left.clone()),
+            nested(&component, right.clone()),
+        ]);
+        let line = ConnectionLine::new(vec![Position::new(20, 40)]);
+        let original = Connection::new(
+            left,
+            output.clone(),
+            right.clone(),
+            input.clone(),
+            line.clone(),
+        );
+        component.set_connections(vec![original.clone()]);
+        let to = ConnectionEndpoint::new(right.clone(), input.clone());
+
+        let error = component
+            .set_connection_endpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                ConnectionEndpoint::new(entry.clone(), output),
+                to.clone(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_unknown_port"
+        );
+        assert_eq!(component.connection(0).unwrap(), original);
+
+        component
+            .set_connection_endpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                to,
+            )
+            .unwrap();
+        assert_eq!(
+            component.connection(0).unwrap(),
+            Connection::new(entry, input.clone(), right, input, line)
         );
     }
 
@@ -3127,7 +3188,10 @@ mod tests {
             (&entry, &input, &child, &output),
         ] {
             let error = component
-                .remove_connection(from, from_port, to, to_port)
+                .remove_connection(
+                    &ConnectionEndpoint::new(from.clone(), from_port.clone()),
+                    &ConnectionEndpoint::new(to.clone(), to_port.clone()),
+                )
                 .unwrap_err();
             assert_eq!(
                 error.translate_data().message_key(),
@@ -3137,7 +3201,10 @@ mod tests {
         }
 
         assert_eq!(
-            component.remove_connection(&entry, &input, &child, &input),
+            component.remove_connection(
+                &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                &ConnectionEndpoint::new(child.clone(), input.clone())
+            ),
             Ok(first)
         );
         assert_eq!(
@@ -3145,7 +3212,10 @@ mod tests {
             vec![unrelated.clone(), second.clone()]
         );
         assert_eq!(
-            component.remove_connection(&entry, &input, &child, &input),
+            component.remove_connection(
+                &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                &ConnectionEndpoint::new(child.clone(), input.clone())
+            ),
             Ok(second)
         );
         assert_eq!(component.connections(), vec![unrelated]);
@@ -3167,10 +3237,16 @@ mod tests {
         let output: PortKey = port_key!("out").into();
         component.set_components(vec![nested(&component, child.clone())]);
         component
-            .add_connection(entry.clone(), input.clone(), child.clone(), input.clone())
+            .add_connection(
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                ConnectionEndpoint::new(child.clone(), input.clone()),
+            )
             .unwrap();
         component
-            .add_connection(child.clone(), output.clone(), exit.clone(), output.clone())
+            .add_connection(
+                ConnectionEndpoint::new(child.clone(), output.clone()),
+                ConnectionEndpoint::new(exit.clone(), output.clone()),
+            )
             .unwrap();
         let removed = component.connection(0).unwrap();
         let retained = component.connection(1).unwrap();
@@ -3179,11 +3255,17 @@ mod tests {
         std::thread::scope(|scope| {
             let remove = scope.spawn(|| {
                 barrier.wait();
-                clone.remove_connection(&entry, &input, &child, &input)
+                clone.remove_connection(
+                    &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                    &ConnectionEndpoint::new(child.clone(), input.clone()),
+                )
             });
             barrier.wait();
             component
-                .add_connection(entry.clone(), input.clone(), exit.clone(), output.clone())
+                .add_connection(
+                    ConnectionEndpoint::new(entry.clone(), input.clone()),
+                    ConnectionEndpoint::new(exit.clone(), output.clone()),
+                )
                 .unwrap();
             assert_eq!(remove.join().unwrap(), Ok(removed));
         });
@@ -3200,10 +3282,8 @@ mod tests {
         component.set_components(vec![child.clone()]);
         let error = component
             .add_connection(
-                component_key!("entry").into(),
-                port_key!("out").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("out").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap_err();
         assert_eq!(
@@ -3212,10 +3292,8 @@ mod tests {
         );
         let add = || {
             component.add_connection(
-                component_key!("entry").into(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
         };
         let ports = component.ports();
@@ -3364,10 +3442,8 @@ mod tests {
         assert_eq!(component.components(), vec![child.clone(), child]);
         let error = component
             .remove_connection(
-                &missing_id,
-                &missing_port,
-                &component_key!("other").into(),
-                &port_key!("out").into(),
+                &ConnectionEndpoint::new(missing_id, missing_port),
+                &ConnectionEndpoint::new(component_key!("other").into(), port_key!("out").into()),
             )
             .unwrap_err();
         assert_eq!(
@@ -3406,10 +3482,14 @@ mod tests {
                 handles.push(scope.spawn(move || {
                     barrier.wait();
                     component.add_connection(
-                        component_key!("entry").into(),
-                        port_key!("in").into(),
-                        component_key!("child").into(),
-                        port_key!("in").into(),
+                        ConnectionEndpoint::new(
+                            component_key!("entry").into(),
+                            port_key!("in").into(),
+                        ),
+                        ConnectionEndpoint::new(
+                            component_key!("child").into(),
+                            port_key!("in").into(),
+                        ),
                     )
                 }));
             }
@@ -3616,10 +3696,8 @@ mod tests {
         source.add_component(child.into()).unwrap();
         source
             .add_connection(
-                component_key!("entry").into(),
-                input.clone(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), input.clone()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap();
         assert!(!source.port(&input).unwrap().required());
