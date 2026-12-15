@@ -176,7 +176,7 @@ impl ModelData {
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        *self.metadata.write() = metadata;
     }
 
     /// Returns the model's display name.
@@ -226,9 +226,11 @@ impl ModelData {
     /// Publishes a constant snapshot while holding the lock across a metadata edit.
     fn update_metadata(&self, update: impl FnOnce(&mut editable::Metadata)) {
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), update);
-        });
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            update,
+        );
     }
 
     /// Returns detached foreground decoration snapshots.
@@ -342,7 +344,7 @@ impl ModelData {
             decoration.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        *self.foreground_decorations.write() = decorations;
     }
 
     /// Returns detached background decoration snapshots.
@@ -456,7 +458,7 @@ impl ModelData {
             decoration.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        *self.background_decorations.write() = decorations;
     }
 
     /// Returns a detached frozen global settings snapshot.
@@ -469,7 +471,7 @@ impl ModelData {
     pub(crate) fn set_global_settings(&self, mut settings: GlobalObjectFrozen) {
         settings.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| *value = settings);
+        *self.global_settings.write() = settings;
     }
 
     /// Merges compatible frozen global edits while preserving current definitions.
@@ -478,10 +480,9 @@ impl ModelData {
     /// pass it here. Uses [`GlobalObjectFrozen::merge_from`].
     pub(crate) fn merge_global_settings(&self, settings: &GlobalObjectFrozen) {
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| {
-            value.merge_from(settings);
-            value.launder(self.shared_string_store());
-        });
+        let mut value = self.global_settings.write();
+        value.merge_from(settings);
+        value.launder(self.shared_string_store());
     }
 
     /// Returns detached component instance snapshots.
@@ -546,7 +547,7 @@ impl ModelData {
             component.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.components, |value| *value = components);
+        *self.components.write() = components;
     }
 
     /// Returns detached connection snapshots.
@@ -679,7 +680,7 @@ impl ModelData {
             connection.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        *self.connections.write() = connections;
     }
 
     /// Returns a detached translations snapshot.
@@ -692,7 +693,7 @@ impl ModelData {
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        *self.translations.write() = translations;
     }
 
     /// Returns a detached parameter definition snapshot.
@@ -705,7 +706,7 @@ impl ModelData {
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        *self.parameter_definition.write() = definition;
     }
 
     /// Returns a detached variable definition snapshot.
@@ -718,7 +719,7 @@ impl ModelData {
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        *self.variable_definition.write() = definition;
     }
 
     /// Returns a coherent snapshot of the current editing state.

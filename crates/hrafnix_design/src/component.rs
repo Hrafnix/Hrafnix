@@ -271,7 +271,7 @@ impl ComponentData {
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        *self.metadata.write() = metadata;
     }
 
     /// Returns the display name.
@@ -283,11 +283,13 @@ impl ComponentData {
     pub(crate) fn set_name<S: Into<ShareableString>>(&self, name: S) {
         let name = name.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_display_name(name);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the description.
@@ -299,11 +301,13 @@ impl ComponentData {
     pub(crate) fn set_description<S: Into<ShareableString>>(&self, description: S) {
         let description = description.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_description(description);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the author.
@@ -315,11 +319,13 @@ impl ComponentData {
     pub(crate) fn set_author<S: Into<ShareableString>>(&self, author: S) {
         let author = author.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_author(author);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the metadata snapshot's minimum version.
@@ -335,7 +341,7 @@ impl ComponentData {
     /// Publishes constant GUI metadata.
     pub(crate) fn set_gui_metadata(&self, metadata: GuiMetadata) {
         let _edits = self.edits.lock();
-        common::edit(&self.gui_metadata, |value| *value = metadata);
+        *self.gui_metadata.write() = metadata;
     }
 
     /// Returns detached exposed ports.
@@ -349,7 +355,7 @@ impl ComponentData {
             port.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.ports, |value| *value = ports);
+        *self.ports.write() = ports;
     }
 
     /// Returns one detached exposed port.
@@ -373,7 +379,7 @@ impl ComponentData {
     /// Rejects missing or ambiguous identifiers without modifying state.
     pub(crate) fn update_port(&self, port: Port) -> Result<(), Message> {
         let _edits = self.edits.lock();
-        common::edit(&self.ports, |ports| self.replace_port(ports, port))
+        self.replace_port(&mut self.ports.write(), port)
     }
 
     /// Replaces an exposed port.
@@ -495,7 +501,7 @@ impl ComponentData {
             decoration.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        *self.foreground_decorations.write() = decorations;
     }
 
     /// Returns detached background decorations.
@@ -606,7 +612,7 @@ impl ComponentData {
             decoration.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        *self.background_decorations.write() = decorations;
     }
 
     /// Returns detached nested instances.
@@ -620,7 +626,7 @@ impl ComponentData {
             component.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.components, |value| *value = components);
+        *self.components.write() = components;
     }
 
     /// Returns one detached nested instance.
@@ -682,7 +688,7 @@ impl ComponentData {
             interface.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.interface_components, |value| *value = interfaces);
+        *self.interface_components.write() = interfaces;
     }
 
     /// Returns one detached interface node.
@@ -753,7 +759,7 @@ impl ComponentData {
             connection.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        *self.connections.write() = connections;
     }
 
     /// Validates both endpoints and atomically appends a non-duplicate connection.
@@ -769,9 +775,11 @@ impl ComponentData {
         let _edits = self.edits.lock();
         self.validate_connection_endpoints(&from, &to)?;
         let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
-        common::edit(&self.connections, |connections| {
-            common::add_connection(connections, connection, self.shared_string_store())
-        })
+        common::add_connection(
+            &mut self.connections.write(),
+            connection,
+            self.shared_string_store(),
+        )
     }
 
     /// Resolves both endpoints while the caller holds the component's edit lock.
@@ -851,14 +859,12 @@ impl ComponentData {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _edits = self.edits.lock();
-        common::edit(&self.connections, |connections| {
-            common::remove_connection(
-                connections,
-                from,
-                to,
-                "design_component_connection_not_found",
-            )
-        })
+        common::remove_connection(
+            &mut self.connections.write(),
+            from,
+            to,
+            "design_component_connection_not_found",
+        )
     }
 
     /// Returns one detached internal connection by its current list index.
@@ -884,7 +890,7 @@ impl ComponentData {
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        *self.translations.write() = translations;
     }
 
     /// Returns a detached parameter-definition snapshot.
@@ -896,7 +902,7 @@ impl ComponentData {
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        *self.parameter_definition.write() = definition;
     }
 
     /// Returns a detached variable-definition snapshot.
@@ -908,7 +914,7 @@ impl ComponentData {
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        *self.variable_definition.write() = definition;
     }
 
     /// Returns a coherent snapshot of the current editing state.
@@ -1196,9 +1202,7 @@ impl ComponentData {
     pub(crate) fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let interfaces = self.interface_components.read();
-        common::edit(&self.components, |components| {
-            self.insert_instance(components, &interfaces, component)
-        })
+        self.insert_instance(&mut self.components.write(), &interfaces, component)
     }
 
     /// Inserts an instance.

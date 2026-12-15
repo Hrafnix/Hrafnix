@@ -6,7 +6,6 @@ use hrafnix_domain::editable;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use parking_lot::RwLock;
 
 /// Operations shared by foreground and background decorations during single-item edits.
 pub(super) trait DecorationItem: Sized {
@@ -489,9 +488,4 @@ pub(super) fn update_metadata(
     let mut snapshot: Metadata = edited.into();
     snapshot.launder(store);
     *metadata = snapshot;
-}
-
-/// Updates a field while the caller serializes document edits.
-pub(super) fn edit<T, R>(field: &RwLock<T>, update: impl FnOnce(&mut T) -> R) -> R {
-    update(&mut field.write())
 }
