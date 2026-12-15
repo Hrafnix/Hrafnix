@@ -758,6 +758,35 @@ impl ComponentData {
         })
     }
 
+    /// Updates a route while holding the component's edit lock.
+    fn set_connection_midpoints(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let mut connections = self.connections.write();
+        let from = (from_component, from_port);
+        let to = (to_component, to_port);
+        let connection = connections
+            .iter_mut()
+            .find(|connection| common::connection_matches(connection, from, to))
+            .ok_or_else(|| {
+                common::connection_endpoint_error(from, to, "component_connection_not_found")
+            })?;
+        *connection = Connection::new(
+            connection.from_component().clone(),
+            connection.from_port().clone(),
+            connection.to_component().clone(),
+            connection.to_port().clone(),
+            ConnectionLine::new(midpoints),
+        );
+        Ok(())
+    }
+
     /// Removes and returns only the first directed endpoint match.
     ///
     /// # Errors
@@ -1908,6 +1937,30 @@ impl Component {
             .add_connection(from_component, from_port, to_component, to_port)
     }
 
+    /// Replaces the midpoint list of the first connection matching the directed endpoints.
+    ///
+    /// An empty list clears the bend points. Connection order and endpoints are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, without modifying state.
+    pub fn set_connection_midpoints(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        self.data.set_connection_midpoints(
+            from_component,
+            from_port,
+            to_component,
+            to_port,
+            midpoints,
+        )
+    }
+
     /// Removes and returns the first connection matching all four directed endpoint IDs.
     ///
     /// Other connections retain their order; subsequent list indices shift.
@@ -2966,12 +3019,18 @@ mod tests {
         add().unwrap();
         let original = component.connection(0).unwrap();
         assert_eq!(original.line().midpoints(), &[]);
-        let mut routed: editable::Connection = original.into();
-        routed
-            .line_mut()
-            .set_midpoints(vec![editable::Position::new(20, 40)]);
-        let original: Connection = routed.into();
-        component.set_connections(vec![original.clone()]);
+        let midpoint = Position::new(20, 40);
+        component
+            .set_connection_midpoints(
+                original.from_component(),
+                original.from_port(),
+                original.to_component(),
+                original.to_port(),
+                vec![midpoint],
+            )
+            .unwrap();
+        let original = component.connection(0).unwrap();
+        assert_eq!(original.line().midpoints(), &[midpoint]);
         assert!(
             original
                 .from_component()

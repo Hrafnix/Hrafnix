@@ -561,6 +561,35 @@ impl ModelData {
         )
     }
 
+    /// Updates a route while holding the model's mutation lock.
+    fn set_connection_midpoints(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let mut connections = self.connections.write();
+        let from = (from_component, from_port);
+        let to = (to_component, to_port);
+        let connection = connections
+            .iter_mut()
+            .find(|connection| common::connection_matches(connection, from, to))
+            .ok_or_else(|| {
+                common::connection_endpoint_error(from, to, "model_connection_not_found")
+            })?;
+        *connection = Connection::new(
+            connection.from_component().clone(),
+            connection.from_port().clone(),
+            connection.to_component().clone(),
+            connection.to_port().clone(),
+            ConnectionLine::new(midpoints),
+        );
+        Ok(())
+    }
+
     /// Removes and returns only the first connection matching all four directed endpoint IDs.
     ///
     /// # Errors
@@ -1358,6 +1387,30 @@ impl Model {
             .add_connection(from_component, from_port, to_component, to_port)
     }
 
+    /// Replaces the midpoint list of the first connection matching the directed endpoints.
+    ///
+    /// An empty list clears the bend points. Connection order and endpoints are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, without modifying state.
+    pub fn set_connection_midpoints(
+        &self,
+        from_component: &ComponentKey,
+        from_port: &PortKey,
+        to_component: &ComponentKey,
+        to_port: &PortKey,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        self.data.set_connection_midpoints(
+            from_component,
+            from_port,
+            to_component,
+            to_port,
+            midpoints,
+        )
+    }
+
     /// Removes and returns the first connection matching all four directed endpoint IDs.
     ///
     /// Repeated connections are removed one at a time, in list order, matching
@@ -1678,6 +1731,53 @@ mod tests {
         assert_eq!(edited.to_component().as_str(), "third");
         assert_eq!(clone.connections(), vec![first, second.clone()]);
         assert_eq!(snapshot, second);
+    }
+
+    #[test]
+    fn setting_connection_midpoints_changes_only_the_first_directed_match() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let original = test_connection(Position::new(1, 2));
+        let duplicate = test_connection(Position::new(3, 4));
+        let update = |midpoints| {
+            model.set_connection_midpoints(
+                original.from_component(),
+                original.from_port(),
+                original.to_component(),
+                original.to_port(),
+                midpoints,
+            )
+        };
+        // Bulk replacement can introduce duplicates in an invalid draft.
+        model.set_connections(vec![original.clone(), duplicate.clone()]);
+        let midpoints = vec![Position::new(5, 6), Position::new(7, 8)];
+        update(midpoints.clone()).unwrap();
+        let updated = model.connection(0).unwrap();
+        assert_eq!(updated.line().midpoints(), midpoints);
+        assert_eq!(updated.from_component(), original.from_component());
+        assert_eq!(updated.from_port(), original.from_port());
+        assert_eq!(updated.to_component(), original.to_component());
+        assert_eq!(updated.to_port(), original.to_port());
+        assert_eq!(model.connection(1).unwrap(), duplicate);
+
+        update(Vec::new()).unwrap();
+        assert_eq!(model.connection(0).unwrap().line().midpoints(), &[]);
+        let before = model.connections();
+        let error = model
+            .set_connection_midpoints(
+                original.to_component(),
+                original.to_port(),
+                original.from_component(),
+                original.from_port(),
+                midpoints,
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key(),
+            "model_connection_not_found"
+        );
+        assert_eq!(model.connections(), before);
     }
 
     #[test]
