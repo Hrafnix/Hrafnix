@@ -1,4 +1,5 @@
 use crate::definition::ItemDefinitionType;
+use crate::editable::ItemEditable;
 use crate::frozen::{
     BooleanFrozen, ChoiceFrozen, FileFrozen, FolderFrozen, IntegerFrozen, MapFrozen, NumberFrozen,
     NumberWithUnitsFrozen, SeparatorFrozen, StringFrozen, TabFrozen, TableFrozen,
@@ -87,11 +88,38 @@ impl ItemFrozen {
         }
     }
 
+    /// Converts the current `ItemFrozen` instance into an `ItemEditable` instance.
+    #[must_use]
+    pub fn thaw(&self) -> ItemEditable {
+        ItemEditable::new_from_frozen(self)
+    }
+
+    /// Returns the boolean value if this parameter is a boolean parameter.
+    #[must_use]
+    pub const fn get_boolean(&self) -> Option<&BooleanFrozen> {
+        match self {
+            Self::Boolean(b) => Some(b),
+            Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
     /// Returns the choice value if this parameter is a choice parameter.
     #[must_use]
-    pub fn get_choice(&self) -> Option<ChoiceFrozen> {
+    pub const fn get_choice(&self) -> Option<&ChoiceFrozen> {
         match self {
-            Self::Choice(c) => Some(c.clone()),
+            Self::Choice(c) => Some(c),
             Self::Boolean(_)
             | Self::File(_)
             | Self::Folder(_)
@@ -110,9 +138,9 @@ impl ItemFrozen {
 
     /// Returns the unit value if this parameter is a unit parameter.
     #[must_use]
-    pub fn get_unit(&self) -> Option<UnitFrozen> {
+    pub const fn get_unit(&self) -> Option<&UnitFrozen> {
         match self {
-            Self::Unit(unit) => Some(unit.clone()),
+            Self::Unit(unit) => Some(unit),
             Self::Boolean(_)
             | Self::Choice(_)
             | Self::File(_)
@@ -138,6 +166,48 @@ impl ItemFrozen {
             | Self::Choice(_)
             | Self::Folder(_)
             | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the folder value if this parameter is a folder parameter.
+    #[must_use]
+    pub const fn get_folder(&self) -> Option<&FolderFrozen> {
+        match self {
+            Self::Folder(folder) => Some(folder),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the integer value if this parameter is an integer parameter.
+    #[must_use]
+    pub const fn get_integer(&self) -> Option<&IntegerFrozen> {
+        match self {
+            Self::Integer(integer) => Some(integer),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
             | Self::Map(_)
             | Self::Number(_)
             | Self::NumberWithUnits(_)
@@ -192,6 +262,27 @@ impl ItemFrozen {
         }
     }
 
+    /// Returns the number-with-units value if this parameter is a number-with-units parameter.
+    #[must_use]
+    pub const fn get_number_with_units(&self) -> Option<&NumberWithUnitsFrozen> {
+        match self {
+            Self::NumberWithUnits(nwu) => Some(nwu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
     /// Returns the string value if this parameter is a string parameter.
     #[must_use]
     pub const fn get_string(&self) -> Option<&StringFrozen> {
@@ -230,6 +321,69 @@ impl ItemFrozen {
             | Self::TableWithUnits(_)
             | Self::Tab(_)
             | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the table-with-units value if this parameter is a table-with-units parameter.
+    #[must_use]
+    pub const fn get_table_with_units(&self) -> Option<&TableWithUnitsFrozen> {
+        match self {
+            Self::TableWithUnits(twu) => Some(twu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the tab element if this item is a tab.
+    #[must_use]
+    pub const fn get_tab(&self) -> Option<&TabFrozen> {
+        match self {
+            Self::Tab(tab) => Some(tab),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the separator element if this item is a separator.
+    #[must_use]
+    pub const fn get_separator(&self) -> Option<&SeparatorFrozen> {
+        match self {
+            Self::Separator(separator) => Some(separator),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
             | Self::Unit(_) => None,
         }
     }

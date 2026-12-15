@@ -93,6 +93,27 @@ impl ItemEditable {
         }
     }
 
+    /// Resets this item to its definition's default value.
+    ///
+    /// Structural items (`Tab`, `Separator`) have no value and are unchanged.
+    pub fn reset_to_default(&mut self) {
+        match self {
+            ItemEditable::Boolean(value) => value.reset_to_default(),
+            ItemEditable::Choice(value) => value.reset_to_default(),
+            ItemEditable::File(value) => value.reset_to_default(),
+            ItemEditable::Folder(value) => value.reset_to_default(),
+            ItemEditable::Integer(value) => value.reset_to_default(),
+            ItemEditable::Map(value) => value.reset_to_default(),
+            ItemEditable::Number(value) => value.reset_to_default(),
+            ItemEditable::NumberWithUnits(value) => value.reset_to_default(),
+            ItemEditable::String(value) => value.reset_to_default(),
+            ItemEditable::Table(value) => value.reset_to_default(),
+            ItemEditable::TableWithUnits(value) => value.reset_to_default(),
+            ItemEditable::Unit(value) => value.reset_to_default(),
+            ItemEditable::Tab(_) | ItemEditable::Separator(_) => {}
+        }
+    }
+
     /// Returns the parameter definition.
     #[must_use]
     pub fn definition(&self) -> ItemDefinitionType {
@@ -162,9 +183,9 @@ impl ItemEditable {
 
     /// Returns the choice value if this parameter is a choice parameter.
     #[must_use]
-    pub fn get_choice(&self) -> Option<ChoiceEditable> {
+    pub const fn get_choice(&self) -> Option<&ChoiceEditable> {
         match self {
-            Self::Choice(c) => Some(c.clone()),
+            Self::Choice(c) => Some(c),
             Self::Boolean(_)
             | Self::File(_)
             | Self::Folder(_)
@@ -493,6 +514,218 @@ impl ItemEditable {
             | Self::Tab(_)
             | Self::Separator(_)
             | Self::TableWithUnits(_) => None,
+        }
+    }
+
+    /// Returns the folder value if this parameter is a folder parameter.
+    #[must_use]
+    pub const fn get_folder(&self) -> Option<&FolderEditable> {
+        match self {
+            Self::Folder(folder) => Some(folder),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the folder value if this parameter is a folder parameter.
+    #[must_use]
+    pub const fn get_mut_folder(&mut self) -> Option<&mut FolderEditable> {
+        match self {
+            Self::Folder(folder) => Some(folder),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the number-with-units value if this parameter is a number-with-units parameter.
+    #[must_use]
+    pub const fn get_number_with_units(&self) -> Option<&NumberWithUnitsEditable> {
+        match self {
+            Self::NumberWithUnits(nwu) => Some(nwu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the number-with-units value if this parameter is a
+    /// number-with-units parameter.
+    #[must_use]
+    pub const fn get_mut_number_with_units(&mut self) -> Option<&mut NumberWithUnitsEditable> {
+        match self {
+            Self::NumberWithUnits(nwu) => Some(nwu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the table-with-units value if this parameter is a table-with-units parameter.
+    #[must_use]
+    pub const fn get_table_with_units(&self) -> Option<&TableWithUnitsEditable> {
+        match self {
+            Self::TableWithUnits(twu) => Some(twu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the table-with-units value if this parameter is a
+    /// table-with-units parameter.
+    #[must_use]
+    pub const fn get_mut_table_with_units(&mut self) -> Option<&mut TableWithUnitsEditable> {
+        match self {
+            Self::TableWithUnits(twu) => Some(twu),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::Tab(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the tab element if this item is a tab.
+    #[must_use]
+    pub const fn get_tab(&self) -> Option<&TabEditable> {
+        match self {
+            Self::Tab(tab) => Some(tab),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the tab element if this item is a tab.
+    #[must_use]
+    pub const fn get_mut_tab(&mut self) -> Option<&mut TabEditable> {
+        match self {
+            Self::Tab(tab) => Some(tab),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Separator(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns the separator element if this item is a separator.
+    #[must_use]
+    pub const fn get_separator(&self) -> Option<&SeparatorEditable> {
+        match self {
+            Self::Separator(separator) => Some(separator),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the separator element if this item is a separator.
+    #[must_use]
+    pub const fn get_mut_separator(&mut self) -> Option<&mut SeparatorEditable> {
+        match self {
+            Self::Separator(separator) => Some(separator),
+            Self::Boolean(_)
+            | Self::Choice(_)
+            | Self::File(_)
+            | Self::Folder(_)
+            | Self::Integer(_)
+            | Self::Map(_)
+            | Self::Number(_)
+            | Self::NumberWithUnits(_)
+            | Self::String(_)
+            | Self::Table(_)
+            | Self::TableWithUnits(_)
+            | Self::Tab(_)
+            | Self::Unit(_) => None,
         }
     }
 }

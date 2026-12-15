@@ -25,5 +25,5 @@ fn test_frozen_unit_with_default() {
     assert_ne!(frozen.hash(), [0; 32]);
 
     let item = ItemFrozen::Unit(frozen.clone());
-    assert_eq!(item.get_unit(), Some(frozen));
+    assert_eq!(item.get_unit(), Some(&frozen));
 }
