@@ -29,21 +29,6 @@ fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
         ]),
     );
     translation_map.set_translation_key(
-        "design_model_connection_index_out_of_bounds",
-        HashMap::from([
-            ("en", "Connection index %{index} is out of bounds"),
-            ("zh", "连接索引 %{index} 超出范围"),
-            (
-                "de",
-                "Verbindungsindex %{index} liegt außerhalb des gültigen Bereichs",
-            ),
-            ("es", "El índice de conexión %{index} está fuera de rango"),
-            ("fr", "L’indice de connexion %{index} est hors limites"),
-            ("ja", "接続インデックス %{index} が範囲外です"),
-            ("ko", "연결 인덱스 %{index}이(가) 범위를 벗어났습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "design_model_connection_not_found",
         HashMap::from([
             (
@@ -270,24 +255,6 @@ fn add_component_translation_map(translation_map: &mut SharedStringTranslationMa
             ("fr", "La connexion '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' est introuvable dans le composant"),
             ("ja", "コンポーネント内に接続 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' が見つかりません"),
             ("ko", "구성 요소에서 연결 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}'을(를) 찾을 수 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "design_component_connection_index_out_of_bounds",
-        HashMap::from([
-            ("en", "Connection index '%{index}' is out of bounds"),
-            ("zh", "连接索引“%{index}”超出范围"),
-            (
-                "de",
-                "Verbindungsindex '%{index}' liegt außerhalb des gültigen Bereichs",
-            ),
-            (
-                "es",
-                "El índice de conexión '%{index}' está fuera de los límites",
-            ),
-            ("fr", "L'indice de connexion '%{index}' est hors limites"),
-            ("ja", "接続インデックス '%{index}' は範囲外です"),
-            ("ko", "연결 인덱스 '%{index}'이(가) 범위를 벗어났습니다"),
         ]),
     );
 }

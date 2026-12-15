@@ -194,16 +194,6 @@ pub(super) fn port_not_found(id: &PortKey) -> Message {
     )
 }
 
-/// Creates an invalid-index diagnostic for the containing document.
-pub(super) fn connection_index_out_of_bounds(index: usize, message_key: &'static str) -> Message {
-    Message::error_with_param(
-        MessageCategory::Component,
-        message_key,
-        "index",
-        index.to_string(),
-    )
-}
-
 /// Creates a diagnostic for an ambiguous internal component identifier.
 fn duplicate_component_id(id: &ComponentKey) -> Message {
     Message::error_with_param(

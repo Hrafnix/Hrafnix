@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 239] = [
+const TRANSLATION_KEYS: [&str; 237] = [
     "datastore_index_not_found",
     "datastore_key_conflict",
     "datastore_key_not_found",
@@ -15,7 +15,6 @@ const TRANSLATION_KEYS: [&str; 239] = [
     "datastore_schema_mismatch",
     "datastore_tab_or_separator_value_set_not_supported",
     "design_component_background_decoration_not_found",
-    "design_component_connection_index_out_of_bounds",
     "design_component_connection_not_found",
     "design_component_foreground_decoration_not_found",
     "design_component_instance_not_found",
@@ -24,7 +23,6 @@ const TRANSLATION_KEYS: [&str; 239] = [
     "design_component_port_not_found",
     "design_model_background_decoration_not_found",
     "design_model_component_not_found",
-    "design_model_connection_index_out_of_bounds",
     "design_model_connection_not_found",
     "design_model_foreground_decoration_not_found",
     "design_model_no_saved_snapshot",

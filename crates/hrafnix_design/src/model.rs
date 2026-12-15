@@ -660,20 +660,6 @@ impl ModelData {
         )
     }
 
-    /// Returns one detached connection snapshot by its current list index.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(
-                index,
-                "design_model_connection_index_out_of_bounds",
-            )
-        })
-    }
-
     /// Replaces connections with constant snapshots.
     pub(crate) fn set_connections(&self, mut connections: Vec<Connection>) {
         for connection in &mut connections {
@@ -1582,7 +1568,6 @@ impl Model {
     ///
     /// Repeated connections are removed one at a time, in list order, matching
     /// Hopsan's first-match removal behavior. Other connections retain their order.
-    /// Removing an entry shifts the indices of all subsequent connections.
     ///
     /// # Errors
     ///
@@ -1593,18 +1578,6 @@ impl Model {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         self.data.remove_connection(from, to)
-    }
-
-    /// Returns a detached snapshot of one connection by its current list index.
-    ///
-    /// Indices are not stable identities: removing a connection or replacing the
-    /// full connection list can change which connection an index identifies.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.data.connection(index)
     }
 
     /// Replaces connections with constant snapshots.
@@ -1869,11 +1842,12 @@ mod tests {
                 ConnectionEndpoint::new(component_key!("sixth").into(), port_key!("in").into()),
             )
             .unwrap();
-        let wire = updated.connection(0).unwrap();
+        let connections = updated.connections();
+        let wire = &connections[0];
         assert_eq!(wire.from_component().as_str(), "fifth");
         assert_eq!(wire.to_component().as_str(), "sixth");
         assert_eq!(wire.line().midpoints(), &[latest_bend]);
-        assert_eq!(&updated.connection(1).unwrap(), other);
+        assert_eq!(&connections[1], other);
     }
 
     #[test]
@@ -1957,7 +1931,7 @@ mod tests {
     }
 
     #[test]
-    fn single_connection_snapshots_are_detached() {
+    fn connection_snapshots_are_detached() {
         let directory = TestDirectory::new();
         let project = directory.project();
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
@@ -1965,14 +1939,14 @@ mod tests {
         let second = test_connection(Position::new(20, 20));
         model.set_connections(vec![first.clone(), second.clone()]);
         let clone = model.clone();
-        let snapshot = model.connection(1).unwrap();
+        let snapshot = model.connections()[1].clone();
         assert!(model.data.connections.try_write().is_some());
         let mut connection: editable::Connection = snapshot.clone().into();
         connection
             .line_mut()
             .set_midpoints(vec![editable::Position::new(80, 80)]);
         connection.set_to_component(component_key!("third").into());
-        assert_eq!(clone.connection(1).unwrap(), second);
+        assert_eq!(clone.connections()[1], second);
         let edited: Connection = connection.into();
         assert_eq!(edited.line().midpoints(), &[Position::new(80, 80)]);
         assert_eq!(edited.to_component().as_str(), "third");
@@ -1998,16 +1972,17 @@ mod tests {
         model.set_connections(vec![original.clone(), duplicate.clone()]);
         let midpoints = vec![Position::new(5, 6), Position::new(7, 8)];
         update(midpoints.clone()).unwrap();
-        let updated = model.connection(0).unwrap();
+        let connections = model.connections();
+        let updated = &connections[0];
         assert_eq!(updated.line().midpoints(), midpoints);
         assert_eq!(updated.from_component(), original.from_component());
         assert_eq!(updated.from_port(), original.from_port());
         assert_eq!(updated.to_component(), original.to_component());
         assert_eq!(updated.to_port(), original.to_port());
-        assert_eq!(model.connection(1).unwrap(), duplicate);
+        assert_eq!(connections[1], duplicate);
 
         update(Vec::new()).unwrap();
-        assert_eq!(model.connection(0).unwrap().line().midpoints(), &[]);
+        assert_eq!(model.connections()[0].line().midpoints(), &[]);
         let before = model.connections();
         let error = model
             .set_connection_midpoints(original.to_endpoint(), original.from_endpoint(), midpoints)
@@ -2017,24 +1992,6 @@ mod tests {
             "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), before);
-    }
-
-    #[test]
-    fn invalid_connection_indices_leave_state_unchanged() {
-        let directory = TestDirectory::new();
-        let project = directory.project();
-        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
-        for connections in [Vec::new(), vec![test_connection(Position::new(10, 10))]] {
-            model.set_connections(connections.clone());
-            for index in [connections.len(), usize::MAX] {
-                let error = model.connection(index).unwrap_err();
-                assert_eq!(
-                    error.translate_data().message_key().as_str(),
-                    "design_model_connection_index_out_of_bounds"
-                );
-                assert_eq!(model.connections(), connections);
-            }
-        }
     }
 
     #[test]
@@ -2064,7 +2021,7 @@ mod tests {
                 ),
             )
             .unwrap();
-        let added = model.connection(1).unwrap();
+        let added = model.connections()[1].clone();
         for (key, text) in [
             (added.from_component().as_shareable_string(), "first"),
             (added.from_port().as_shareable_string(), "out"),
@@ -2118,7 +2075,7 @@ mod tests {
                 ConnectionEndpoint::new(component_key!("second").into(), port_key!("out").into()),
             )
             .unwrap();
-        assert_eq!(model.connection(0).unwrap(), original);
+        assert_eq!(model.connections()[0], original);
         assert_eq!(model.connections().len(), 2);
     }
 
@@ -2142,7 +2099,7 @@ mod tests {
                 ),
             )
             .unwrap();
-        let original = model.connection(0).unwrap();
+        let original = model.connections()[0].clone();
         for reverse in [false, true] {
             let (from_component, from_port, to_component, to_port) = if reverse {
                 (
@@ -2327,7 +2284,7 @@ mod tests {
                 third.clone(),
             ]
         );
-        assert_eq!(model.connection(1).unwrap(), second);
+        assert_eq!(model.connections()[1], second);
 
         for expected in [&second, &third] {
             let removed = model
@@ -3012,7 +2969,7 @@ mod tests {
         assert!(model.rename_component(&first, second).is_err());
         assert_eq!(model.connections(), vec![wire]);
         model.rename_component(&first, renamed.clone()).unwrap();
-        let wire = model.connection(0).unwrap();
+        let wire = model.connections()[0].clone();
         assert_eq!(wire.from_component(), &renamed);
         assert_eq!(wire.line().midpoints(), &[position]);
         assert!(model.component(&first).is_err());

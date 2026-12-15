@@ -867,20 +867,6 @@ impl ComponentData {
         )
     }
 
-    /// Returns one detached internal connection by its current list index.
-    ///
-    /// # Errors
-    ///
-    /// Rejects out-of-bounds indices.
-    pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(
-                index,
-                "design_component_connection_index_out_of_bounds",
-            )
-        })
-    }
-
     /// Returns detached source-language and translation data.
     pub(crate) fn translations(&self) -> Translations {
         self.translations.read().clone()
@@ -2153,7 +2139,7 @@ impl Component {
 
     /// Removes and returns the first connection matching the directed endpoints.
     ///
-    /// Other connections retain their order; subsequent list indices shift.
+    /// Other connections retain their order.
     ///
     /// # Errors
     ///
@@ -2164,15 +2150,6 @@ impl Component {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         self.data.remove_connection(from, to)
-    }
-
-    /// Returns one detached connection by its current, non-stable list index.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.data.connection(index)
     }
 
     /// Returns detached source-language and translation data.
@@ -3168,7 +3145,7 @@ mod tests {
             .rename_component(&child, renamed_child.clone())
             .unwrap();
 
-        let connection = component.connection(0).unwrap();
+        let connection = component.connections()[0].clone();
         assert_eq!(connection.from_component(), &renamed_entry);
         assert_eq!(connection.from_port(), &renamed_input);
         assert_eq!(connection.to_component(), &renamed_child);
@@ -3211,7 +3188,7 @@ mod tests {
             )
         };
         add().unwrap();
-        let original = component.connection(0).unwrap();
+        let original = component.connections()[0].clone();
         assert_eq!(original.line().midpoints(), &[]);
         let midpoint = Position::new(20, 40);
         component
@@ -3221,7 +3198,7 @@ mod tests {
                 vec![midpoint],
             )
             .unwrap();
-        let original = component.connection(0).unwrap();
+        let original = component.connections()[0].clone();
         assert_eq!(original.line().midpoints(), &[midpoint]);
         assert!(
             original
@@ -3265,11 +3242,6 @@ mod tests {
             .unwrap();
         assert_eq!(removed, original);
         assert_eq!(component.connections(), Vec::new());
-        let missing = component.connection(usize::MAX).unwrap_err();
-        assert_eq!(
-            missing.translate_data().message_key().as_str(),
-            "design_component_connection_index_out_of_bounds"
-        );
     }
 
     #[test]
@@ -3311,7 +3283,7 @@ mod tests {
             error.translate_data().message_key().as_str(),
             "files_connection_unknown_port"
         );
-        assert_eq!(component.connection(0).unwrap(), original);
+        assert_eq!(component.connections()[0], original);
 
         component
             .set_connection_endpoints(
@@ -3322,7 +3294,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            component.connection(0).unwrap(),
+            component.connections()[0],
             Connection::new(entry, input.clone(), right, input, line)
         );
     }
@@ -3427,8 +3399,9 @@ mod tests {
                 ConnectionEndpoint::new(exit.clone(), output.clone()),
             )
             .unwrap();
-        let removed = component.connection(0).unwrap();
-        let retained = component.connection(1).unwrap();
+        let connections = component.connections();
+        let removed = connections[0].clone();
+        let retained = connections[1].clone();
         let barrier = Barrier::new(2);
         let clone = component.clone();
         std::thread::scope(|scope| {
