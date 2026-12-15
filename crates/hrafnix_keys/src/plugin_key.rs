@@ -30,7 +30,7 @@ fn validate_key(key: &ShareableString) -> Result<(), Message> {
         if s == keyword {
             return Err(Message::error_with_param(
                 MessageCategory::Component,
-                "datastore_key_reserved",
+                "keys_identifier_reserved",
                 "key",
                 s,
             ));
@@ -41,7 +41,7 @@ fn validate_key(key: &ShareableString) -> Result<(), Message> {
         if s.starts_with(&format!("{c}_")) {
             return Err(Message::error_with_param(
                 MessageCategory::Component,
-                "datastore_key_invalid_prefix",
+                "keys_identifier_invalid_prefix",
                 "key",
                 s,
             ));
@@ -51,14 +51,14 @@ fn validate_key(key: &ShareableString) -> Result<(), Message> {
     if s.is_empty() {
         Err(Message::error(
             MessageCategory::Component,
-            "datastore_key_empty",
+            "keys_identifier_empty",
         ))
     } else if is_valid_plugin_key(s) {
         Ok(())
     } else {
         Err(Message::error_with_param(
             MessageCategory::Component,
-            "datastore_key_invalid_character",
+            "keys_identifier_invalid_character",
             "key",
             s,
         ))

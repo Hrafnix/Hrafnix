@@ -67,7 +67,7 @@ mod tests {
 
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "datastore_key_empty"
+            "keys_identifier_empty"
         );
     }
 }

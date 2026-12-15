@@ -59,14 +59,14 @@ fn test_invalid_parameter_keys() {
             .translate_data()
             .message_key()
             .as_str(),
-        "datastore_key_empty"
+        "keys_identifier_empty"
     );
 
     let res = ParameterKey::new("Invalid Key!".into());
     let error = res.expect_err("key without prefix should fail");
     assert_eq!(
         error.translate_data().message_key().as_str(),
-        "datastore_key_invalid_prefix"
+        "keys_identifier_invalid_prefix"
     );
     assert_eq!(
         error.translate_data().message_params()["key"].as_str(),
@@ -77,7 +77,7 @@ fn test_invalid_parameter_keys() {
     let error = res.expect_err("invalid key should fail");
     assert_eq!(
         error.translate_data().message_key().as_str(),
-        "datastore_key_invalid_character"
+        "keys_identifier_invalid_character"
     );
     assert_eq!(
         error.translate_data().message_params()["key"].as_str(),

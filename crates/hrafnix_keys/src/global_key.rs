@@ -22,21 +22,21 @@ fn validate_global_key(key: &ShareableString) -> Result<(), Message> {
     if !s.starts_with("g_") {
         Err(Message::error_with_param(
             MessageCategory::Datastore,
-            "datastore_key_invalid_prefix",
+            "keys_identifier_invalid_prefix",
             "key",
             s,
         ))
     } else if s.is_empty() {
         Err(Message::error(
             MessageCategory::Datastore,
-            "datastore_key_empty",
+            "keys_identifier_empty",
         ))
     } else if is_valid_global_key(s) {
         Ok(())
     } else {
         Err(Message::error_with_param(
             MessageCategory::Datastore,
-            "datastore_key_invalid_character",
+            "keys_identifier_invalid_character",
             "key",
             s,
         ))

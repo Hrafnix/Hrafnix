@@ -325,7 +325,7 @@ fn dependency_versions_require_exact_package_versions() {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_version_invalid_format",
+            "design_project_version_invalid_format",
             "{version}"
         );
         assert_eq!(error.translate_data().message_params()["version"], version);
@@ -388,7 +388,7 @@ fn self_dependency_versions_are_validated_before_dropping() {
         let error = read_project_file(&directory.path).unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_version_invalid_format"
+            "design_project_version_invalid_format"
         );
         assert_eq!(error.translate_data().message_params()["version"], version);
     }
@@ -590,7 +590,7 @@ fn invalid_package_versions_return_localized_errors() {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_version_invalid_format",
+            "design_project_version_invalid_format",
             "{version}"
         );
         assert_eq!(error.translate_data().message_params()["version"], version);

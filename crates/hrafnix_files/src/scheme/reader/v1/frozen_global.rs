@@ -101,7 +101,7 @@ mod tests {
     fn rejects_duplicate_keys_and_wrong_key_namespaces() {
         for (key, diagnostic) in [
             ("g_z", "files_duplicate_global_key"),
-            ("p_wrong", "datastore_key_invalid_prefix"),
+            ("p_wrong", "keys_identifier_invalid_prefix"),
         ] {
             let mut value = globals();
             value[1]["key"] = json!(key);

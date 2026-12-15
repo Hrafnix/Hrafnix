@@ -153,11 +153,11 @@ fn builtin_sources_validate_both_keys_and_require_the_new_shape() {
         let file_name = file_name_for(root, "builtin_keys");
         for field in ["plugin", "component_key"] {
             for (key, diagnostic) in [
-                ("", "datastore_key_empty"),
-                ("true", "datastore_key_reserved"),
-                ("a_key", "datastore_key_invalid_prefix"),
-                ("Invalid", "datastore_key_invalid_character"),
-                ("builtin.clock", "datastore_key_invalid_character"),
+                ("", "keys_identifier_empty"),
+                ("true", "keys_identifier_reserved"),
+                ("a_key", "keys_identifier_invalid_prefix"),
+                ("Invalid", "keys_identifier_invalid_character"),
+                ("builtin.clock", "keys_identifier_invalid_character"),
             ] {
                 let mut document = document(root, instances_json());
                 document[root]["components"][2]["source"][field] = json!(key);
@@ -366,17 +366,17 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
         (
             "/interface_components/0/id",
             json!(""),
-            "datastore_key_empty",
+            "keys_identifier_empty",
         ),
         (
             "/interface_components/0/port",
             json!(""),
-            "datastore_key_empty",
+            "keys_identifier_empty",
         ),
         (
             "/interface_components/0/port",
             json!("Unknown"),
-            "datastore_key_invalid_character",
+            "keys_identifier_invalid_character",
         ),
     ] {
         let mut document = interface_document();
@@ -2688,7 +2688,7 @@ fn instance_conversion_errors_propagate_from_both_readers() {
             &directory,
             file_name,
             &serde_json::to_string(&invalid_id).unwrap(),
-            "datastore_key_empty",
+            "keys_identifier_empty",
         );
         let mut duplicate_id = document.clone();
         duplicate_id[root]["components"][2]["id"] = json!("temperature_sensor");

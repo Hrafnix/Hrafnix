@@ -169,7 +169,7 @@ mod tests {
             read_value::<ComponentInstanceReaderV1, ComponentInstance>(&invalid)
                 .unwrap_err()
                 .message_key(),
-            "datastore_key_empty",
+            "keys_identifier_empty",
         );
         let value = instance_json();
         for field in value.as_object().unwrap().keys() {

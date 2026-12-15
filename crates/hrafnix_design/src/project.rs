@@ -7,13 +7,14 @@ use hrafnix_common::paths::{
 use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 use hrafnix_files::cache::FileCache;
 use hrafnix_files::data::project::ProjectFile;
+use hrafnix_files::formats::{component, model};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_translation::generate_translation_map;
 use parking_lot::{Mutex, RwLock};
 use std::collections::{BTreeMap, HashMap};
-use std::io::ErrorKind;
+use std::io::{self, ErrorKind};
 use std::sync::Arc;
 
 /// Anchors a project root to the current directory without requiring it to exist.
@@ -23,7 +24,7 @@ fn resolve_working_directory(path: Utf8PathBuf) -> Result<Utf8PathBuf, Message> 
         .map_err(|error| {
             Message::error_with_param(
                 MessageCategory::Project,
-                "project_working_directory_resolve_failed",
+                "design_project_working_directory_resolve_failed",
                 "error",
                 error.to_string(),
             )
@@ -35,11 +36,51 @@ fn ensure_working_directory(path: &Utf8Path) -> Result<(), Message> {
     std::fs::create_dir_all(path).map_err(|error| {
         Message::error_with_param(
             MessageCategory::Project,
-            "project_create_working_directory_failed",
+            "design_project_create_working_directory_failed",
             "error",
             error.to_string(),
         )
     })
+}
+
+/// Finds regular files using the same filename rules as the open methods.
+fn list_document_files(
+    directory: &Utf8Path,
+    validate_file_name: fn(&Utf8Path) -> Result<(), Message>,
+) -> Result<Vec<Utf8PathBuf>, Message> {
+    let io_error = |path: &Utf8Path, error: io::Error| {
+        Message::new_with_params(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_error".into(),
+            HashMap::from([("path".into(), path.as_str().into())]),
+            Some(error.to_string().into()),
+        )
+    };
+    let entries = match std::fs::read_dir(directory) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Vec::new()),
+        Err(error) => return Err(io_error(directory, error)),
+    };
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = entry.map_err(|error| io_error(directory, error))?;
+        let Ok(file_name) = entry.file_name().into_string().map(Utf8PathBuf::from) else {
+            continue;
+        };
+        if validate_file_name(&file_name).is_err() {
+            continue;
+        }
+        let path = directory.join(&file_name);
+        match std::fs::metadata(&path) {
+            Ok(metadata) if metadata.is_file() => files.push(file_name),
+            Ok(_) => {}
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => return Err(io_error(&path, error)),
+        }
+    }
+    files.sort_unstable();
+    Ok(files)
 }
 
 /// Shared interior-mutable project state used by open design objects.
@@ -133,7 +174,7 @@ impl ProjectData {
         if self.dependencies.contains_key(&name) {
             return Err(Message::error_with_param(
                 MessageCategory::Project,
-                "project_self_dependency",
+                "design_project_self_dependency",
                 "key",
                 name.as_str(),
             ));
@@ -229,7 +270,7 @@ impl Project {
             Ok(_) => {
                 return Err(Message::error_with_param(
                     MessageCategory::Project,
-                    "project_create_manifest_exists",
+                    "design_project_create_manifest_exists",
                     "path",
                     manifest_path.as_str(),
                 ));
@@ -239,7 +280,7 @@ impl Project {
                 return Err(Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::Project,
-                    "project_create_manifest_check_failed".into(),
+                    "design_project_create_manifest_check_failed".into(),
                     HashMap::from([
                         ("path".into(), manifest_path.as_str().into()),
                         ("error".into(), error.to_string().into()),
@@ -316,6 +357,30 @@ impl Project {
         self.data.models_dir()
     }
 
+    /// Lists sorted local `.hxm` filenames to pass to [`Self::open_model`].
+    ///
+    /// Scans only the models directory, without reading file contents. A missing
+    /// directory yields an empty list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized diagnostic for other filesystem errors.
+    pub fn list_model_files(&self) -> Result<Vec<Utf8PathBuf>, Message> {
+        list_document_files(&self.models_dir(), model::validate_file_name)
+    }
+
+    /// Lists sorted local `.hxc` filenames to pass to [`Self::open_component`].
+    ///
+    /// Scans only the project's components directory, without reading file
+    /// contents or searching dependencies. A missing directory yields an empty list.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized diagnostic for other filesystem errors.
+    pub fn list_component_files(&self) -> Result<Vec<Utf8PathBuf>, Message> {
+        list_document_files(&self.components_dir(), component::validate_file_name)
+    }
+
     /// Opens a model through the project's file cache, or starts an empty model
     /// in memory if its file is missing on disk.
     ///
@@ -331,16 +396,19 @@ impl Project {
         Model::open(self.data().clone(), file_name)
     }
 
-    /// Opens an existing local component through the project's shared file cache.
+    /// Opens a local component through the project's shared file cache, or starts
+    /// an empty component in memory if its file is missing on disk.
     ///
     /// The filename must be a single `snake_case` `.hxc` filename under `components/`.
-    /// Does not resolve nested component sources or run full semantic or canvas
-    /// validation, so invalid drafts can be opened and repaired. Unlike
-    /// [`Self::open_model`], a missing file is an error, not a new empty document.
+    /// A new component uses the filename stem as its display name, minimum drawing
+    /// dimensions, and an unresolved `component.svg` icon reference. Nothing is
+    /// written until [`Component::save`] is called. Opening an existing component
+    /// does not resolve nested sources or run full semantic or canvas validation,
+    /// so invalid drafts can be opened and repaired.
     ///
     /// # Errors
     ///
-    /// Returns localized filename, I/O, or schema errors while loading the file.
+    /// Returns localized filename, I/O, or schema errors while checking or loading the file.
     pub fn open_component(&self, file_name: &Utf8Path) -> Result<Component, Message> {
         Component::open(self, file_name)
     }
@@ -447,6 +515,75 @@ mod tests {
     }
 
     #[test]
+    fn document_discovery_returns_sorted_valid_filenames_without_reading_files() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "discovery").unwrap();
+        for path in [project.models_dir(), project.components_dir()] {
+            fs::create_dir(&path).unwrap();
+            for name in [
+                "zeta.hxm",
+                "alpha_2.hxm",
+                "Upper.hxm",
+                "not-valid.hxm",
+                "wrong.HXM",
+                "zeta.hxc",
+                "alpha_2.hxc",
+                "Upper.hxc",
+                "not-valid.hxc",
+                "wrong.HXC",
+                "other.txt",
+            ] {
+                fs::write(path.join(name), "not a design file").unwrap();
+            }
+            for name in ["nested.hxm", "nested.hxc"] {
+                let nested = path.join(name);
+                fs::create_dir(&nested).unwrap();
+                fs::write(nested.join("hidden.hxm"), "").unwrap();
+                fs::write(nested.join("hidden.hxc"), "").unwrap();
+            }
+        }
+
+        assert_eq!(
+            project.list_model_files().unwrap(),
+            ["alpha_2.hxm", "zeta.hxm"]
+        );
+        assert_eq!(
+            project.list_component_files().unwrap(),
+            ["alpha_2.hxc", "zeta.hxc"]
+        );
+    }
+
+    #[test]
+    fn document_discovery_distinguishes_missing_directories_from_files() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "discovery").unwrap();
+
+        assert_eq!(
+            project.list_model_files().unwrap(),
+            Vec::<Utf8PathBuf>::new()
+        );
+        assert_eq!(
+            project.list_component_files().unwrap(),
+            Vec::<Utf8PathBuf>::new()
+        );
+        assert!(!project.models_dir().exists());
+        assert!(!project.components_dir().exists());
+
+        fs::write(project.models_dir(), "").unwrap();
+        fs::write(project.components_dir(), "").unwrap();
+        for error in [
+            project.list_model_files().unwrap_err(),
+            project.list_component_files().unwrap_err(),
+        ] {
+            assert!(
+                error
+                    .translated_message(project.translation_map(), "en")
+                    .is_some()
+            );
+        }
+    }
+
+    #[test]
     fn opening_reads_manifest_metadata_and_shares_the_string_store() {
         let directory = TestDirectory::new();
         let path = directory.path.join("hrafnix.toml");
@@ -471,7 +608,7 @@ mod tests {
         assert!(
             project
                 .translation_map()
-                .get_translation("project_key_empty", "en", None)
+                .get_translation("keys_project_key_empty", "en", None)
                 .is_some()
         );
         let error = project.set_version("invalid").unwrap_err();
@@ -586,7 +723,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_working_directory_resolve_failed"
+                "design_project_working_directory_resolve_failed"
             );
             assert_ne!(
                 error.translate_data().message_params()["error"].as_str(),
@@ -773,7 +910,7 @@ mod tests {
         let error = project.save().unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_working_directory_failed"
+            "design_project_create_working_directory_failed"
         );
         assert_eq!(fs::read_to_string(&root).unwrap(), "existing data");
         assert!(project.data.save_lock.try_lock().is_some());
@@ -846,7 +983,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_self_dependency"
+            "design_project_self_dependency"
         );
         assert_eq!(
             error.translate_data().message_params()["key"],
@@ -877,7 +1014,7 @@ mod tests {
             assert!(
                 project
                     .translation_map()
-                    .get_translation("project_key_empty", "en", None)
+                    .get_translation("keys_project_key_empty", "en", None)
                     .is_some()
             );
             let error = project.set_version("invalid").unwrap_err();
@@ -907,7 +1044,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_create_working_directory_failed"
+                "design_project_create_working_directory_failed"
             );
             assert_ne!(
                 error.translate_data().message_params()["error"].as_str(),
@@ -926,7 +1063,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_manifest_exists"
+            "design_project_create_manifest_exists"
         );
         assert_eq!(
             error.translate_data().message_params()["path"],
@@ -947,7 +1084,7 @@ mod tests {
         assert_eq!(error.category(), MessageCategory::Project);
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "project_create_manifest_exists"
+            "design_project_create_manifest_exists"
         );
         assert!(
             fs::symlink_metadata(&path)
@@ -977,7 +1114,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_create_manifest_check_failed"
+                "design_project_create_manifest_check_failed"
             );
             assert_eq!(
                 error.translate_data().message_params()["path"],
@@ -1068,7 +1205,7 @@ mod tests {
             assert_eq!(error.category(), MessageCategory::Project);
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "project_version_invalid_format"
+                "design_project_version_invalid_format"
             );
             assert_eq!(error.translate_data().message_params()["version"], version);
             assert_eq!(*project.metadata.read(), original);

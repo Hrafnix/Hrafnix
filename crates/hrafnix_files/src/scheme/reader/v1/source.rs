@@ -161,10 +161,10 @@ mod tests {
     #[test]
     fn rejects_invalid_package_names() {
         for (name, message_key) in [
-            ("", "project_key_empty"),
-            ("example.package", "project_key_invalid_format"),
-            ("@scope/Invalid", "project_key_invalid_format"),
-            ("con", "project_key_invalid_format"),
+            ("", "keys_project_key_empty"),
+            ("example.package", "keys_project_key_invalid_format"),
+            ("@scope/Invalid", "keys_project_key_invalid_format"),
+            ("con", "keys_project_key_invalid_format"),
         ] {
             let reader: RootObject<ComponentSourceReaderV1> = serde_json::from_value(json!({
                 "type": "external_file", "path": "example.hxc",
@@ -180,14 +180,14 @@ mod tests {
     fn rejects_invalid_builtin_keys_with_localized_errors() {
         for field in ["plugin", "component_key"] {
             for (key, message_key) in [
-                ("", "datastore_key_empty"),
-                ("true", "datastore_key_reserved"),
-                ("false", "datastore_key_reserved"),
-                ("a_key", "datastore_key_invalid_prefix"),
-                ("z_key", "datastore_key_invalid_prefix"),
-                ("Invalid", "datastore_key_invalid_character"),
-                ("@scope/name", "datastore_key_invalid_character"),
-                ("builtin.example", "datastore_key_invalid_character"),
+                ("", "keys_identifier_empty"),
+                ("true", "keys_identifier_reserved"),
+                ("false", "keys_identifier_reserved"),
+                ("a_key", "keys_identifier_invalid_prefix"),
+                ("z_key", "keys_identifier_invalid_prefix"),
+                ("Invalid", "keys_identifier_invalid_character"),
+                ("@scope/name", "keys_identifier_invalid_character"),
+                ("builtin.example", "keys_identifier_invalid_character"),
             ] {
                 let mut value = json!({
                     "type": "builtin", "plugin": "builtin", "component_key": "example", "version": 0

@@ -4,13 +4,16 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
-    BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
-    GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
+    BackgroundDecoration, ComponentInstance, Connection, ConnectionEndpoint, ConnectionLine,
+    ForegroundDecoration, GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_domain::{minimum_version::MinimumVersion, port::PortType};
+use hrafnix_domain::{
+    Icon, MINIMUM_COMPONENT_SIZE, minimum_version::MinimumVersion, port::PortType,
+};
 use hrafnix_files::data::component::ComponentFile;
+use hrafnix_files::formats::component::component_file_exists;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
@@ -33,6 +36,8 @@ pub(crate) struct ComponentData {
     source: Arc<ComponentSource>,
     /// Original file hash, unaffected by edits.
     source_hash: [u8; 32],
+    /// Editable snapshot at the last successful load or save, if any.
+    saved_snapshot: Arc<RwLock<Option<Arc<constant::Component>>>>,
     /// Original external-interface hash, unaffected by edits.
     source_interface_hash: [u8; 32],
     /// Original derived port requirements, not live editing-state requirements.
@@ -62,24 +67,57 @@ pub(crate) struct ComponentData {
 }
 
 impl ComponentData {
-    /// Loads a local component through the project's file cache.
-    ///
-    /// # Errors
-    ///
-    /// Propagates localized filename, I/O, or schema errors from the cache.
+    /// Loads a local component or initializes an unsaved draft.
     pub(crate) fn open(project_data: ProjectData, file_name: &Utf8Path) -> Result<Self, Message> {
-        let cached = project_data.file_cache().read_component_file(
-            project_data.working_directory(),
-            file_name,
-            None,
-        )?;
-        let file = cached.file();
-        Ok(Self {
+        let root = project_data.working_directory();
+        if component_file_exists(root, file_name)? {
+            let cached = project_data
+                .file_cache()
+                .read_component_file(root, file_name, None)?;
+            return Ok(Self::from_file(
+                project_data,
+                file_name,
+                cached.file(),
+                false,
+            ));
+        }
+
+        project_data
+            .file_cache()
+            .invalidate_component(root, file_name);
+        let metadata = Metadata::new(
+            file_name.file_stem().unwrap_or(file_name.as_str()).into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::CURRENT,
+        );
+        let source = ComponentSource::File {
+            path: file_name.to_owned(),
+        };
+        let gui_metadata = GuiMetadata::new(
+            constant::Dimension::new(MINIMUM_COMPONENT_SIZE, MINIMUM_COMPONENT_SIZE),
+            Icon::File("component.svg".into()),
+        );
+        let mut file =
+            ComponentFile::try_from(&constant::Component::empty(metadata, source, gui_metadata))?;
+        file.launder(project_data.shared_string_store());
+        Ok(Self::from_file(project_data, file_name, &file, true))
+    }
+
+    /// Initializes editable state and source baselines from a component snapshot.
+    fn from_file(
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+        file: &ComponentFile,
+        in_memory: bool,
+    ) -> Self {
+        Self {
             edits: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
             source_hash: file.file_hash(),
+            saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             source_interface_hash: file.interface_hash(),
             source_required_port_groups: Arc::new(file.required_port_groups().to_vec()),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
@@ -100,7 +138,7 @@ impl ComponentData {
             parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
             project_data,
-        })
+        }
     }
 
     /// Copies coherent definition state into fresh locks within the same project.
@@ -113,6 +151,7 @@ impl ComponentData {
             file_path: Arc::clone(&self.file_path),
             source: Arc::clone(&self.source),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             source_interface_hash: self.source_interface_hash,
             source_required_port_groups: Arc::clone(&self.source_required_port_groups),
             metadata: Arc::new(RwLock::new(self.metadata())),
@@ -157,6 +196,7 @@ impl ComponentData {
                 path: file_name.to_owned(),
             }),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(None)),
             source_interface_hash: self.source_interface_hash,
             source_required_port_groups: Arc::new(source_required_port_groups),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
@@ -344,10 +384,10 @@ impl ComponentData {
         let index = common::decoration_index(
             &decorations,
             id,
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "component_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_component_foreground_decoration_not_found")
         })
     }
 
@@ -383,7 +423,7 @@ impl ComponentData {
             &mut self.foreground_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )
     }
 
@@ -399,8 +439,11 @@ impl ComponentData {
         let background = self.background_decorations.read();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&foreground, id, "component_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &foreground,
+            id,
+            "design_component_foreground_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -412,7 +455,7 @@ impl ComponentData {
             new_id.as_str(),
         )?;
         let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_component_foreground_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -428,7 +471,7 @@ impl ComponentData {
         common::remove_decoration(
             &mut self.foreground_decorations.write(),
             id,
-            "component_foreground_decoration_not_found",
+            "design_component_foreground_decoration_not_found",
         )
     }
 
@@ -452,10 +495,10 @@ impl ComponentData {
         let index = common::decoration_index(
             &decorations,
             id,
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "component_background_decoration_not_found")
+            common::decoration_not_found(id, "design_component_background_decoration_not_found")
         })
     }
 
@@ -491,7 +534,7 @@ impl ComponentData {
             &mut self.background_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )
     }
 
@@ -507,8 +550,11 @@ impl ComponentData {
         let mut background = self.background_decorations.write();
         let components = self.components.read();
         let interfaces = self.interface_components.read();
-        let index =
-            common::decoration_index(&background, id, "component_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &background,
+            id,
+            "design_component_background_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -520,7 +566,7 @@ impl ComponentData {
             new_id.as_str(),
         )?;
         let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "component_background_decoration_not_found")
+            common::decoration_not_found(id, "design_component_background_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -536,7 +582,7 @@ impl ComponentData {
         common::remove_decoration(
             &mut self.background_decorations.write(),
             id,
-            "component_background_decoration_not_found",
+            "design_component_background_decoration_not_found",
         )
     }
 
@@ -570,11 +616,12 @@ impl ComponentData {
     /// Rejects missing or ambiguous instance identifiers.
     pub(crate) fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let components = self.components.read();
-        let index = common::component_index(&components, id, "component_instance_not_found")?;
+        let index =
+            common::component_index(&components, id, "design_component_instance_not_found")?;
         components
             .get(index)
             .cloned()
-            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))
+            .ok_or_else(|| common::component_not_found(id, "design_component_instance_not_found"))
     }
 
     /// Updates only the nested instance matching the constant snapshot's identifier.
@@ -603,7 +650,7 @@ impl ComponentData {
     ) -> Result<usize, Message> {
         let index = Self::removable_instance_index(components, interfaces, component.id())?;
         let existing = components.get_mut(index).ok_or_else(|| {
-            common::component_not_found(component.id(), "component_instance_not_found")
+            common::component_not_found(component.id(), "design_component_instance_not_found")
         })?;
         component.launder(self.shared_string_store());
         *existing = component;
@@ -702,35 +749,81 @@ impl ComponentData {
     /// Rejects missing or ambiguous endpoints and duplicate pairs.
     pub(crate) fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
         let _edits = self.edits.lock();
+        self.validate_connection_endpoints(&from, &to)?;
+        let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
+        common::edit(&self.connections, |connections| {
+            common::add_connection(connections, connection, self.shared_string_store())
+        })
+    }
+
+    /// Resolves both endpoints while the caller holds the component's edit lock.
+    fn validate_connection_endpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+    ) -> Result<(), Message> {
         let components = self.components.read();
         let interfaces = self.interface_components.read();
         let ports = self.ports.read();
-        for (id, port) in [(&from_component, &from_port), (&to_component, &to_port)] {
+        for endpoint in [from, to] {
             common::validate_connection_endpoint(
                 &components,
                 &interfaces,
                 &ports,
-                id,
-                port,
-                "component_instance_not_found",
+                endpoint.component(),
+                endpoint.port(),
+                "design_component_instance_not_found",
             )?;
         }
-        let connection = Connection::new(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            ConnectionLine::new(Vec::new()),
+        Ok(())
+    }
+
+    /// Validates and reconnects a wire under a single edit lock.
+    fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        self.validate_connection_endpoints(&new_from, &new_to)?;
+        common::set_connection_endpoints(
+            &mut self.connections.write(),
+            original_from,
+            original_to,
+            new_from,
+            new_to,
+            "design_component_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
+    /// Updates a route while holding the component's edit lock.
+    fn set_connection_midpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let mut connections = self.connections.write();
+        let connection = connections
+            .iter_mut()
+            .find(|connection| common::connection_matches(connection, from, to))
+            .ok_or_else(|| {
+                common::connection_endpoint_error(from, to, "design_component_connection_not_found")
+            })?;
+        *connection = Connection::from_endpoints(
+            connection.from_endpoint().clone(),
+            connection.to_endpoint().clone(),
+            ConnectionLine::new(midpoints),
         );
-        common::edit(&self.connections, |connections| {
-            common::add_connection(connections, connection, self.shared_string_store())
-        })
+        Ok(())
     }
 
     /// Removes and returns only the first directed endpoint match.
@@ -740,20 +833,16 @@ impl ComponentData {
     /// Rejects missing connections without modifying state.
     pub(crate) fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _edits = self.edits.lock();
         common::edit(&self.connections, |connections| {
             common::remove_connection(
                 connections,
-                from_component,
-                from_port,
-                to_component,
-                to_port,
-                "component_connection_not_found",
+                from,
+                to,
+                "design_component_connection_not_found",
             )
         })
     }
@@ -767,7 +856,7 @@ impl ComponentData {
         self.connections.read().get(index).cloned().ok_or_else(|| {
             common::connection_index_out_of_bounds(
                 index,
-                "component_connection_index_out_of_bounds",
+                "design_component_connection_index_out_of_bounds",
             )
         })
     }
@@ -812,6 +901,42 @@ impl ComponentData {
     pub(crate) fn snapshot(&self) -> constant::Component {
         let _edits = self.edits.lock();
         self.snapshot_locked(self.source().clone())
+    }
+
+    /// Whether this editing state has no loaded or saved baseline.
+    fn is_in_memory(&self) -> bool {
+        self.saved_snapshot.read().is_none()
+    }
+
+    /// Compares the current editing state with its saved baseline.
+    fn is_out_of_date(&self) -> bool {
+        let _edits = self.edits.lock();
+        self.saved_snapshot
+            .read()
+            .as_deref()
+            .is_none_or(|saved| *saved != self.snapshot_locked(self.source().clone()))
+    }
+
+    /// Restores the saved fields under the document edit lock.
+    fn revert_to_last_save(&self) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let baseline = self.saved_snapshot.read();
+        let saved = baseline.as_deref().ok_or_else(|| {
+            Message::error(MessageCategory::File, "design_component_no_saved_snapshot")
+        })?;
+
+        *self.metadata.write() = saved.metadata().clone();
+        *self.gui_metadata.write() = saved.gui_metadata().clone();
+        *self.ports.write() = saved.ports().to_vec();
+        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
+        *self.background_decorations.write() = saved.background_decorations().to_vec();
+        *self.components.write() = saved.components().to_vec();
+        *self.interface_components.write() = saved.interface_components().to_vec();
+        *self.connections.write() = saved.connections().to_vec();
+        *self.translations.write() = saved.translations().clone();
+        *self.parameter_definition.write() = saved.parameter_definition().clone();
+        *self.variable_definition.write() = saved.variable_definition().clone();
+        Ok(())
     }
 
     /// Captures all fields with the selected root provenance; callers hold the edit lock.
@@ -859,7 +984,8 @@ impl ComponentData {
         source: ComponentSource,
     ) -> Result<(), MessageCollector> {
         let _edits = self.edits.lock();
-        let file = ComponentFile::try_from(&self.snapshot_locked(source))?;
+        let snapshot = self.snapshot_locked(source);
+        let file = ComponentFile::try_from(&snapshot)?;
         let directory = self.project_data.components_dir();
         if !directory.exists() {
             file.validate_for_write()?;
@@ -877,7 +1003,9 @@ impl ComponentData {
             file,
             self.project_data.working_directory(),
             file_name,
-        )
+        )?;
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
+        Ok(())
     }
 
     /// Adds a single exposed port.
@@ -943,9 +1071,9 @@ impl ComponentData {
             &interfaces,
             &new_id,
         )?;
-        let instance = components
-            .get_mut(index)
-            .ok_or_else(|| common::component_not_found(id, "component_instance_not_found"))?;
+        let instance = components.get_mut(index).ok_or_else(|| {
+            common::component_not_found(id, "design_component_instance_not_found")
+        })?;
         let mut connections = self.connections.write();
         new_id.launder(self.shared_string_store());
         let mut edited: editable::ComponentInstance = instance.clone().into();
@@ -1067,7 +1195,7 @@ impl ComponentData {
         interfaces: &[InterfaceComponent],
         id: &ComponentKey,
     ) -> Result<usize, Message> {
-        let index = common::component_index(components, id, "component_instance_not_found")?;
+        let index = common::component_index(components, id, "design_component_instance_not_found")?;
         common::ensure_component_id_available(&[], &[], &[], interfaces, id)?;
         Ok(index)
     }
@@ -1225,7 +1353,8 @@ impl ComponentData {
 /// }
 /// ```
 ///
-/// Source hashes and derived requirements describe the original loaded file.
+/// Source hashes and derived requirements describe the initial snapshot, whether
+/// loaded from disk or initialized as an empty draft.
 /// File conversion, validation, and saving derive current required-port flags/groups.
 /// Editing alone does not recalculate the raw stored flags or resolve nested sources.
 ///
@@ -1420,22 +1549,45 @@ impl Component {
         self.data.rename_component(id, new_id)
     }
 
-    /// Opens a local component through the project's shared file cache.
-    ///
-    /// `file_name` must be a single `snake_case` `.hxc` filename under `components/`.
-    /// Like file reads, this does not perform full semantic or canvas validation.
-    /// Also available through [`Project::open_component`].
-    ///
-    /// # Errors
-    ///
-    /// Returns localized filename, I/O, or schema errors from the file cache.
-    pub fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
+    /// Opens a local component through the project's shared file cache, or starts an
+    /// empty component in memory if the file is missing.
+    pub(crate) fn open(project: &Project, file_name: &Utf8Path) -> Result<Self, Message> {
         Ok(Self {
             data: ComponentData::open(project.data().clone(), file_name)?,
         })
     }
 
-    /// Returns the absolute destination, which may not exist yet for an unsaved copy.
+    /// Returns whether this component was neither loaded from a file nor successfully saved.
+    ///
+    /// A draft or project copy is in memory until its first successful save,
+    /// even if a file already exists at the intended destination.
+    #[must_use]
+    pub fn is_in_memory(&self) -> bool {
+        self.data.is_in_memory()
+    }
+
+    /// Returns whether this component needs saving.
+    ///
+    /// True for an in-memory component or when the current snapshot differs from
+    /// the last loaded or successfully saved editing state. Does not check
+    /// for filesystem changes.
+    #[must_use]
+    pub fn is_out_of_date(&self) -> bool {
+        self.data.is_out_of_date()
+    }
+
+    /// Discards unsaved edits and restores the last loaded or successfully saved state.
+    ///
+    /// Updates all clones sharing this component without reading or writing its file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without modifying an unsaved draft or project copy.
+    pub fn revert_to_last_save(&self) -> Result<(), Message> {
+        self.data.revert_to_last_save()
+    }
+
+    /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
@@ -1447,7 +1599,7 @@ impl Component {
         self.data.source()
     }
 
-    /// Returns the original file hash, unaffected by edits.
+    /// Returns the initial snapshot's file hash, unaffected by edits.
     #[must_use]
     pub const fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
@@ -1880,16 +2032,51 @@ impl Component {
     /// Returns localized missing/ambiguous endpoint or duplicate errors, without modifying state.
     pub fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
-        self.data
-            .add_connection(from_component, from_port, to_component, to_port)
+        self.data.add_connection(from, to)
     }
 
-    /// Removes and returns the first connection matching all four directed endpoint IDs.
+    /// Replaces the midpoint list of the first connection matching the directed endpoints.
+    ///
+    /// An empty list clears the bend points. Connection order and endpoints are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, without modifying state.
+    pub fn set_connection_midpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        self.data.set_connection_midpoints(from, to, midpoints)
+    }
+
+    /// Reconnects the first wire directed from `original_from` to `original_to`.
+    ///
+    /// Endpoints may refer to a nested instance or an interface node. The wire
+    /// keeps its list position and bend points, even when both endpoints change.
+    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the wire does not exist, a new endpoint
+    /// is missing or ambiguous, or another wire already connects the new
+    /// endpoints in either direction. On error nothing changes.
+    pub fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        self.data
+            .set_connection_endpoints(original_from, original_to, new_from, new_to)
+    }
+
+    /// Removes and returns the first connection matching the directed endpoints.
     ///
     /// Other connections retain their order; subsequent list indices shift.
     ///
@@ -1898,13 +2085,10 @@ impl Component {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
-        self.data
-            .remove_connection(from_component, from_port, to_component, to_port)
+        self.data.remove_connection(from, to)
     }
 
     /// Returns one detached connection by its current, non-stable list index.
@@ -2213,12 +2397,12 @@ mod tests {
             (
                 Vec::new(),
                 "fg",
-                "component_foreground_decoration_not_found",
+                "design_component_foreground_decoration_not_found",
             ),
             (
                 vec![fg.clone()],
                 "missing",
-                "component_foreground_decoration_not_found",
+                "design_component_foreground_decoration_not_found",
             ),
             (vec![fg.clone(), fg], "fg", "files_duplicate_document_id"),
         ] {
@@ -2244,12 +2428,12 @@ mod tests {
             (
                 Vec::new(),
                 "bg",
-                "component_background_decoration_not_found",
+                "design_component_background_decoration_not_found",
             ),
             (
                 vec![bg.clone()],
                 "missing",
-                "component_background_decoration_not_found",
+                "design_component_background_decoration_not_found",
             ),
             (vec![bg.clone(), bg], "bg", "files_duplicate_document_id"),
         ] {
@@ -2458,10 +2642,8 @@ mod tests {
             .unwrap();
         component
             .add_connection(
-                entry.clone(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(entry.clone(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap();
         let collision = nested(&component, entry);
@@ -2542,7 +2724,10 @@ mod tests {
         );
 
         for (port, key) in [
-            (port_key!("missing").into(), "component_port_not_found"),
+            (
+                port_key!("missing").into(),
+                "design_component_port_not_found",
+            ),
             (
                 port_key!("out").into(),
                 "files_duplicate_interface_component_port",
@@ -2892,7 +3077,10 @@ mod tests {
             .add_component(nested(&component, child.clone()))
             .unwrap();
         component
-            .add_connection(entry.clone(), input.clone(), child.clone(), input.clone())
+            .add_connection(
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                ConnectionEndpoint::new(child.clone(), input.clone()),
+            )
             .unwrap();
         component
             .rename_port(&input, renamed_input.clone())
@@ -2938,21 +3126,23 @@ mod tests {
         component.set_components(vec![nested(&component, component_key!("child").into())]);
         let add = || {
             component.add_connection(
-                component_key!("entry").into(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
         };
         add().unwrap();
         let original = component.connection(0).unwrap();
         assert_eq!(original.line().midpoints(), &[]);
-        let mut routed: editable::Connection = original.into();
-        routed
-            .line_mut()
-            .set_midpoints(vec![editable::Position::new(20, 40)]);
-        let original: Connection = routed.into();
-        component.set_connections(vec![original.clone()]);
+        let midpoint = Position::new(20, 40);
+        component
+            .set_connection_midpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                vec![midpoint],
+            )
+            .unwrap();
+        let original = component.connection(0).unwrap();
+        assert_eq!(original.line().midpoints(), &[midpoint]);
         assert!(
             original
                 .from_component()
@@ -2965,10 +3155,8 @@ mod tests {
         );
         let error = component
             .add_connection(
-                component_key!("child").into(),
-                port_key!("in").into(),
-                component_key!("entry").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
             )
             .unwrap_err();
         assert_eq!(
@@ -2993,20 +3181,195 @@ mod tests {
         );
         assert_eq!(component.connections(), vec![original.clone()]);
         let removed = component
-            .remove_connection(
-                original.from_component(),
-                original.from_port(),
-                original.to_component(),
-                original.to_port(),
-            )
+            .remove_connection(original.from_endpoint(), original.to_endpoint())
             .unwrap();
         assert_eq!(removed, original);
         assert_eq!(component.connections(), Vec::new());
         let missing = component.connection(usize::MAX).unwrap_err();
         assert_eq!(
             missing.translate_data().message_key().as_str(),
-            "component_connection_index_out_of_bounds"
+            "design_component_connection_index_out_of_bounds"
         );
+    }
+
+    #[test]
+    fn reconnecting_an_internal_wire_checks_interface_ports_and_keeps_its_route() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let left: ComponentKey = component_key!("left").into();
+        let right: ComponentKey = component_key!("right").into();
+        let entry: ComponentKey = component_key!("entry").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        component.set_components(vec![
+            nested(&component, left.clone()),
+            nested(&component, right.clone()),
+        ]);
+        let line = ConnectionLine::new(vec![Position::new(20, 40)]);
+        let original = Connection::new(
+            left,
+            output.clone(),
+            right.clone(),
+            input.clone(),
+            line.clone(),
+        );
+        component.set_connections(vec![original.clone()]);
+        let to = ConnectionEndpoint::new(right.clone(), input.clone());
+
+        let error = component
+            .set_connection_endpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                ConnectionEndpoint::new(entry.clone(), output),
+                to.clone(),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_unknown_port"
+        );
+        assert_eq!(component.connection(0).unwrap(), original);
+
+        component
+            .set_connection_endpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                to,
+            )
+            .unwrap();
+        assert_eq!(
+            component.connection(0).unwrap(),
+            Connection::new(entry, input.clone(), right, input, line)
+        );
+    }
+
+    #[test]
+    fn removing_connections_uses_the_first_directed_match_and_preserves_order() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let entry: ComponentKey = component_key!("entry").into();
+        let child: ComponentKey = component_key!("child").into();
+        let exit: ComponentKey = component_key!("exit").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        let routed = |midpoint| {
+            Connection::new(
+                entry.clone(),
+                input.clone(),
+                child.clone(),
+                input.clone(),
+                ConnectionLine::new(vec![midpoint]),
+            )
+        };
+        let first = routed(Position::new(1, 2));
+        let second = routed(Position::new(3, 4));
+        let unrelated = Connection::new(
+            child.clone(),
+            output.clone(),
+            exit.clone(),
+            output.clone(),
+            ConnectionLine::new(Vec::new()),
+        );
+        let initial = vec![first.clone(), unrelated.clone(), second.clone()];
+        component.set_connections(initial.clone());
+        for (from, from_port, to, to_port) in [
+            (&child, &input, &entry, &input),
+            (&exit, &input, &child, &input),
+            (&entry, &output, &child, &input),
+            (&entry, &input, &exit, &input),
+            (&entry, &input, &child, &output),
+        ] {
+            let error = component
+                .remove_connection(
+                    &ConnectionEndpoint::new(from.clone(), from_port.clone()),
+                    &ConnectionEndpoint::new(to.clone(), to_port.clone()),
+                )
+                .unwrap_err();
+            assert_eq!(
+                error.translate_data().message_key(),
+                "design_component_connection_not_found"
+            );
+            assert_eq!(component.connections(), initial);
+        }
+
+        assert_eq!(
+            component.remove_connection(
+                &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                &ConnectionEndpoint::new(child.clone(), input.clone())
+            ),
+            Ok(first)
+        );
+        assert_eq!(
+            component.connections(),
+            vec![unrelated.clone(), second.clone()]
+        );
+        assert_eq!(
+            component.remove_connection(
+                &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                &ConnectionEndpoint::new(child.clone(), input.clone())
+            ),
+            Ok(second)
+        );
+        assert_eq!(component.connections(), vec![unrelated]);
+    }
+
+    #[test]
+    fn concurrent_connection_addition_and_removal_preserve_other_connections() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let entry: ComponentKey = component_key!("entry").into();
+        let child: ComponentKey = component_key!("child").into();
+        let exit: ComponentKey = component_key!("exit").into();
+        let input: PortKey = port_key!("in").into();
+        let output: PortKey = port_key!("out").into();
+        component.set_components(vec![nested(&component, child.clone())]);
+        component
+            .add_connection(
+                ConnectionEndpoint::new(entry.clone(), input.clone()),
+                ConnectionEndpoint::new(child.clone(), input.clone()),
+            )
+            .unwrap();
+        component
+            .add_connection(
+                ConnectionEndpoint::new(child.clone(), output.clone()),
+                ConnectionEndpoint::new(exit.clone(), output.clone()),
+            )
+            .unwrap();
+        let removed = component.connection(0).unwrap();
+        let retained = component.connection(1).unwrap();
+        let barrier = Barrier::new(2);
+        let clone = component.clone();
+        std::thread::scope(|scope| {
+            let remove = scope.spawn(|| {
+                barrier.wait();
+                clone.remove_connection(
+                    &ConnectionEndpoint::new(entry.clone(), input.clone()),
+                    &ConnectionEndpoint::new(child.clone(), input.clone()),
+                )
+            });
+            barrier.wait();
+            component
+                .add_connection(
+                    ConnectionEndpoint::new(entry.clone(), input.clone()),
+                    ConnectionEndpoint::new(exit.clone(), output.clone()),
+                )
+                .unwrap();
+            assert_eq!(remove.join().unwrap(), Ok(removed));
+        });
+        let addition = Connection::new(entry, input, exit, output, ConnectionLine::new(Vec::new()));
+        assert_eq!(component.connections(), vec![retained, addition]);
     }
 
     #[test]
@@ -3018,10 +3381,8 @@ mod tests {
         component.set_components(vec![child.clone()]);
         let error = component
             .add_connection(
-                component_key!("entry").into(),
-                port_key!("out").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("out").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap_err();
         assert_eq!(
@@ -3030,10 +3391,8 @@ mod tests {
         );
         let add = || {
             component.add_connection(
-                component_key!("entry").into(),
-                port_key!("in").into(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
         };
         let ports = component.ports();
@@ -3083,7 +3442,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_instance_not_found"
+            "design_component_instance_not_found"
         );
         assert_eq!(
             component
@@ -3092,7 +3451,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_interface_component_not_found"
+            "design_component_interface_component_not_found"
         );
         assert_eq!(
             component
@@ -3101,7 +3460,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_port_not_found"
+            "design_component_port_not_found"
         );
         let ports = component.ports();
         let interfaces = component.interface_components();
@@ -3114,7 +3473,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_port_not_found"
+            "design_component_port_not_found"
         );
         assert_eq!(component.ports(), ports);
         let mut interface: editable::InterfaceComponent = component
@@ -3129,7 +3488,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_interface_component_not_found"
+            "design_component_interface_component_not_found"
         );
         assert_eq!(component.interface_components(), interfaces);
         assert_eq!(
@@ -3139,7 +3498,7 @@ mod tests {
                 .translate_data()
                 .message_key()
                 .as_str(),
-            "component_instance_not_found"
+            "design_component_instance_not_found"
         );
         assert_eq!(component.components(), Vec::<ComponentInstance>::new());
         let input = component.port(&port_key!("in").into()).unwrap();
@@ -3182,15 +3541,13 @@ mod tests {
         assert_eq!(component.components(), vec![child.clone(), child]);
         let error = component
             .remove_connection(
-                &missing_id,
-                &missing_port,
-                &component_key!("other").into(),
-                &port_key!("out").into(),
+                &ConnectionEndpoint::new(missing_id, missing_port),
+                &ConnectionEndpoint::new(component_key!("other").into(), port_key!("out").into()),
             )
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "component_connection_not_found"
+            "design_component_connection_not_found"
         );
         assert_eq!(component.connections(), Vec::<Connection>::new());
     }
@@ -3224,10 +3581,14 @@ mod tests {
                 handles.push(scope.spawn(move || {
                     barrier.wait();
                     component.add_connection(
-                        component_key!("entry").into(),
-                        port_key!("in").into(),
-                        component_key!("child").into(),
-                        port_key!("in").into(),
+                        ConnectionEndpoint::new(
+                            component_key!("entry").into(),
+                            port_key!("in").into(),
+                        ),
+                        ConnectionEndpoint::new(
+                            component_key!("child").into(),
+                            port_key!("in").into(),
+                        ),
                     )
                 }));
             }
@@ -3247,6 +3608,57 @@ mod tests {
         assert_eq!(component.description(), "Concurrent description");
         assert_eq!(component.author(), "Hrafnix");
         assert_eq!(component.connections().len(), 1);
+    }
+
+    #[test]
+    fn concurrent_saves_persist_the_latest_edit_across_clones() {
+        use std::sync::Barrier;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let component = project.open_component(name).unwrap();
+        let barrier = Barrier::new(8);
+        std::thread::scope(|scope| {
+            for worker in 0..8 {
+                let component = component.clone();
+                let barrier = &barrier;
+                scope.spawn(move || {
+                    barrier.wait();
+                    for iteration in 0..4 {
+                        component.set_name(format!("Saved {worker}-{iteration}"));
+                        component.save().unwrap();
+                    }
+                });
+            }
+        });
+
+        let on_disk = hrafnix_files::formats::component::read_component_file(
+            project.working_directory(),
+            name,
+            None,
+        )
+        .unwrap();
+        assert_eq!(on_disk.metadata().display_name(), &component.name());
+        assert_eq!(
+            project.open_component(name).unwrap().name(),
+            component.name()
+        );
+    }
+
+    #[test]
+    fn copying_a_component_rejects_an_invalid_destination_filename() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let invalid = Utf8Path::new("nested/example.hxc");
+        let expected = hrafnix_files::formats::component::validate_file_name(invalid).unwrap_err();
+        assert_eq!(
+            component.copy_to_project(&project, invalid).unwrap_err(),
+            expected
+        );
     }
 
     #[test]
@@ -3273,14 +3685,107 @@ mod tests {
     }
 
     #[test]
-    fn project_opening_rejects_invalid_names_and_missing_files_with_localized_errors() {
+    fn revert_component_restores_saved_interface_and_wiring_across_clones() {
         let directory = TestDirectory::new();
         let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let clone = component.clone();
+        let saved = component.snapshot();
+        component.set_name("Unsaved component");
+        component.set_ports(Vec::new());
+        component.set_interface_components(Vec::new());
+        component.set_connections(Vec::new());
+        assert!(component.is_out_of_date());
+
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(component.snapshot(), saved);
+        assert!(!component.is_out_of_date());
+    }
+
+    #[test]
+    fn opening_a_missing_component_leaves_it_in_memory_until_saved() {
+        let directory = TestDirectory::new();
+        let project = Project::create(directory.path.clone(), "test-project").unwrap();
+        let name = Utf8Path::new("new_component.hxc");
+        let component = project.open_component(name).unwrap();
+        let clone = component.clone();
+        assert!(component.is_in_memory());
+        assert!(component.is_out_of_date());
+        assert_eq!(component.name(), "new_component");
+        assert!(
+            component
+                .name()
+                .ptr_eq(&project.shared_string_store().get("new_component"))
+        );
+        assert_eq!(component.file_path(), project.components_dir().join(name));
+        assert_eq!(
+            component.source(),
+            &ComponentSource::File {
+                path: name.to_owned()
+            }
+        );
+        assert_eq!(
+            component.snapshot(),
+            constant::Component::empty(
+                component.metadata(),
+                component.source().clone(),
+                component.gui_metadata(),
+            )
+        );
+        assert!(!project.components_dir().exists());
+
+        component.set_name("Saved component");
+        let before = component.snapshot();
+        let error = component.revert_to_last_save().unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "design_component_no_saved_snapshot"
+        );
+        assert_eq!(component.snapshot(), before);
+        assert_eq!(
+            Component::open(&project, name).unwrap().name(),
+            "new_component"
+        );
+        component.save().unwrap();
+
+        assert!(!clone.is_in_memory());
+        assert!(!clone.is_out_of_date());
+        assert!(component.file_path().is_file());
+        assert_eq!(
+            project.open_component(name).unwrap().name(),
+            "Saved component"
+        );
+    }
+
+    #[test]
+    fn opening_a_deleted_component_does_not_load_its_cached_snapshot() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let name = Utf8Path::new("example.hxc");
+        let loaded = project.open_component(name).unwrap();
+        assert_eq!(loaded.name(), "Example");
+        fs::remove_file(loaded.file_path()).unwrap();
+
+        let draft = project.open_component(name).unwrap();
+        assert_eq!(draft.name(), "example");
+        assert_eq!(draft.ports(), Vec::<Port>::new());
+        assert!(!draft.file_path().exists());
+    }
+
+    #[test]
+    fn project_opening_rejects_invalid_names_and_entries_with_localized_errors() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        fs::create_dir(project.components_dir().join("directory.hxc")).unwrap();
+        fs::write(project.components_dir().join("malformed.hxc"), "{").unwrap();
         for name in [
             "../example.hxc",
             "nested/example.hxc",
             "example.hxm",
-            "missing.hxc",
+            "directory.hxc",
+            "malformed.hxc",
         ] {
             let error = project.open_component(Utf8Path::new(name)).unwrap_err();
             assert_eq!(error.category(), MessageCategory::File);
@@ -3322,10 +3827,8 @@ mod tests {
         source.add_component(child.into()).unwrap();
         source
             .add_connection(
-                component_key!("entry").into(),
-                input.clone(),
-                component_key!("child").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("entry").into(), input.clone()),
+                ConnectionEndpoint::new(component_key!("child").into(), port_key!("in").into()),
             )
             .unwrap();
         assert!(!source.port(&input).unwrap().required());
@@ -3549,10 +4052,19 @@ mod tests {
         let copy_name = Utf8Path::new("copy.hxc");
         let original = project.open_component(original_name).unwrap();
         let mut copy = original.clone();
+        assert!(!original.is_in_memory());
+        assert!(!original.is_out_of_date());
+        let initial_name = original.name();
+        original.set_name("Unsaved component rename");
+        assert!(copy.is_out_of_date());
+        original.set_name(initial_name);
+        assert!(!copy.is_out_of_date());
 
         let blocked = Utf8Path::new("blocked.hxc");
         fs::create_dir(project.components_dir().join(blocked)).unwrap();
+        original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
+        assert!(copy.is_out_of_date());
         assert_eq!(copy.file_path(), original.file_path());
         assert_eq!(copy.source(), original.source());
         copy.set_name("After failed save as");
@@ -3560,6 +4072,9 @@ mod tests {
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
+        assert!(original.is_out_of_date());
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
         assert_eq!(
             project.open_component(copy_name).unwrap().name(),
             "Before save as"

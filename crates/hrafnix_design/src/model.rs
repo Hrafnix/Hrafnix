@@ -1,18 +1,18 @@
 use crate::common;
-use crate::project::ProjectData;
+use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
-    BackgroundDecoration, ComponentInstance, Connection, ConnectionLine, ForegroundDecoration,
-    Metadata, Translations,
+    BackgroundDecoration, ComponentInstance, Connection, ConnectionEndpoint, ConnectionLine,
+    ForegroundDecoration, Metadata, Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_files::formats::model::{model_file_exists, validate_file_name};
-use hrafnix_keys::{ComponentKey, PortKey};
+use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
@@ -32,6 +32,8 @@ pub(crate) struct ModelData {
     file_path: Arc<Utf8PathBuf>,
     /// Hash of the initial snapshot, unaffected by edits.
     source_hash: [u8; 32],
+    /// Editable snapshot at the last successful load or save, if any.
+    saved_snapshot: Arc<RwLock<Option<Arc<constant::Model>>>>,
     /// Descriptive metadata.
     metadata: Arc<RwLock<Metadata>>,
     /// Text and images in front of the model contents.
@@ -54,12 +56,18 @@ pub(crate) struct ModelData {
 
 impl ModelData {
     /// Initializes editable state from a file snapshot at a validated filename.
-    fn from_file(project_data: ProjectData, file_name: &Utf8Path, file: &ModelFile) -> Self {
+    fn from_file(
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+        file: &ModelFile,
+        in_memory: bool,
+    ) -> Self {
         Self {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
             source_hash: file.file_hash(),
+            saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             foreground_decorations: Arc::new(RwLock::new(file.foreground_decorations().to_vec())),
             background_decorations: Arc::new(RwLock::new(file.background_decorations().to_vec())),
@@ -86,6 +94,7 @@ impl ModelData {
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
             source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
             background_decorations: Arc::new(RwLock::new(self.background_decorations())),
@@ -96,6 +105,38 @@ impl ModelData {
             parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
         }
+    }
+
+    /// Copies coherent editing state into fresh locks owned by the destination project.
+    fn copy_to_project(
+        &self,
+        project_data: ProjectData,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        validate_file_name(file_name)?;
+        let mut snapshot = self.snapshot();
+        snapshot.launder(project_data.shared_string_store());
+        Ok(Self {
+            mutation_lock: Arc::new(Mutex::new(())),
+            file_name: Arc::new(file_name.to_owned()),
+            file_path: Arc::new(project_data.models_dir().join(file_name)),
+            source_hash: self.source_hash,
+            saved_snapshot: Arc::new(RwLock::new(None)),
+            metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
+            foreground_decorations: Arc::new(RwLock::new(
+                snapshot.foreground_decorations().to_vec(),
+            )),
+            background_decorations: Arc::new(RwLock::new(
+                snapshot.background_decorations().to_vec(),
+            )),
+            global_settings: Arc::new(RwLock::new(snapshot.global_settings().clone())),
+            components: Arc::new(RwLock::new(snapshot.components().to_vec())),
+            connections: Arc::new(RwLock::new(snapshot.connections().to_vec())),
+            translations: Arc::new(RwLock::new(snapshot.translations().clone())),
+            parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
+            variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
+            project_data,
+        })
     }
 
     /// Returns the absolute document destination.
@@ -194,10 +235,13 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn foreground_decoration(&self, id: &str) -> Result<ForegroundDecoration, Message> {
         let decorations = self.foreground_decorations.read();
-        let index =
-            common::decoration_index(&decorations, id, "model_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &decorations,
+            id,
+            "design_model_foreground_decoration_not_found",
+        )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "model_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_model_foreground_decoration_not_found")
         })
     }
 
@@ -232,7 +276,7 @@ impl ModelData {
             &mut self.foreground_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "model_foreground_decoration_not_found",
+            "design_model_foreground_decoration_not_found",
         )
     }
 
@@ -247,8 +291,11 @@ impl ModelData {
         let mut foreground = self.foreground_decorations.write();
         let background = self.background_decorations.read();
         let components = self.components.read();
-        let index =
-            common::decoration_index(&foreground, id, "model_foreground_decoration_not_found")?;
+        let index = common::decoration_index(
+            &foreground,
+            id,
+            "design_model_foreground_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -260,7 +307,7 @@ impl ModelData {
             new_id.as_str(),
         )?;
         let existing = foreground.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_foreground_decoration_not_found")
+            common::decoration_not_found(id, "design_model_foreground_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -276,7 +323,7 @@ impl ModelData {
         common::remove_decoration(
             &mut self.foreground_decorations.write(),
             id,
-            "model_foreground_decoration_not_found",
+            "design_model_foreground_decoration_not_found",
         )
     }
 
@@ -302,10 +349,13 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn background_decoration(&self, id: &str) -> Result<BackgroundDecoration, Message> {
         let decorations = self.background_decorations.read();
-        let index =
-            common::decoration_index(&decorations, id, "model_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &decorations,
+            id,
+            "design_model_background_decoration_not_found",
+        )?;
         decorations.get(index).cloned().ok_or_else(|| {
-            common::decoration_not_found(id, "model_background_decoration_not_found")
+            common::decoration_not_found(id, "design_model_background_decoration_not_found")
         })
     }
 
@@ -340,7 +390,7 @@ impl ModelData {
             &mut self.background_decorations.write(),
             decoration,
             self.shared_string_store(),
-            "model_background_decoration_not_found",
+            "design_model_background_decoration_not_found",
         )
     }
 
@@ -355,8 +405,11 @@ impl ModelData {
         let foreground = self.foreground_decorations.read();
         let mut background = self.background_decorations.write();
         let components = self.components.read();
-        let index =
-            common::decoration_index(&background, id, "model_background_decoration_not_found")?;
+        let index = common::decoration_index(
+            &background,
+            id,
+            "design_model_background_decoration_not_found",
+        )?;
         if id == new_id.as_str() {
             return Ok(());
         }
@@ -368,7 +421,7 @@ impl ModelData {
             new_id.as_str(),
         )?;
         let existing = background.get_mut(index).ok_or_else(|| {
-            common::decoration_not_found(id, "model_background_decoration_not_found")
+            common::decoration_not_found(id, "design_model_background_decoration_not_found")
         })?;
         let new_id = self.shared_string_store().launder(&new_id);
         *existing = common::DecorationItem::with_id(existing, new_id);
@@ -384,7 +437,7 @@ impl ModelData {
         common::remove_decoration(
             &mut self.background_decorations.write(),
             id,
-            "model_background_decoration_not_found",
+            "design_model_background_decoration_not_found",
         )
     }
 
@@ -435,11 +488,11 @@ impl ModelData {
     /// Returns a localized error if the ID is missing or ambiguous.
     pub(crate) fn component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let components = self.components.read();
-        let index = common::component_index(&components, id, "model_component_not_found")?;
+        let index = common::component_index(&components, id, "design_model_component_not_found")?;
         components
             .get(index)
             .cloned()
-            .ok_or_else(|| common::component_not_found(id, "model_component_not_found"))
+            .ok_or_else(|| common::component_not_found(id, "design_model_component_not_found"))
     }
 
     /// Replaces only the component matching the snapshot's ID and removes its
@@ -465,10 +518,13 @@ impl ModelData {
         components: &mut [ComponentInstance],
         mut component: ComponentInstance,
     ) -> Result<usize, Message> {
-        let index =
-            common::component_index(components, component.id(), "model_component_not_found")?;
+        let index = common::component_index(
+            components,
+            component.id(),
+            "design_model_component_not_found",
+        )?;
         let existing = components.get_mut(index).ok_or_else(|| {
-            common::component_not_found(component.id(), "model_component_not_found")
+            common::component_not_found(component.id(), "design_model_component_not_found")
         })?;
         component.launder(self.shared_string_store());
         *existing = component;
@@ -498,31 +554,12 @@ impl ModelData {
     /// pair. Does not modify state on error.
     pub(crate) fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
-        // Keep endpoints stable through the duplicate check and append.
-        let components = self.components.read();
-        for (id, port) in [(&from_component, &from_port), (&to_component, &to_port)] {
-            common::validate_connection_endpoint(
-                &components,
-                &[],
-                &[],
-                id,
-                port,
-                "model_component_not_found",
-            )?;
-        }
-        let connection = Connection::new(
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            ConnectionLine::new(Vec::new()),
-        );
+        self.validate_connection_endpoints(&from, &to)?;
+        let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
         common::add_connection(
             &mut self.connections.write(),
             connection,
@@ -530,26 +567,86 @@ impl ModelData {
         )
     }
 
-    /// Removes and returns only the first connection matching all four directed endpoint IDs.
+    /// Resolves both endpoints while the caller holds the model's mutation lock.
+    fn validate_connection_endpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        let components = self.components.read();
+        for endpoint in [from, to] {
+            common::validate_connection_endpoint(
+                &components,
+                &[],
+                &[],
+                endpoint.component(),
+                endpoint.port(),
+                "design_model_component_not_found",
+            )?;
+        }
+        Ok(())
+    }
+
+    /// Validates and reconnects a wire under a single mutation lock.
+    fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        self.validate_connection_endpoints(&new_from, &new_to)?;
+        common::set_connection_endpoints(
+            &mut self.connections.write(),
+            original_from,
+            original_to,
+            new_from,
+            new_to,
+            "design_model_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
+    /// Updates a route while holding the model's mutation lock.
+    fn set_connection_midpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let mut connections = self.connections.write();
+        let connection = connections
+            .iter_mut()
+            .find(|connection| common::connection_matches(connection, from, to))
+            .ok_or_else(|| {
+                common::connection_endpoint_error(from, to, "design_model_connection_not_found")
+            })?;
+        *connection = Connection::from_endpoints(
+            connection.from_endpoint().clone(),
+            connection.to_endpoint().clone(),
+            ConnectionLine::new(midpoints),
+        );
+        Ok(())
+    }
+
+    /// Removes and returns only the first connection matching the directed endpoints.
     ///
     /// # Errors
     ///
     /// Returns a localized error if no match exists, without modifying state.
     pub(crate) fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _mutation = self.mutation_lock.lock();
         common::remove_connection(
             &mut self.connections.write(),
-            from_component,
-            from_port,
-            to_component,
-            to_port,
-            "model_connection_not_found",
+            from,
+            to,
+            "design_model_connection_not_found",
         )
     }
 
@@ -560,7 +657,10 @@ impl ModelData {
     /// Returns a localized error if the index is out of bounds.
     pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
         self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(index, "model_connection_index_out_of_bounds")
+            common::connection_index_out_of_bounds(
+                index,
+                "design_model_connection_index_out_of_bounds",
+            )
         })
     }
 
@@ -618,6 +718,40 @@ impl ModelData {
         self.snapshot_locked()
     }
 
+    /// Whether this editing state has no loaded or saved baseline.
+    fn is_in_memory(&self) -> bool {
+        self.saved_snapshot.read().is_none()
+    }
+
+    /// Compares the current editing state with its saved baseline.
+    fn is_out_of_date(&self) -> bool {
+        let _mutation = self.mutation_lock.lock();
+        self.saved_snapshot
+            .read()
+            .as_deref()
+            .is_none_or(|saved| *saved != self.snapshot_locked())
+    }
+
+    /// Restores the saved fields under the document mutation lock.
+    fn revert_to_last_save(&self) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let baseline = self.saved_snapshot.read();
+        let saved = baseline.as_deref().ok_or_else(|| {
+            Message::error(MessageCategory::File, "design_model_no_saved_snapshot")
+        })?;
+
+        *self.metadata.write() = saved.metadata().clone();
+        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
+        *self.background_decorations.write() = saved.background_decorations().to_vec();
+        *self.global_settings.write() = saved.global_settings().clone();
+        *self.components.write() = saved.components().to_vec();
+        *self.connections.write() = saved.connections().to_vec();
+        *self.translations.write() = saved.translations().clone();
+        *self.parameter_definition.write() = saved.parameter_definition().clone();
+        *self.variable_definition.write() = saved.variable_definition().clone();
+        Ok(())
+    }
+
     /// Returns all current values; callers must hold the mutation lock.
     fn snapshot_locked(&self) -> constant::Model {
         constant::Model::new(
@@ -652,7 +786,8 @@ impl ModelData {
     /// Saves exactly one coherent editing state through the project's write-through cache.
     fn write_to(&self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         let _mutation = self.mutation_lock.lock();
-        let file = ModelFile::from(&self.snapshot_locked());
+        let snapshot = self.snapshot_locked();
+        let file = ModelFile::from(&snapshot);
         let models_dir = self.project_data.models_dir();
         if !models_dir.exists() {
             file.validate_for_write()?;
@@ -670,7 +805,9 @@ impl ModelData {
             file,
             self.project_data.working_directory(),
             file_name,
-        )
+        )?;
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
+        Ok(())
     }
 
     /// Inserts one instance without implicitly replacing an existing identifier.
@@ -737,14 +874,14 @@ impl ModelData {
         id: &ComponentKey,
         mut new_id: ComponentKey,
     ) -> Result<(), Message> {
-        let index = common::component_index(components, id, "model_component_not_found")?;
+        let index = common::component_index(components, id, "design_model_component_not_found")?;
         if id == &new_id {
             return Ok(());
         }
         common::ensure_component_id_available(foreground, background, components, &[], &new_id)?;
         let instance = components
             .get_mut(index)
-            .ok_or_else(|| common::component_not_found(id, "model_component_not_found"))?;
+            .ok_or_else(|| common::component_not_found(id, "design_model_component_not_found"))?;
         new_id.launder(self.shared_string_store());
         let mut component: editable::ComponentInstance = instance.clone().into();
         component.set_id(new_id.clone());
@@ -757,7 +894,7 @@ impl ModelData {
     pub(crate) fn remove_component(&self, id: &ComponentKey) -> Result<ComponentInstance, Message> {
         let _mutation = self.mutation_lock.lock();
         let mut components = self.components.write();
-        let index = common::component_index(&components, id, "model_component_not_found")?;
+        let index = common::component_index(&components, id, "design_model_component_not_found")?;
         let mut connections = self.connections.write();
         let removed = components.remove(index);
         Self::remove_incident_connections(&mut connections, id);
@@ -825,6 +962,28 @@ impl Model {
         Self {
             data: self.data.fork(),
         }
+    }
+
+    /// Copies current model state into an independent handle owned by `project`.
+    ///
+    /// Does not inspect, merge, or write any destination file. The copy uses the
+    /// target project's string store and retains the original source hash.
+    /// [`Self::save`] creates or replaces the destination file. Component references
+    /// and expressions are unchanged; dependencies, assets, and other files are not copied.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error for an invalid single `.hxm` destination filename.
+    pub fn copy_to_project(
+        &self,
+        project: &Project,
+        file_name: &Utf8Path,
+    ) -> Result<Self, Message> {
+        Ok(Self {
+            data: self
+                .data
+                .copy_to_project(project.data().clone(), file_name)?,
+        })
     }
 
     /// Returns a coherent immutable snapshot of the current editing state.
@@ -935,7 +1094,7 @@ impl Model {
         let root = project_data.working_directory();
         let data = if model_file_exists(root, file_name)? {
             let cached = project_data.file_cache().read_model_file(root, file_name)?;
-            ModelData::from_file(project_data, file_name, cached.file())
+            ModelData::from_file(project_data, file_name, cached.file(), false)
         } else {
             project_data.file_cache().invalidate_model(root, file_name);
             let metadata = Metadata::new(
@@ -946,9 +1105,39 @@ impl Model {
             );
             let mut file = ModelFile::from(&constant::Model::empty(metadata));
             file.launder(project_data.shared_string_store());
-            ModelData::from_file(project_data, file_name, &file)
+            ModelData::from_file(project_data, file_name, &file, true)
         };
         Ok(Self { data })
+    }
+
+    /// Returns whether this model was neither loaded from a file nor successfully saved.
+    ///
+    /// A draft or project copy is in memory until its first successful save,
+    /// even if a file already exists at the intended destination.
+    #[must_use]
+    pub fn is_in_memory(&self) -> bool {
+        self.data.is_in_memory()
+    }
+
+    /// Returns whether this model needs saving.
+    ///
+    /// True for an in-memory model or when the current snapshot differs from
+    /// the last loaded or successfully saved editing state. Does not check
+    /// for filesystem changes.
+    #[must_use]
+    pub fn is_out_of_date(&self) -> bool {
+        self.data.is_out_of_date()
+    }
+
+    /// Discards unsaved edits and restores the last loaded or successfully saved state.
+    ///
+    /// Updates all clones sharing this model without reading or writing its file.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error without modifying an unsaved draft or project copy.
+    pub fn revert_to_last_save(&self) -> Result<(), Message> {
+        self.data.revert_to_last_save()
     }
 
     /// Returns the absolute path where the model is saved.
@@ -1263,7 +1452,7 @@ impl Model {
         self.data.connections()
     }
 
-    /// Appends a directed connection identified by its four endpoint IDs.
+    /// Appends a directed connection from `from` to `to`.
     ///
     /// The new connection has no bend points. Duplicate endpoint pairs are rejected
     /// in either direction.
@@ -1272,19 +1461,16 @@ impl Model {
     ///
     /// ```
     /// use hrafnix_design::model::Model;
-    /// use hrafnix_keys::{ComponentKey, PortKey, component_key, port_key};
+    /// use hrafnix_domain::constant::ConnectionEndpoint;
+    /// use hrafnix_keys::{component_key, port_key};
     /// use hrafnix_message::message::Message;
     ///
     /// fn connect_then_disconnect(model: &Model) -> Result<(), Message> {
-    ///     let from: ComponentKey = component_key!("first").into();
-    ///     let output: PortKey = port_key!("out").into();
-    ///     let to: ComponentKey = component_key!("second").into();
-    ///     let input: PortKey = port_key!("in").into();
-    ///     model.add_connection(
-    ///         from.clone(), output.clone(), to.clone(), input.clone(),
-    ///     )?;
-    ///     let removed = model.remove_connection(&from, &output, &to, &input)?;
-    ///     assert_eq!(removed.from_component(), &from);
+    ///     let from = ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into());
+    ///     let to = ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into());
+    ///     model.add_connection(from.clone(), to.clone())?;
+    ///     let removed = model.remove_connection(&from, &to)?;
+    ///     assert_eq!(removed.from_endpoint(), &from);
     ///     assert_eq!(removed.line().midpoints(), &[]);
     ///     Ok(())
     /// }
@@ -1296,16 +1482,50 @@ impl Model {
     /// pair. Does not modify state on error.
     pub fn add_connection(
         &self,
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        from: ConnectionEndpoint,
+        to: ConnectionEndpoint,
     ) -> Result<(), Message> {
-        self.data
-            .add_connection(from_component, from_port, to_component, to_port)
+        self.data.add_connection(from, to)
     }
 
-    /// Removes and returns the first connection matching all four directed endpoint IDs.
+    /// Reconnects the first wire directed from `original_from` to `original_to`.
+    ///
+    /// The wire keeps its list position and bend points, even when both endpoints change.
+    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if the wire does not exist, a new endpoint
+    /// is missing or ambiguous, or another wire already connects the new
+    /// endpoints in either direction. On error nothing changes.
+    pub fn set_connection_endpoints(
+        &self,
+        original_from: &ConnectionEndpoint,
+        original_to: &ConnectionEndpoint,
+        new_from: ConnectionEndpoint,
+        new_to: ConnectionEndpoint,
+    ) -> Result<(), Message> {
+        self.data
+            .set_connection_endpoints(original_from, original_to, new_from, new_to)
+    }
+
+    /// Replaces the midpoint list of the first connection matching the directed endpoints.
+    ///
+    /// An empty list clears the bend points. Connection order and endpoints are unchanged.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, without modifying state.
+    pub fn set_connection_midpoints(
+        &self,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
+        midpoints: Vec<constant::Position>,
+    ) -> Result<(), Message> {
+        self.data.set_connection_midpoints(from, to, midpoints)
+    }
+
+    /// Removes and returns the first connection matching the directed endpoints.
     ///
     /// Repeated connections are removed one at a time, in list order, matching
     /// Hopsan's first-match removal behavior. Other connections retain their order.
@@ -1316,13 +1536,10 @@ impl Model {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn remove_connection(
         &self,
-        from_component: &ComponentKey,
-        from_port: &PortKey,
-        to_component: &ComponentKey,
-        to_port: &PortKey,
+        from: &ConnectionEndpoint,
+        to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
-        self.data
-            .remove_connection(from_component, from_port, to_component, to_port)
+        self.data.remove_connection(from, to)
     }
 
     /// Returns a detached snapshot of one connection by its current list index.
@@ -1387,7 +1604,7 @@ mod tests {
     use hrafnix_domain::constant::Position;
     use hrafnix_domain::editable;
     use hrafnix_domain::port::{PortType, SignalKind};
-    use hrafnix_keys::{GlobalKey, component_key, port_key};
+    use hrafnix_keys::{GlobalKey, PortKey, component_key, port_key};
     use hrafnix_message::message::MessageCategory;
     use std::fs;
     use std::sync::atomic::{AtomicUsize, Ordering};
@@ -1528,6 +1745,85 @@ mod tests {
     }
 
     #[test]
+    fn reconnecting_preserves_the_route_and_order_and_rolls_back_on_error() {
+        let directory = TestDirectory::new();
+        let model = directory
+            .project()
+            .open_model(Utf8Path::new("example.hxm"))
+            .unwrap();
+        set_connection_components(&model);
+        let original = test_connection(Position::new(10, 20));
+        model.set_connections(vec![original.clone()]);
+        model
+            .add_connection(
+                ConnectionEndpoint::new(component_key!("third").into(), port_key!("out").into()),
+                ConnectionEndpoint::new(component_key!("fourth").into(), port_key!("in").into()),
+            )
+            .unwrap();
+        let before = model.connections();
+        let other = &before[1];
+        let from = original.from_endpoint();
+        let to = original.to_endpoint();
+
+        for (original_from, original_to, new_from, new_to, key) in [
+            (
+                from,
+                to,
+                other.to_endpoint().clone(),
+                other.from_endpoint().clone(),
+                "files_connection_duplicate",
+            ),
+            (
+                from,
+                to,
+                ConnectionEndpoint::new(from.component().clone(), port_key!("missing").into()),
+                to.clone(),
+                "files_connection_unknown_port",
+            ),
+            (
+                to,
+                from,
+                from.clone(),
+                to.clone(),
+                "design_model_connection_not_found",
+            ),
+        ] {
+            let error = model
+                .set_connection_endpoints(original_from, original_to, new_from, new_to)
+                .unwrap_err();
+            assert_eq!(error.translate_data().message_key().as_str(), key);
+            assert_eq!(model.connections(), before);
+        }
+
+        model
+            .set_connection_endpoints(from, to, from.clone(), to.clone())
+            .unwrap();
+        assert_eq!(model.connections(), before);
+        let latest_bend = Position::new(30, 40);
+        model
+            .set_connection_midpoints(
+                &ConnectionEndpoint::new(from.component().clone(), from.port().clone()),
+                &ConnectionEndpoint::new(to.component().clone(), to.port().clone()),
+                vec![latest_bend],
+            )
+            .unwrap();
+        let updated = model.clone();
+        model
+            .set_connection_endpoints(
+                from,
+                to,
+                ConnectionEndpoint::new(component_key!("fifth").into(), port_key!("out").into()),
+                ConnectionEndpoint::new(component_key!("sixth").into(), port_key!("in").into()),
+            )
+            .unwrap();
+        let wire = updated.connection(0).unwrap();
+        assert_eq!(wire.from_component().as_str(), "fifth");
+        assert_eq!(wire.to_component().as_str(), "sixth");
+        assert_eq!(wire.line().midpoints(), &[latest_bend]);
+        assert_eq!(&updated.connection(1).unwrap(), other);
+    }
+
+    #[test]
     fn single_component_updates_publish_only_the_selected_constant_snapshot() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -1579,11 +1875,15 @@ mod tests {
         let first_id: ComponentKey = component_key!("first").into();
         let first = test_component(&model, first_id.clone(), Position::new(10, 10));
         for (components, id, key) in [
-            (Vec::new(), first_id.clone(), "model_component_not_found"),
+            (
+                Vec::new(),
+                first_id.clone(),
+                "design_model_component_not_found",
+            ),
             (
                 vec![first.clone()],
                 component_key!("missing").into(),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 vec![first.clone(), first.clone()],
@@ -1628,6 +1928,45 @@ mod tests {
     }
 
     #[test]
+    fn setting_connection_midpoints_changes_only_the_first_directed_match() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let original = test_connection(Position::new(1, 2));
+        let duplicate = test_connection(Position::new(3, 4));
+        let update = |midpoints| {
+            model.set_connection_midpoints(
+                original.from_endpoint(),
+                original.to_endpoint(),
+                midpoints,
+            )
+        };
+        // Bulk replacement can introduce duplicates in an invalid draft.
+        model.set_connections(vec![original.clone(), duplicate.clone()]);
+        let midpoints = vec![Position::new(5, 6), Position::new(7, 8)];
+        update(midpoints.clone()).unwrap();
+        let updated = model.connection(0).unwrap();
+        assert_eq!(updated.line().midpoints(), midpoints);
+        assert_eq!(updated.from_component(), original.from_component());
+        assert_eq!(updated.from_port(), original.from_port());
+        assert_eq!(updated.to_component(), original.to_component());
+        assert_eq!(updated.to_port(), original.to_port());
+        assert_eq!(model.connection(1).unwrap(), duplicate);
+
+        update(Vec::new()).unwrap();
+        assert_eq!(model.connection(0).unwrap().line().midpoints(), &[]);
+        let before = model.connections();
+        let error = model
+            .set_connection_midpoints(original.to_endpoint(), original.from_endpoint(), midpoints)
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key(),
+            "design_model_connection_not_found"
+        );
+        assert_eq!(model.connections(), before);
+    }
+
+    #[test]
     fn invalid_connection_indices_leave_state_unchanged() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -1638,7 +1977,7 @@ mod tests {
                 let error = model.connection(index).unwrap_err();
                 assert_eq!(
                     error.translate_data().message_key().as_str(),
-                    "model_connection_index_out_of_bounds"
+                    "design_model_connection_index_out_of_bounds"
                 );
                 assert_eq!(model.connections(), connections);
             }
@@ -1662,10 +2001,14 @@ mod tests {
         model.set_connections(vec![original.clone()]);
         clone
             .add_connection(
-                ComponentKey::new("first".to_owned().into()).unwrap(),
-                PortKey::new("out".to_owned().into()).unwrap(),
-                ComponentKey::new("second".to_owned().into()).unwrap(),
-                PortKey::new("in".to_owned().into()).unwrap(),
+                ConnectionEndpoint::new(
+                    ComponentKey::new("first".to_owned().into()).unwrap(),
+                    PortKey::new("out".to_owned().into()).unwrap(),
+                ),
+                ConnectionEndpoint::new(
+                    ComponentKey::new("second".to_owned().into()).unwrap(),
+                    PortKey::new("in".to_owned().into()).unwrap(),
+                ),
             )
             .unwrap();
         let added = model.connection(1).unwrap();
@@ -1706,10 +2049,8 @@ mod tests {
         ] {
             let error = model
                 .add_connection(
-                    from_component.clone(),
-                    from_port.clone(),
-                    to_component.clone(),
-                    to_port.clone(),
+                    ConnectionEndpoint::new(from_component.clone(), from_port.clone()),
+                    ConnectionEndpoint::new(to_component.clone(), to_port.clone()),
                 )
                 .unwrap_err();
             assert_eq!(
@@ -1720,10 +2061,8 @@ mod tests {
         }
         model
             .add_connection(
-                component_key!("first").into(),
-                port_key!("in").into(),
-                component_key!("second").into(),
-                port_key!("out").into(),
+                ConnectionEndpoint::new(component_key!("first").into(), port_key!("in").into()),
+                ConnectionEndpoint::new(component_key!("second").into(), port_key!("out").into()),
             )
             .unwrap();
         assert_eq!(model.connection(0).unwrap(), original);
@@ -1740,10 +2079,14 @@ mod tests {
         let endpoints = test_connection(Position::new(10, 10));
         model
             .add_connection(
-                endpoints.from_component().clone(),
-                endpoints.from_port().clone(),
-                endpoints.to_component().clone(),
-                endpoints.to_port().clone(),
+                ConnectionEndpoint::new(
+                    endpoints.from_component().clone(),
+                    endpoints.from_port().clone(),
+                ),
+                ConnectionEndpoint::new(
+                    endpoints.to_component().clone(),
+                    endpoints.to_port().clone(),
+                ),
             )
             .unwrap();
         let original = model.connection(0).unwrap();
@@ -1765,10 +2108,8 @@ mod tests {
             };
             let error = model
                 .add_connection(
-                    from_component.clone(),
-                    from_port.clone(),
-                    to_component.clone(),
-                    to_port.clone(),
+                    ConnectionEndpoint::new(from_component.clone(), from_port.clone()),
+                    ConnectionEndpoint::new(to_component.clone(), to_port.clone()),
                 )
                 .unwrap_err();
             assert_eq!(
@@ -1791,14 +2132,14 @@ mod tests {
                 port_key!("out"),
                 component_key!("second"),
                 port_key!("in"),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 component_key!("first"),
                 port_key!("out"),
                 component_key!("missing"),
                 port_key!("in"),
-                "model_component_not_found",
+                "design_model_component_not_found",
             ),
             (
                 component_key!("first"),
@@ -1817,10 +2158,8 @@ mod tests {
         ] {
             let error = model
                 .add_connection(
-                    from_component.into(),
-                    from_port.into(),
-                    to_component.into(),
-                    to_port.into(),
+                    ConnectionEndpoint::new(from_component.into(), from_port.into()),
+                    ConnectionEndpoint::new(to_component.into(), to_port.into()),
                 )
                 .unwrap_err();
             assert_eq!(error.translate_data().message_key().as_str(), key);
@@ -1830,10 +2169,8 @@ mod tests {
         let second = model.component(&component_key!("second").into()).unwrap();
         let add = || {
             model.add_connection(
-                component_key!("first").into(),
-                port_key!("out").into(),
-                component_key!("second").into(),
-                port_key!("in").into(),
+                ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into()),
+                ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into()),
             )
         };
         model.set_components(vec![first.clone(), first.clone(), second.clone()]);
@@ -1877,10 +2214,14 @@ mod tests {
                     handles.push(scope.spawn(move || {
                         barrier.wait();
                         model.add_connection(
-                            component_key!("first").into(),
-                            port_key!("out").into(),
-                            component_key!("second").into(),
-                            port_key!("in").into(),
+                            ConnectionEndpoint::new(
+                                component_key!("first").into(),
+                                port_key!("out").into(),
+                            ),
+                            ConnectionEndpoint::new(
+                                component_key!("second").into(),
+                                port_key!("in").into(),
+                            ),
                         )
                     }));
                 }
@@ -1921,12 +2262,7 @@ mod tests {
         ]);
 
         let removed = clone
-            .remove_connection(
-                first.from_component(),
-                first.from_port(),
-                first.to_component(),
-                first.to_port(),
-            )
+            .remove_connection(first.from_endpoint(), first.to_endpoint())
             .unwrap();
         assert_eq!(removed, first);
         assert_eq!(
@@ -1942,28 +2278,18 @@ mod tests {
 
         for expected in [&second, &third] {
             let removed = model
-                .remove_connection(
-                    expected.from_component(),
-                    expected.from_port(),
-                    expected.to_component(),
-                    expected.to_port(),
-                )
+                .remove_connection(expected.from_endpoint(), expected.to_endpoint())
                 .unwrap();
             assert_eq!(&removed, expected);
         }
         let remaining = vec![unrelated.clone(), unrelated];
         assert_eq!(clone.connections(), remaining);
         let error = model
-            .remove_connection(
-                first.from_component(),
-                first.from_port(),
-                first.to_component(),
-                first.to_port(),
-            )
+            .remove_connection(first.from_endpoint(), first.to_endpoint())
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "model_connection_not_found"
+            "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), remaining);
     }
@@ -1975,16 +2301,11 @@ mod tests {
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
         let original = test_connection(Position::new(10, 10));
         let error = model
-            .remove_connection(
-                original.from_component(),
-                original.from_port(),
-                original.to_component(),
-                original.to_port(),
-            )
+            .remove_connection(original.from_endpoint(), original.to_endpoint())
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
-            "model_connection_not_found"
+            "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), Vec::<Connection>::new());
 
@@ -2024,11 +2345,14 @@ mod tests {
             ),
         ] {
             let error = model
-                .remove_connection(&from_component, &from_port, &to_component, &to_port)
+                .remove_connection(
+                    &ConnectionEndpoint::new(from_component, from_port),
+                    &ConnectionEndpoint::new(to_component, to_port),
+                )
                 .unwrap_err();
             assert_eq!(
                 error.translate_data().message_key().as_str(),
-                "model_connection_not_found"
+                "design_model_connection_not_found"
             );
             assert_eq!(model.connections(), vec![original.clone()]);
         }
@@ -2066,12 +2390,7 @@ mod tests {
                 removals.push(scope.spawn(move || {
                     barrier.wait();
                     model
-                        .remove_connection(
-                            endpoints.from_component(),
-                            endpoints.from_port(),
-                            endpoints.to_component(),
-                            endpoints.to_port(),
-                        )
+                        .remove_connection(endpoints.from_endpoint(), endpoints.to_endpoint())
                         .unwrap()
                 }));
             }
@@ -2081,10 +2400,14 @@ mod tests {
             let append = scope.spawn(move || {
                 add_barrier.wait();
                 add_model.add_connection(
-                    addition.from_component().clone(),
-                    addition.from_port().clone(),
-                    addition.to_component().clone(),
-                    addition.to_port().clone(),
+                    ConnectionEndpoint::new(
+                        addition.from_component().clone(),
+                        addition.from_port().clone(),
+                    ),
+                    ConnectionEndpoint::new(
+                        addition.to_component().clone(),
+                        addition.to_port().clone(),
+                    ),
                 )
             });
             let removed: Vec<_> = removals
@@ -2329,20 +2652,55 @@ mod tests {
     }
 
     #[test]
+    fn revert_model_restores_the_latest_save_across_clones_without_disk_access() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let clone = model.clone();
+        let loaded = model.snapshot();
+        model.set_name("Unsaved model");
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(model.snapshot(), loaded);
+
+        model.set_name("Saved model");
+        model.save().unwrap();
+        let saved = model.snapshot();
+        model.set_name("Another edit");
+        fs::remove_file(model.file_path()).unwrap();
+
+        clone.revert_to_last_save().unwrap();
+        assert_eq!(model.snapshot(), saved);
+        assert!(!model.is_out_of_date());
+        assert!(!model.file_path().exists());
+    }
+
+    #[test]
     fn opening_a_missing_model_leaves_it_in_memory_until_saved() {
         let directory = TestDirectory::new();
         let project = Project::create(directory.path.clone(), "test-project").unwrap();
         let file_name = Utf8Path::new("missing.hxm");
         let model = project.open_model(file_name).unwrap();
+        let clone = model.clone();
+        assert!(model.is_in_memory());
+        assert!(model.is_out_of_date());
         assert_eq!(model.name(), "missing");
         assert_eq!(model.snapshot(), constant::Model::empty(model.metadata()));
         assert_eq!(model.file_path(), project.models_dir().join(file_name));
         assert!(!project.models_dir().exists());
 
         model.set_name("Saved model");
+        let before = model.snapshot();
+        let error = model.revert_to_last_save().unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "design_model_no_saved_snapshot"
+        );
+        assert_eq!(model.snapshot(), before);
         assert_eq!(project.open_model(file_name).unwrap().name(), "missing");
         model.save().unwrap();
 
+        assert!(!clone.is_in_memory());
+        assert!(!clone.is_out_of_date());
         assert!(model.file_path().is_file());
         assert_eq!(project.open_model(file_name).unwrap().name(), "Saved model");
     }
@@ -2623,12 +2981,23 @@ mod tests {
         let output: PortKey = port_key!("out").into();
         let input: PortKey = port_key!("in").into();
         model
-            .add_connection(first.clone(), output.clone(), second.clone(), input.clone())
+            .add_connection(
+                ConnectionEndpoint::new(first.clone(), output.clone()),
+                ConnectionEndpoint::new(second.clone(), input.clone()),
+            )
             .unwrap();
         model
-            .add_connection(second.clone(), output.clone(), third.clone(), input.clone())
+            .add_connection(
+                ConnectionEndpoint::new(second.clone(), output.clone()),
+                ConnectionEndpoint::new(third.clone(), input.clone()),
+            )
             .unwrap();
-        model.add_connection(third, output, first, input).unwrap();
+        model
+            .add_connection(
+                ConnectionEndpoint::new(third, output),
+                ConnectionEndpoint::new(first, input),
+            )
+            .unwrap();
         let kept = model.connections();
 
         let mut component: editable::ComponentInstance = model.component(&second).unwrap().into();
@@ -2945,11 +3314,15 @@ mod tests {
 
         let fg = test_foreground_decoration("fg", Position::new(0, 0), "Label");
         for (decorations, id, key) in [
-            (Vec::new(), "fg", "model_foreground_decoration_not_found"),
+            (
+                Vec::new(),
+                "fg",
+                "design_model_foreground_decoration_not_found",
+            ),
             (
                 vec![fg.clone()],
                 "missing",
-                "model_foreground_decoration_not_found",
+                "design_model_foreground_decoration_not_found",
             ),
             (vec![fg.clone(), fg], "fg", "files_duplicate_document_id"),
         ] {
@@ -2999,11 +3372,15 @@ mod tests {
 
         let bg = test_background_decoration("bg", Position::new(0, 0));
         for (decorations, id, key) in [
-            (Vec::new(), "bg", "model_background_decoration_not_found"),
+            (
+                Vec::new(),
+                "bg",
+                "design_model_background_decoration_not_found",
+            ),
             (
                 vec![bg.clone()],
                 "missing",
-                "model_background_decoration_not_found",
+                "design_model_background_decoration_not_found",
             ),
             (vec![bg.clone(), bg], "bg", "files_duplicate_document_id"),
         ] {
@@ -3098,6 +3475,55 @@ mod tests {
     }
 
     #[test]
+    fn copying_a_model_to_another_project_preserves_edits_until_saved() {
+        let source_directory = TestDirectory::new();
+        let target_directory = TestDirectory::new();
+        let source_project = source_directory.project();
+        let target_project = target_directory.project();
+        let name = Utf8Path::new("example.hxm");
+        let source = source_project.open_model(name).unwrap();
+        source.set_name("Unsaved model copy");
+        let before = source.snapshot();
+        let original_destination = fs::read(target_project.models_dir().join(name)).unwrap();
+        let target_name = target_project
+            .shared_string_store()
+            .launder("Unsaved model copy");
+
+        let copy = source.copy_to_project(&target_project, name).unwrap();
+        assert!(copy.is_in_memory());
+        assert!(copy.is_out_of_date());
+        assert_eq!(copy.file_path(), target_project.models_dir().join(name));
+        assert_eq!(copy.snapshot(), before);
+        assert_eq!(copy.source_hash(), source.source_hash());
+        assert!(copy.name().ptr_eq(&target_name));
+        assert!(!source.name().ptr_eq(&target_name));
+        assert_eq!(fs::read(copy.file_path()).unwrap(), original_destination);
+
+        copy.set_author("Target author");
+        assert_eq!(source.snapshot(), before);
+        copy.save().unwrap();
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
+        assert!(source.is_out_of_date());
+        let saved = target_project.open_model(name).unwrap();
+        assert_eq!(saved.name(), "Unsaved model copy");
+        assert_eq!(saved.author(), "Target author");
+        assert_eq!(source_project.open_model(name).unwrap().name(), "Example");
+    }
+
+    #[test]
+    fn copying_a_model_rejects_an_invalid_destination_filename() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let source = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let invalid = Utf8Path::new("subdir/example.hxm");
+        assert_eq!(
+            source.copy_to_project(&project, invalid).unwrap_err(),
+            validate_file_name(invalid).unwrap_err()
+        );
+    }
+
+    #[test]
     fn model_fork_save_as_rebinds_subsequent_saves() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -3171,16 +3597,28 @@ mod tests {
         let copy_name = Utf8Path::new("copy.hxm");
         let original = project.open_model(original_name).unwrap();
         let mut copy = original.clone();
+        assert!(!original.is_in_memory());
+        assert!(!original.is_out_of_date());
+        let initial_name = original.name();
+        original.set_name("Unsaved model rename");
+        assert!(copy.is_out_of_date());
+        original.set_name(initial_name);
+        assert!(!copy.is_out_of_date());
 
         let blocked = Utf8Path::new("blocked.hxm");
         fs::create_dir(project.models_dir().join(blocked)).unwrap();
+        original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
+        assert!(copy.is_out_of_date());
         assert_eq!(copy.file_path(), original.file_path());
         copy.set_name("After failed save as");
         assert_eq!(original.name(), "After failed save as");
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
+        assert!(original.is_out_of_date());
+        assert!(!copy.is_in_memory());
+        assert!(!copy.is_out_of_date());
         assert_eq!(
             project.open_model(copy_name).unwrap().name(),
             "Before save as"
