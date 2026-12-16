@@ -1,4 +1,5 @@
 use crate::definition::{MapDefinition, MapItemDefinition};
+use crate::editable::editable_helper::{edit_value, schema_mismatch};
 use crate::editable::{
     BooleanEditable, ChoiceEditable, FileEditable, FolderEditable, IntegerEditable, NumberEditable,
     NumberWithUnitsEditable, StringEditable, TableEditable, TableWithUnitsEditable, UnitEditable,
@@ -6,6 +7,7 @@ use crate::editable::{
 use crate::frozen::{MapEntryFrozen, MapFrozen, MapItemFrozen};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
+use hrafnix_message::message::{Message, MessageCategory};
 use std::collections::BTreeMap;
 
 /// Represents an item within an editable map entry.
@@ -600,9 +602,24 @@ impl MapEntryEditable {
         self.items.get(key.as_ref())
     }
 
-    /// Returns a mutable reference to the item with the specified key if it exists.
-    pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut MapItemEditable> {
-        self.items.get_mut(key.as_ref())
+    /// Edits an item without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the item's
+    /// definition changes. The item is left unchanged on error.
+    pub fn edit_item(
+        &mut self,
+        key: impl AsRef<str>,
+        edit: impl FnOnce(&mut MapItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let item = self
+            .items
+            .get_mut(key.as_ref())
+            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        edit_value(item, edit, |before, after| {
+            before.definition() == after.definition()
+        })
     }
 
     /// Returns `true` if the entry contains an item with the specified key.
@@ -642,9 +659,25 @@ impl MapEntryEditable {
         self.items.iter()
     }
 
-    /// Returns a mutable iterator over the key-item pairs in the entry.
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&StoreKey, &mut MapItemEditable)> {
-        self.items.iter_mut()
+    /// Edits each item in key order without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a callback fails or changes an item's definition.
+    /// No item edits are committed on error.
+    pub fn edit_items(
+        &mut self,
+        mut edit: impl FnMut(&StoreKey, &mut MapItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let mut edited = self.items.clone();
+        for ((key, item), original) in edited.iter_mut().zip(self.items.values()) {
+            edit(key, item)?;
+            if item.definition() != original.definition() {
+                return Err(schema_mismatch());
+            }
+        }
+        self.items = edited;
+        Ok(())
     }
 
     /// Resets all items in this entry to their definition defaults.
@@ -733,9 +766,24 @@ impl MapEditable {
         self.items.get(key.as_ref())
     }
 
-    /// Returns a mutable reference to the item with the specified key if it exists.
-    pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut MapEntryEditable> {
-        self.items.get_mut(key.as_ref())
+    /// Edits an entry without changing its schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the entry's
+    /// schema changes. The entry is left unchanged on error.
+    pub fn edit_entry(
+        &mut self,
+        key: impl AsRef<str>,
+        edit: impl FnOnce(&mut MapEntryEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let entry = self
+            .items
+            .get_mut(key.as_ref())
+            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        edit_value(entry, edit, |_, after| {
+            after.definition() == *self.definition.item_type()
+        })
     }
 
     /// Returns `true` if the map contains an entry with the specified key.
@@ -792,9 +840,25 @@ impl MapEditable {
         self.items.iter()
     }
 
-    /// Returns a mutable iterator over the key-item pairs in the map.
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&StoreKey, &mut MapEntryEditable)> {
-        self.items.iter_mut()
+    /// Edits each entry in key order without changing the map's entry schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a callback fails or changes an entry's schema.
+    /// No entry edits are committed on error.
+    pub fn edit_entries(
+        &mut self,
+        mut edit: impl FnMut(&StoreKey, &mut MapEntryEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let mut edited = self.items.clone();
+        for (key, entry) in &mut edited {
+            edit(key, entry)?;
+            if entry.definition() != *self.definition.item_type() {
+                return Err(schema_mismatch());
+            }
+        }
+        self.items = edited;
+        Ok(())
     }
 
     /// Returns a reference to the map definition.

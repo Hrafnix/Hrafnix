@@ -257,14 +257,17 @@ fn test_editable_variable_object_print() {
     let map = editable_1.get_mut("v_p8").unwrap().get_mut_map().unwrap();
     map.create(store_key!("key1"));
 
-    let item = map.get_mut("key1").unwrap();
-    editable_set_map_value(item, "col1", "test 1").unwrap();
-    editable_set_map_value(item, "col2", "55.0").unwrap();
-
-    let map_table = item.get_mut("col3").unwrap().get_mut_table().unwrap();
-    map_table.add_row(1);
-    map_table.set_cell(0, "col3_1", "150.0").unwrap();
-    map_table.set_cell(0, "col3_2", "250.0").unwrap();
+    map.edit_entry("key1", |entry| {
+        editable_set_map_value(entry, "col1", "test 1")?;
+        editable_set_map_value(entry, "col2", "55.0")?;
+        entry.edit_item("col3", |item| {
+            let table = item.get_mut_table().unwrap();
+            table.add_row(1);
+            table.set_cell(0, "col3_1", "150.0")?;
+            table.set_cell(0, "col3_2", "250.0")
+        })
+    })
+    .unwrap();
 
     assert_eq!(
         format!("{editable_1}"),
