@@ -1,8 +1,8 @@
 use crate::definition::{MapDefinition, MapItemDefault, MapItemDefinition};
 use crate::editable::{MapEditable, MapEntryEditable, MapItemEditable};
 use crate::frozen::{
-    BooleanFrozen, ChoiceFrozen, FileFrozen, IntegerFrozen, NumberFrozen, NumberWithUnitsFrozen,
-    StringFrozen, TableFrozen, TableWithUnitsFrozen, UnitFrozen,
+    BooleanFrozen, ChoiceFrozen, FileFrozen, FolderFrozen, IntegerFrozen, NumberFrozen,
+    NumberWithUnitsFrozen, StringFrozen, TableFrozen, TableWithUnitsFrozen, UnitFrozen,
 };
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
@@ -19,6 +19,8 @@ pub enum MapItemFrozen {
     Choice(ChoiceFrozen),
     /// A file value.
     File(FileFrozen),
+    /// A folder value.
+    Folder(FolderFrozen),
     /// An integer value.
     Integer(IntegerFrozen),
     /// A number value.
@@ -43,6 +45,7 @@ impl MapItemFrozen {
             MapItemDefinition::Boolean(value) => Self::Boolean(BooleanFrozen::new(value.clone())),
             MapItemDefinition::Choice(value) => Self::Choice(ChoiceFrozen::new(value.clone())),
             MapItemDefinition::File(value) => Self::File(FileFrozen::new(value.clone())),
+            MapItemDefinition::Folder(value) => Self::Folder(FolderFrozen::new(value.clone())),
             MapItemDefinition::Integer(value) => Self::Integer(IntegerFrozen::new(value.clone())),
             MapItemDefinition::Number(value) => Self::Number(NumberFrozen::new(value.clone())),
             MapItemDefinition::NumberWithUnits(value) => {
@@ -72,6 +75,9 @@ impl MapItemFrozen {
             ),
             (MapItemDefinition::File(definition), MapItemDefault::Scalar(value)) => Self::File(
                 FileFrozen::new_with_value(definition.clone(), value.clone()),
+            ),
+            (MapItemDefinition::Folder(definition), MapItemDefault::Scalar(value)) => Self::Folder(
+                FolderFrozen::new_with_value(definition.clone(), value.clone()),
             ),
             (MapItemDefinition::Integer(definition), MapItemDefault::Scalar(value)) => {
                 Self::Integer(IntegerFrozen::new_with_value(
@@ -113,6 +119,24 @@ impl MapItemFrozen {
         }
     }
 
+    /// Returns the folder value if this item is a folder value.
+    #[must_use]
+    pub const fn get_folder(&self) -> Option<&FolderFrozen> {
+        match self {
+            MapItemFrozen::Folder(folder) => Some(folder),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
     /// Returns the string value if this item is a string value.
     #[must_use]
     pub const fn get_string(&self) -> Option<&StringFrozen> {
@@ -121,6 +145,7 @@ impl MapItemFrozen {
             MapItemFrozen::Boolean(_)
             | MapItemFrozen::Choice(_)
             | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
             | MapItemFrozen::Integer(_)
             | MapItemFrozen::Number(_)
             | MapItemFrozen::NumberWithUnits(_)
@@ -138,6 +163,7 @@ impl MapItemFrozen {
             MapItemFrozen::Boolean(_)
             | MapItemFrozen::Choice(_)
             | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
             | MapItemFrozen::Integer(_)
             | MapItemFrozen::Number(_)
             | MapItemFrozen::NumberWithUnits(_)
@@ -155,6 +181,7 @@ impl MapItemFrozen {
             MapItemFrozen::Boolean(_)
             | MapItemFrozen::Choice(_)
             | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
             | MapItemFrozen::Integer(_)
             | MapItemFrozen::Number(_)
             | MapItemFrozen::NumberWithUnits(_)
@@ -173,6 +200,7 @@ impl MapItemFrozen {
             }
             MapItemFrozen::Choice(choice) => MapItemDefinition::Choice(choice.definition().clone()),
             MapItemFrozen::File(file) => MapItemDefinition::File(file.definition().clone()),
+            MapItemFrozen::Folder(folder) => MapItemDefinition::Folder(folder.definition().clone()),
             MapItemFrozen::Integer(integer) => {
                 MapItemDefinition::Integer(integer.definition().clone())
             }
@@ -196,6 +224,7 @@ impl MapItemFrozen {
             MapItemFrozen::Boolean(boolean) => boolean.hash(),
             MapItemFrozen::Choice(choice) => choice.hash(),
             MapItemFrozen::File(file) => file.hash(),
+            MapItemFrozen::Folder(folder) => folder.hash(),
             MapItemFrozen::Integer(integer) => integer.hash(),
             MapItemFrozen::Number(number) => number.hash(),
             MapItemFrozen::NumberWithUnits(number_with_units) => number_with_units.hash(),
@@ -217,6 +246,9 @@ impl MapItemFrozen {
                 MapItemFrozen::Choice(ChoiceFrozen::new_from_editable(choice))
             }
             MapItemEditable::File(file) => MapItemFrozen::File(FileFrozen::new_from_editable(file)),
+            MapItemEditable::Folder(folder) => {
+                MapItemFrozen::Folder(FolderFrozen::new_from_editable(folder))
+            }
             MapItemEditable::Integer(integer) => {
                 MapItemFrozen::Integer(IntegerFrozen::new_from_editable(integer))
             }
@@ -254,6 +286,7 @@ impl MapItemFrozen {
             (Self::Boolean(a), Self::Boolean(b)) => a.update_value_from(b),
             (Self::Choice(a), Self::Choice(b)) => a.update_value_from(b),
             (Self::File(a), Self::File(b)) => a.update_value_from(b),
+            (Self::Folder(a), Self::Folder(b)) => a.update_value_from(b),
             (Self::Integer(a), Self::Integer(b)) => a.update_value_from(b),
             (Self::Number(a), Self::Number(b)) => a.update_value_from(b),
             (Self::NumberWithUnits(a), Self::NumberWithUnits(b)) => a.update_value_from(b),
@@ -271,6 +304,7 @@ impl MapItemFrozen {
             Self::Boolean(value) => value.launder(store),
             Self::Choice(value) => value.launder(store),
             Self::File(value) => value.launder(store),
+            Self::Folder(value) => value.launder(store),
             Self::Integer(value) => value.launder(store),
             Self::Number(value) => value.launder(store),
             Self::NumberWithUnits(value) => value.launder(store),
@@ -306,6 +340,7 @@ impl TreePrint for MapItemFrozen {
             MapItemFrozen::Boolean(boolean) => boolean.tree_print(f, label, prefix, last),
             MapItemFrozen::Choice(choice) => choice.tree_print(f, label, prefix, last),
             MapItemFrozen::File(file) => file.tree_print(f, label, prefix, last),
+            MapItemFrozen::Folder(folder) => folder.tree_print(f, label, prefix, last),
             MapItemFrozen::Integer(integer) => integer.tree_print(f, label, prefix, last),
             MapItemFrozen::Number(number) => number.tree_print(f, label, prefix, last),
             MapItemFrozen::NumberWithUnits(number_with_units) => {

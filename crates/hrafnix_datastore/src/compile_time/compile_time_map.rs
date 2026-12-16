@@ -1,8 +1,8 @@
 use crate::compile_time::compile_time_common::assert_unique_keys;
 use crate::compile_time::{
-    BooleanCompileTime, ChoiceCompileTime, FileCompileTime, IntegerCompileTime, NumberCompileTime,
-    NumberWithUnitsCompileTime, StringCompileTime, TableCompileTime, TableWithUnitsCompileTime,
-    UnitCompileTime,
+    BooleanCompileTime, ChoiceCompileTime, FileCompileTime, FolderCompileTime, IntegerCompileTime,
+    NumberCompileTime, NumberWithUnitsCompileTime, StringCompileTime, TableCompileTime,
+    TableWithUnitsCompileTime, UnitCompileTime,
 };
 use crate::definition::{MapDefinition, MapItemDefinition};
 use hrafnix_keys::store_key::ConstStoreKey;
@@ -17,6 +17,8 @@ pub enum MapItemCompileTime {
     Choice(ChoiceCompileTime),
     /// File map item variant.
     File(FileCompileTime),
+    /// Folder map item variant.
+    Folder(FolderCompileTime),
     /// Integer map item variant.
     Integer(IntegerCompileTime),
     /// Number map item variant.
@@ -46,6 +48,7 @@ macro_rules! map_item_from {
 map_item_from!(BooleanCompileTime, Boolean);
 map_item_from!(ChoiceCompileTime, Choice);
 map_item_from!(FileCompileTime, File);
+map_item_from!(FolderCompileTime, Folder);
 map_item_from!(IntegerCompileTime, Integer);
 map_item_from!(NumberCompileTime, Number);
 map_item_from!(NumberWithUnitsCompileTime, NumberWithUnits);
@@ -84,6 +87,16 @@ impl MapItemCompileTime {
     #[must_use]
     pub const fn __file(value: FileCompileTime) -> Self {
         Self::File(value)
+    }
+
+    /// Hidden wrapper for the `const_map_item!(folder = value)` arm.
+    ///
+    /// This is an implementation detail; call `const_map_item!` instead.
+    /// Wraps a [`FolderCompileTime`] (a folder-picker parameter) as a `MapItemCompileTime`.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __folder(value: FolderCompileTime) -> Self {
+        Self::Folder(value)
     }
 
     /// Hidden wrapper for the `const_map_item!(integer = value)` arm.
@@ -171,6 +184,7 @@ impl MapItemCompileTime {
             }
             MapItemCompileTime::Choice(value) => MapItemDefinition::Choice(value.into_definition()),
             MapItemCompileTime::File(value) => MapItemDefinition::File(value.into_definition()),
+            MapItemCompileTime::Folder(value) => MapItemDefinition::Folder(value.into_definition()),
             MapItemCompileTime::Integer(value) => {
                 MapItemDefinition::Integer(value.into_definition())
             }
@@ -273,7 +287,7 @@ impl MapCompileTime {
 ///
 /// `kind` is a [`MapItemCompileTime`] variant name in snake case; `value` must
 /// have that variant's compile-time type. Unlike `const_item!`, this macro does
-/// not accept `folder`, `map`, `tab`, or `separator`.
+/// not accept `map`, `tab`, or `separator`.
 ///
 /// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///
@@ -308,6 +322,12 @@ macro_rules! const_map_item {
         const {
             #[allow(clippy::disallowed_methods)]
             $crate::compile_time::MapItemCompileTime::__file($value)
+        }
+    };
+    (folder = $value:expr) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::MapItemCompileTime::__folder($value)
         }
     };
     (integer = $value:expr) => {
@@ -394,18 +414,19 @@ macro_rules! const_map {
 mod tests {
     use super::*;
     use crate::prelude::{
-        const_boolean, const_choice, const_choice_item, const_file, const_integer, const_number,
-        const_number_with_units, const_string, const_table, const_table_with_units, const_unit,
-        store_key,
+        const_boolean, const_choice, const_choice_item, const_file, const_folder, const_integer,
+        const_number, const_number_with_units, const_string, const_table, const_table_with_units,
+        const_unit, store_key,
     };
     use hrafnix_units::{UnitFamilyId, UnitId};
 
     #[test]
     fn from_implementations_cover_every_map_item_variant() {
-        let items: [MapItemCompileTime; 10] = [
+        let items: [MapItemCompileTime; 11] = [
             const_boolean!("Boolean").into(),
             const_choice!("Choice", &[const_choice_item!("choice", "Choice")]).into(),
             const_file!("File", "*", true).into(),
+            const_folder!("Folder", true).into(),
             const_integer!("Integer").into(),
             const_number!("Number").into(),
             const_number_with_units!("Number with units", UnitId::Length_Meter).into(),
@@ -418,13 +439,14 @@ mod tests {
         assert!(matches!(items[0], MapItemCompileTime::Boolean(_)));
         assert!(matches!(items[1], MapItemCompileTime::Choice(_)));
         assert!(matches!(items[2], MapItemCompileTime::File(_)));
-        assert!(matches!(items[3], MapItemCompileTime::Integer(_)));
-        assert!(matches!(items[4], MapItemCompileTime::Number(_)));
-        assert!(matches!(items[5], MapItemCompileTime::NumberWithUnits(_)));
-        assert!(matches!(items[6], MapItemCompileTime::String(_)));
-        assert!(matches!(items[7], MapItemCompileTime::Table(_)));
-        assert!(matches!(items[8], MapItemCompileTime::TableWithUnits(_)));
-        assert!(matches!(items[9], MapItemCompileTime::Unit(_)));
+        assert!(matches!(items[3], MapItemCompileTime::Folder(_)));
+        assert!(matches!(items[4], MapItemCompileTime::Integer(_)));
+        assert!(matches!(items[5], MapItemCompileTime::Number(_)));
+        assert!(matches!(items[6], MapItemCompileTime::NumberWithUnits(_)));
+        assert!(matches!(items[7], MapItemCompileTime::String(_)));
+        assert!(matches!(items[8], MapItemCompileTime::Table(_)));
+        assert!(matches!(items[9], MapItemCompileTime::TableWithUnits(_)));
+        assert!(matches!(items[10], MapItemCompileTime::Unit(_)));
     }
 
     #[test]
@@ -441,6 +463,7 @@ mod tests {
                 &[const_choice_item!("choice", "Choice")]
             ))),
             MapItemCompileTime::__file(std::hint::black_box(const_file!("File", "*", true))),
+            MapItemCompileTime::__folder(std::hint::black_box(const_folder!("Folder", true))),
             MapItemCompileTime::__integer(std::hint::black_box(const_integer!("Integer"))),
             MapItemCompileTime::__number(std::hint::black_box(const_number!("Number"))),
             MapItemCompileTime::__number_with_units(std::hint::black_box(
@@ -462,13 +485,14 @@ mod tests {
         assert!(matches!(items[0], MapItemCompileTime::Boolean(_)));
         assert!(matches!(items[1], MapItemCompileTime::Choice(_)));
         assert!(matches!(items[2], MapItemCompileTime::File(_)));
-        assert!(matches!(items[3], MapItemCompileTime::Integer(_)));
-        assert!(matches!(items[4], MapItemCompileTime::Number(_)));
-        assert!(matches!(items[5], MapItemCompileTime::NumberWithUnits(_)));
-        assert!(matches!(items[6], MapItemCompileTime::String(_)));
-        assert!(matches!(items[7], MapItemCompileTime::Table(_)));
-        assert!(matches!(items[8], MapItemCompileTime::TableWithUnits(_)));
-        assert!(matches!(items[9], MapItemCompileTime::Unit(_)));
+        assert!(matches!(items[3], MapItemCompileTime::Folder(_)));
+        assert!(matches!(items[4], MapItemCompileTime::Integer(_)));
+        assert!(matches!(items[5], MapItemCompileTime::Number(_)));
+        assert!(matches!(items[6], MapItemCompileTime::NumberWithUnits(_)));
+        assert!(matches!(items[7], MapItemCompileTime::String(_)));
+        assert!(matches!(items[8], MapItemCompileTime::Table(_)));
+        assert!(matches!(items[9], MapItemCompileTime::TableWithUnits(_)));
+        assert!(matches!(items[10], MapItemCompileTime::Unit(_)));
         assert_eq!(map.description(), "Map");
         assert_eq!(map.items(), MAP_ITEMS);
     }

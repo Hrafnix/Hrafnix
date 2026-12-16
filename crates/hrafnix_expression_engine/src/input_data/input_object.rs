@@ -38,6 +38,10 @@ fn map_item_to_input_data(map_item: &MapItemFrozen) -> ObjectItemInputData {
             BasicDefinition::File(file.definition().clone()),
             file.value(),
         )),
+        MapItemFrozen::Folder(folder) => ObjectItemInputData::Basic(BasicInputData::new(
+            BasicDefinition::Folder(folder.definition().clone()),
+            folder.value(),
+        )),
         MapItemFrozen::Integer(integer) => ObjectItemInputData::Basic(BasicInputData::new(
             BasicDefinition::Integer(integer.definition().clone()),
             integer.value(),

@@ -1,6 +1,6 @@
 use crate::definition::{MapDefinition, MapItemDefinition};
 use crate::editable::{
-    BooleanEditable, ChoiceEditable, FileEditable, IntegerEditable, NumberEditable,
+    BooleanEditable, ChoiceEditable, FileEditable, FolderEditable, IntegerEditable, NumberEditable,
     NumberWithUnitsEditable, StringEditable, TableEditable, TableWithUnitsEditable, UnitEditable,
 };
 use crate::frozen::{MapEntryFrozen, MapFrozen, MapItemFrozen};
@@ -18,6 +18,8 @@ pub enum MapItemEditable {
     Choice(ChoiceEditable),
     /// A file value.
     File(FileEditable),
+    /// A folder value.
+    Folder(FolderEditable),
     /// An integer value.
     Integer(IntegerEditable),
     /// A number value.
@@ -44,6 +46,7 @@ impl MapItemEditable {
             }
             MapItemFrozen::Choice(choice) => MapItemEditable::Choice(ChoiceEditable::new(choice)),
             MapItemFrozen::File(file) => MapItemEditable::File(FileEditable::new(file)),
+            MapItemFrozen::Folder(folder) => MapItemEditable::Folder(FolderEditable::new(folder)),
             MapItemFrozen::Integer(integer) => {
                 MapItemEditable::Integer(IntegerEditable::new(integer))
             }
@@ -67,6 +70,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => MapItemFrozen::Boolean(boolean.freeze()),
             MapItemEditable::Choice(choice) => MapItemFrozen::Choice(choice.freeze()),
             MapItemEditable::File(file) => MapItemFrozen::File(file.freeze()),
+            MapItemEditable::Folder(folder) => MapItemFrozen::Folder(folder.freeze()),
             MapItemEditable::Integer(integer) => MapItemFrozen::Integer(integer.freeze()),
             MapItemEditable::Number(number) => MapItemFrozen::Number(number.freeze()),
             MapItemEditable::NumberWithUnits(number_with_units) => {
@@ -88,6 +92,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => Some(boolean),
             MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -105,6 +110,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => Some(boolean),
             MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -122,6 +128,7 @@ impl MapItemEditable {
             MapItemEditable::Choice(choice) => Some(choice),
             MapItemEditable::Boolean(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -139,6 +146,7 @@ impl MapItemEditable {
             MapItemEditable::Choice(choice) => Some(choice),
             MapItemEditable::Boolean(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -156,6 +164,7 @@ impl MapItemEditable {
             MapItemEditable::File(file) => Some(file),
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -173,6 +182,43 @@ impl MapItemEditable {
             MapItemEditable::File(file) => Some(file),
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns the folder value if this item is a folder value.
+    #[must_use]
+    pub const fn get_folder(&self) -> Option<&FolderEditable> {
+        match self {
+            MapItemEditable::Folder(folder) => Some(folder),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the folder value if this item is a folder value.
+    #[must_use]
+    pub const fn get_mut_folder(&mut self) -> Option<&mut FolderEditable> {
+        match self {
+            MapItemEditable::Folder(folder) => Some(folder),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -191,6 +237,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -208,6 +255,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -225,6 +273,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -242,6 +291,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -259,6 +309,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -276,6 +327,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -293,6 +345,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -310,6 +363,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -327,6 +381,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -344,6 +399,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -364,6 +420,9 @@ impl MapItemEditable {
                 MapItemDefinition::Choice(choice.definition().clone())
             }
             MapItemEditable::File(file) => MapItemDefinition::File(file.definition().clone()),
+            MapItemEditable::Folder(folder) => {
+                MapItemDefinition::Folder(folder.definition().clone())
+            }
             MapItemEditable::Integer(integer) => {
                 MapItemDefinition::Integer(integer.definition().clone())
             }
@@ -407,6 +466,7 @@ impl TreePrint for MapItemEditable {
             MapItemEditable::Boolean(boolean) => boolean.tree_print(f, label, prefix, last),
             MapItemEditable::Choice(choice) => choice.tree_print(f, label, prefix, last),
             MapItemEditable::File(file) => file.tree_print(f, label, prefix, last),
+            MapItemEditable::Folder(folder) => folder.tree_print(f, label, prefix, last),
             MapItemEditable::Integer(integer) => integer.tree_print(f, label, prefix, last),
             MapItemEditable::Number(number) => number.tree_print(f, label, prefix, last),
             MapItemEditable::NumberWithUnits(number_with_units) => {

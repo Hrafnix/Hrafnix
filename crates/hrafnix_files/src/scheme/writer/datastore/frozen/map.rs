@@ -51,6 +51,7 @@ impl From<&MapItemFrozen> for MapItemValueWriterV1 {
             MapItemFrozen::Boolean(value) => Self::Expression(value.value()),
             MapItemFrozen::Choice(value) => Self::Expression(value.value()),
             MapItemFrozen::File(value) => Self::Expression(value.value()),
+            MapItemFrozen::Folder(value) => Self::Expression(value.value()),
             MapItemFrozen::Integer(value) => Self::Expression(value.value()),
             MapItemFrozen::Number(value) => Self::Expression(value.value()),
             MapItemFrozen::NumberWithUnits(value) => Self::NumberWithUnits {

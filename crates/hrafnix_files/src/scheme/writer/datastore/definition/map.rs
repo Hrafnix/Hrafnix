@@ -1,10 +1,10 @@
 use super::{
     boolean::BooleanDefinitionWriterV1, choice::ChoiceDefinitionWriterV1,
     common::table::serialize_table_rows, file::FileDefinitionWriterV1,
-    integer::IntegerDefinitionWriterV1, number::NumberDefinitionWriterV1,
-    number_with_units::NumberWithUnitDefinitionWriterV1, string::StringDefinitionWriterV1,
-    table::TableDefinitionWriterV1, table_with_units::TableWithUnitsDefinitionWriterV1,
-    unit::UnitDefinitionWriterV1,
+    folder::FolderDefinitionWriterV1, integer::IntegerDefinitionWriterV1,
+    number::NumberDefinitionWriterV1, number_with_units::NumberWithUnitDefinitionWriterV1,
+    string::StringDefinitionWriterV1, table::TableDefinitionWriterV1,
+    table_with_units::TableWithUnitsDefinitionWriterV1, unit::UnitDefinitionWriterV1,
 };
 use crate::common::serialize::{serialize_shareable_string, serialize_store_key};
 use hrafnix_datastore::definition::{MapDefinition, MapItemDefault, MapItemDefinition};
@@ -34,6 +34,8 @@ enum MapItemEnumDefinitionWriterV1 {
     Choice(ChoiceDefinitionWriterV1),
     /// File expression and dialog options.
     File(FileDefinitionWriterV1),
+    /// Folder expression and dialog options.
+    Folder(FolderDefinitionWriterV1),
     /// Integer expression and bounds.
     Integer(IntegerDefinitionWriterV1),
     /// Numeric expression and bounds.
@@ -56,6 +58,7 @@ impl From<&MapItemDefinition> for MapItemEnumDefinitionWriterV1 {
             MapItemDefinition::Boolean(item) => Self::Boolean(item.into()),
             MapItemDefinition::Choice(item) => Self::Choice(item.into()),
             MapItemDefinition::File(item) => Self::File(item.into()),
+            MapItemDefinition::Folder(item) => Self::Folder(item.into()),
             MapItemDefinition::Integer(item) => Self::Integer(item.into()),
             MapItemDefinition::Number(item) => Self::Number(item.into()),
             MapItemDefinition::NumberWithUnits(item) => Self::NumberWithUnits(item.into()),

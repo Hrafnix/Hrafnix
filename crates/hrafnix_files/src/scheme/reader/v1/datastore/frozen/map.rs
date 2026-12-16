@@ -3,8 +3,8 @@ use crate::common::validate::unique_entries;
 use crate::scheme::reader::v1::datastore::definition::map::MapDefinitionReaderV1;
 use hrafnix_datastore::definition::{MapDefinition, MapItemDefinition};
 use hrafnix_datastore::frozen::{
-    BooleanFrozen, ChoiceFrozen, FileFrozen, IntegerFrozen, MapEntryFrozen, MapFrozen,
-    MapItemFrozen, NumberFrozen, NumberWithUnitsFrozen, StringFrozen, TableFrozen,
+    BooleanFrozen, ChoiceFrozen, FileFrozen, FolderFrozen, IntegerFrozen, MapEntryFrozen,
+    MapFrozen, MapItemFrozen, NumberFrozen, NumberWithUnitsFrozen, StringFrozen, TableFrozen,
     TableWithUnitsFrozen, UnitFrozen,
 };
 use hrafnix_keys::StoreKey;
@@ -55,6 +55,9 @@ impl MapItemValueReaderV1 {
             }
             (MapItemDefinition::File(definition), Self::Expression(value)) => {
                 MapItemFrozen::File(FileFrozen::new_with_value(definition.clone(), value))
+            }
+            (MapItemDefinition::Folder(definition), Self::Expression(value)) => {
+                MapItemFrozen::Folder(FolderFrozen::new_with_value(definition.clone(), value))
             }
             (MapItemDefinition::Integer(definition), Self::Expression(value)) => {
                 MapItemFrozen::Integer(IntegerFrozen::new_with_value(definition.clone(), value))
@@ -257,6 +260,48 @@ mod tests {
         assert_eq!(values.parameter(), "");
         assert_eq!(values.row_count(), 1);
         assert_eq!(entry.definition(), *map.definition().item_type());
+    }
+
+    #[test]
+    fn round_trips_folder_map_item() {
+        use crate::scheme::writer::datastore::frozen::map::MapWriterV1;
+
+        let document = json!({
+            "definition": {
+                "description": "Directories",
+                "items": [
+                    {
+                        "key": "dir",
+                        "type": "folder",
+                        "description": "Input directory",
+                        "is_input": true,
+                        "default": "/default"
+                    }
+                ],
+                "default": null
+            },
+            "value": {
+                "first": ["/custom"]
+            }
+        });
+        let reader = serde_json::from_value::<RootObject<MapReaderV1>>(document.clone())
+            .expect("valid map with folder")
+            .document;
+        let map = MapFrozen::try_from(reader).expect("matching schema");
+        assert_eq!(
+            map.get("first")
+                .expect("entry")
+                .get("dir")
+                .expect("dir item")
+                .get_folder()
+                .expect("folder value")
+                .value(),
+            "/custom"
+        );
+        assert_eq!(
+            serde_json::to_value(MapWriterV1::from(&map)).expect("serialize map"),
+            document
+        );
     }
 
     #[test]

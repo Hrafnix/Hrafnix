@@ -101,6 +101,9 @@ pub fn editable_set_map_value<S1: Into<ShareableString>, S2: Into<ShareableStrin
         MapItemEditable::File(file) => {
             file.set(value);
         }
+        MapItemEditable::Folder(folder) => {
+            folder.set(value);
+        }
         MapItemEditable::Integer(integer) => {
             integer.set(value);
         }
