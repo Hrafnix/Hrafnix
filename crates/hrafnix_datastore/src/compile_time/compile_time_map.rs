@@ -287,6 +287,55 @@ impl MapCompileTime {
             default_map,
             "MapCompileTime default entry keys must be unique"
         );
+        let mut entries = default_map;
+        while let [(_, entry_defaults), remaining_entries @ ..] = entries {
+            assert!(
+                entry_defaults.len() == items.len(),
+                "MapCompileTime default entries must match the item count"
+            );
+            let mut defaults = *entry_defaults;
+            let mut item_slice = items;
+            while let ([default, rest_defaults @ ..], [(_, item), rest_items @ ..]) =
+                (defaults, item_slice)
+            {
+                let table_columns = match item {
+                    MapItemCompileTime::Table(table) => Some(table.count()),
+                    MapItemCompileTime::TableWithUnits(table) => Some(table.count()),
+                    MapItemCompileTime::Boolean(_)
+                    | MapItemCompileTime::Choice(_)
+                    | MapItemCompileTime::File(_)
+                    | MapItemCompileTime::Folder(_)
+                    | MapItemCompileTime::Integer(_)
+                    | MapItemCompileTime::Number(_)
+                    | MapItemCompileTime::NumberWithUnits(_)
+                    | MapItemCompileTime::String(_)
+                    | MapItemCompileTime::Unit(_) => None,
+                };
+                if let Some(column_count) = table_columns {
+                    assert!(
+                        matches!(*default, MapItemDefaultCompileTime::Table(_)),
+                        "MapCompileTime table item defaults must use MapItemDefaultCompileTime::Table"
+                    );
+                    if let MapItemDefaultCompileTime::Table(mut rows) = *default {
+                        while let [row, rest_rows @ ..] = rows {
+                            assert!(
+                                row.len() == column_count,
+                                "MapCompileTime table item default rows must match the column count"
+                            );
+                            rows = rest_rows;
+                        }
+                    }
+                } else {
+                    assert!(
+                        matches!(*default, MapItemDefaultCompileTime::Scalar(_)),
+                        "MapCompileTime scalar item defaults must use MapItemDefaultCompileTime::Scalar"
+                    );
+                }
+                defaults = rest_defaults;
+                item_slice = rest_items;
+            }
+            entries = remaining_entries;
+        }
         Self {
             description,
             items,
@@ -612,5 +661,81 @@ mod tests {
         ];
         #[allow(clippy::disallowed_methods)]
         let _ = MapCompileTime::__new(std::hint::black_box("Duplicates"), DUPLICATES);
+    }
+
+    #[test]
+    #[should_panic(expected = "MapCompileTime default entries must match the item count")]
+    fn map_compile_time_rejects_default_entry_with_wrong_length() {
+        const ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[
+            (
+                store_key!("first"),
+                const_map_item!(string = const_string!("First")),
+            ),
+            (
+                store_key!("second"),
+                const_map_item!(string = const_string!("Second")),
+            ),
+        ];
+        const DEFAULTS: &[(ConstStoreKey, MapEntryDefaultCompileTime)] = &[(
+            store_key!("entry"),
+            &[MapItemDefaultCompileTime::scalar("a")],
+        )];
+        #[allow(clippy::disallowed_methods)]
+        let _ = MapCompileTime::__new_with_default(std::hint::black_box("Map"), ITEMS, DEFAULTS);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "MapCompileTime scalar item defaults must use MapItemDefaultCompileTime::Scalar"
+    )]
+    fn map_compile_time_rejects_table_default_for_scalar_item() {
+        const ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[(
+            store_key!("name"),
+            const_map_item!(string = const_string!("Name")),
+        )];
+        const DEFAULTS: &[(ConstStoreKey, MapEntryDefaultCompileTime)] = &[(
+            store_key!("entry"),
+            &[MapItemDefaultCompileTime::table(&[&["1"]])],
+        )];
+        #[allow(clippy::disallowed_methods)]
+        let _ = MapCompileTime::__new_with_default(std::hint::black_box("Map"), ITEMS, DEFAULTS);
+    }
+
+    #[test]
+    #[should_panic(
+        expected = "MapCompileTime table item defaults must use MapItemDefaultCompileTime::Table"
+    )]
+    fn map_compile_time_rejects_scalar_default_for_table_item() {
+        const COLUMNS: &[(ConstStoreKey, NumberCompileTime)] =
+            &[(store_key!("width"), const_number!("Width"))];
+        const ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[(
+            store_key!("tbl"),
+            const_map_item!(table = const_table!("Table", COLUMNS)),
+        )];
+        const DEFAULTS: &[(ConstStoreKey, MapEntryDefaultCompileTime)] = &[(
+            store_key!("entry"),
+            &[MapItemDefaultCompileTime::scalar("1")],
+        )];
+        #[allow(clippy::disallowed_methods)]
+        let _ = MapCompileTime::__new_with_default(std::hint::black_box("Map"), ITEMS, DEFAULTS);
+    }
+
+    #[test]
+    #[should_panic(expected = "MapCompileTime table item default rows must match the column count")]
+    fn map_compile_time_rejects_table_default_row_with_wrong_column_count() {
+        const COLUMNS: &[(ConstStoreKey, NumberCompileTime)] = &[
+            (store_key!("width"), const_number!("Width")),
+            (store_key!("height"), const_number!("Height")),
+        ];
+        const ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[(
+            store_key!("tbl"),
+            const_map_item!(table = const_table!("Table", COLUMNS)),
+        )];
+        const DEFAULTS: &[(ConstStoreKey, MapEntryDefaultCompileTime)] = &[(
+            store_key!("entry"),
+            &[MapItemDefaultCompileTime::table(&[&["1"]])],
+        )];
+        #[allow(clippy::disallowed_methods)]
+        let _ = MapCompileTime::__new_with_default(std::hint::black_box("Map"), ITEMS, DEFAULTS);
     }
 }
