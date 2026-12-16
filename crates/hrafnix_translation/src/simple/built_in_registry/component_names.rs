@@ -165,6 +165,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Action state",
+        HashMap::from([
+            ("en", "Action state"),
+            ("zh", "动作状态"),
+            ("de", "Aktionszustand"),
+            ("es", "Estado de acción"),
+            ("fr", "État d'action"),
+            ("ja", "アクション状態"),
+            ("ko", "동작 상태"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Add",
         HashMap::from([
             ("en", "Add"),
@@ -465,6 +477,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Decision node",
+        HashMap::from([
+            ("en", "Decision node"),
+            ("zh", "决策节点"),
+            ("de", "Entscheidungsknoten"),
+            ("es", "Nodo de decisión"),
+            ("fr", "Nœud de décision"),
+            ("ja", "分岐ノード"),
+            ("ko", "결정 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Differential pressure sensor",
         HashMap::from([
             ("en", "Differential pressure sensor"),
@@ -546,6 +570,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Exponentielle"),
             ("ja", "指数関数"),
             ("ko", "지수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Final node",
+        HashMap::from([
+            ("en", "Final node"),
+            ("zh", "终止节点"),
+            ("de", "Endknoten"),
+            ("es", "Nodo final"),
+            ("fr", "Nœud final"),
+            ("ja", "終了ノード"),
+            ("ko", "종료 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Final transition",
+        HashMap::from([
+            ("en", "Final transition"),
+            ("zh", "终止转换"),
+            ("de", "Endübergang"),
+            ("es", "Transición final"),
+            ("fr", "Transition finale"),
+            ("ja", "終了遷移"),
+            ("ko", "종료 전이"),
         ]),
     );
     translation_map.set_translation_key(
@@ -678,6 +726,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Source de force"),
             ("ja", "力源"),
             ("ko", "힘 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Fork node",
+        HashMap::from([
+            ("en", "Fork node"),
+            ("zh", "分叉节点"),
+            ("de", "Gabelungsknoten"),
+            ("es", "Nodo de bifurcación"),
+            ("fr", "Nœud de bifurcation"),
+            ("ja", "フォークノード"),
+            ("ko", "포크 노드"),
         ]),
     );
     translation_map.set_translation_key(
@@ -861,6 +921,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Initial node",
+        HashMap::from([
+            ("en", "Initial node"),
+            ("zh", "初始节点"),
+            ("de", "Startknoten"),
+            ("es", "Nodo inicial"),
+            ("fr", "Nœud initial"),
+            ("ja", "初期ノード"),
+            ("ko", "초기 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Integrator",
         HashMap::from([
             ("en", "Integrator"),
@@ -882,6 +954,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Bascule JK"),
             ("ja", "JKラッチ"),
             ("ko", "JK 래치"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Join node",
+        HashMap::from([
+            ("en", "Join node"),
+            ("zh", "汇合节点"),
+            ("de", "Synchronisationsknoten"),
+            ("es", "Nodo de unión"),
+            ("fr", "Nœud de synchronisation"),
+            ("ja", "ジョインノード"),
+            ("ko", "조인 노드"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1005,6 +1089,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Merge node",
+        HashMap::from([
+            ("en", "Merge node"),
+            ("zh", "合并节点"),
+            ("de", "Zusammenführungsknoten"),
+            ("es", "Nodo de fusión"),
+            ("fr", "Nœud de fusion"),
+            ("ja", "マージノード"),
+            ("ko", "병합 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Minimum",
         HashMap::from([
             ("en", "Minimum"),
@@ -1026,6 +1122,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Moteur"),
             ("ja", "モータ"),
             ("ko", "모터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Multi-port action state",
+        HashMap::from([
+            ("en", "Multi-port action state"),
+            ("zh", "多端口动作状态"),
+            ("de", "Mehrport-Aktionszustand"),
+            ("es", "Estado de acción multipuerto"),
+            ("fr", "État d'action multiport"),
+            ("ja", "マルチポートアクション状態"),
+            ("ko", "다중 포트 동작 상태"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1053,6 +1161,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Multi-port fork node",
+        HashMap::from([
+            ("en", "Multi-port fork node"),
+            ("zh", "多端口分叉节点"),
+            ("de", "Mehrport-Gabelungsknoten"),
+            ("es", "Nodo de bifurcación multipuerto"),
+            ("fr", "Nœud de bifurcation multiport"),
+            ("ja", "マルチポートフォークノード"),
+            ("ko", "다중 포트 포크 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Multi-port hydraulic volume",
         HashMap::from([
             ("en", "Multi-port hydraulic volume"),
@@ -1065,6 +1185,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Multi-port join node",
+        HashMap::from([
+            ("en", "Multi-port join node"),
+            ("zh", "多端口汇合节点"),
+            ("de", "Mehrport-Synchronisationsknoten"),
+            ("es", "Nodo de unión multipuerto"),
+            ("fr", "Nœud de synchronisation multiport"),
+            ("ja", "マルチポートジョインノード"),
+            ("ko", "다중 포트 조인 노드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Multi-port mass",
         HashMap::from([
             ("en", "Multi-port mass"),
@@ -1074,6 +1206,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Masse multiport"),
             ("ja", "マルチポート質量"),
             ("ko", "다중 포트 질량"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Multi-port merge node",
+        HashMap::from([
+            ("en", "Multi-port merge node"),
+            ("zh", "多端口合并节点"),
+            ("de", "Mehrport-Zusammenführungsknoten"),
+            ("es", "Nodo de fusión multipuerto"),
+            ("fr", "Nœud de fusion multiport"),
+            ("ja", "マルチポートマージノード"),
+            ("ko", "다중 포트 병합 노드"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1218,6 +1362,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Convertisseur CC MLI"),
             ("ja", "PWM直流コンバータ"),
             ("ko", "PWM 직류 변환기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Petri-net connector",
+        HashMap::from([
+            ("en", "Petri-net connector"),
+            ("zh", "Petri网连接器"),
+            ("de", "Petrinetz-Verbinder"),
+            ("es", "Conector de red de Petri"),
+            ("fr", "Connecteur de réseau de Petri"),
+            ("ja", "ペトリネットコネクタ"),
+            ("ko", "페트리 넷 커넥터"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1938,6 +2094,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Ressort de torsion"),
             ("ja", "ねじりばね"),
             ("ko", "비틀림 스프링"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Transition edge",
+        HashMap::from([
+            ("en", "Transition edge"),
+            ("zh", "转换边"),
+            ("de", "Übergangskante"),
+            ("es", "Arista de transición"),
+            ("fr", "Transition"),
+            ("ja", "遷移エッジ"),
+            ("ko", "전이 에지"),
         ]),
     );
     translation_map.set_translation_key(

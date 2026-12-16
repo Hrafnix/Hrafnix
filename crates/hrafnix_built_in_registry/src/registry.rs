@@ -241,6 +241,7 @@ mod tests {
                 "electric",
                 "hydraulic",
                 "mechanical",
+                "petri_net",
                 "pneumatic",
                 "registry_test",
                 "signal",
@@ -367,6 +368,29 @@ mod tests {
                 "torsional_spring",
                 "velocity_source",
                 "worm_drive",
+            ]
+        );
+
+        let petri_net_key: BuiltinComponentKey =
+            builtin_component_key!("petri_net", "action", 1).into();
+        let petri_net_components: Vec<_> = components(petri_net_key.plugin()).unwrap().collect();
+        assert_eq!(
+            petri_net_components,
+            vec![
+                "action",
+                "action_multi",
+                "connector",
+                "decision",
+                "edge",
+                "final_node",
+                "final_transition",
+                "fork",
+                "fork_multi",
+                "initiate_state",
+                "join",
+                "join_multi",
+                "merge",
+                "merge_multi",
             ]
         );
 

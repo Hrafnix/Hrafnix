@@ -7,6 +7,18 @@ use std::collections::HashMap;
 #[allow(clippy::too_many_lines)] // Flat catalog table; grows with the built-in component set.
 pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "A Petri-net activity diagram action state with a scalar state output.",
+        HashMap::from([
+            ("en", "A Petri-net activity diagram action state with a scalar state output."),
+            ("zh", "带有标量状态输出的Petri网活动图动作状态。"),
+            ("de", "Ein Petrinetz-Aktivitätsdiagramm-Aktionszustand mit skalarem Zustandsausgang."),
+            ("es", "Un estado de acción de diagrama de actividades de red de Petri con salida de estado escalar."),
+            ("fr", "Un état d'action de diagramme d'activité de réseau de Petri avec une sortie d'état scalaire."),
+            ("ja", "スカラー状態出力を持つペトリネットアクティビティ図のアクション状態。"),
+            ("ko", "스칼라 상태 출력을 가진 페트리 넷 활동 다이어그램 동작 상태."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A battery with nominal voltage, capacity, and state-of-charge reporting.",
         HashMap::from([
             (
@@ -448,6 +460,48 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Un ressort linéaire qui devient mou quand ses points de raccordement s'écartent au-delà de la longueur libre."),
             ("ja", "接続点が自由長を超えて離れると遊びになる線形ばね。"),
             ("ko", "연결점들이 자유 길이 이상으로 떨어지면 장력이 풀리는 선형 스프링."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A multi-port Petri-net activity diagram action state with a scalar state output.",
+        HashMap::from([
+            (
+                "en",
+                "A multi-port Petri-net activity diagram action state with a scalar state output.",
+            ),
+            ("zh", "带有标量状态输出的多端口Petri网活动图动作状态。"),
+            (
+                "de",
+                "Ein Mehrport-Petrinetz-Aktionszustand mit skalarem Zustandsausgang.",
+            ),
+            (
+                "es",
+                "Un estado de acción de red de Petri multipuerto con salida de estado escalar.",
+            ),
+            (
+                "fr",
+                "Un état d'action de réseau de Petri multiport avec une sortie d'état scalaire.",
+            ),
+            (
+                "ja",
+                "スカラー状態出力を持つマルチポートペトリネットアクション状態。",
+            ),
+            (
+                "ko",
+                "스칼라 상태 출력을 가진 다중 포트 페트리 넷 동작 상태.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A multi-port Petri-net final state reporting whether termination has been reached.",
+        HashMap::from([
+            ("en", "A multi-port Petri-net final state reporting whether termination has been reached."),
+            ("zh", "报告是否已到达终止状态的多端口Petri网终止节点。"),
+            ("de", "Ein Mehrport-Petrinetz-Endzustand, der meldet, ob das Ende erreicht wurde."),
+            ("es", "Un estado final de red de Petri multipuerto que informa si se alcanzó la terminación."),
+            ("fr", "Un état final de réseau de Petri multiport indiquant si la terminaison est atteinte."),
+            ("ja", "終了に到達したかを報告するマルチポートペトリネット終了状態。"),
+            ("ko", "종료에 도달했는지 보고하는 다중 포트 페트리 넷 종료 상태."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1306,6 +1360,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Branch 1",
+        HashMap::from([
+            ("en", "Branch 1"),
+            ("zh", "分支 1"),
+            ("de", "Zweig 1"),
+            ("es", "Rama 1"),
+            ("fr", "Branche 1"),
+            ("ja", "分岐 1"),
+            ("ko", "분기 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Branch 1 event",
+        HashMap::from([
+            ("en", "Branch 1 event"),
+            ("zh", "分支 1 事件"),
+            ("de", "Ereignis Zweig 1"),
+            ("es", "Evento de la rama 1"),
+            ("fr", "Événement de la branche 1"),
+            ("ja", "分岐 1 イベント"),
+            ("ko", "분기 1 이벤트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Branch 2",
+        HashMap::from([
+            ("en", "Branch 2"),
+            ("zh", "分支 2"),
+            ("de", "Zweig 2"),
+            ("es", "Rama 2"),
+            ("fr", "Branche 2"),
+            ("ja", "分岐 2"),
+            ("ko", "분기 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Branch 2 event",
+        HashMap::from([
+            ("en", "Branch 2 event"),
+            ("zh", "分支 2 事件"),
+            ("de", "Ereignis Zweig 2"),
+            ("es", "Evento de la rama 2"),
+            ("fr", "Événement de la branche 2"),
+            ("ja", "分岐 2 イベント"),
+            ("ko", "분기 2 이벤트"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Branch port",
         HashMap::from([
             ("en", "Branch port"),
@@ -1315,6 +1417,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Orifice de dérivation"),
             ("ja", "分岐ポート"),
             ("ko", "분기 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Branches",
+        HashMap::from([
+            ("en", "Branches"),
+            ("zh", "分支"),
+            ("de", "Zweige"),
+            ("es", "Ramas"),
+            ("fr", "Branches"),
+            ("ja", "分岐群"),
+            ("ko", "분기들"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1582,6 +1696,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "ko",
                 "동역학을 추가하지 않고 세 개의 유압 포트를 연결합니다.",
             ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Connects two Petri-net ports directly.",
+        HashMap::from([
+            ("en", "Connects two Petri-net ports directly."),
+            ("zh", "直接连接两个Petri网端口。"),
+            ("de", "Verbindet zwei Petrinetz-Anschlüsse direkt."),
+            ("es", "Conecta dos puertos de red de Petri directamente."),
+            ("fr", "Connecte directement deux ports de réseau de Petri."),
+            ("ja", "2つのペトリネットポートを直接接続します。"),
+            ("ko", "두 페트리 넷 포트를 직접 연결합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -2155,6 +2281,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Edge triggered",
+        HashMap::from([
+            ("en", "Edge triggered"),
+            ("zh", "边沿触发"),
+            ("de", "Flankengesteuert"),
+            ("es", "Disparado por flanco"),
+            ("fr", "Déclenché sur front"),
+            ("ja", "エッジトリガ"),
+            ("ko", "에지 트리거"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Energy flow",
         HashMap::from([
             ("en", "Energy flow"),
@@ -2176,6 +2314,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Viscosité de paroi équivalente"),
             ("ja", "等価壁面粘度"),
             ("ko", "등가 벽 점도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Event",
+        HashMap::from([
+            ("en", "Event"),
+            ("zh", "事件"),
+            ("de", "Ereignis"),
+            ("es", "Evento"),
+            ("fr", "Événement"),
+            ("ja", "イベント"),
+            ("ko", "이벤트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Event 1",
+        HashMap::from([
+            ("en", "Event 1"),
+            ("zh", "事件 1"),
+            ("de", "Ereignis 1"),
+            ("es", "Evento 1"),
+            ("fr", "Événement 1"),
+            ("ja", "イベント 1"),
+            ("ko", "이벤트 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Event 2",
+        HashMap::from([
+            ("en", "Event 2"),
+            ("zh", "事件 2"),
+            ("de", "Ereignis 2"),
+            ("es", "Evento 2"),
+            ("fr", "Événement 2"),
+            ("ja", "イベント 2"),
+            ("ko", "이벤트 2"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2761,6 +2935,36 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Vitesse initiale"),
             ("ja", "初期速度"),
             ("ko", "초기 속도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Initiates a Petri-net token when the event input triggers.",
+        HashMap::from([
+            (
+                "en",
+                "Initiates a Petri-net token when the event input triggers.",
+            ),
+            ("zh", "当事件输入触发时启动Petri网令牌。"),
+            (
+                "de",
+                "Erzeugt ein Petrinetz-Token, wenn der Ereigniseingang auslöst.",
+            ),
+            (
+                "es",
+                "Inicia un token de red de Petri cuando se dispara la entrada de evento.",
+            ),
+            (
+                "fr",
+                "Initie un jeton de réseau de Petri lorsque l'entrée d'événement se déclenche.",
+            ),
+            (
+                "ja",
+                "イベント入力がトリガされるとペトリネットトークンを生成します。",
+            ),
+            (
+                "ko",
+                "이벤트 입력이 트리거될 때 페트리 넷 토큰을 생성합니다.",
+            ),
         ]),
     );
     translation_map.set_translation_key(
@@ -3799,6 +4003,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "電気接続点の電圧と電流を測定します。"),
             ("ko", "전기 연결 지점의 전압과 전류를 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Merges multiple alternative Petri-net branches into a single output flow.",
+        HashMap::from([
+            ("en", "Merges multiple alternative Petri-net branches into a single output flow."),
+            ("zh", "将多个备选Petri网分支合并为单个输出流。"),
+            ("de", "Führt mehrere alternative Petrinetz-Zweige zu einem einzelnen Ausgangsfluss zusammen."),
+            ("es", "Combina múltiples ramas alternativas de red de Petri en un único flujo de salida."),
+            ("fr", "Fusionne plusieurs branches alternatives de réseau de Petri en un seul flux de sortie."),
+            ("ja", "複数の代替ペトリネット分岐を単一の出力フローに合流します。"),
+            ("ko", "여러 대안 페트리 넷 분기를 단일 출력 흐름으로 병합합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Merges two alternative Petri-net branches into a single output flow.",
+        HashMap::from([
+            ("en", "Merges two alternative Petri-net branches into a single output flow."),
+            ("zh", "将两个备选Petri网分支合并为单个输出流。"),
+            ("de", "Führt zwei alternative Petrinetz-Zweige zu einem einzelnen Ausgangsfluss zusammen."),
+            ("es", "Combina dos ramas alternativas de red de Petri en un único flujo de salida."),
+            ("fr", "Fusionne deux branches alternatives de réseau de Petri en un seul flux de sortie."),
+            ("ja", "2つの代替ペトリネット分岐を単一の出力フローに合流します。"),
+            ("ko", "두 개의 대안 페트리 넷 분기를 단일 출력 흐름으로 병합합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -5215,6 +5443,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Routes a Petri-net token to one of two branches based on scalar event inputs.",
+        HashMap::from([
+            ("en", "Routes a Petri-net token to one of two branches based on scalar event inputs."),
+            ("zh", "根据标量事件输入将Petri网令牌路由到两个分支之一。"),
+            ("de", "Leitet ein Petrinetz-Token abhängig von skalaren Ereigniseingängen an einen von zwei Zweigen."),
+            ("es", "Dirige un token de red de Petri a una de dos ramas según las entradas de eventos escalares."),
+            ("fr", "Achemine un jeton de réseau de Petri vers l'une des deux branches selon des entrées d'événement scalaires."),
+            ("ja", "スカラーイベント入力に応じてペトリネットトークンを2つの分岐のいずれかに送ります。"),
+            ("ko", "스칼라 이벤트 입력에 따라 페트리 넷 토큰을 두 분기 중 하나로 전달합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Selects one of four scalar inputs using a route signal.",
         HashMap::from([
             (
@@ -5500,6 +5740,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Splits a Petri-net token into multiple concurrent branches when triggered.",
+        HashMap::from([
+            ("en", "Splits a Petri-net token into multiple concurrent branches when triggered."),
+            ("zh", "触发时将Petri网令牌拆分为多个并发分支。"),
+            ("de", "Teilt ein Petrinetz-Token bei Auslösung in mehrere parallele Zweige."),
+            ("es", "Divide un token de red de Petri en múltiples ramas concurrentes cuando se activa."),
+            ("fr", "Divise un jeton de réseau de Petri en plusieurs branches concurrentes lors du déclenchement."),
+            ("ja", "トリガ時にペトリネットトークンを複数の並列分岐に分割します。"),
+            ("ko", "트리거 시 페트리 넷 토큰을 여러 동시 분기로 분할합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Splits a Petri-net token into two concurrent branches when triggered.",
+        HashMap::from([
+            ("en", "Splits a Petri-net token into two concurrent branches when triggered."),
+            ("zh", "触发时将Petri网令牌拆分为两个并发分支。"),
+            ("de", "Teilt ein Petrinetz-Token bei Auslösung in zwei parallele Zweige."),
+            ("es", "Divide un token de red de Petri en dos ramas concurrentes cuando se activa."),
+            ("fr", "Divise un jeton de réseau de Petri en deux branches concurrentes lors du déclenchement."),
+            ("ja", "トリガ時にペトリネットトークンを2つの並列分岐に分割します。"),
+            ("ko", "트리거 시 페트리 넷 토큰을 두 개의 동시 분기로 분할합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Spool diameter",
         HashMap::from([
             ("en", "Spool diameter"),
@@ -5716,6 +5980,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Synchronizes multiple concurrent Petri-net branches into a single output token.",
+        HashMap::from([
+            ("en", "Synchronizes multiple concurrent Petri-net branches into a single output token."),
+            ("zh", "将多个并发Petri网分支同步为单个输出令牌。"),
+            ("de", "Synchronisiert mehrere parallele Petrinetz-Zweige zu einem einzelnen Ausgangstoken."),
+            ("es", "Sincroniza múltiples ramas concurrentes de red de Petri en un único token de salida."),
+            ("fr", "Synchronise plusieurs branches concurrentes de réseau de Petri en un seul jeton de sortie."),
+            ("ja", "複数の並列ペトリネット分岐を単一の出力トークンに同期します。"),
+            ("ko", "여러 동시 페트리 넷 분기를 단일 출력 토큰으로 동기화합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Synchronizes two concurrent Petri-net branches into a single output token.",
+        HashMap::from([
+            ("en", "Synchronizes two concurrent Petri-net branches into a single output token."),
+            ("zh", "将两个并发Petri网分支同步为单个输出令牌。"),
+            ("de", "Synchronisiert zwei parallele Petrinetz-Zweige zu einem einzelnen Ausgangstoken."),
+            ("es", "Sincroniza dos ramas concurrentes de red de Petri en un único token de salida."),
+            ("fr", "Synchronise deux branches concurrentes de réseau de Petri en un seul jeton de sortie."),
+            ("ja", "2つの並列ペトリネット分岐を単一の出力トークンに同期します。"),
+            ("ko", "두 개의 동시 페트리 넷 분기를 단일 출력 토큰으로 동기화합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Tank port",
         HashMap::from([
             ("en", "Tank port"),
@@ -5737,6 +6025,36 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Température"),
             ("ja", "温度"),
             ("ko", "온도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Terminates a Petri-net token when the event input triggers.",
+        HashMap::from([
+            (
+                "en",
+                "Terminates a Petri-net token when the event input triggers.",
+            ),
+            ("zh", "当事件输入触发时终止Petri网令牌。"),
+            (
+                "de",
+                "Beendet ein Petrinetz-Token, wenn der Ereigniseingang auslöst.",
+            ),
+            (
+                "es",
+                "Finaliza un token de red de Petri cuando se dispara la entrada de evento.",
+            ),
+            (
+                "fr",
+                "Termine un jeton de réseau de Petri lorsque l'entrée d'événement se déclenche.",
+            ),
+            (
+                "ja",
+                "イベント入力がトリガされるとペトリネットトークンを終了します。",
+            ),
+            (
+                "ko",
+                "이벤트 입력이 트리거될 때 페트리 넷 토큰을 종료합니다.",
+            ),
         ]),
     );
     translation_map.set_translation_key(
@@ -5809,6 +6127,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Couple"),
             ("ja", "トルク"),
             ("ko", "토크"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Transfers a Petri-net token between two states when the event input triggers.",
+        HashMap::from([
+            ("en", "Transfers a Petri-net token between two states when the event input triggers."),
+            ("zh", "当事件输入触发时在两个状态之间传递Petri网令牌。"),
+            ("de", "Überträgt ein Petrinetz-Token zwischen zwei Zuständen, wenn der Ereigniseingang auslöst."),
+            ("es", "Transfiere un token de red de Petri entre dos estados cuando se dispara la entrada de evento."),
+            ("fr", "Transfère un jeton de réseau de Petri entre deux états lorsque l'entrée d'événement se déclenche."),
+            ("ja", "イベント入力がトリガされると2つの状態間でペトリネットトークンを転送します。"),
+            ("ko", "이벤트 입력이 트리거될 때 두 상태 간에 페트리 넷 토큰을 전달합니다."),
         ]),
     );
     translation_map.set_translation_key(

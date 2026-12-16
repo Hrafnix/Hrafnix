@@ -4,6 +4,8 @@ pub mod electric;
 pub mod hydraulic;
 /// Mechanical components.
 pub mod mechanical;
+/// Petri-net activity diagram components.
+pub mod petri_net;
 /// Pneumatic components.
 pub mod pneumatic;
 /// Signal-processing components.
