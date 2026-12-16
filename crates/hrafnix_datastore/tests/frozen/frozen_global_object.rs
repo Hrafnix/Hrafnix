@@ -341,29 +341,32 @@ fn test_editable_global_object_print() {
     editable_set_value(&mut editable_1, "g_p5_v9", "9.0").unwrap();
     editable_set_value(&mut editable_1, "g_p6", "test").unwrap();
 
-    let table = editable_1.get_mut("g_p7").unwrap().get_mut_table().unwrap();
-    table.add_row(1);
-    table.set_cell(0, "col1", "100.0").unwrap();
-    table.set_cell(0, "col2", "200.0").unwrap();
+    editable_1
+        .edit_item("g_p7", |item| {
+            let table = item.get_mut_table().unwrap();
+            table.add_row(1);
+            table.set_cell(0, "col1", "100.0")?;
+            table.set_cell(0, "col2", "200.0")
+        })
+        .unwrap();
 
-    let map = editable_1.get_mut("g_p8").unwrap().get_mut_map().unwrap();
-    map.create(store_key!("key1"));
+    editable_1
+        .edit_item("g_p8", |item| {
+            let map = item.get_mut_map().unwrap();
+            map.create(store_key!("key1"));
 
-    let item = map.get_mut("key1").unwrap();
-    item.get_mut("col1")
-        .unwrap()
-        .get_mut_string()
-        .unwrap()
-        .set("test 1");
-    item.get_mut("col2")
-        .unwrap()
-        .get_mut_number()
-        .unwrap()
-        .set("55.0");
-    let map_table = item.get_mut("col3").unwrap().get_mut_table().unwrap();
-    map_table.add_row(1);
-    map_table.set_cell(0, "col3_1", "150.0").unwrap();
-    map_table.set_cell(0, "col3_2", "250.0").unwrap();
+            map.edit_entry("key1", |entry| {
+                editable_set_map_value(entry, "col1", "test 1")?;
+                editable_set_map_value(entry, "col2", "55.0")?;
+                entry.edit_item("col3", |item| {
+                    let table = item.get_mut_table().unwrap();
+                    table.add_row(1);
+                    table.set_cell(0, "col3_1", "150.0")?;
+                    table.set_cell(0, "col3_2", "250.0")
+                })
+            })
+        })
+        .unwrap();
 
     editable_set_value(&mut editable_1, "g_p9", "output/files").unwrap();
     editable_set_value(&mut editable_1, "g_p10", "10.0").unwrap();

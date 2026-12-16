@@ -46,10 +46,59 @@ impl BooleanCompileTime {
         }
     }
 
+    /// Hidden backing constructor for `const_boolean!(description, true_description = ..., false_description = ...)`.
+    ///
+    /// This is an implementation detail; call `const_boolean!` instead.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new_with_descriptions(
+        description: &'static str,
+        true_description: &'static str,
+        false_description: &'static str,
+    ) -> Self {
+        Self {
+            description,
+            true_description,
+            false_description,
+            default_value: "",
+        }
+    }
+
+    /// Hidden backing constructor for `const_boolean!(description, true_description = ..., false_description = ..., default = ...)`.
+    ///
+    /// This is an implementation detail; call `const_boolean!` instead.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new_with_descriptions_and_default(
+        description: &'static str,
+        true_description: &'static str,
+        false_description: &'static str,
+        default_value: bool,
+    ) -> Self {
+        Self {
+            description,
+            true_description,
+            false_description,
+            default_value: if default_value { "true" } else { "false" },
+        }
+    }
+
     /// Returns the IDs of the choices.
     #[must_use]
     pub const fn ids() -> [&'static str; 2] {
         ["true", "false"]
+    }
+
+    /// Returns the label displayed when the value is `true`.
+    #[must_use]
+    pub const fn true_description(&self) -> &'static str {
+        self.true_description
+    }
+
+    /// Returns the label displayed when the value is `false`.
+    #[must_use]
+    pub const fn false_description(&self) -> &'static str {
+        self.false_description
     }
 
     /// Returns the descriptions of the choices.
@@ -73,17 +122,19 @@ impl BooleanCompileTime {
     /// Converts this compile-time boolean into a runtime definition.
     #[must_use]
     pub fn into_definition(self) -> BooleanDefinition {
-        if self.default_value.is_empty() {
-            BooleanDefinition::new(self.description)
-        } else {
-            BooleanDefinition::new_with_default(self.description, self.default_value == "true")
-        }
+        BooleanDefinition::new_with_descriptions_and_default(
+            self.description,
+            self.true_description,
+            self.false_description,
+            self.default_value,
+        )
     }
 }
 
 /// Creates a two-state [`BooleanCompileTime`] parameter.
 ///
-/// Choice IDs are `"true"` and `"false"`, labeled `"True"` and `"False"`.
+/// Choice IDs are `"true"` and `"false"`, labeled `"True"` and `"False"` by default,
+/// or custom labels when `true_description` and `false_description` are supplied.
 /// The optional default is a `bool`.
 ///
 /// See the [`compile_time`](crate::compile_time) module for shared argument rules.
@@ -92,6 +143,8 @@ impl BooleanCompileTime {
 /// ```text
 /// const_boolean!(description)
 /// const_boolean!(description, default = default_value)
+/// const_boolean!(description, true_description = true_label, false_description = false_label)
+/// const_boolean!(description, true_description = true_label, false_description = false_label, default = default_value)
 /// ```
 ///
 /// # Examples
@@ -119,6 +172,36 @@ macro_rules! const_boolean {
             #[allow(clippy::disallowed_methods)]
             $crate::compile_time::BooleanCompileTime::__new_with_default(
                 $description,
+                $default_value,
+            )
+        }
+    };
+    (
+        $description:expr,
+        true_description = $true_description:expr,
+        false_description = $false_description:expr
+    ) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::BooleanCompileTime::__new_with_descriptions(
+                $description,
+                $true_description,
+                $false_description,
+            )
+        }
+    };
+    (
+        $description:expr,
+        true_description = $true_description:expr,
+        false_description = $false_description:expr,
+        default = $default_value:expr
+    ) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::BooleanCompileTime::__new_with_descriptions_and_default(
+                $description,
+                $true_description,
+                $false_description,
                 $default_value,
             )
         }

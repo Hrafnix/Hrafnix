@@ -1,12 +1,13 @@
 use crate::definition::{MapDefinition, MapItemDefinition};
+use crate::editable::editable_helper::{edit_value, schema_mismatch};
 use crate::editable::{
-    BooleanEditable, ChoiceEditable, FileEditable, IntegerEditable, NumberEditable,
+    BooleanEditable, ChoiceEditable, FileEditable, FolderEditable, IntegerEditable, NumberEditable,
     NumberWithUnitsEditable, StringEditable, TableEditable, TableWithUnitsEditable, UnitEditable,
 };
 use crate::frozen::{MapEntryFrozen, MapFrozen, MapItemFrozen};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
-use hrafnix_shareable_string::ShareableString;
+use hrafnix_message::message::{Message, MessageCategory};
 use std::collections::BTreeMap;
 
 /// Represents an item within an editable map entry.
@@ -18,6 +19,8 @@ pub enum MapItemEditable {
     Choice(ChoiceEditable),
     /// A file value.
     File(FileEditable),
+    /// A folder value.
+    Folder(FolderEditable),
     /// An integer value.
     Integer(IntegerEditable),
     /// A number value.
@@ -44,6 +47,7 @@ impl MapItemEditable {
             }
             MapItemFrozen::Choice(choice) => MapItemEditable::Choice(ChoiceEditable::new(choice)),
             MapItemFrozen::File(file) => MapItemEditable::File(FileEditable::new(file)),
+            MapItemFrozen::Folder(folder) => MapItemEditable::Folder(FolderEditable::new(folder)),
             MapItemFrozen::Integer(integer) => {
                 MapItemEditable::Integer(IntegerEditable::new(integer))
             }
@@ -67,6 +71,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => MapItemFrozen::Boolean(boolean.freeze()),
             MapItemEditable::Choice(choice) => MapItemFrozen::Choice(choice.freeze()),
             MapItemEditable::File(file) => MapItemFrozen::File(file.freeze()),
+            MapItemEditable::Folder(folder) => MapItemFrozen::Folder(folder.freeze()),
             MapItemEditable::Integer(integer) => MapItemFrozen::Integer(integer.freeze()),
             MapItemEditable::Number(number) => MapItemFrozen::Number(number.freeze()),
             MapItemEditable::NumberWithUnits(number_with_units) => {
@@ -81,6 +86,23 @@ impl MapItemEditable {
         }
     }
 
+    /// Resets this map item to its definition's default value.
+    pub fn reset_to_default(&mut self) {
+        match self {
+            MapItemEditable::Boolean(value) => value.reset_to_default(),
+            MapItemEditable::Choice(value) => value.reset_to_default(),
+            MapItemEditable::File(value) => value.reset_to_default(),
+            MapItemEditable::Folder(value) => value.reset_to_default(),
+            MapItemEditable::Integer(value) => value.reset_to_default(),
+            MapItemEditable::Number(value) => value.reset_to_default(),
+            MapItemEditable::NumberWithUnits(value) => value.reset_to_default(),
+            MapItemEditable::String(value) => value.reset_to_default(),
+            MapItemEditable::Table(value) => value.reset_to_default(),
+            MapItemEditable::TableWithUnits(value) => value.reset_to_default(),
+            MapItemEditable::Unit(value) => value.reset_to_default(),
+        }
+    }
+
     /// Returns the boolean value if this item is a boolean value.
     #[must_use]
     pub const fn get_boolean(&self) -> Option<&BooleanEditable> {
@@ -88,6 +110,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => Some(boolean),
             MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -105,6 +128,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(boolean) => Some(boolean),
             MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -122,6 +146,7 @@ impl MapItemEditable {
             MapItemEditable::Choice(choice) => Some(choice),
             MapItemEditable::Boolean(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -139,6 +164,7 @@ impl MapItemEditable {
             MapItemEditable::Choice(choice) => Some(choice),
             MapItemEditable::Boolean(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -156,6 +182,7 @@ impl MapItemEditable {
             MapItemEditable::File(file) => Some(file),
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -173,6 +200,43 @@ impl MapItemEditable {
             MapItemEditable::File(file) => Some(file),
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns the folder value if this item is a folder value.
+    #[must_use]
+    pub const fn get_folder(&self) -> Option<&FolderEditable> {
+        match self {
+            MapItemEditable::Folder(folder) => Some(folder),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the folder value if this item is a folder value.
+    #[must_use]
+    pub const fn get_mut_folder(&mut self) -> Option<&mut FolderEditable> {
+        match self {
+            MapItemEditable::Folder(folder) => Some(folder),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -191,6 +255,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -208,6 +273,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -225,6 +291,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
@@ -242,8 +309,45 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns the number-with-units value if this item is a number-with-units value.
+    #[must_use]
+    pub const fn get_number_with_units(&self) -> Option<&NumberWithUnitsEditable> {
+        match self {
+            MapItemEditable::NumberWithUnits(number_with_units) => Some(number_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the number-with-units value if this item is a number-with-units value.
+    #[must_use]
+    pub const fn get_mut_number_with_units(&mut self) -> Option<&mut NumberWithUnitsEditable> {
+        match self {
+            MapItemEditable::NumberWithUnits(number_with_units) => Some(number_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
             | MapItemEditable::String(_)
             | MapItemEditable::Table(_)
             | MapItemEditable::TableWithUnits(_)
@@ -259,6 +363,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -276,6 +381,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -293,6 +399,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -310,11 +417,48 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
             | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns the table-with-units value if this item is a table-with-units value.
+    #[must_use]
+    pub const fn get_table_with_units(&self) -> Option<&TableWithUnitsEditable> {
+        match self {
+            MapItemEditable::TableWithUnits(table_with_units) => Some(table_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the table-with-units value if this item is a table-with-units value.
+    #[must_use]
+    pub const fn get_mut_table_with_units(&mut self) -> Option<&mut TableWithUnitsEditable> {
+        match self {
+            MapItemEditable::TableWithUnits(table_with_units) => Some(table_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
             | MapItemEditable::Unit(_) => None,
         }
     }
@@ -327,6 +471,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -344,6 +489,7 @@ impl MapItemEditable {
             MapItemEditable::Boolean(_)
             | MapItemEditable::Choice(_)
             | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
             | MapItemEditable::Integer(_)
             | MapItemEditable::Number(_)
             | MapItemEditable::NumberWithUnits(_)
@@ -364,6 +510,9 @@ impl MapItemEditable {
                 MapItemDefinition::Choice(choice.definition().clone())
             }
             MapItemEditable::File(file) => MapItemDefinition::File(file.definition().clone()),
+            MapItemEditable::Folder(folder) => {
+                MapItemDefinition::Folder(folder.definition().clone())
+            }
             MapItemEditable::Integer(integer) => {
                 MapItemDefinition::Integer(integer.definition().clone())
             }
@@ -407,6 +556,7 @@ impl TreePrint for MapItemEditable {
             MapItemEditable::Boolean(boolean) => boolean.tree_print(f, label, prefix, last),
             MapItemEditable::Choice(choice) => choice.tree_print(f, label, prefix, last),
             MapItemEditable::File(file) => file.tree_print(f, label, prefix, last),
+            MapItemEditable::Folder(folder) => folder.tree_print(f, label, prefix, last),
             MapItemEditable::Integer(integer) => integer.tree_print(f, label, prefix, last),
             MapItemEditable::Number(number) => number.tree_print(f, label, prefix, last),
             MapItemEditable::NumberWithUnits(number_with_units) => {
@@ -448,36 +598,93 @@ impl MapEntryEditable {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapItemEditable> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapItemEditable> {
+        self.items.get(key.as_ref())
     }
 
-    /// Returns a mutable reference to the item with the specified key if it exists.
-    pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut MapItemEditable> {
-        self.items.get_mut(key.as_ref())
+    /// Edits an item without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the item's
+    /// definition changes. The item is left unchanged on error.
+    pub fn edit_item(
+        &mut self,
+        key: impl AsRef<str>,
+        edit: impl FnOnce(&mut MapItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let item = self
+            .items
+            .get_mut(key.as_ref())
+            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        edit_value(item, edit, |before, after| {
+            before.definition() == after.definition()
+        })
+    }
+
+    /// Returns `true` if the entry contains an item with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
+    }
+
+    /// Returns the number of items in the entry.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Returns `true` if the entry contains no items.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Returns an iterator over the keys in the entry.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
     }
 
     /// Return the string value if this item is a string value.
-    pub fn get_string<S: Into<ShareableString>>(&self, key: S) -> Option<&StringEditable> {
-        if let Some(item) = self.get(key) {
-            item.get_string()
-        } else {
-            None
-        }
+    pub fn get_string<S: AsRef<str>>(&self, key: S) -> Option<&StringEditable> {
+        self.get(key).and_then(MapItemEditable::get_string)
     }
 
     /// Return the table value if this item is a table value.
-    pub fn get_table<S: Into<ShareableString>>(&self, key: S) -> Option<&TableEditable> {
-        if let Some(item) = self.get(key) {
-            item.get_table()
-        } else {
-            None
-        }
+    pub fn get_table<S: AsRef<str>>(&self, key: S) -> Option<&TableEditable> {
+        self.get(key).and_then(MapItemEditable::get_table)
     }
 
     /// Returns an iterator over the key-item pairs in the entry.
     pub fn iter(&self) -> impl Iterator<Item = (&StoreKey, &MapItemEditable)> {
         self.items.iter()
+    }
+
+    /// Edits each item in key order without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a callback fails or changes an item's definition.
+    /// No item edits are committed on error.
+    pub fn edit_items(
+        &mut self,
+        mut edit: impl FnMut(&StoreKey, &mut MapItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let mut edited = self.items.clone();
+        for ((key, item), original) in edited.iter_mut().zip(self.items.values()) {
+            edit(key, item)?;
+            if item.definition() != original.definition() {
+                return Err(schema_mismatch());
+            }
+        }
+        self.items = edited;
+        Ok(())
+    }
+
+    /// Resets all items in this entry to their definition defaults.
+    pub fn reset_to_defaults(&mut self) {
+        for item in self.items.values_mut() {
+            item.reset_to_default();
+        }
     }
 
     /// Returns the schema of this entry, derived from its current items.
@@ -555,13 +762,33 @@ impl MapEditable {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapEntryEditable> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapEntryEditable> {
+        self.items.get(key.as_ref())
     }
 
-    /// Returns a mutable reference to the item with the specified key if it exists.
-    pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut MapEntryEditable> {
-        self.items.get_mut(key.as_ref())
+    /// Edits an entry without changing its schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the entry's
+    /// schema changes. The entry is left unchanged on error.
+    pub fn edit_entry(
+        &mut self,
+        key: impl AsRef<str>,
+        edit: impl FnOnce(&mut MapEntryEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let entry = self
+            .items
+            .get_mut(key.as_ref())
+            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        edit_value(entry, edit, |_, after| {
+            after.definition() == *self.definition.item_type()
+        })
+    }
+
+    /// Returns `true` if the map contains an entry with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
     }
 
     /// Creates a new entry in the map with the specified key.
@@ -572,9 +799,66 @@ impl MapEditable {
         self.items.insert(key, entry);
     }
 
+    /// Removes the entry with the specified key, returning it if it existed.
+    pub fn remove<S: AsRef<str>>(&mut self, key: S) -> Option<MapEntryEditable> {
+        self.items.remove(key.as_ref())
+    }
+
+    /// Removes all entries from the map.
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
+
+    /// Renames an existing entry from `old_key` to `new_key`.
+    ///
+    /// Returns `true` if `old_key` existed and was renamed (or if `old_key` and `new_key`
+    /// refer to the same existing key). If `new_key` already exists, its entry is replaced.
+    pub fn rename<S: AsRef<str>, K: Into<StoreKey>>(&mut self, old_key: S, new_key: K) -> bool {
+        let new_key = new_key.into();
+        if old_key.as_ref() == new_key.as_str() {
+            return self.items.contains_key(old_key.as_ref());
+        }
+        let Some(entry) = self.items.remove(old_key.as_ref()) else {
+            return false;
+        };
+        self.items.insert(new_key, entry);
+        true
+    }
+
+    /// Resets the map entries to the definition's defaults.
+    pub fn reset_to_default(&mut self) {
+        *self = MapFrozen::new(self.definition.clone()).thaw();
+    }
+
+    /// Returns an iterator over the keys in the map.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
+    }
+
     /// Returns an iterator over the key-item pairs in the map.
     pub fn iter(&self) -> impl Iterator<Item = (&StoreKey, &MapEntryEditable)> {
         self.items.iter()
+    }
+
+    /// Edits each entry in key order without changing the map's entry schema.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a callback fails or changes an entry's schema.
+    /// No entry edits are committed on error.
+    pub fn edit_entries(
+        &mut self,
+        mut edit: impl FnMut(&StoreKey, &mut MapEntryEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let mut edited = self.items.clone();
+        for (key, entry) in &mut edited {
+            edit(key, entry)?;
+            if entry.definition() != *self.definition.item_type() {
+                return Err(schema_mismatch());
+            }
+        }
+        self.items = edited;
+        Ok(())
     }
 
     /// Returns a reference to the map definition.
@@ -587,6 +871,12 @@ impl MapEditable {
     #[must_use]
     pub fn count(&self) -> usize {
         self.items.len()
+    }
+
+    /// Returns `true` if the map contains no entries.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
     }
 }
 

@@ -74,6 +74,12 @@ impl Display for ConstVariableKey {
     }
 }
 
+impl AsRef<str> for ConstVariableKey {
+    fn as_ref(&self) -> &str {
+        self.0
+    }
+}
+
 impl From<ConstVariableKey> for VariableKey {
     fn from(value: ConstVariableKey) -> Self {
         VariableKey {

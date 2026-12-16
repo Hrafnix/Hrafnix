@@ -2613,11 +2613,11 @@ mod tests {
         *model.data.global_settings.write() = GlobalObjectFrozen::new(definition.clone());
         let mut edited = model.global_settings().thaw();
         edited
-            .get_mut("g_label")
-            .unwrap()
-            .get_mut_string()
-            .unwrap()
-            .set("edited");
+            .edit_item("g_label", |item| {
+                item.get_mut_string().unwrap().set("edited");
+                Ok(())
+            })
+            .unwrap();
         model.merge_global_settings(&edited.freeze());
         let settings = model.global_settings();
         assert_eq!(settings.definition(), &definition);

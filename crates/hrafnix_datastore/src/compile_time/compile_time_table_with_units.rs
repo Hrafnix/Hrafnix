@@ -12,6 +12,8 @@ pub struct TableWithUnitsCompileTime {
     columns: &'static [(ConstStoreKey, NumberWithUnitsCompileTime)],
     /// Adjacent-row requirements keyed by column; columns absent here have no requirement.
     column_requirements: &'static [(ConstStoreKey, TableColumnRequirement)],
+    /// Optional default table rows in column order.
+    default_table: Option<&'static [&'static [&'static str]]>,
 }
 
 impl TableWithUnitsCompileTime {
@@ -31,6 +33,20 @@ impl TableWithUnitsCompileTime {
     }
 
     /// Hidden backing constructor for
+    /// `const_table_with_units!(description, columns, default = default_table)`.
+    ///
+    /// This is an implementation detail; call `const_table_with_units!` instead.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new_with_default(
+        description: &'static str,
+        columns: &'static [(ConstStoreKey, NumberWithUnitsCompileTime)],
+        default_table: &'static [&'static [&'static str]],
+    ) -> Self {
+        Self::__new_with_column_requirements_and_default(description, columns, &[], default_table)
+    }
+
+    /// Hidden backing constructor for
     /// `const_table_with_units!(description, columns, column_requirements)`.
     ///
     /// This is an implementation detail; call `const_table_with_units!` instead. Every key in
@@ -41,6 +57,37 @@ impl TableWithUnitsCompileTime {
         description: &'static str,
         columns: &'static [(ConstStoreKey, NumberWithUnitsCompileTime)],
         column_requirements: &'static [(ConstStoreKey, TableColumnRequirement)],
+    ) -> Self {
+        Self::build(description, columns, column_requirements, None)
+    }
+
+    /// Hidden backing constructor for
+    /// `const_table_with_units!(description, columns, column_requirements, default = default_table)`.
+    ///
+    /// This is an implementation detail; call `const_table_with_units!` instead. Every key in
+    /// `column_requirements` must be unique and name a column in `columns`.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new_with_column_requirements_and_default(
+        description: &'static str,
+        columns: &'static [(ConstStoreKey, NumberWithUnitsCompileTime)],
+        column_requirements: &'static [(ConstStoreKey, TableColumnRequirement)],
+        default_table: &'static [&'static [&'static str]],
+    ) -> Self {
+        Self::build(
+            description,
+            columns,
+            column_requirements,
+            Some(default_table),
+        )
+    }
+
+    /// Validates keys and requirements and builds a `TableWithUnitsCompileTime`.
+    const fn build(
+        description: &'static str,
+        columns: &'static [(ConstStoreKey, NumberWithUnitsCompileTime)],
+        column_requirements: &'static [(ConstStoreKey, TableColumnRequirement)],
+        default_table: Option<&'static [&'static [&'static str]]>,
     ) -> Self {
         assert_unique_keys!(
             columns,
@@ -66,10 +113,20 @@ impl TableWithUnitsCompileTime {
             );
             unchecked = rest;
         }
+        if let Some(mut rows) = default_table {
+            while let [row, rest @ ..] = rows {
+                assert!(
+                    row.len() == columns.len(),
+                    "TableWithUnitsCompileTime default rows must match the column count"
+                );
+                rows = rest;
+            }
+        }
         Self {
             description,
             columns,
             column_requirements,
+            default_table,
         }
     }
 
@@ -153,23 +210,37 @@ impl TableWithUnitsCompileTime {
         self.columns.iter()
     }
 
+    /// Returns the default table rows, if configured.
+    #[must_use]
+    pub const fn default_table(&self) -> Option<&'static [&'static [&'static str]]> {
+        self.default_table
+    }
+
     /// Converts this compile-time table-with-units into a runtime definition.
     #[must_use]
     pub fn into_definition(self) -> TableWithUnitsDefinition {
-        TableWithUnitsDefinition::new_with_column_requirements(
-            self.description,
-            self.columns
-                .iter()
-                .map(|(key, column)| {
-                    (
-                        *key,
-                        column.into_definition(),
-                        self.column_requirement(key.as_str())
-                            .unwrap_or(TableColumnRequirement::None),
-                    )
-                })
-                .collect(),
-        )
+        let columns = self
+            .columns
+            .iter()
+            .map(|(key, column)| {
+                (
+                    *key,
+                    column.into_definition(),
+                    self.column_requirement(key.as_str())
+                        .unwrap_or(TableColumnRequirement::None),
+                )
+            })
+            .collect();
+        match self.default_table {
+            Some(rows) => TableWithUnitsDefinition::new_with_column_requirements_and_default(
+                self.description,
+                columns,
+                rows.iter().map(|row| row.to_vec()).collect(),
+            ),
+            None => {
+                TableWithUnitsDefinition::new_with_column_requirements(self.description, columns)
+            }
+        }
     }
 }
 
@@ -212,6 +283,16 @@ macro_rules! const_table_with_units {
             $crate::compile_time::TableWithUnitsCompileTime::__new($description, $columns)
         }
     };
+    ($description:expr, $columns:expr, default = $default_table:expr) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::TableWithUnitsCompileTime::__new_with_default(
+                $description,
+                $columns,
+                $default_table,
+            )
+        }
+    };
     ($description:expr, $columns:expr, $column_requirements:expr) => {
         const {
             #[allow(clippy::disallowed_methods)]
@@ -219,6 +300,17 @@ macro_rules! const_table_with_units {
                 $description,
                 $columns,
                 $column_requirements,
+            )
+        }
+    };
+    ($description:expr, $columns:expr, $column_requirements:expr, default = $default_table:expr) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::TableWithUnitsCompileTime::__new_with_column_requirements_and_default(
+                $description,
+                $columns,
+                $column_requirements,
+                $default_table,
             )
         }
     };
@@ -331,6 +423,28 @@ mod tests {
             std::hint::black_box("Table"),
             COLUMNS,
             REQUIREMENTS,
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "TableWithUnitsCompileTime default rows must match the column count")]
+    fn rejects_default_row_with_mismatched_column_count() {
+        const COLUMNS: &[(ConstStoreKey, NumberWithUnitsCompileTime)] = &[
+            (
+                store_key!("length"),
+                const_number_with_units!("Length", UnitId::Length_Meter),
+            ),
+            (
+                store_key!("area"),
+                const_number_with_units!("Area", UnitId::Area_SquareMeter),
+            ),
+        ];
+        const BAD_ROWS: &[&[&str]] = &[&["1", "2", "3"]];
+        #[allow(clippy::disallowed_methods)]
+        let _ = TableWithUnitsCompileTime::__new_with_default(
+            std::hint::black_box("Table"),
+            COLUMNS,
+            BAD_ROWS,
         );
     }
 }

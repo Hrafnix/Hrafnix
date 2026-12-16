@@ -295,11 +295,11 @@ mod tests {
         )
         .thaw();
         global_settings
-            .get_mut("g_label")
-            .unwrap()
-            .get_mut_string()
-            .unwrap()
-            .set("current");
+            .edit_item("g_label", |item| {
+                item.get_mut_string().unwrap().set("current");
+                Ok(())
+            })
+            .unwrap();
 
         let model = ModelFile::new(
             metadata(),
@@ -664,11 +664,11 @@ mod tests {
             constant::ComponentInstance::from(&original).into();
         let mut parameters = edited.parameters().thaw();
         parameters
-            .get_mut("p_label")
-            .unwrap()
-            .get_mut_string()
-            .unwrap()
-            .set("edited");
+            .edit_item("p_label", |item| {
+                item.get_mut_string().unwrap().set("edited");
+                Ok(())
+            })
+            .unwrap();
         edited.merge_parameters(&parameters.freeze());
         let updated = ComponentInstance::from(constant::ComponentInstance::from(edited));
         assert_eq!(

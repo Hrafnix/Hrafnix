@@ -37,7 +37,7 @@ fn test_editable_table_with_units_round_trip() {
 
     editable.set_cell(0, "length", "5.5").expect("set cell");
     editable
-        .set_unit_by_name("length", UnitId::Length_Centimeter.string_id())
+        .set_column_unit("length", UnitId::Length_Centimeter.string_id())
         .expect("set length unit");
     editable.set_parameter("measurements");
     assert_eq!(editable.parameter().as_ref(), "measurements");
@@ -192,4 +192,52 @@ fn test_editable_table_with_units_row_removal() {
     assert_eq!(editable.row_count(), 0);
     editable.remove_row(0);
     assert_eq!(editable.row_count(), 0);
+}
+
+#[test]
+fn test_editable_table_with_units_row_index_operations_and_reset() {
+    let definition = TableWithUnitsDefinition::new_with_default(
+        "Measurements",
+        vec![
+            (
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_default("Length", "1.0", UnitId::Length_Meter),
+            ),
+            (
+                store_key!("duration"),
+                NumberWithUnitsDefinition::new_with_default("Duration", "2.0", UnitId::Time_Second),
+            ),
+        ],
+        vec![vec!["5", "6"]],
+    );
+    let mut editable = TableWithUnitsFrozen::new(definition).thaw();
+
+    editable.set_rows(vec![vec!["10", "11"], vec!["20", "21"]]);
+    editable.set_cell_by_index(1, 0, "25").unwrap();
+    assert_eq!(editable.cell_by_index(1, 0).map(AsRef::as_ref), Some("25"));
+    assert!(editable.set_cell_by_index(1, 5, "x").is_err());
+
+    editable.swap_rows(0, 1).unwrap();
+    assert_eq!(editable.cell_by_index(0, 0).map(AsRef::as_ref), Some("25"));
+    assert!(editable.swap_rows(0, 4).is_err());
+
+    editable.move_row(0, 1).unwrap();
+    assert_eq!(editable.cell_by_index(1, 0).map(AsRef::as_ref), Some("25"));
+    assert!(editable.move_row(0, 4).is_err());
+
+    editable
+        .set_unit_by_index(0, UnitId::Length_Centimeter.string_id())
+        .unwrap();
+    editable.set_parameter("p_ref");
+    editable.clear_rows();
+    assert_eq!(editable.row_count(), 0);
+
+    editable.reset_to_default();
+    assert_eq!(editable.row_count(), 1);
+    assert_eq!(editable.cell_by_index(0, 0).map(AsRef::as_ref), Some("5"));
+    assert_eq!(
+        editable.unit_by_index(0).map(AsRef::as_ref),
+        Some(UnitId::Length_Meter.string_id().as_str())
+    );
+    assert_eq!(editable.parameter().as_ref(), "");
 }

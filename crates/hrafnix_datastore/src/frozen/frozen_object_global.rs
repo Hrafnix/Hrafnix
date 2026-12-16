@@ -3,10 +3,10 @@ use crate::editable::GlobalObjectEditable;
 use crate::frozen::{
     FileFrozen, ItemFrozen, MapFrozen, StringFrozen, TableFrozen, TableWithUnitsFrozen,
 };
-use crate::traits::TreePrint;
+use crate::traits::{ObjectFrozen, TreePrint};
 use hrafnix_keys::global_key::GlobalKey;
 use hrafnix_message::message::{Message, MessageCategory};
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
 /// Represents a set of items for an object in the frozen data.
@@ -209,9 +209,31 @@ impl GlobalObjectFrozen {
         self.hash
     }
 
-    /// Returns a reference to the parameter with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&ItemFrozen> {
-        self.items.get(&key.into())
+    /// Returns a reference to the item with the specified key if it exists.
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&ItemFrozen> {
+        self.items.get(key.as_ref())
+    }
+
+    /// Returns `true` if the object contains an item with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
+    }
+
+    /// Returns the number of items in the object.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Returns `true` if the object contains no items.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Returns an iterator over the keys in definition order.
+    pub fn keys(&self) -> impl Iterator<Item = &GlobalKey> {
+        self.definition.keys()
     }
 
     /// Returns an iterator over the key-parameter pairs in the object.
@@ -264,6 +286,24 @@ impl GlobalObjectFrozen {
                 (key, value)
             })
             .collect();
+    }
+}
+
+impl ObjectFrozen for GlobalObjectFrozen {
+    fn get<S: AsRef<str>>(&self, key: S) -> Option<&ItemFrozen> {
+        self.get(key)
+    }
+
+    fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.contains_key(key)
+    }
+
+    fn count(&self) -> usize {
+        self.count()
+    }
+
+    fn hash(&self) -> [u8; 32] {
+        self.hash()
     }
 }
 

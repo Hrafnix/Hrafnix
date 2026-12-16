@@ -1,7 +1,7 @@
 use crate::definition::{
-    BooleanDefinition, ChoiceDefinition, FileDefinition, IntegerDefinition, NumberDefinition,
-    NumberWithUnitsDefinition, StringDefinition, TableDefinition, TableWithUnitsDefinition,
-    UnitDefinition,
+    BooleanDefinition, ChoiceDefinition, FileDefinition, FolderDefinition, IntegerDefinition,
+    NumberDefinition, NumberWithUnitsDefinition, StringDefinition, TableDefinition,
+    TableWithUnitsDefinition, UnitDefinition,
 };
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
@@ -41,6 +41,7 @@ impl MapItemDefault {
             MapItemDefinition::Boolean(item) => self.normalized_scalar(item.default_value_ref()),
             MapItemDefinition::Choice(item) => self.normalized_scalar(item.default_value_ref()),
             MapItemDefinition::File(item) => self.normalized_scalar(item.default_value_ref()),
+            MapItemDefinition::Folder(item) => self.normalized_scalar(item.default_value_ref()),
             MapItemDefinition::Integer(item) => self.normalized_scalar(item.default_value_ref()),
             MapItemDefinition::Number(item) => self.normalized_scalar(item.default_value_ref()),
             MapItemDefinition::NumberWithUnits(item) => {
@@ -131,6 +132,8 @@ pub enum MapItemDefinition {
     Choice(ChoiceDefinition),
     /// A file parameter.
     File(FileDefinition),
+    /// A folder parameter.
+    Folder(FolderDefinition),
     /// An integer parameter.
     Integer(IntegerDefinition),
     /// A number parameter.
@@ -165,6 +168,12 @@ impl From<FileDefinition> for MapItemDefinition {
     }
 }
 
+impl From<FolderDefinition> for MapItemDefinition {
+    fn from(definition: FolderDefinition) -> Self {
+        Self::Folder(definition)
+    }
+}
+
 impl From<IntegerDefinition> for MapItemDefinition {
     fn from(definition: IntegerDefinition) -> Self {
         Self::Integer(definition)
@@ -174,6 +183,12 @@ impl From<IntegerDefinition> for MapItemDefinition {
 impl From<NumberDefinition> for MapItemDefinition {
     fn from(definition: NumberDefinition) -> Self {
         Self::Number(definition)
+    }
+}
+
+impl From<NumberWithUnitsDefinition> for MapItemDefinition {
+    fn from(definition: NumberWithUnitsDefinition) -> Self {
+        Self::NumberWithUnits(definition)
     }
 }
 
@@ -209,6 +224,7 @@ impl MapItemDefinition {
             Self::Boolean(def) => def.hash(),
             Self::Choice(def) => def.hash(),
             Self::File(def) => def.hash(),
+            Self::Folder(def) => def.hash(),
             Self::Integer(def) => def.hash(),
             Self::Number(def) => def.hash(),
             Self::NumberWithUnits(def) => def.hash(),
@@ -231,6 +247,7 @@ impl MapItemDefinition {
             | (Self::String(_), Self::String(_)) => true,
             (Self::Choice(a), Self::Choice(b)) => a.is_merge_compatible(b),
             (Self::File(a), Self::File(b)) => a.is_merge_compatible(b),
+            (Self::Folder(a), Self::Folder(b)) => a.is_merge_compatible(b),
             (Self::NumberWithUnits(a), Self::NumberWithUnits(b)) => a.is_merge_compatible(b),
             (Self::Table(a), Self::Table(b)) => a.is_merge_compatible(b),
             (Self::TableWithUnits(a), Self::TableWithUnits(b)) => a.is_merge_compatible(b),
@@ -245,6 +262,7 @@ impl MapItemDefinition {
             Self::Boolean(def) => def.launder(store),
             Self::Choice(def) => def.launder(store),
             Self::File(def) => def.launder(store),
+            Self::Folder(def) => def.launder(store),
             Self::Integer(def) => def.launder(store),
             Self::Number(def) => def.launder(store),
             Self::NumberWithUnits(def) => def.launder(store),
@@ -280,6 +298,7 @@ impl TreePrint for MapItemDefinition {
             MapItemDefinition::Boolean(boolean) => boolean.tree_print(f, label, prefix, last),
             MapItemDefinition::Choice(choice) => choice.tree_print(f, label, prefix, last),
             MapItemDefinition::File(file) => file.tree_print(f, label, prefix, last),
+            MapItemDefinition::Folder(folder) => folder.tree_print(f, label, prefix, last),
             MapItemDefinition::Integer(integer) => integer.tree_print(f, label, prefix, last),
             MapItemDefinition::Number(number) => number.tree_print(f, label, prefix, last),
             MapItemDefinition::NumberWithUnits(number_with_units) => {

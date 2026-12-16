@@ -8,10 +8,11 @@ use crate::common::deserialize::{StringTagDeserializer, deserialize_entries, des
 use crate::common::validate::{ensure_unique_keys, unique_entries};
 use crate::scheme::reader::v1::datastore::definition::{
     boolean::BooleanDefinitionReaderV1, choice::ChoiceDefinitionReaderV1,
-    file::FileDefinitionReaderV1, integer::IntegerDefinitionReaderV1,
-    number::NumberDefinitionReaderV1, number_with_units::NumberWithUnitDefinitionReaderV1,
-    string::StringDefinitionReaderV1, table::TableDefinitionReaderV1,
-    table_with_units::TableWithUnitsDefinitionReaderV1, unit::UnitDefinitionReaderV1,
+    file::FileDefinitionReaderV1, folder::FolderDefinitionReaderV1,
+    integer::IntegerDefinitionReaderV1, number::NumberDefinitionReaderV1,
+    number_with_units::NumberWithUnitDefinitionReaderV1, string::StringDefinitionReaderV1,
+    table::TableDefinitionReaderV1, table_with_units::TableWithUnitsDefinitionReaderV1,
+    unit::UnitDefinitionReaderV1,
 };
 use hrafnix_datastore::definition::{MapDefinition, MapItemDefault, MapItemDefinition};
 use hrafnix_keys::StoreKey;
@@ -38,6 +39,8 @@ enum MapItemEnumDefinitionReaderV1 {
     Choice(ChoiceDefinitionReaderV1),
     /// File expression and dialog options.
     File(FileDefinitionReaderV1),
+    /// Folder expression and dialog options.
+    Folder(FolderDefinitionReaderV1),
     /// Integer expression and bounds.
     Integer(IntegerDefinitionReaderV1),
     /// Numeric expression and bounds.
@@ -68,6 +71,7 @@ impl TryFrom<MapItemEnumDefinitionReaderV1> for MapItemDefinition {
             MapItemEnumDefinitionReaderV1::Boolean(item) => Self::Boolean(item.into()),
             MapItemEnumDefinitionReaderV1::Choice(item) => Self::Choice(item.try_into()?),
             MapItemEnumDefinitionReaderV1::File(item) => Self::File(item.into()),
+            MapItemEnumDefinitionReaderV1::Folder(item) => Self::Folder(item.into()),
             MapItemEnumDefinitionReaderV1::Integer(item) => Self::Integer(item.into()),
             MapItemEnumDefinitionReaderV1::Number(item) => Self::Number(item.into()),
             MapItemEnumDefinitionReaderV1::NumberWithUnits(item) => {
