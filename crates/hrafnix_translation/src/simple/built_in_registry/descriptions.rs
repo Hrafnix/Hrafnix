@@ -502,6 +502,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "A pneumatic machine converting between pneumatic and rotational mechanical power.",
+        HashMap::from([
+            ("en", "A pneumatic machine converting between pneumatic and rotational mechanical power."),
+            ("zh", "在气动功率和旋转机械功率之间转换的气动机械。"),
+            ("de", "Eine pneumatische Maschine, die zwischen pneumatischer und rotatorischer mechanischer Leistung umwandelt."),
+            ("es", "Una máquina neumática que convierte entre potencia neumática y potencia mecánica rotacional."),
+            ("fr", "Une machine pneumatique convertissant entre puissance pneumatique et puissance mécanique rotative."),
+            ("ja", "空気圧動力と回転動力を変換する空気圧機械。"),
+            ("ko", "공기압 동력과 회전 동력을 변환하는 공기압 기계."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A pneumatic orifice with area, discharge coefficient, and gas properties.",
+        HashMap::from([
+            ("en", "A pneumatic orifice with area, discharge coefficient, and gas properties."),
+            ("zh", "具有面积、流量系数和气体属性的气动孔口。"),
+            ("de", "Eine pneumatische Blende mit Fläche, Flossbeiwert und Gas-Eigenschaften."),
+            ("es", "Un orificio neumático con área, coeficiente de descarga y propiedades del gas."),
+            ("fr", "Un orifice pneumatique avec surface, coefficient de décharge et propriétés du gaz."),
+            ("ja", "面積、流量係数、気体物性を持つ空気圧オリフィス。"),
+            ("ko", "면적, 유량 계수, 기체 특성을 가진 공기압 오리피스."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A pneumatic volume with gas properties and heat conduction.",
+        HashMap::from([
+            (
+                "en",
+                "A pneumatic volume with gas properties and heat conduction.",
+            ),
+            ("zh", "具有气体属性和热传导的气动容腔。"),
+            (
+                "de",
+                "Ein pneumatisches Volumen mit Gas-Eigenschaften und Wärmeleitung.",
+            ),
+            (
+                "es",
+                "Un volumen neumático con propiedades del gas y conducción de calor.",
+            ),
+            (
+                "fr",
+                "Un volume pneumatique avec propriétés du gaz et conduction de chaleur.",
+            ),
+            ("ja", "気体物性と熱伝導を持つ空気圧容積。"),
+            ("ko", "기체 특성과 열전도를 가진 공기압 체적."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A proportional-integral controller with a lead compensator.",
         HashMap::from([
             (
@@ -1972,6 +2020,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Discharge coefficient",
+        HashMap::from([
+            ("en", "Discharge coefficient"),
+            ("zh", "流量系数"),
+            ("de", "Flussbeiwert"),
+            ("es", "Coeficiente de descarga"),
+            ("fr", "Coefficient de décharge"),
+            ("ja", "流量係数"),
+            ("ko", "유량 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Discharge exponent",
         HashMap::from([
             ("en", "Discharge exponent"),
@@ -2092,6 +2152,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Constante FCEM"),
             ("ja", "起電力定数"),
             ("ko", "기전력 상수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Energy flow",
+        HashMap::from([
+            ("en", "Energy flow"),
+            ("zh", "能量流"),
+            ("de", "Energiefluss"),
+            ("es", "Flujo de energía"),
+            ("fr", "Flux d'énergie"),
+            ("ja", "エネルギー流"),
+            ("ko", "에너지 흐름"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2356,6 +2428,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Gas constant",
+        HashMap::from([
+            ("en", "Gas constant"),
+            ("zh", "气体常数"),
+            ("de", "Gaskonstante"),
+            ("es", "Constante de gas"),
+            ("fr", "Constante des gaz"),
+            ("ja", "気体定数"),
+            ("ko", "기체 상수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Gas mass",
+        HashMap::from([
+            ("en", "Gas mass"),
+            ("zh", "气体质量"),
+            ("de", "Gasmasse"),
+            ("es", "Masa de gas"),
+            ("fr", "Masse de gaz"),
+            ("ja", "気体質量"),
+            ("ko", "기체 질량"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Gas pressure",
         HashMap::from([
             ("en", "Gas pressure"),
@@ -2401,6 +2497,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Rapport de transmission"),
             ("ja", "ギア比"),
             ("ko", "기어비"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Heat conductance",
+        HashMap::from([
+            ("en", "Heat conductance"),
+            ("zh", "热导"),
+            ("de", "Wärmeleitwert"),
+            ("es", "Conductancia térmica"),
+            ("fr", "Conductance thermique"),
+            ("ja", "熱伝導"),
+            ("ko", "열전도"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2509,6 +2617,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "設定された流量を油圧接続点に強制します。"),
             ("ko", "설정된 유량을 유압 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured mass flow and temperature on a pneumatic connection point.",
+        HashMap::from([
+            ("en", "Imposes a configured mass flow and temperature on a pneumatic connection point."),
+            ("zh", "对气动连接点施加配置的质量流量和温度。"),
+            ("de", "Erzwingt einen konfigurierten Massenstrom und eine konfigurierte Temperatur an einem pneumatischen Anschlusspunkt."),
+            ("es", "Impone un flujo másico y una temperatura configurados a un punto de conexión neumático."),
+            ("fr", "Impose un débit massique et une température configurés à un point de connexion pneumatique."),
+            ("ja", "設定された質量流量と温度を空気圧接続点に強制します。"),
+            ("ko", "설정된 질량 유량과 온도를 공기압 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured pressure and temperature on a pneumatic connection point.",
+        HashMap::from([
+            ("en", "Imposes a configured pressure and temperature on a pneumatic connection point."),
+            ("zh", "对气动连接点施加配置的压力和温度。"),
+            ("de", "Erzwingt einen konfigurierten Druck und eine konfigurierte Temperatur an einem pneumatischen Anschlusspunkt."),
+            ("es", "Impone una presión y una temperatura configuradas a un punto de conexión neumático."),
+            ("fr", "Impose une pression et une température configurées à un point de connexion pneumatique."),
+            ("ja", "設定された圧力と温度を空気圧接続点に強制します。"),
+            ("ko", "설정된 압력과 온도를 공기압 연결점에 강제합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3001,6 +3133,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Linearisation coefficient",
+        HashMap::from([
+            ("en", "Linearisation coefficient"),
+            ("zh", "线性化系数"),
+            ("de", "Linearisierungskoeffizient"),
+            ("es", "Coeficiente de linealización"),
+            ("fr", "Coefficient de linéarisation"),
+            ("ja", "線形化係数"),
+            ("ko", "선형화 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Load moment of inertia",
         HashMap::from([
             ("en", "Load moment of inertia"),
@@ -3082,6 +3226,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Maintient une différence de pression constante aux bornes d'un orifice hydraulique."),
             ("ja", "油圧オリフィス間の圧力差を一定に保ちます。"),
             ("ko", "유압 오리피스 양단의 압력 차이를 일정하게 유지합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Mass flow",
+        HashMap::from([
+            ("en", "Mass flow"),
+            ("zh", "质量流量"),
+            ("de", "Massenstrom"),
+            ("es", "Flujo másico"),
+            ("fr", "Débit massique"),
+            ("ja", "質量流量"),
+            ("ko", "질량 유량"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Mass flow rate",
+        HashMap::from([
+            ("en", "Mass flow rate"),
+            ("zh", "质量流量"),
+            ("de", "Massenstrom"),
+            ("es", "Flujo másico"),
+            ("fr", "Débit massique"),
+            ("ja", "質量流量"),
+            ("ko", "질량 유량"),
         ]),
     );
     translation_map.set_translation_key(
@@ -3313,6 +3481,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the energy flow at a pneumatic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the energy flow at a pneumatic connection point.",
+            ),
+            ("zh", "测量气动连接点处的能量流。"),
+            (
+                "de",
+                "Miss den Energiefluss an einem pneumatischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Mide el flujo de energía en un punto de conexión neumático.",
+            ),
+            (
+                "fr",
+                "Mesure le flux d'énergie en un point de connexion pneumatique.",
+            ),
+            ("ja", "空気圧接続点のエネルギー流を測定します。"),
+            ("ko", "공기압 연결점의 에너지 흐름을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Measures the flow through a hydraulic connection point.",
         HashMap::from([
             (
@@ -3382,6 +3574,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the mass flow through a pneumatic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the mass flow through a pneumatic connection point.",
+            ),
+            ("zh", "测量流过气动连接点的质量流量。"),
+            (
+                "de",
+                "Miss den Massenstrom durch einen pneumatischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Mide el flujo másico a través de un punto de conexión neumático.",
+            ),
+            (
+                "fr",
+                "Mesure le débit massique à travers un point de connexion pneumatique.",
+            ),
+            ("ja", "空気圧接続点を流れる質量流量を測定します。"),
+            ("ko", "공기압 연결점을 통과하는 질량 유량을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Measures the position of a translational mechanical attachment point.",
         HashMap::from([
             (
@@ -3424,6 +3640,27 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the pressure at a pneumatic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the pressure at a pneumatic connection point.",
+            ),
+            ("zh", "测量气动连接点处的压力。"),
+            (
+                "de",
+                "Miss den Druck an einem pneumatischen Anschlusspunkt.",
+            ),
+            ("es", "Mide la presión en un punto de conexión neumático."),
+            (
+                "fr",
+                "Mesure la pression en un point de connexion pneumatique.",
+            ),
+            ("ja", "空気圧接続点の圧力を測定します。"),
+            ("ko", "공기압 연결점의 압력을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Measures the pressure difference between two hydraulic connection points.",
         HashMap::from([
             (
@@ -3445,6 +3682,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "2つの油圧接続点間の圧差を測定します。"),
             ("ko", "두 유압 연결점 사이의 차압을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Measures the temperature at a pneumatic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the temperature at a pneumatic connection point.",
+            ),
+            ("zh", "测量气动连接点处的温度。"),
+            (
+                "de",
+                "Miss die Temperatur an einem pneumatischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Mide la temperatura en un punto de conexión neumático.",
+            ),
+            (
+                "fr",
+                "Mesure la température en un point de connexion pneumatique.",
+            ),
+            ("ja", "空気圧接続点の温度を測定します。"),
+            ("ko", "공기압 연결점의 온도를 측정합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3586,6 +3847,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Position minimale"),
             ("ja", "最小位置"),
             ("ko", "최소 위치"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Minimum pressure",
+        HashMap::from([
+            ("en", "Minimum pressure"),
+            ("zh", "最小压力"),
+            ("de", "Mindestdruck"),
+            ("es", "Presión mínima"),
+            ("fr", "Pression minimale"),
+            ("ja", "最小圧力"),
+            ("ko", "최소 압력"),
         ]),
     );
     translation_map.set_translation_key(
@@ -4546,6 +4819,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Outside temperature",
+        HashMap::from([
+            ("en", "Outside temperature"),
+            ("zh", "环境温度"),
+            ("de", "Außentemperatur"),
+            ("es", "Temperatura exterior"),
+            ("fr", "Température extérieure"),
+            ("ja", "外部温度"),
+            ("ko", "외부 온도"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Pilot area ratio",
         HashMap::from([
             ("en", "Pilot area ratio"),
@@ -5191,6 +5476,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Specific heat capacity",
+        HashMap::from([
+            ("en", "Specific heat capacity"),
+            ("zh", "比热容"),
+            ("de", "Spezifische Wärmekapazität"),
+            ("es", "Capacidad calorífica específica"),
+            ("fr", "Chaleur massique"),
+            ("ja", "比熱"),
+            ("ko", "비열"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Speed reference",
         HashMap::from([
             ("en", "Speed reference"),
@@ -5428,6 +5725,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Orifice de réservoir"),
             ("ja", "タンクポート"),
             ("ko", "탱크 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Temperature",
+        HashMap::from([
+            ("en", "Temperature"),
+            ("zh", "温度"),
+            ("de", "Temperatur"),
+            ("es", "Temperatura"),
+            ("fr", "Température"),
+            ("ja", "温度"),
+            ("ko", "온도"),
         ]),
     );
     translation_map.set_translation_key(

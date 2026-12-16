@@ -4,6 +4,8 @@ pub mod electric;
 pub mod hydraulic;
 /// Mechanical components.
 pub mod mechanical;
+/// Pneumatic components.
+pub mod pneumatic;
 /// Signal-processing components.
 pub mod signal;
 

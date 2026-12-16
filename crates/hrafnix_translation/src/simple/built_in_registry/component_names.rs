@@ -525,6 +525,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Energy flow sensor",
+        HashMap::from([
+            ("en", "Energy flow sensor"),
+            ("zh", "能量流传感器"),
+            ("de", "Energieflusssensor"),
+            ("es", "Sensor de flujo de energía"),
+            ("fr", "Capteur de flux d'énergie"),
+            ("ja", "エネルギー流センサー"),
+            ("ko", "에너지 흐름 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Exponential",
         HashMap::from([
             ("en", "Exponential"),
@@ -933,6 +945,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Mass flow sensor",
+        HashMap::from([
+            ("en", "Mass flow sensor"),
+            ("zh", "质量流量传感器"),
+            ("de", "Massenstromsensor"),
+            ("es", "Sensor de flujo másico"),
+            ("fr", "Capteur de débit massique"),
+            ("ja", "質量流量センサー"),
+            ("ko", "질량 유량 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Mass flow source",
+        HashMap::from([
+            ("en", "Mass flow source"),
+            ("zh", "质量流量源"),
+            ("de", "Massenstromquelle"),
+            ("es", "Fuente de flujo másico"),
+            ("fr", "Source de débit massique"),
+            ("ja", "質量流量源"),
+            ("ko", "질량 유량 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Mass with Coulomb friction",
         HashMap::from([
             ("en", "Mass with Coulomb friction"),
@@ -1209,6 +1245,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Pneumatic machine",
+        HashMap::from([
+            ("en", "Pneumatic machine"),
+            ("zh", "气动机械"),
+            ("de", "Pneumatische Maschine"),
+            ("es", "Máquina neumática"),
+            ("fr", "Machine pneumatique"),
+            ("ja", "空気圧機械"),
+            ("ko", "공기압 기계"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pneumatic orifice",
+        HashMap::from([
+            ("en", "Pneumatic orifice"),
+            ("zh", "气动孔口"),
+            ("de", "Pneumatische Blende"),
+            ("es", "Orificio neumático"),
+            ("fr", "Orifice pneumatique"),
+            ("ja", "空気圧オリフィス"),
+            ("ko", "공기압 오리피스"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Position sensor",
         HashMap::from([
             ("en", "Position sensor"),
@@ -1314,6 +1374,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Pompe régulée en pression"),
             ("ja", "圧力制御ポンプ"),
             ("ko", "압력 제어 펌프"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure-temperature source",
+        HashMap::from([
+            ("en", "Pressure-temperature source"),
+            ("zh", "压力温度源"),
+            ("de", "Druck-Temperatur-Quelle"),
+            ("es", "Fuente de presión-temperatura"),
+            ("fr", "Source pression-température"),
+            ("ja", "圧力・温度源"),
+            ("ko", "압력·온도 원천"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1782,6 +1854,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Réservoir"),
             ("ja", "タンク"),
             ("ko", "탱크"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Temperature sensor",
+        HashMap::from([
+            ("en", "Temperature sensor"),
+            ("zh", "温度传感器"),
+            ("de", "Temperatursensor"),
+            ("es", "Sensor de temperatura"),
+            ("fr", "Capteur de température"),
+            ("ja", "温度センサー"),
+            ("ko", "온도 센서"),
         ]),
     );
     translation_map.set_translation_key(

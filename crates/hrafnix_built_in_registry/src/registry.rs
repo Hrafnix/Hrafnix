@@ -241,6 +241,7 @@ mod tests {
                 "electric",
                 "hydraulic",
                 "mechanical",
+                "pneumatic",
                 "registry_test",
                 "signal",
             ]
@@ -366,6 +367,24 @@ mod tests {
                 "torsional_spring",
                 "velocity_source",
                 "worm_drive",
+            ]
+        );
+
+        let pneumatic_key: BuiltinComponentKey =
+            builtin_component_key!("pneumatic", "orifice", 1).into();
+        let pneumatic_components: Vec<_> = components(pneumatic_key.plugin()).unwrap().collect();
+        assert_eq!(
+            pneumatic_components,
+            vec![
+                "energy_flow_sensor",
+                "machine",
+                "mass_flow_sensor",
+                "mass_flow_source",
+                "orifice",
+                "pressure_sensor",
+                "pt_source",
+                "temperature_sensor",
+                "volume",
             ]
         );
 

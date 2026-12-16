@@ -17,10 +17,10 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             registry::versions(key.plugin(), key.component_key()).unwrap(),
         )
     };
-    assert_eq!(registry::plugins().len(), 4);
+    assert_eq!(registry::plugins().len(), 5);
     assert_eq!(
         registry::plugins().rev().collect::<Vec<_>>(),
-        vec!["signal", "mechanical", "hydraulic", "electric"]
+        vec!["signal", "pneumatic", "mechanical", "hydraulic", "electric"]
     );
     assert_eq!(components.len(), 34);
     assert_eq!(
@@ -65,7 +65,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 170);
+    assert_eq!(definitions.len(), 179);
     assert_eq!(
         definitions
             .rev()
@@ -146,6 +146,15 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("signal", "add", 1),
             builtin_component_key!("signal", "acos", 1),
             builtin_component_key!("signal", "absolute_value", 1),
+            builtin_component_key!("pneumatic", "volume", 1),
+            builtin_component_key!("pneumatic", "temperature_sensor", 1),
+            builtin_component_key!("pneumatic", "pt_source", 1),
+            builtin_component_key!("pneumatic", "pressure_sensor", 1),
+            builtin_component_key!("pneumatic", "orifice", 1),
+            builtin_component_key!("pneumatic", "mass_flow_source", 1),
+            builtin_component_key!("pneumatic", "mass_flow_sensor", 1),
+            builtin_component_key!("pneumatic", "machine", 1),
+            builtin_component_key!("pneumatic", "energy_flow_sensor", 1),
             builtin_component_key!("mechanical", "worm_drive", 1),
             builtin_component_key!("mechanical", "velocity_source", 1),
             builtin_component_key!("mechanical", "torsional_spring", 1),
