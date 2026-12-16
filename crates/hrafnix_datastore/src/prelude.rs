@@ -29,20 +29,22 @@ pub use hrafnix_message::message::{Message, MessageCategory};
 pub use crate::compile_time::{
     BooleanCompileTime, ChoiceCompileTime, ChoiceItemCompileTime, FileCompileTime,
     FolderCompileTime, GlobalObjectCompileTime, IntegerCompileTime, ItemCompileTime,
-    MapCompileTime, MapItemCompileTime, NumberCompileTime, NumberWithUnitsCompileTime,
-    ParameterObjectCompileTime, SeparatorCompileTime, StringCompileTime, TableCompileTime,
+    MapCompileTime, MapEntryDefaultCompileTime, MapItemCompileTime, MapItemDefaultCompileTime,
+    NumberCompileTime, NumberWithUnitsCompileTime, ParameterObjectCompileTime,
+    SeparatorCompileTime, StringCompileTime, TabCompileTime, TableCompileTime,
     TableWithUnitsCompileTime, UnitCompileTime, VariableObjectCompileTime,
 };
 
 // Definitions
 pub use crate::definition::{
-    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition,
+    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition, FolderDefinition,
     GlobalObjectDefinition, GlobalObjectDefinitionBuilder, IntegerConstraint,
     IntegerConstraintEnum, IntegerDefinition, ItemDefinitionType, MapDefinition, MapEntryDefault,
     MapItemDefault, MapItemDefinition, NumberConstraint, NumberConstraintEnum, NumberDefinition,
     NumberWithUnitsDefinition, ParameterObjectDefinition, ParameterObjectDefinitionBuilder,
-    StringDefinition, TableColumnRequirement, TableDefinition, TableWithUnitsDefinition,
-    UnitDefinition, VariableObjectDefinition, VariableObjectDefinitionBuilder,
+    SeparatorDefinition, StringDefinition, TabDefinition, TableColumnRequirement, TableDefinition,
+    TableWithUnitsDefinition, UnitDefinition, VariableObjectDefinition,
+    VariableObjectDefinitionBuilder,
 };
 
 // Shareable strings
@@ -52,17 +54,20 @@ pub use hrafnix_shareable_string::{
 
 // Frozen data
 pub use crate::frozen::{
-    BooleanFrozen, ChoiceFrozen, FileFrozen, GlobalObjectFrozen, IntegerFrozen, ItemFrozen,
-    MapEntryFrozen, MapFrozen, MapItemFrozen, NumberFrozen, NumberWithUnitsFrozen,
-    ParameterObjectFrozen, StringFrozen, TableFrozen, TableWithUnitsFrozen, UnitFrozen,
-    VariableObjectFrozen,
+    BooleanFrozen, ChoiceFrozen, FileFrozen, FolderFrozen, GlobalObjectFrozen, IntegerFrozen,
+    ItemFrozen, MapEntryFrozen, MapFrozen, MapItemFrozen, NumberFrozen, NumberWithUnitsFrozen,
+    ParameterObjectFrozen, SeparatorFrozen, StringFrozen, TabFrozen, TableFrozen,
+    TableWithUnitsFrozen, UnitFrozen, VariableObjectFrozen,
 };
 
 // Editable data
 pub use crate::editable::{
-    BooleanEditable, ChoiceEditable, FileEditable, GlobalObjectEditable, IntegerEditable,
-    ItemEditable, MapEditable, MapEntryEditable, MapItemEditable, NumberEditable,
-    NumberWithUnitsEditable, ParameterObjectEditable, StringEditable, TableEditable,
-    TableWithUnitsEditable, UnitEditable, VariableObjectEditable, editable_set_map_value,
-    editable_set_value,
+    BooleanEditable, ChoiceEditable, FileEditable, FolderEditable, GlobalObjectEditable,
+    IntegerEditable, ItemEditable, MapEditable, MapEntryEditable, MapItemEditable, NumberEditable,
+    NumberWithUnitsEditable, ParameterObjectEditable, SeparatorEditable, StringEditable,
+    TabEditable, TableEditable, TableWithUnitsEditable, UnitEditable, VariableObjectEditable,
+    editable_set_map_value, editable_set_value,
 };
+
+// Traits
+pub use crate::traits::{ObjectEditable, ObjectFrozen, TreePrint};
