@@ -52,7 +52,7 @@ fn list_document_files(
         Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_error".into(),
+            "files_io_error",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(error.to_string().into()),
         )
@@ -285,7 +285,7 @@ impl Project {
                 return Err(Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::Project,
-                    "design_project_create_manifest_check_failed".into(),
+                    "design_project_create_manifest_check_failed",
                     HashMap::from([
                         ("path".into(), manifest_path.as_str().into()),
                         ("error".into(), error.to_string().into()),

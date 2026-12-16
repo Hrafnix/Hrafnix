@@ -330,7 +330,7 @@ mod tests {
         let mut first = Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "key".into(),
+            "key",
             [("a".into(), "1".into()), ("b".into(), "2".into())].into(),
             None,
         );
@@ -338,7 +338,7 @@ mod tests {
         let duplicate = Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "key".into(),
+            "key",
             [("b".into(), "2".into()), ("a".into(), "1".into())].into(),
             None,
         );

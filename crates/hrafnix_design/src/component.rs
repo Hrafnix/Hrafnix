@@ -1059,7 +1059,7 @@ impl ComponentData {
                 Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::File,
-                    "files_io_error".into(),
+                    "files_io_error",
                     [("path".into(), directory.as_str().into())].into(),
                     Some(error.to_string().into()),
                 )
@@ -1312,7 +1312,7 @@ impl ComponentData {
             return Err(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::Component,
-                "files_component_multi_port".into(),
+                "files_component_multi_port",
                 [
                     ("port".into(), port.id().as_str().into()),
                     ("type".into(), port.port_type().as_str().into()),

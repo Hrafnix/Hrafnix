@@ -10,7 +10,7 @@ pub(crate) fn newer_hrafnix_required_error(path: &Utf8Path, required: MinimumVer
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_requires_newer_hrafnix".into(),
+        "files_requires_newer_hrafnix",
         HashMap::from([
             ("path".into(), path.as_str().into()),
             ("required".into(), required.to_string().into()),
@@ -72,7 +72,7 @@ pub(crate) fn file_io_error(path: &Utf8Path, error: &io::Error) -> Message {
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        key.into(),
+        key,
         HashMap::from([("path".into(), path.as_str().into())]),
         Some(error.to_string().into()),
     )
@@ -101,7 +101,7 @@ pub(crate) fn json_error(path: &Utf8Path, error: serde_json::Error) -> Message {
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        key.into(),
+        key,
         params,
         Some(error.to_string().into()),
     )
@@ -121,7 +121,7 @@ pub(crate) fn json_serialization_error(path: &Utf8Path, error: serde_json::Error
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_json_serialization".into(),
+        "files_json_serialization",
         params,
         Some(error.to_string().into()),
     )
@@ -134,7 +134,7 @@ pub(crate) fn toml_error(path: &Utf8Path, error: &toml::de::Error) -> Message {
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_toml_parse".into(),
+        "files_toml_parse",
         HashMap::from([("path".into(), path.as_str().into())]),
         Some(error.to_string().into()),
     )
@@ -145,7 +145,7 @@ pub(crate) fn toml_serialization_error(path: &Utf8Path, error: &toml::ser::Error
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_toml_serialization".into(),
+        "files_toml_serialization",
         HashMap::from([("path".into(), path.as_str().into())]),
         Some(error.to_string().into()),
     )

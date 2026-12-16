@@ -7,7 +7,7 @@ fn evaluation_message(actual: impl Into<ShareableString>) -> Message {
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
-        "expression_engine_evaluation_custom_function_failed".into(),
+        "expression_engine_evaluation_custom_function_failed",
         [("actual".into(), actual.into())].into_iter().collect(),
         None,
     )

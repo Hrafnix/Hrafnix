@@ -260,7 +260,7 @@ fn collect_component_instance_icon_errors(
                 errors.push(Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::File,
-                    "files_invalid_component_instance_icon_path".into(),
+                    "files_invalid_component_instance_icon_path",
                     HashMap::from([
                         ("component".into(), component.id().as_str().into()),
                         ("path".into(), path.as_str().into()),
@@ -299,7 +299,7 @@ fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut Messag
         errors.push(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_component_dimensions_too_small".into(),
+            "files_component_dimensions_too_small",
             HashMap::from([
                 ("width".into(), dimensions.width().to_string().into()),
                 ("height".into(), dimensions.height().to_string().into()),
@@ -324,7 +324,7 @@ fn collect_component_instance_dimension_errors(
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_component_instance_dimensions_too_small".into(),
+                "files_component_instance_dimensions_too_small",
                 HashMap::from([
                     ("component".into(), component.id().as_str().into()),
                     ("width".into(), dimensions.width().to_string().into()),
@@ -352,7 +352,7 @@ fn collect_component_source_path_errors(
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_invalid_component_source_path".into(),
+                "files_invalid_component_source_path",
                 HashMap::from([
                     ("component".into(), component.id().as_str().into()),
                     ("path".into(), path.as_str().into()),
@@ -452,7 +452,7 @@ fn collect_component_multi_port_errors(ports: &[Port], errors: &mut MessageColle
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_component_multi_port".into(),
+                "files_component_multi_port",
                 HashMap::from([
                     ("port".into(), port.id().as_str().into()),
                     ("type".into(), port.port_type().as_str().into()),
@@ -492,7 +492,7 @@ fn collect_connection_endpoint_errors(
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_connection_self".into(),
+                "files_connection_self",
                 [
                     (
                         "component".into(),
@@ -517,7 +517,7 @@ fn collect_connection_endpoint_errors(
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_connection_incompatible_ports".into(),
+                "files_connection_incompatible_ports",
                 [
                     (
                         "from_component".into(),
@@ -546,7 +546,7 @@ fn collect_connection_endpoint_errors(
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_connection_duplicate".into(),
+                "files_connection_duplicate",
                 [
                     (
                         "from_component".into(),
@@ -586,7 +586,7 @@ fn resolve_connection_endpoint(
         errors.push(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_connection_unknown_port".into(),
+            "files_connection_unknown_port",
             [
                 ("component".into(), component.as_str().into()),
                 ("port".into(), port.as_str().into()),
@@ -766,7 +766,7 @@ fn collect_canvas_overlap_errors(
     let mut error = Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_canvas_overlap".into(),
+        "files_canvas_overlap",
         [
             ("first".into(), first.label().into()),
             ("second".into(), second.label().into()),
@@ -1016,7 +1016,7 @@ pub(crate) fn invalid_port_kind_error(port_type: &str, kind: &str) -> Message {
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_invalid_port_kind".into(),
+        "files_invalid_port_kind",
         [
             ("type".into(), port_type.into()),
             ("kind".into(), kind.into()),
@@ -1038,7 +1038,7 @@ pub(crate) fn validate_default_rows(
             Err(Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_table_default_row_width".into(),
+                "files_table_default_row_width",
                 [
                     ("row".into(), index.to_string().into()),
                     ("values".into(), row.len().to_string().into()),
@@ -1058,7 +1058,7 @@ pub(crate) fn validate_unit_count(unit_count: usize, column_count: usize) -> Res
     Err(Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_table_unit_count_mismatch".into(),
+        "files_table_unit_count_mismatch",
         [
             ("units".into(), unit_count.to_string().into()),
             ("columns".into(), column_count.to_string().into()),
@@ -1143,7 +1143,7 @@ mod tests {
             &Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_invalid_component_instance_icon_path".into(),
+                "files_invalid_component_instance_icon_path",
                 HashMap::from([
                     ("component".into(), "pump".into()),
                     ("path".into(), "../pump.svg".into()),
@@ -1187,7 +1187,7 @@ mod tests {
             &Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_component_multi_port".into(),
+                "files_component_multi_port",
                 HashMap::from([
                     ("port".into(), "flow".into()),
                     ("type".into(), "power-multi".into()),
@@ -1204,7 +1204,7 @@ mod tests {
             &Message::new_with_params(
                 MessageLevel::Error,
                 MessageCategory::File,
-                "files_required_ports_exposed_type_mismatch".into(),
+                "files_required_ports_exposed_type_mismatch",
                 HashMap::from([
                     ("component".into(), "pump".into()),
                     ("ports".into(), "inlet".into()),
@@ -1221,7 +1221,7 @@ mod tests {
         let message = Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_connection_self".into(),
+            "files_connection_self",
             [
                 ("component".into(), "pump".into()),
                 ("port".into(), "flow".into()),
@@ -1237,7 +1237,7 @@ mod tests {
         let message = Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_connection_duplicate".into(),
+            "files_connection_duplicate",
             [
                 ("from_component".into(), "pump".into()),
                 ("from_port".into(), "out".into()),

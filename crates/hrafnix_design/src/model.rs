@@ -841,7 +841,7 @@ impl ModelData {
                 Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::File,
-                    "files_io_error".into(),
+                    "files_io_error",
                     [("path".into(), models_dir.as_str().into())].into(),
                     Some(error.to_string().into()),
                 )

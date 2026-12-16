@@ -85,11 +85,11 @@ pub struct Message {
 impl Message {
     /// Creates an error message without parameters.
     #[must_use]
-    pub fn error(category: MessageCategory, message_key: impl Into<ShareableString>) -> Self {
+    pub fn error<S: Into<ShareableString>>(category: MessageCategory, message_key: S) -> Self {
         Self::new_with_params(
             MessageLevel::Error,
             category,
-            message_key.into(),
+            message_key,
             HashMap::new(),
             None,
         )
@@ -97,16 +97,20 @@ impl Message {
 
     /// Creates an error message with one named parameter.
     #[must_use]
-    pub fn error_with_param(
+    pub fn error_with_param<
+        S1: Into<ShareableString>,
+        S2: Into<ShareableString>,
+        S3: Into<ShareableString>,
+    >(
         category: MessageCategory,
-        message_key: impl Into<ShareableString>,
-        parameter: impl Into<ShareableString>,
-        value: impl Into<ShareableString>,
+        message_key: S1,
+        parameter: S2,
+        value: S3,
     ) -> Self {
         Self::new_with_params(
             MessageLevel::Error,
             category,
-            message_key.into(),
+            message_key,
             HashMap::from([(parameter.into(), value.into())]),
             None,
         )
@@ -133,14 +137,14 @@ impl Message {
 
     /// Creates a new `Message` with the specified details, using a message key and parameters.
     #[must_use]
-    pub fn new_with_params(
+    pub fn new_with_params<S: Into<ShareableString>>(
         level: MessageLevel,
         category: MessageCategory,
-        message_key: ShareableString,
+        message_key: S,
         message_params: HashMap<ShareableString, ShareableString>,
         extra_detail: Option<ShareableString>,
     ) -> Self {
-        let translate_data = TranslateMessage::new(message_key, message_params);
+        let translate_data = TranslateMessage::new(message_key.into(), message_params);
         Self::new(level, category, translate_data, extra_detail)
     }
 
@@ -275,7 +279,7 @@ mod tests {
             Message::new_with_params(
                 MessageLevel::Info,
                 MessageCategory::File,
-                "message".into(),
+                "message",
                 HashMap::new(),
                 None,
             ),
