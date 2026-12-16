@@ -17,10 +17,10 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             registry::versions(key.plugin(), key.component_key()).unwrap(),
         )
     };
-    assert_eq!(registry::plugins().len(), 2);
+    assert_eq!(registry::plugins().len(), 3);
     assert_eq!(
         registry::plugins().rev().collect::<Vec<_>>(),
-        vec!["signal", "mechanical"]
+        vec!["signal", "mechanical", "electric"]
     );
     assert_eq!(components.len(), 34);
     assert_eq!(
@@ -65,7 +65,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 108);
+    assert_eq!(definitions.len(), 127);
     assert_eq!(
         definitions
             .rev()
@@ -180,6 +180,25 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("mechanical", "angular_velocity_source", 1),
             builtin_component_key!("mechanical", "angular_velocity_sensor", 1),
             builtin_component_key!("mechanical", "angle_sensor", 1),
+            builtin_component_key!("electric", "voltage_source_multi_port", 1),
+            builtin_component_key!("electric", "voltage_source", 1),
+            builtin_component_key!("electric", "voltage_sensor", 1),
+            builtin_component_key!("electric", "variable_resistor", 1),
+            builtin_component_key!("electric", "switch", 1),
+            builtin_component_key!("electric", "resistor", 1),
+            builtin_component_key!("electric", "pwm_dc_converter", 1),
+            builtin_component_key!("electric", "node_sensor", 1),
+            builtin_component_key!("electric", "motor_gear", 1),
+            builtin_component_key!("electric", "motor", 1),
+            builtin_component_key!("electric", "inductance", 1),
+            builtin_component_key!("electric", "ground", 1),
+            builtin_component_key!("electric", "current_source", 1),
+            builtin_component_key!("electric", "current_sensor", 1),
+            builtin_component_key!("electric", "current_controller", 1),
+            builtin_component_key!("electric", "capacitance_multi_port", 1),
+            builtin_component_key!("electric", "capacitance", 1),
+            builtin_component_key!("electric", "battery", 1),
+            builtin_component_key!("electric", "ac_machine", 1),
         ]
     );
 }

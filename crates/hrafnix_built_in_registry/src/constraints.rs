@@ -136,6 +136,48 @@ pub(crate) fn check_hysteresis_thresholds(
     )
 }
 
+/// Validates `p_minimum_voltage <= p_maximum_voltage`.
+pub(crate) fn check_min_max_voltage(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_minimum_voltage",
+        "p_maximum_voltage",
+        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+    )
+}
+
+/// Validates `p_minimum_voltage <= p_maximum_voltage` and `p_minimum_current <= p_maximum_current`.
+pub(crate) fn check_min_max_voltage_and_current(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    let mut errors = MessageCollector::new();
+    if let Err(voltage_errors) = check_bound_order(
+        parameters,
+        "p_minimum_voltage",
+        "p_maximum_voltage",
+        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+    ) {
+        errors.extend(voltage_errors);
+    }
+    if let Err(current_errors) = check_bound_order(
+        parameters,
+        "p_minimum_current",
+        "p_maximum_current",
+        "built_in_registry_minimum_current_exceeds_maximum_current",
+    ) {
+        errors.extend(current_errors);
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
 /// Validates that at least one denominator coefficient is non-zero.
 fn check_nonzero_denominator(
     parameters: &ParameterObjectComputedData,
@@ -233,7 +275,7 @@ fn is_complete_grid(rows: &[Vec<f64>]) -> bool {
 #[cfg(test)]
 mod tests {
     use crate::BuiltInComponentDefinition;
-    use crate::components::{mechanical, signal};
+    use crate::components::{electric, mechanical, signal};
     use hrafnix_datastore::editable::ItemEditable;
     use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
     use hrafnix_expression_engine::prelude::{
@@ -413,6 +455,24 @@ mod tests {
                 "p_minimum_position",
                 "p_maximum_position",
                 "built_in_registry_minimum_position_exceeds_maximum_position",
+            ),
+            (
+                &electric::pwm_dc_converter_v1::DEFINITION,
+                "p_minimum_voltage",
+                "p_maximum_voltage",
+                "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+            ),
+            (
+                &electric::current_controller_v1::DEFINITION,
+                "p_minimum_voltage",
+                "p_maximum_voltage",
+                "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+            ),
+            (
+                &electric::current_controller_v1::DEFINITION,
+                "p_minimum_current",
+                "p_maximum_current",
+                "built_in_registry_minimum_current_exceeds_maximum_current",
             ),
             (
                 &signal::hp1_filter_v1::DEFINITION,

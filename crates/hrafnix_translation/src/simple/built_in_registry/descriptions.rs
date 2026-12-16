@@ -7,6 +7,54 @@ use std::collections::HashMap;
 #[allow(clippy::too_many_lines)] // Flat catalog table; grows with the built-in component set.
 pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "A battery with nominal voltage, capacity, and state-of-charge reporting.",
+        HashMap::from([
+            (
+                "en",
+                "A battery with nominal voltage, capacity, and state-of-charge reporting.",
+            ),
+            ("zh", "具有标称电压、容量和荷电状态报告的电池。"),
+            (
+                "de",
+                "Eine Batterie mit Nennspannung, Kapazität und Ladezustandsberichterstattung.",
+            ),
+            (
+                "es",
+                "Una batería con tensión nominal, capacidad e informe de estado de carga.",
+            ),
+            (
+                "fr",
+                "Une batterie avec tension nominale, capacité et rapport d'état de charge.",
+            ),
+            ("ja", "公称電圧、容量、充電状態報告を持つ電池。"),
+            ("ko", "정격 전압, 용량, 충전 상태 보고를 가진 배터리."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A capacitor with configured capacitance and numerical damping.",
+        HashMap::from([
+            (
+                "en",
+                "A capacitor with configured capacitance and numerical damping.",
+            ),
+            ("zh", "具有配置电容和数值阻尼的电容。"),
+            (
+                "de",
+                "Ein Kondensator mit konfigurierter Kapazität und numerischer Dämpfung.",
+            ),
+            (
+                "es",
+                "Un condensador con capacitancia configurada y amortiguación numérica.",
+            ),
+            (
+                "fr",
+                "Un condensateur avec capacité configurée et amortissement numérique.",
+            ),
+            ("ja", "設定された電気容量と数値減衰を持つコンデンサ。"),
+            ("ko", "설정된 정전용량과 수치 감쇠를 가진 콘덴서."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A JK latch with set and reset inputs and complementary outputs.",
         HashMap::from([
             (
@@ -91,6 +139,33 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "A multi-port capacitor with configured capacitance and numerical damping.",
+        HashMap::from([
+            (
+                "en",
+                "A multi-port capacitor with configured capacitance and numerical damping.",
+            ),
+            ("zh", "具有配置电容和数值阻尼的多端口电容。"),
+            (
+                "de",
+                "Ein Mehrport-Kondensator mit konfigurierter Kapazität und numerischer Dämpfung.",
+            ),
+            (
+                "es",
+                "Un condensador multipuerto con capacitancia configurada y amortiguación numérica.",
+            ),
+            (
+                "fr",
+                "Un condensateur multiport avec capacité configurée et amortissement numérique.",
+            ),
+            (
+                "ja",
+                "設定された電気容量と数値減衰を持つマルチポートコンデンサ。",
+            ),
+            ("ko", "설정된 정전용량과 수치 감쇠를 가진 다중 포트 콘덴서."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A proportional-integral controller with a lead compensator.",
         HashMap::from([
             (
@@ -112,6 +187,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "進み補償器を備えた比例積分制御器。"),
             ("ko", "리드 보상기를 갖춘 비례-적분 제어기."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A resistor whose conductance is controlled by a scalar input signal.",
+        HashMap::from([
+            ("en", "A resistor whose conductance is controlled by a scalar input signal."),
+            ("zh", "电导由标量输入信号控制的电阻。"),
+            ("de", "Ein Widerstand, dessen Leitwert durch ein skalares Eingangssignal gesteuert wird."),
+            ("es", "Una resistencia cuya conductancia está controlada por una señal de entrada escalar."),
+            ("fr", "Une résistance dont la conductance est commandée par un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号でコンダクタンスを制御する抵抗。"),
+            ("ko", "스칼라 입력 신호로 컨덕턴스가 제어되는 저항."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A resistor with configured conductance.",
+        HashMap::from([
+            ("en", "A resistor with configured conductance."),
+            ("zh", "具有配置电导的电阻。"),
+            ("de", "Ein Widerstand mit konfigurierter Leitfähigkeit."),
+            ("es", "Una resistencia con conductancia configurada."),
+            ("fr", "Une résistance avec conductance configurée."),
+            ("ja", "設定されたコンダクタンスを持つ抵抗。"),
+            ("ko", "설정된 컨덕턴스를 가진 저항."),
         ]),
     );
     translation_map.set_translation_key(
@@ -460,6 +559,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "An AC machine converting between electric and rotational mechanical power.",
+        HashMap::from([
+            ("en", "An AC machine converting between electric and rotational mechanical power."),
+            ("zh", "在电能和旋转机械功率之间转换的交流电机。"),
+            ("de", "Eine Drehstrommaschine, die zwischen elektrischer und rotatorischer mechanischer Leistung umwandelt."),
+            ("es", "Una máquina de CA que convierte entre potencia eléctrica y potencia mecánica rotacional."),
+            ("fr", "Une machine à courant alternatif convertissant entre puissance électrique et puissance mécanique rotative."),
+            ("ja", "電気動力と回転動力を変換する交流機。"),
+            ("ko", "전기 동력과 회전 동력을 변환하는 교류 전동기."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "An electric motor converting electric power to rotational mechanical power.",
+        HashMap::from([
+            ("en", "An electric motor converting electric power to rotational mechanical power."),
+            ("zh", "将电能转换为旋转机械功率的电动机。"),
+            ("de", "Ein Elektromotor, der elektrische Leistung in rotatorische mechanische Leistung umwandelt."),
+            ("es", "Un motor eléctrico que convierte la potencia eléctrica en potencia mecánica rotacional."),
+            ("fr", "Un moteur électrique convertissant la puissance électrique en puissance mécanique rotative."),
+            ("ja", "電気を回転動力に変換する電気モータ。"),
+            ("ko", "전기를 회전 동력으로 변환하는 전기 모터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "An electric motor with an integrated gearbox converting electric power to rotational mechanical power.",
+        HashMap::from([
+            ("en", "An electric motor with an integrated gearbox converting electric power to rotational mechanical power."),
+            ("zh", "带集成齿轮箱的电动机，将电能转换为旋转机械能。"),
+            ("de", "Ein Elektromotor mit integriertem Getriebe, der elektrische Leistung in rotatorische mechanische Leistung umwandelt."),
+            ("es", "Un motor eléctrico con caja de engranajes integrada que convierte potencia eléctrica en potencia mecánica rotacional."),
+            ("fr", "Un moteur électrique avec réducteur intégré convertissant la puissance électrique en puissance mécanique rotative."),
+            ("ja", "電気動力を回転動力に変換するギアボックス一体型電動モータ。"),
+            ("ko", "전력을 회전 기계 동력으로 변환하는 기어박스 일체형 전기 모터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "An inductor with configured inductance.",
+        HashMap::from([
+            ("en", "An inductor with configured inductance."),
+            ("zh", "具有配置电感的电感。"),
+            ("de", "Eine Spule mit konfigurierter Induktivität."),
+            ("es", "Un inductor con inductancia configurada."),
+            ("fr", "Une bobine avec une inductance configurée."),
+            ("ja", "設定されたインダクタンスを持つインダクタ。"),
+            ("ko", "설정된 인덕턴스를 가진 인덕터."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Angle",
         HashMap::from([
             ("en", "Angle"),
@@ -544,6 +691,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Battery voltage",
+        HashMap::from([
+            ("en", "Battery voltage"),
+            ("zh", "电池电压"),
+            ("de", "Batteriespannung"),
+            ("es", "Tensión de la batería"),
+            ("fr", "Tension de la batterie"),
+            ("ja", "電池電圧"),
+            ("ko", "배터리 전압"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Break frequency",
         HashMap::from([
             ("en", "Break frequency"),
@@ -553,6 +712,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Fréquence de coupure"),
             ("ja", "遮断周波数"),
             ("ko", "컷오프 주파수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Capacity",
+        HashMap::from([
+            ("en", "Capacity"),
+            ("zh", "容量"),
+            ("de", "Kapazität"),
+            ("es", "Capacidad"),
+            ("fr", "Capacité"),
+            ("ja", "容量"),
+            ("ko", "용량"),
         ]),
     );
     translation_map.set_translation_key(
@@ -628,6 +799,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Conductance",
+        HashMap::from([
+            ("en", "Conductance"),
+            ("zh", "电导"),
+            ("de", "Leitfähigkeit"),
+            ("es", "Conductancia"),
+            ("fr", "Conductance"),
+            ("ja", "コンダクタンス"),
+            ("ko", "컨덕턴스"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Connection",
+        HashMap::from([
+            ("en", "Connection"),
+            ("zh", "连接口"),
+            ("de", "Anschluss"),
+            ("es", "Conexión"),
+            ("fr", "Connexion"),
+            ("ja", "接続口"),
+            ("ko", "연결 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Connects or disconnects two electric ports under control.",
+        HashMap::from([
+            (
+                "en",
+                "Connects or disconnects two electric ports under control.",
+            ),
+            ("zh", "在控制下连接或断开两个电气端口。"),
+            (
+                "de",
+                "Verbindet oder trennt zwei elektrische Anschlüsse unter Steuerung.",
+            ),
+            (
+                "es",
+                "Conecta o desconecta dos puertos eléctricos bajo control.",
+            ),
+            (
+                "fr",
+                "Connecte ou déconnecte deux ports électriques sous contrôle.",
+            ),
+            ("ja", "制御下で2つの電気ポートを接続または切断します。"),
+            ("ko", "제어 하에 두 전기 포트를 연결하거나 분리합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Connects two translational mechanical attachment points without adding dynamics.",
         HashMap::from([
             ("en", "Connects two translational mechanical attachment points without adding dynamics."),
@@ -685,6 +904,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Commande un point de raccordement mécanique en rotation pour qu'il suive une consigne de vitesse avec un régulateur PID interne."),
             ("ja", "内部PID控制器で回転機械接続点を速度指令に追従させます。"),
             ("ko", "내장 PID 제어기로 회전 기계 연결점이 속도 지령을 따르도록 제어합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Controls current between two electric ports with configured voltage and current limits.",
+        HashMap::from([
+            ("en", "Controls current between two electric ports with configured voltage and current limits."),
+            ("zh", "在配置的电压和电流限制下控制两个电气端口之间的电流。"),
+            ("de", "Regelt den Strom zwischen zwei elektrischen Anschlüssen mit konfigurierten Spannungs- und Stromgrenzen."),
+            ("es", "Controla la corriente entre dos puertos eléctricos con límites de tensión y corriente configurados."),
+            ("fr", "Contrôle le courant entre deux ports électriques avec des limites de tension et de courant configurées."),
+            ("ja", "設定された電圧・電流制限内で2つの電気ポート間の電流を制御します。"),
+            ("ko", "설정된 전압 및 전류 제한 내에서 두 전기 포트 간의 전류를 제어합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -793,6 +1024,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Couple deux points de raccordement mécaniques en translation via une poulie avec frottement visqueux."),
             ("ja", "粘性摩擦付きプーリーを介して2つの並進機械接続点を結合します。"),
             ("ko", "점성 마찰이 있는 풀리를 통해 두 병진 기계 연결점을 결합합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Current",
+        HashMap::from([
+            ("en", "Current"),
+            ("zh", "电流"),
+            ("de", "Strom"),
+            ("es", "Corriente"),
+            ("fr", "Courant"),
+            ("ja", "電流"),
+            ("ko", "전류"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Current reference",
+        HashMap::from([
+            ("en", "Current reference"),
+            ("zh", "电流参考值"),
+            ("de", "Stromsollwert"),
+            ("es", "Referencia de corriente"),
+            ("fr", "Référence de courant"),
+            ("ja", "電流指令"),
+            ("ko", "전류 기준값"),
         ]),
     );
     translation_map.set_translation_key(
@@ -934,6 +1189,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Discharge exponent",
+        HashMap::from([
+            ("en", "Discharge exponent"),
+            ("zh", "放电指数"),
+            ("de", "Entladungs-Exponent"),
+            ("es", "Exponente de descarga"),
+            ("fr", "Exposant de décharge"),
+            ("ja", "放電指数"),
+            ("ko", "방전 지수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Divides the first scalar input by the second.",
         HashMap::from([
             ("en", "Divides the first scalar input by the second."),
@@ -970,6 +1237,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Rapport cyclique"),
             ("ja", "デューティ比"),
             ("ko", "듀티 사이클"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "EMF constant",
+        HashMap::from([
+            ("en", "EMF constant"),
+            ("zh", "电动势常数"),
+            ("de", "EMK-Konstante"),
+            ("es", "Constante FEM"),
+            ("fr", "Constante FCEM"),
+            ("ja", "起電力定数"),
+            ("ko", "기전력 상수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1246,6 +1525,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Imposes a configured current on an electric connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Imposes a configured current on an electric connection point.",
+            ),
+            ("zh", "对电气连接点施加配置的电流。"),
+            (
+                "de",
+                "Erzwingt einen konfigurierten Strom an einem elektrischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Impone una corriente configurada a un punto de conexión eléctrico.",
+            ),
+            (
+                "fr",
+                "Impose un courant configuré à un point de connexion électrique.",
+            ),
+            ("ja", "設定された電流を電気接続点に強制します。"),
+            ("ko", "설정된 전류를 전기 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Imposes a configured velocity on a translational mechanical attachment point.",
         HashMap::from([
             ("en", "Imposes a configured velocity on a translational mechanical attachment point."),
@@ -1255,6 +1558,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Impose une vitesse configurée à un point de raccordement mécanique en translation."),
             ("ja", "設定された速度を並進機械接続点に強制します。"),
             ("ko", "설정된 속도를 병진 기계 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured voltage on an electric connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Imposes a configured voltage on an electric connection point.",
+            ),
+            ("zh", "对电气连接点施加配置的电压。"),
+            (
+                "de",
+                "Erzwingt eine konfigurierte Spannung an einem elektrischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Impone una tensión configurada a un punto de conexión eléctrico.",
+            ),
+            (
+                "fr",
+                "Impose une tension configurée à un point de connexion électrique.",
+            ),
+            ("ja", "設定された電圧を電気接続点に強制します。"),
+            ("ko", "설정된 전압을 전기 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured voltage on multiple electric connections.",
+        HashMap::from([
+            (
+                "en",
+                "Imposes a configured voltage on multiple electric connections.",
+            ),
+            ("zh", "在多个电气连接上施加配置的电压。"),
+            (
+                "de",
+                "Prägt mehreren elektrischen Anschlüssen eine konfigurierte Spannung auf.",
+            ),
+            (
+                "es",
+                "Impone una tensión configurada en múltiples conexiones eléctricas.",
+            ),
+            (
+                "fr",
+                "Impose une tension configurée sur plusieurs connexions électriques.",
+            ),
+            ("ja", "複数の電気接続に設定された電圧を印加します。"),
+            ("ko", "여러 전기 연결에 설정된 전압을 인가합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1591,6 +1942,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Load moment of inertia",
+        HashMap::from([
+            ("en", "Load moment of inertia"),
+            ("zh", "负载转动惯量"),
+            ("de", "Lastträgheitsmoment"),
+            ("es", "Momento de inercia de la carga"),
+            ("fr", "Moment d'inertie de la charge"),
+            ("ja", "負荷慣性モーメント"),
+            ("ko", "부하 관성 모멘트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Load viscous friction",
+        HashMap::from([
+            ("en", "Load viscous friction"),
+            ("zh", "负载粘性摩擦"),
+            ("de", "Viskose Lastreibung"),
+            ("es", "Fricción viscosa de la carga"),
+            ("fr", "Frottement visqueux de la charge"),
+            ("ja", "負荷粘性摩擦"),
+            ("ko", "부하 점성 마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Lookup table",
         HashMap::from([
             ("en", "Lookup table"),
@@ -1636,6 +2011,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Angle maximal"),
             ("ja", "最大角度"),
             ("ko", "최대 각도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum current",
+        HashMap::from([
+            ("en", "Maximum current"),
+            ("zh", "最大电流"),
+            ("de", "Maximaler Strom"),
+            ("es", "Corriente máxima"),
+            ("fr", "Courant maximal"),
+            ("ja", "最大電流"),
+            ("ko", "최대 전류"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1699,6 +2086,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Maximum slip factor",
+        HashMap::from([
+            ("en", "Maximum slip factor"),
+            ("zh", "最大转差率"),
+            ("de", "Maximaler Schlupffaktor"),
+            ("es", "Factor de deslizamiento máximo"),
+            ("fr", "Coefficient de glissement maximal"),
+            ("ja", "最大すべり係数"),
+            ("ko", "최대 슬립 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Maximum torque",
         HashMap::from([
             ("en", "Maximum torque"),
@@ -1708,6 +2107,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Couple maximal"),
             ("ja", "最大トルク"),
             ("ko", "최대 토크"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum voltage",
+        HashMap::from([
+            ("en", "Maximum voltage"),
+            ("zh", "最大电压"),
+            ("de", "Maximale Spannung"),
+            ("es", "Tensión máxima"),
+            ("fr", "Tension maximale"),
+            ("ja", "最大電圧"),
+            ("ko", "최대 전압"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1768,6 +2179,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "回転機械接続点の角速度を測定します。"),
             ("ko", "회전 기계 연결점의 각속도를 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Measures the current through an electric connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the current through an electric connection point.",
+            ),
+            ("zh", "测量流过电气连接点的电流。"),
+            (
+                "de",
+                "Miss den Strom durch einen elektrischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Mide la corriente a través de un punto de conexión eléctrico.",
+            ),
+            (
+                "fr",
+                "Mesure le courant à travers un point de connexion électrique.",
+            ),
+            ("ja", "電気接続点を流れる電流を測定します。"),
+            ("ko", "전기 연결점을 통과하는 전류를 측정합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1867,6 +2302,51 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the voltage at an electric connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the voltage at an electric connection point.",
+            ),
+            ("zh", "测量电气连接点处的电压。"),
+            (
+                "de",
+                "Miss die Spannung an einem elektrischen Anschlusspunkt.",
+            ),
+            ("es", "Mide la tensión en un punto de conexión eléctrico."),
+            (
+                "fr",
+                "Mesure la tension en un point de connexion électrique.",
+            ),
+            ("ja", "電気接続点の電圧を測定します。"),
+            ("ko", "전기 연결점의 전압을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Measures voltage and current at an electric connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures voltage and current at an electric connection point.",
+            ),
+            ("zh", "测量电气连接点处的电压和电流。"),
+            (
+                "de",
+                "Misst Spannung und Strom an einem elektrischen Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Mide la tensión y la corriente en un punto de conexión eléctrico.",
+            ),
+            (
+                "fr",
+                "Mesure la tension et le courant à un point de connexion électrique.",
+            ),
+            ("ja", "電気接続点の電圧と電流を測定します。"),
+            ("ko", "전기 연결 지점의 전압과 전류를 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Minimum angle",
         HashMap::from([
             ("en", "Minimum angle"),
@@ -1876,6 +2356,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Angle minimal"),
             ("ja", "最小角度"),
             ("ko", "최소 각도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Minimum current",
+        HashMap::from([
+            ("en", "Minimum current"),
+            ("zh", "最小电流"),
+            ("de", "Minimaler Strom"),
+            ("es", "Corriente mínima"),
+            ("fr", "Courant minimal"),
+            ("ja", "最小電流"),
+            ("ko", "최소 전류"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1900,6 +2392,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Position minimale"),
             ("ja", "最小位置"),
             ("ko", "최소 위치"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Minimum voltage",
+        HashMap::from([
+            ("en", "Minimum voltage"),
+            ("zh", "最小电压"),
+            ("de", "Minimale Spannung"),
+            ("es", "Tensión mínima"),
+            ("fr", "Tension minimale"),
+            ("ja", "最小電圧"),
+            ("ko", "최소 전압"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Models an averaged PWM DC-to-DC converter controlled by a duty-cycle input.",
+        HashMap::from([
+            ("en", "Models an averaged PWM DC-to-DC converter controlled by a duty-cycle input."),
+            ("zh", "由占空比输入控制的平均PWM直流-直流变换器模型。"),
+            ("de", "Modelliert einen gemittelten PWM-Gleichspannungswandler, gesteuert über ein Tastverhältnis-Eingangssignal."),
+            ("es", "Modela un convertidor CC-CC PWM promediado controlado por una entrada de ciclo de trabajo."),
+            ("fr", "Modélise un convertisseur CC-CC MLI moyenné commandé par une entrée de rapport cyclique."),
+            ("ja", "デューティ比入力で制御される平均化PWM直流コンバータをモデル化します。"),
+            ("ko", "듀티 사이클 입력으로 제어되는 평균화 PWM 직류-직류 변환기를 모델링합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1945,6 +2461,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Nominal voltage",
+        HashMap::from([
+            ("en", "Nominal voltage"),
+            ("zh", "标称电压"),
+            ("de", "Nennspannung"),
+            ("es", "Tensión nominal"),
+            ("fr", "Tension nominale"),
+            ("ja", "公称電圧"),
+            ("ko", "정격 전압"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Number of poles",
+        HashMap::from([
+            ("en", "Number of poles"),
+            ("zh", "极数"),
+            ("de", "Polzahl"),
+            ("es", "Número de polos"),
+            ("fr", "Nombre de pôles"),
+            ("ja", "極数"),
+            ("ko", "극 수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Numerical damping",
         HashMap::from([
             ("en", "Numerical damping"),
@@ -1957,6 +2497,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Off-state resistance",
+        HashMap::from([
+            ("en", "Off-state resistance"),
+            ("zh", "关断电阻"),
+            ("de", "Ausschaltwiderstand"),
+            ("es", "Resistencia en estado apagado"),
+            ("fr", "Résistance à l'état bloqué"),
+            ("ja", "オフ状態抵抗"),
+            ("ko", "오프 상태 저항"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Offset",
         HashMap::from([
             ("en", "Offset"),
@@ -1966,6 +2518,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Décalage"),
             ("ja", "オフセット"),
             ("ko", "오프셋"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "On-state resistance",
+        HashMap::from([
+            ("en", "On-state resistance"),
+            ("zh", "导通电阻"),
+            ("de", "Einschaltwiderstand"),
+            ("es", "Resistencia en estado encendido"),
+            ("fr", "Résistance à l'état passant"),
+            ("ja", "オン状態抵抗"),
+            ("ko", "온 상태 저항"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2815,6 +3379,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Resistance",
+        HashMap::from([
+            ("en", "Resistance"),
+            ("zh", "电阻"),
+            ("de", "Widerstand"),
+            ("es", "Resistencia"),
+            ("fr", "Résistance"),
+            ("ja", "抵抗"),
+            ("ko", "저항"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Reverse efficiency",
         HashMap::from([
             ("en", "Reverse efficiency"),
@@ -3229,6 +3805,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "State of charge",
+        HashMap::from([
+            ("en", "State of charge"),
+            ("zh", "荷电状态"),
+            ("de", "Ladezustand"),
+            ("es", "Estado de carga"),
+            ("fr", "État de charge"),
+            ("ja", "充電状態"),
+            ("ko", "충전 상태"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Static friction",
         HashMap::from([
             ("en", "Static friction"),
@@ -3346,6 +3934,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Additionne tous les signaux d'entrée connectés."),
             ("ja", "接続されたすべての入力信号を合計します。"),
             ("ko", "연결된 모든 입력 신호의 합을 구합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "The electric reference potential.",
+        HashMap::from([
+            ("en", "The electric reference potential."),
+            ("zh", "电气参考电位。"),
+            ("de", "Das elektrische Bezugspotenzial."),
+            ("es", "La referencia de potencial eléctrico."),
+            ("fr", "Le potentiel de référence électrique."),
+            ("ja", "電気参照電位。"),
+            ("ko", "전기 기준 전위."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3490,6 +4090,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Frottement visqueux"),
             ("ja", "粘性摩擦"),
             ("ko", "점성 마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Voltage",
+        HashMap::from([
+            ("en", "Voltage"),
+            ("zh", "电压"),
+            ("de", "Spannung"),
+            ("es", "Tensión"),
+            ("fr", "Tension"),
+            ("ja", "電圧"),
+            ("ko", "전압"),
         ]),
     );
     translation_map.set_translation_key(

@@ -168,6 +168,45 @@ pub(crate) fn add_built_in_registry_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+        HashMap::from([
+            ("en", "Minimum voltage must not exceed maximum voltage"),
+            ("zh", "最小电压不能大于最大电压"),
+            (
+                "de",
+                "Die minimale Spannung darf die maximale Spannung nicht überschreiten",
+            ),
+            ("es", "La tensión mínima no debe superar la tensión máxima"),
+            (
+                "fr",
+                "La tension minimale ne doit pas dépasser la tension maximale",
+            ),
+            ("ja", "最小電圧は最大電圧を超えてはなりません"),
+            ("ko", "최소 전압은 최대 전압을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_current_exceeds_maximum_current",
+        HashMap::from([
+            ("en", "Minimum current must not exceed maximum current"),
+            ("zh", "最小电流不能大于最大电流"),
+            (
+                "de",
+                "Der minimale Strom darf den maximalen Strom nicht überschreiten",
+            ),
+            (
+                "es",
+                "La corriente mínima no debe superar la corriente máxima",
+            ),
+            (
+                "fr",
+                "Le courant minimal ne doit pas dépasser le courant maximal",
+            ),
+            ("ja", "最小電流は最大電流を超えてはなりません"),
+            ("ko", "최소 전류는 최대 전류를 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "built_in_registry_ball_screw_zero_lead",
         HashMap::from([
             ("en", "Ball screw lead must not be zero"),

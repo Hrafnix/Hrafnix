@@ -235,7 +235,38 @@ mod tests {
     #[test]
     fn registry_iterators_expose_plugins_components_and_versions() {
         let plugins: Vec<_> = plugins().collect();
-        assert_eq!(plugins, vec!["mechanical", "registry_test", "signal",]);
+        assert_eq!(
+            plugins,
+            vec!["electric", "mechanical", "registry_test", "signal",]
+        );
+
+        let electric_key: BuiltinComponentKey =
+            builtin_component_key!("electric", "resistor", 1).into();
+        let electric_components: Vec<_> = components(electric_key.plugin()).unwrap().collect();
+        assert_eq!(
+            electric_components,
+            vec![
+                "ac_machine",
+                "battery",
+                "capacitance",
+                "capacitance_multi_port",
+                "current_controller",
+                "current_sensor",
+                "current_source",
+                "ground",
+                "inductance",
+                "motor",
+                "motor_gear",
+                "node_sensor",
+                "pwm_dc_converter",
+                "resistor",
+                "switch",
+                "variable_resistor",
+                "voltage_sensor",
+                "voltage_source",
+                "voltage_source_multi_port",
+            ]
+        );
 
         let mechanical_key: BuiltinComponentKey =
             builtin_component_key!("mechanical", "mass", 1).into();

@@ -33,6 +33,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "AC machine",
+        HashMap::from([
+            ("en", "AC machine"),
+            ("zh", "交流电机"),
+            ("de", "Drehstrommaschine"),
+            ("es", "Máquina de CA"),
+            ("fr", "Machine à courant alternatif"),
+            ("ja", "交流機"),
+            ("ko", "교류 전동기"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Absolute value",
         HashMap::from([
             ("en", "Absolute value"),
@@ -189,6 +201,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Battery",
+        HashMap::from([
+            ("en", "Battery"),
+            ("zh", "电池"),
+            ("de", "Batterie"),
+            ("es", "Batería"),
+            ("fr", "Batterie"),
+            ("ja", "電池"),
+            ("ko", "배터리"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Capacitance",
+        HashMap::from([
+            ("en", "Capacitance"),
+            ("zh", "电容"),
+            ("de", "Kapazität"),
+            ("es", "Capacitancia"),
+            ("fr", "Capacité"),
+            ("ja", "電気容量"),
+            ("ko", "정전용량"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Ceiling",
         HashMap::from([
             ("en", "Ceiling"),
@@ -237,6 +273,42 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Current controller",
+        HashMap::from([
+            ("en", "Current controller"),
+            ("zh", "电流控制器"),
+            ("de", "Stromregler"),
+            ("es", "Controlador de corriente"),
+            ("fr", "Contrôleur de courant"),
+            ("ja", "電流制御器"),
+            ("ko", "전류 제어기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Current sensor",
+        HashMap::from([
+            ("en", "Current sensor"),
+            ("zh", "电流传感器"),
+            ("de", "Stromsensor"),
+            ("es", "Sensor de corriente"),
+            ("fr", "Capteur de courant"),
+            ("ja", "電流センサー"),
+            ("ko", "전류 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Current source",
+        HashMap::from([
+            ("en", "Current source"),
+            ("zh", "电流源"),
+            ("de", "Stromquelle"),
+            ("es", "Fuente de corriente"),
+            ("fr", "Source de courant"),
+            ("ja", "電流源"),
+            ("ko", "전류 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Dead zone",
         HashMap::from([
             ("en", "Dead zone"),
@@ -270,6 +342,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Routage double"),
             ("ja", "2系統ルート"),
             ("ko", "이중 라우트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Electric motor with gear",
+        HashMap::from([
+            ("en", "Electric motor with gear"),
+            ("zh", "带齿轮电动机"),
+            ("de", "Elektromotor mit Getriebe"),
+            ("es", "Motor eléctrico con engranaje"),
+            ("fr", "Moteur électrique avec engrenage"),
+            ("ja", "ギア付き電動モータ"),
+            ("ko", "기어 부착 전기 모터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Electric node sensor",
+        HashMap::from([
+            ("en", "Electric node sensor"),
+            ("zh", "电节点传感器"),
+            ("de", "Elektrischer Knotensensor"),
+            ("es", "Sensor de nodo eléctrico"),
+            ("fr", "Capteur de nœud électrique"),
+            ("ja", "電気ノードセンサー"),
+            ("ko", "전기 노드 센서"),
         ]),
     );
     translation_map.set_translation_key(
@@ -429,6 +525,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Ground",
+        HashMap::from([
+            ("en", "Ground"),
+            ("zh", "接地"),
+            ("de", "Masse"),
+            ("es", "Tierra"),
+            ("fr", "Masse"),
+            ("ja", "接地"),
+            ("ko", "접지"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Hyperbolic cosine",
         HashMap::from([
             ("en", "Hyperbolic cosine"),
@@ -474,6 +582,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Hystérésis"),
             ("ja", "ヒステリシス"),
             ("ko", "히스테리시스"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Inductance",
+        HashMap::from([
+            ("en", "Inductance"),
+            ("zh", "电感"),
+            ("de", "Induktivität"),
+            ("es", "Inductancia"),
+            ("fr", "Inductance"),
+            ("ja", "インダクタンス"),
+            ("ko", "인덕턴스"),
         ]),
     );
     translation_map.set_translation_key(
@@ -585,6 +705,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Multi-port capacitance",
+        HashMap::from([
+            ("en", "Multi-port capacitance"),
+            ("zh", "多端口电容"),
+            ("de", "Mehrport-Kapazität"),
+            ("es", "Capacitancia multipuerto"),
+            ("fr", "Capacité multiport"),
+            ("ja", "マルチポートキャパシタンス"),
+            ("ko", "다중 포트 정전용량"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Multi-port fixed support",
         HashMap::from([
             ("en", "Multi-port fixed support"),
@@ -618,6 +750,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Inertie rotative multiport"),
             ("ja", "マルチポート回転慣性"),
             ("ko", "다중 포트 회전 관성"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Multi-port voltage source",
+        HashMap::from([
+            ("en", "Multi-port voltage source"),
+            ("zh", "多端口电压源"),
+            ("de", "Mehrport-Spannungsquelle"),
+            ("es", "Fuente de tensión multipuerto"),
+            ("fr", "Source de tension multiport"),
+            ("ja", "マルチポート電圧源"),
+            ("ko", "다중 포트 전압원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -702,6 +846,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Régulateur PID"),
             ("ja", "PID控制器"),
             ("ko", "PID 제어기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "PWM DC converter",
+        HashMap::from([
+            ("en", "PWM DC converter"),
+            ("zh", "PWM直流变换器"),
+            ("de", "PWM-Gleichspannungswandler"),
+            ("es", "Convertidor CC PWM"),
+            ("fr", "Convertisseur CC MLI"),
+            ("ja", "PWM直流コンバータ"),
+            ("ko", "PWM 직류 변환기"),
         ]),
     );
     translation_map.set_translation_key(
@@ -810,6 +966,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Limiteur de pente"),
             ("ja", "レートリミッタ"),
             ("ko", "레이트 리미터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Resistor",
+        HashMap::from([
+            ("en", "Resistor"),
+            ("zh", "电阻"),
+            ("de", "Widerstand"),
+            ("es", "Resistencia"),
+            ("fr", "Résistance"),
+            ("ja", "抵抗"),
+            ("ko", "저항"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1125,6 +1293,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Switch",
+        HashMap::from([
+            ("en", "Switch"),
+            ("zh", "开关"),
+            ("de", "Schalter"),
+            ("es", "Interruptor"),
+            ("fr", "Interrupteur"),
+            ("ja", "スイッチ"),
+            ("ko", "스위치"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Tangent",
         HashMap::from([
             ("en", "Tangent"),
@@ -1257,6 +1437,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Variable resistor",
+        HashMap::from([
+            ("en", "Variable resistor"),
+            ("zh", "可变电阻"),
+            ("de", "Variabler Widerstand"),
+            ("es", "Resistencia variable"),
+            ("fr", "Résistance variable"),
+            ("ja", "可変抵抗"),
+            ("ko", "가변 저항"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Variable time delay",
         HashMap::from([
             ("en", "Variable time delay"),
@@ -1278,6 +1470,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Source de vitesse"),
             ("ja", "速度源"),
             ("ko", "속도 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Voltage sensor",
+        HashMap::from([
+            ("en", "Voltage sensor"),
+            ("zh", "电压传感器"),
+            ("de", "Spannungssensor"),
+            ("es", "Sensor de tensión"),
+            ("fr", "Capteur de tension"),
+            ("ja", "電圧センサー"),
+            ("ko", "전압 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Voltage source",
+        HashMap::from([
+            ("en", "Voltage source"),
+            ("zh", "电压源"),
+            ("de", "Spannungsquelle"),
+            ("es", "Fuente de tensión"),
+            ("fr", "Source de tension"),
+            ("ja", "電圧源"),
+            ("ko", "전압 원천"),
         ]),
     );
     translation_map.set_translation_key(

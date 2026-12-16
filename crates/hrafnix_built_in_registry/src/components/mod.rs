@@ -1,3 +1,5 @@
+/// Electric components.
+pub mod electric;
 /// Mechanical components.
 pub mod mechanical;
 /// Signal-processing components.
