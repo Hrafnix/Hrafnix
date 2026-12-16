@@ -3,6 +3,7 @@ use hrafnix_expression_engine::prelude::{
 };
 use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_message::message_collector::MessageCollector;
+use std::collections::HashSet;
 
 /// Extracts a finite numeric value from an evaluated float or float-with-unit parameter.
 const fn numeric_value(item: Option<&ComputedItem>) -> Option<f64> {
@@ -31,6 +32,71 @@ fn check_bound_order(
     Ok(())
 }
 
+/// Validates `p_lower_limit <= p_upper_limit`.
+pub(crate) fn check_lower_upper_limits(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_lower_limit",
+        "p_upper_limit",
+        "built_in_registry_lower_limit_exceeds_upper_limit",
+    )
+}
+
+/// Validates `p_minimum_output <= p_maximum_output`.
+pub(crate) fn check_min_max_output(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_minimum_output",
+        "p_maximum_output",
+        "built_in_registry_minimum_output_exceeds_maximum_output",
+    )
+}
+
+/// Validates `p_dead_zone_start <= p_dead_zone_end`.
+pub(crate) fn check_dead_zone_bounds(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_dead_zone_start",
+        "p_dead_zone_end",
+        "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
+    )
+}
+
+/// Validates `p_start_time <= p_stop_time`.
+pub(crate) fn check_start_stop_times(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_start_time",
+        "p_stop_time",
+        "built_in_registry_start_time_exceeds_stop_time",
+    )
+}
+
+/// Validates `p_maximum_decrease_rate <= p_maximum_increase_rate`.
+pub(crate) fn check_rate_limits(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_maximum_decrease_rate",
+        "p_maximum_increase_rate",
+        "built_in_registry_decrease_rate_exceeds_increase_rate",
+    )
+}
+
 /// Validates `p_minimum_angle <= p_maximum_angle`.
 pub(crate) fn check_min_max_angle(
     parameters: &ParameterObjectComputedData,
@@ -57,6 +123,58 @@ pub(crate) fn check_min_max_position(
     )
 }
 
+/// Validates `p_lower_threshold <= p_upper_threshold`.
+pub(crate) fn check_hysteresis_thresholds(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_bound_order(
+        parameters,
+        "p_lower_threshold",
+        "p_upper_threshold",
+        "built_in_registry_lower_threshold_exceeds_upper_threshold",
+    )
+}
+
+/// Validates that at least one denominator coefficient is non-zero.
+fn check_nonzero_denominator(
+    parameters: &ParameterObjectComputedData,
+    denominator_keys: &[&str],
+) -> Result<(), MessageCollector> {
+    let mut errors = MessageCollector::new();
+    let values: Vec<_> = denominator_keys
+        .iter()
+        .filter_map(|key| numeric_value(parameters.get(*key)))
+        .collect();
+    if values.len() == denominator_keys.len() && values.iter().all(|value| *value == 0.0) {
+        errors.push(Message::error(
+            MessageCategory::Component,
+            "built_in_registry_transfer_function_zero_denominator",
+        ));
+    }
+    if errors.is_empty() {
+        Ok(())
+    } else {
+        Err(errors)
+    }
+}
+
+/// Validates that a first-order transfer function denominator is not identically zero.
+pub(crate) fn check_first_order_denominator(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_nonzero_denominator(parameters, &["p_b_1", "p_b_0"])
+}
+
+/// Validates that a second-order transfer function denominator is not identically zero.
+pub(crate) fn check_second_order_denominator(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_nonzero_denominator(parameters, &["p_b_2", "p_b_1", "p_b_0"])
+}
+
 /// Rejects a zero lead while allowing either screw handedness.
 pub(crate) fn check_ball_screw_lead(
     parameters: &ParameterObjectComputedData,
@@ -72,15 +190,93 @@ pub(crate) fn check_ball_screw_lead(
     Ok(())
 }
 
+/// Rejects tables that cannot be interpolated on a rectangular grid.
+pub(crate) fn check_lookup_table_2d_grid(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    if let Some(ComputedItem::Table(table)) = parameters.get("p_table")
+        && !is_complete_grid(table.rows())
+    {
+        return Err(Message::error(
+            MessageCategory::Component,
+            "built_in_registry_lookup_table_2d_invalid_grid",
+        )
+        .into());
+    }
+    Ok(())
+}
+
+/// Checks that every coordinate pair appears exactly once with a finite value.
+fn is_complete_grid(rows: &[Vec<f64>]) -> bool {
+    let mut xs = HashSet::new();
+    let mut ys = HashSet::new();
+    let mut points = HashSet::new();
+    for row in rows {
+        let [x, y, z] = row.as_slice() else {
+            return false;
+        };
+        if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+            return false;
+        }
+        let coordinate_key = |value: f64| if value == 0.0 { 0 } else { value.to_bits() };
+        let (x, y) = (coordinate_key(*x), coordinate_key(*y));
+        if !points.insert((x, y)) {
+            return false;
+        }
+        xs.insert(x);
+        ys.insert(y);
+    }
+    xs.len() >= 2 && ys.len() >= 2 && xs.len().checked_mul(ys.len()) == Some(points.len())
+}
+
 #[cfg(test)]
 mod tests {
     use crate::BuiltInComponentDefinition;
-    use crate::components::mechanical;
+    use crate::components::{mechanical, signal};
     use hrafnix_datastore::editable::ItemEditable;
     use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
     use hrafnix_expression_engine::prelude::{
         ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
     };
+
+    #[test]
+    fn lookup_table_rejects_missing_and_duplicate_points() {
+        let definition = &signal::lookup_table_2d_v1::DEFINITION;
+        assert!(evaluate(definition, &[]).is_ok());
+        for duplicate in [false, true] {
+            let mut parameters =
+                ParameterObjectFrozen::new(definition.parameters().into_definition()).thaw();
+            parameters
+                .edit_item("p_table", |item| {
+                    let ItemEditable::Table(table) = item else {
+                        panic!("expected a table");
+                    };
+                    if duplicate {
+                        table.set_cell(3, "x", "0.0").unwrap();
+                    } else {
+                        table.remove_row(3);
+                    }
+                    Ok(())
+                })
+                .unwrap();
+            let engine = ExpressionEngine::new();
+            let parameters = engine
+                .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
+                .unwrap();
+            let variables = VariableObjectFrozen::new(definition.variables().into_definition());
+            let variables = engine
+                .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
+                .unwrap();
+            let errors = definition
+                .check_constraints(&parameters, &variables)
+                .unwrap_err();
+            assert_eq!(
+                errors.first().unwrap().translate_data().message_key(),
+                "built_in_registry_lookup_table_2d_invalid_grid"
+            );
+        }
+    }
 
     #[test]
     fn ball_screw_accepts_signed_nonzero_lead_but_rejects_zero() {
@@ -147,6 +343,48 @@ mod tests {
     fn paired_bound_constraints_accept_ordered_and_reject_inverted_bounds() {
         for (definition, lower_key, upper_key, message_key) in [
             (
+                &signal::saturation_v1::DEFINITION,
+                "p_lower_limit",
+                "p_upper_limit",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ),
+            (
+                &signal::lp1_filter_v1::DEFINITION,
+                "p_lower_limit",
+                "p_upper_limit",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ),
+            (
+                &signal::pid_v1::DEFINITION,
+                "p_minimum_output",
+                "p_maximum_output",
+                "built_in_registry_minimum_output_exceeds_maximum_output",
+            ),
+            (
+                &signal::dead_zone_v1::DEFINITION,
+                "p_dead_zone_start",
+                "p_dead_zone_end",
+                "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
+            ),
+            (
+                &signal::pulse_v1::DEFINITION,
+                "p_start_time",
+                "p_stop_time",
+                "built_in_registry_start_time_exceeds_stop_time",
+            ),
+            (
+                &signal::ramp_v1::DEFINITION,
+                "p_start_time",
+                "p_stop_time",
+                "built_in_registry_start_time_exceeds_stop_time",
+            ),
+            (
+                &signal::rate_limiter_v1::DEFINITION,
+                "p_maximum_decrease_rate",
+                "p_maximum_increase_rate",
+                "built_in_registry_decrease_rate_exceeds_increase_rate",
+            ),
+            (
                 &mechanical::rotational_inertia_v1::DEFINITION,
                 "p_minimum_angle",
                 "p_maximum_angle",
@@ -176,6 +414,36 @@ mod tests {
                 "p_maximum_position",
                 "built_in_registry_minimum_position_exceeds_maximum_position",
             ),
+            (
+                &signal::hp1_filter_v1::DEFINITION,
+                "p_lower_limit",
+                "p_upper_limit",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ),
+            (
+                &signal::hp2_filter_v1::DEFINITION,
+                "p_lower_limit",
+                "p_upper_limit",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ),
+            (
+                &signal::lp2_filter_v1::DEFINITION,
+                "p_lower_limit",
+                "p_upper_limit",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ),
+            (
+                &signal::pi_lead_v1::DEFINITION,
+                "p_minimum_output",
+                "p_maximum_output",
+                "built_in_registry_minimum_output_exceeds_maximum_output",
+            ),
+            (
+                &signal::hysteresis_v1::DEFINITION,
+                "p_lower_threshold",
+                "p_upper_threshold",
+                "built_in_registry_lower_threshold_exceeds_upper_threshold",
+            ),
         ] {
             assert!(evaluate(definition, &[]).is_ok());
             assert!(evaluate(definition, &[(lower_key, "2.0"), (upper_key, "2.0")]).is_ok());
@@ -186,5 +454,46 @@ mod tests {
             let error = errors.first().unwrap();
             assert_eq!(error.translate_data().message_key(), message_key);
         }
+    }
+
+    #[test]
+    fn transfer_function_denominators_reject_all_zero_coefficients() {
+        assert!(evaluate(&signal::first_order_transfer_function_v1::DEFINITION, &[]).is_ok());
+        assert!(
+            evaluate(
+                &signal::first_order_transfer_function_v1::DEFINITION,
+                &[("p_b_1", "0.0"), ("p_b_0", "1.0")],
+            )
+            .is_ok()
+        );
+        let first_err = evaluate(
+            &signal::first_order_transfer_function_v1::DEFINITION,
+            &[("p_b_1", "0.0"), ("p_b_0", "0.0")],
+        )
+        .expect_err("all-zero first-order denominator must fail");
+        assert_eq!(first_err.len(), 1);
+        assert_eq!(
+            first_err.first().unwrap().translate_data().message_key(),
+            "built_in_registry_transfer_function_zero_denominator"
+        );
+
+        assert!(evaluate(&signal::second_order_transfer_function_v1::DEFINITION, &[]).is_ok());
+        assert!(
+            evaluate(
+                &signal::second_order_transfer_function_v1::DEFINITION,
+                &[("p_b_2", "0.0"), ("p_b_1", "0.0"), ("p_b_0", "1.0")],
+            )
+            .is_ok()
+        );
+        let second_err = evaluate(
+            &signal::second_order_transfer_function_v1::DEFINITION,
+            &[("p_b_2", "0.0"), ("p_b_1", "0.0"), ("p_b_0", "0.0")],
+        )
+        .expect_err("all-zero second-order denominator must fail");
+        assert_eq!(second_err.len(), 1);
+        assert_eq!(
+            second_err.first().unwrap().translate_data().message_key(),
+            "built_in_registry_transfer_function_zero_denominator"
+        );
     }
 }

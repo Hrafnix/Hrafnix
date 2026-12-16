@@ -7,6 +7,30 @@ use std::collections::HashMap;
 #[allow(clippy::too_many_lines)] // Flat catalog table; grows with the built-in component set.
 pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStringTranslationMap) {
     translation_map.set_translation_key(
+        "A JK latch with set and reset inputs and complementary outputs.",
+        HashMap::from([
+            (
+                "en",
+                "A JK latch with set and reset inputs and complementary outputs.",
+            ),
+            ("zh", "具有置位和复位输入及互补输出的 JK 锁存器。"),
+            (
+                "de",
+                "Ein JK-Latch mit Setz- und Rücksetzeingängen sowie komplementären Ausgängen.",
+            ),
+            (
+                "es",
+                "Un biestable JK con entradas de activación y reinicio y salidas complementarias.",
+            ),
+            (
+                "fr",
+                "Une bascule JK avec entrées de mise à un et de remise à zéro et sorties complémentaires.",
+            ),
+            ("ja", "セット入力とリセット入力、および相補出力を持つJKラッチ。"),
+            ("ko", "설정 및 재설정 입력과 상보 출력을 갖는 JK 래치."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A flexible geared shaft connecting two rotational mechanical attachment points.",
         HashMap::from([
             ("en", "A flexible geared shaft connecting two rotational mechanical attachment points."),
@@ -64,6 +88,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Un ressort linéaire qui devient mou quand ses points de raccordement s'écartent au-delà de la longueur libre."),
             ("ja", "接続点が自由長を超えて離れると遊びになる線形ばね。"),
             ("ko", "연결점들이 자유 길이 이상으로 떨어지면 장력이 풀리는 선형 스프링."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A proportional-integral controller with a lead compensator.",
+        HashMap::from([
+            (
+                "en",
+                "A proportional-integral controller with a lead compensator.",
+            ),
+            ("zh", "带超前补偿器的比例-积分控制器。"),
+            (
+                "de",
+                "Ein Proportional-Integral-Regler mit Vorhaltkompensator.",
+            ),
+            (
+                "es",
+                "Un controlador proporcional-integral con compensador de adelanto.",
+            ),
+            (
+                "fr",
+                "Un régulateur proportionnel-intégral avec compensateur à avance de phase.",
+            ),
+            ("ja", "進み補償器を備えた比例積分制御器。"),
+            ("ko", "리드 보상기를 갖춘 비례-적분 제어기."),
         ]),
     );
     translation_map.set_translation_key(
@@ -145,6 +193,27 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "2つの回転機械接続点を持つ回転慣性。"),
             ("ko", "두 개의 회전 기계 연결점을 가진 관성 모멘트."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A set-reset flip-flop latch operating on scalar logic inputs.",
+        HashMap::from([
+            (
+                "en",
+                "A set-reset flip-flop latch operating on scalar logic inputs.",
+            ),
+            ("zh", "作用于标量逻辑输入的置位-复位触发锁存器。"),
+            ("de", "Ein Set-Reset-Flipflop für skalare Logikeingänge."),
+            (
+                "es",
+                "Un biestable set-reset que opera con entradas lógicas escalares.",
+            ),
+            (
+                "fr",
+                "Une bascule set-reset fonctionnant sur des entrées logiques scalaires.",
+            ),
+            ("ja", "スカラー論理入力で動作するセット・リセットラッチ。"),
+            ("ko", "스칼라 논리 입력으로 동작하는 셋-리셋 래치."),
         ]),
     );
     translation_map.set_translation_key(
@@ -328,6 +397,69 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Actual value",
+        HashMap::from([
+            ("en", "Actual value"),
+            ("zh", "实际值"),
+            ("de", "Istwert"),
+            ("es", "Valor actual"),
+            ("fr", "Valeur réelle"),
+            ("ja", "実測値"),
+            ("ko", "실측값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Adds two scalar input signals.",
+        HashMap::from([
+            ("en", "Adds two scalar input signals."),
+            ("zh", "将两个标量输入信号相加。"),
+            ("de", "Addiert zwei skalare Eingangssignale."),
+            ("es", "Suma dos señales de entrada escalares."),
+            ("fr", "Additionne deux signaux d'entrée scalaires."),
+            ("ja", "2つのスカラー入力信号を加算します。"),
+            ("ko", "두 개의 스칼라 입력 신호를 더합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Adds zero-mean random noise to a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Adds zero-mean random noise to a scalar input signal.",
+            ),
+            ("zh", "向标量输入信号添加零均值随机噪声。"),
+            (
+                "de",
+                "Addiert mittelwertfreies Zufallsrauschen zu einem skalaren Eingangssignal.",
+            ),
+            (
+                "es",
+                "Añade ruido aleatorio de media cero a una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Ajoute un bruit aléatoire de moyenne nulle à un signal d'entrée scalaire.",
+            ),
+            (
+                "ja",
+                "スカラー入力信号に平均0のランダムノイズを加算します。",
+            ),
+            ("ko", "스칼라 입력 신호에 평균 0의 무작위 잡음을 더합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Amplitude",
+        HashMap::from([
+            ("en", "Amplitude"),
+            ("zh", "幅值"),
+            ("de", "Amplitude"),
+            ("es", "Amplitud"),
+            ("fr", "Amplitude"),
+            ("ja", "振幅"),
+            ("ko", "진폭"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Angle",
         HashMap::from([
             ("en", "Angle"),
@@ -376,6 +508,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Applies hysteresis switching between configured lower and upper thresholds.",
+        HashMap::from([
+            ("en", "Applies hysteresis switching between configured lower and upper thresholds."),
+            ("zh", "在配置的上下阈值之间应用滞环切换。"),
+            ("de", "Wendet Hystereseschaltung zwischen konfiguriertem unterem und oberem Schwellenwert an."),
+            ("es", "Aplica conmutación con histéresis entre los umbrales inferior y superior configurados."),
+            ("fr", "Applique une commutation à hystérésis entre les seuils inférieur et supérieur configurés."),
+            ("ja", "設定された下限・上限しきい値間でヒステリシス切替を行います。"),
+            ("ko", "설정된 하한 및 상한 임계값 사이에서 히스테리시스 스위칭을 적용합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Attachment",
         HashMap::from([
             ("en", "Attachment"),
@@ -388,6 +532,102 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Base value",
+        HashMap::from([
+            ("en", "Base value"),
+            ("zh", "基准值"),
+            ("de", "Grundwert"),
+            ("es", "Valor base"),
+            ("fr", "Valeur de base"),
+            ("ja", "基準値"),
+            ("ko", "기준값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Break frequency",
+        HashMap::from([
+            ("en", "Break frequency"),
+            ("zh", "转折频率"),
+            ("de", "Grenzfrequenz"),
+            ("es", "Frecuencia de corte"),
+            ("fr", "Fréquence de coupure"),
+            ("ja", "遮断周波数"),
+            ("ko", "컷오프 주파수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Clock",
+        HashMap::from([
+            ("en", "Clock"),
+            ("zh", "时钟"),
+            ("de", "Takt"),
+            ("es", "Reloj"),
+            ("fr", "Horloge"),
+            ("ja", "クロック"),
+            ("ko", "클럭"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Complementary state",
+        HashMap::from([
+            ("en", "Complementary state"),
+            ("zh", "互补状态"),
+            ("de", "Komplementärer Zustand"),
+            ("es", "Estado complementario"),
+            ("fr", "État complémentaire"),
+            ("ja", "相補状態"),
+            ("ko", "보수 상태"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Computes a PID control signal from reference and actual values.",
+        HashMap::from([
+            (
+                "en",
+                "Computes a PID control signal from reference and actual values.",
+            ),
+            ("zh", "根据参考值和实际值计算PID控制信号。"),
+            ("de", "Berechnet ein PID-Stellsignal aus Soll- und Istwert."),
+            (
+                "es",
+                "Calcula una señal de control PID a partir de los valores de referencia y actual.",
+            ),
+            (
+                "fr",
+                "Calcule un signal de commande PID à partir des valeurs de référence et réelle.",
+            ),
+            ("ja", "指令値と実測値からPID制御信号を計算します。"),
+            ("ko", "기준값과 실측값으로 PID 제어 신호를 계산합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Computes the sum of the first inputs minus the sum of the second inputs.",
+        HashMap::from([
+            (
+                "en",
+                "Computes the sum of the first inputs minus the sum of the second inputs.",
+            ),
+            ("zh", "计算第一组输入之和减去第二组输入之和。"),
+            (
+                "de",
+                "Berechnet die Summe der ersten Eingänge abzüglich der Summe der zweiten Eingänge.",
+            ),
+            (
+                "es",
+                "Calcula la suma de las primeras entradas menos la suma de las segundas entradas.",
+            ),
+            (
+                "fr",
+                "Calcule la somme des premières entrées moins la somme des secondes entrées.",
+            ),
+            ("ja", "1つ目の入力の合計から2つ目の入力の合計を引きます。"),
+            (
+                "ko",
+                "첫 번째 입력들의 합에서 두 번째 입력들의 합을 뺍니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Connects two translational mechanical attachment points without adding dynamics.",
         HashMap::from([
             ("en", "Connects two translational mechanical attachment points without adding dynamics."),
@@ -397,6 +637,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Connecte deux points d'attache mécaniques de translation sans ajouter de dynamique."),
             ("ja", "動特性を追加せずに2つの並進機械接続点を接続します。"),
             ("ko", "동역학을 추가하지 않고 두 병진 기계 연결 지점을 연결합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Consumes connected input signals without producing an output.",
+        HashMap::from([
+            (
+                "en",
+                "Consumes connected input signals without producing an output.",
+            ),
+            ("zh", "消耗连接的输入信号而不产生输出。"),
+            (
+                "de",
+                "Verbraucht angeschlossene Eingangssignale ohne Ausgabe.",
+            ),
+            (
+                "es",
+                "Consume señales de entrada conectadas sin producir una salida.",
+            ),
+            (
+                "fr",
+                "Consomme les signaux d'entrée connectés sans produire de sortie.",
+            ),
+            ("ja", "接続された入力信号を消費し、出力は生成しません。"),
+            ("ko", "연결된 입력 신호를 소비하며 출력은 만들지 않습니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Control signal",
+        HashMap::from([
+            ("en", "Control signal"),
+            ("zh", "控制信号"),
+            ("de", "Stellsignal"),
+            ("es", "Señal de control"),
+            ("fr", "Signal de commande"),
+            ("ja", "制御信号"),
+            ("ko", "제어 신호"),
         ]),
     );
     translation_map.set_translation_key(
@@ -436,6 +712,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Count falling edges",
+        HashMap::from([
+            ("en", "Count falling edges"),
+            ("zh", "计数下降沿"),
+            ("de", "Fallende Flanken zählen"),
+            ("es", "Contar flancos de bajada"),
+            ("fr", "Compter les fronts descendants"),
+            ("ja", "立ち下がりエッジをカウント"),
+            ("ko", "하강 에지 카운트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Count rising edges",
+        HashMap::from([
+            ("en", "Count rising edges"),
+            ("zh", "计数上升沿"),
+            ("de", "Steigende Flanken zählen"),
+            ("es", "Contar flancos de subida"),
+            ("fr", "Compter les fronts montants"),
+            ("ja", "立ち上がりエッジをカウント"),
+            ("ko", "상승 에지 카운트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Counts enabled rising and falling edges on the input signal until reset.",
+        HashMap::from([
+            ("en", "Counts enabled rising and falling edges on the input signal until reset."),
+            ("zh", "在复位前统计输入信号中已启用的上升沿和下降沿。"),
+            (
+                "de",
+                "Zählt aktivierte steigende und fallende Flanken des Eingangssignals bis zum Zurücksetzen.",
+            ),
+            (
+                "es",
+                "Cuenta los flancos ascendentes y descendentes habilitados de la señal de entrada hasta el reinicio.",
+            ),
+            (
+                "fr",
+                "Compte les fronts montants et descendants activés du signal d'entrée jusqu'à la réinitialisation.",
+            ),
+            (
+                "ja",
+                "リセットされるまで入力信号の有効な立ち上がりエッジと立ち下がりエッジを数えます。",
+            ),
+            ("ko", "재설정될 때까지 입력 신호에서 활성화된 상승 및 하강 에지를 셉니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Couples two rotational mechanical attachment points through a geared friction clutch.",
         HashMap::from([
             ("en", "Couples two rotational mechanical attachment points through a geared friction clutch."),
@@ -472,6 +796,132 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Damping ratio",
+        HashMap::from([
+            ("en", "Damping ratio"),
+            ("zh", "阻尼比"),
+            ("de", "Dämpfungsgrad"),
+            ("es", "Relación de amortiguamiento"),
+            ("fr", "Coefficient d'amortissement"),
+            ("ja", "減衰比"),
+            ("ko", "감쇠비"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dead zone end",
+        HashMap::from([
+            ("en", "Dead zone end"),
+            ("zh", "死区终点"),
+            ("de", "Totzonenende"),
+            ("es", "Fin de la zona muerta"),
+            ("fr", "Fin de la zone morte"),
+            ("ja", "デッドゾーン終了"),
+            ("ko", "데드존 끝"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dead zone start",
+        HashMap::from([
+            ("en", "Dead zone start"),
+            ("zh", "死区起点"),
+            ("de", "Totzonenbeginn"),
+            ("es", "Inicio de la zona muerta"),
+            ("fr", "Début de la zone morte"),
+            ("ja", "デッドゾーン開始"),
+            ("ko", "데드존 시작"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Delay time",
+        HashMap::from([
+            ("en", "Delay time"),
+            ("zh", "延迟时间"),
+            ("de", "Verzögerungszeit"),
+            ("es", "Tiempo de retardo"),
+            ("fr", "Temps de retard"),
+            ("ja", "遅延時間"),
+            ("ko", "지연 시간"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Delays a scalar input signal by a configured time duration.",
+        HashMap::from([
+            (
+                "en",
+                "Delays a scalar input signal by a configured time duration.",
+            ),
+            ("zh", "将标量输入信号延迟配置的时间长度。"),
+            (
+                "de",
+                "Verzögert ein skalares Eingangssignal um eine konfigurierte Zeitdauer.",
+            ),
+            (
+                "es",
+                "Retarda una señal de entrada escalar durante una duración de tiempo configurada.",
+            ),
+            (
+                "fr",
+                "Retarde un signal d'entrée scalaire d'une durée configurée.",
+            ),
+            ("ja", "スカラー入力信号を設定された時間だけ遅延させます。"),
+            ("ko", "스칼라 입력 신호를 설정된 시간만큼 지연시킵니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Delays a scalar input signal by a time duration given on a second input.",
+        HashMap::from([
+            ("en", "Delays a scalar input signal by a time duration given on a second input."),
+            ("zh", "按第二个输入给定的时间长度延迟标量输入信号。"),
+            ("de", "Verzögert ein skalares Eingangssignal um eine am zweiten Eingang vorgegebene Zeitdauer."),
+            ("es", "Retarda una señal de entrada escalar según la duración dada en una segunda entrada."),
+            ("fr", "Retarde un signal d'entrée scalaire d'une durée fournie sur une seconde entrée."),
+            ("ja", "2番目の入力で指定された時間だけスカラー入力信号を遅延させます。"),
+            ("ko", "두 번째 입력에 주어진 시간만큼 스칼라 입력 신호를 지연시킵니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Delays a scalar input signal by one simulation time step.",
+        HashMap::from([
+            (
+                "en",
+                "Delays a scalar input signal by one simulation time step.",
+            ),
+            ("zh", "将标量输入信号延迟一个仿真时间步长。"),
+            (
+                "de",
+                "Verzögert ein skalares Eingangssignal um einen Simulationszeitschritt.",
+            ),
+            (
+                "es",
+                "Retarda una señal de entrada escalar un paso de tiempo de simulación.",
+            ),
+            (
+                "fr",
+                "Retarde un signal d'entrée scalaire d'un pas de temps de simulation.",
+            ),
+            (
+                "ja",
+                "スカラー入力信号を1シミュレーション刻みだけ遅延させます。",
+            ),
+            (
+                "ko",
+                "스칼라 입력 신호를 한 시뮬레이션 시간 간격만큼 지연시킵니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Derivative",
+        HashMap::from([
+            ("en", "Derivative"),
+            ("zh", "微分"),
+            ("de", "Ableitung"),
+            ("es", "Derivada"),
+            ("fr", "Dérivée"),
+            ("ja", "微分値"),
+            ("ko", "미분값"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Derivative gain",
         HashMap::from([
             ("en", "Derivative gain"),
@@ -481,6 +931,222 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Gain dérivé"),
             ("ja", "微分ゲイン"),
             ("ko", "미분 이득"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Divides the first scalar input by the second.",
+        HashMap::from([
+            ("en", "Divides the first scalar input by the second."),
+            ("zh", "用第一个标量输入除以第二个。"),
+            (
+                "de",
+                "Dividiert den ersten skalaren Eingang durch den zweiten.",
+            ),
+            ("es", "Divide la primera entrada escalar entre la segunda."),
+            ("fr", "Divise la première entrée scalaire par la seconde."),
+            ("ja", "1つ目のスカラー入力を2つ目で割ります。"),
+            ("ko", "첫 번째 스칼라 입력을 두 번째로 나눕니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Domain error",
+        HashMap::from([
+            ("en", "Domain error"),
+            ("zh", "定义域错误"),
+            ("de", "Definitionsbereichsfehler"),
+            ("es", "Error de dominio"),
+            ("fr", "Erreur de domaine"),
+            ("ja", "定義域エラー"),
+            ("ko", "정의역 오류"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Duty cycle",
+        HashMap::from([
+            ("en", "Duty cycle"),
+            ("zh", "占空比"),
+            ("de", "Tastverhältnis"),
+            ("es", "Ciclo de trabajo"),
+            ("fr", "Rapport cyclique"),
+            ("ja", "デューティ比"),
+            ("ko", "듀티 사이클"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "False",
+        HashMap::from([
+            ("en", "False"),
+            ("zh", "假"),
+            ("de", "Falsch"),
+            ("es", "Falso"),
+            ("fr", "Faux"),
+            ("ja", "偽"),
+            ("ko", "거짓"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a first-order high-pass filter.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a first-order high-pass filter.",
+            ),
+            ("zh", "使用一阶高通滤波器对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert ein skalares Eingangssignal mit einem Hochpassfilter erster Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con un filtro paso alto de primer orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec un filtre passe-haut du premier ordre.",
+            ),
+            (
+                "ja",
+                "1次ハイパスフィルタでスカラー入力をフィルタリングします。",
+            ),
+            ("ko", "1차 고역 통과 필터로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a first-order low-pass filter.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a first-order low-pass filter.",
+            ),
+            ("zh", "使用一阶低通滤波器对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert einen skalaren Eingang mit einem Tiefpass erster Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con un filtro pasa bajos de primer orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec un filtre passe-bas du premier ordre.",
+            ),
+            ("ja", "一次ローパスフィルタでスカラー入力をフィルタします。"),
+            ("ko", "1차 저역 통과 필터로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a first-order transfer function.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a first-order transfer function.",
+            ),
+            ("zh", "使用一阶传递函数对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert einen skalaren Eingang mit einer Transferfunktion erster Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con una función de transferencia de primer orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec une fonction de transfert du premier ordre.",
+            ),
+            ("ja", "一次伝達関数でスカラー入力をフィルタします。"),
+            ("ko", "1차 전달함수로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a second-order high-pass filter.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a second-order high-pass filter.",
+            ),
+            ("zh", "使用二阶高通滤波器对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert ein skalares Eingangssignal mit einem Hochpassfilter zweiter Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con un filtro paso alto de segundo orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec un filtre passe-haut du second ordre.",
+            ),
+            (
+                "ja",
+                "2次ハイパスフィルタでスカラー入力をフィルタリングします。",
+            ),
+            ("ko", "2차 고역 통과 필터로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a second-order low-pass filter.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a second-order low-pass filter.",
+            ),
+            ("zh", "使用二阶低通滤波器对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert ein skalares Eingangssignal mit einem Tiefpassfilter zweiter Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con un filtro paso bajo de segundo orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec un filtre passe-bas du second ordre.",
+            ),
+            (
+                "ja",
+                "2次ローパスフィルタでスカラー入力をフィルタリングします。",
+            ),
+            ("ko", "2차 저역 통과 필터로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filters a scalar input with a second-order transfer function.",
+        HashMap::from([
+            (
+                "en",
+                "Filters a scalar input with a second-order transfer function.",
+            ),
+            ("zh", "使用二阶传递函数对标量输入进行滤波。"),
+            (
+                "de",
+                "Filtert einen skalaren Eingang mit einer Transferfunktion zweiter Ordnung.",
+            ),
+            (
+                "es",
+                "Filtra una entrada escalar con una función de transferencia de segundo orden.",
+            ),
+            (
+                "fr",
+                "Filtre une entrée scalaire avec une fonction de transfert du second ordre.",
+            ),
+            ("ja", "二次伝達関数でスカラー入力をフィルタします。"),
+            ("ko", "2차 전달함수로 스칼라 입력을 필터링합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "First input",
+        HashMap::from([
+            ("en", "First input"),
+            ("zh", "第一输入"),
+            ("de", "Erster Eingang"),
+            ("es", "Primera entrada"),
+            ("fr", "Première entrée"),
+            ("ja", "第1入力"),
+            ("ko", "첫 번째 입력"),
         ]),
     );
     translation_map.set_translation_key(
@@ -505,6 +1171,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Force"),
             ("ja", "力"),
             ("ko", "힘"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Frequency",
+        HashMap::from([
+            ("en", "Frequency"),
+            ("zh", "频率"),
+            ("de", "Frequenz"),
+            ("es", "Frecuencia"),
+            ("fr", "Fréquence"),
+            ("ja", "周波数"),
+            ("ko", "주파수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -592,6 +1270,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Initial value",
+        HashMap::from([
+            ("en", "Initial value"),
+            ("zh", "初始值"),
+            ("de", "Anfangswert"),
+            ("es", "Valor inicial"),
+            ("fr", "Valeur initiale"),
+            ("ja", "初期値"),
+            ("ko", "초기값"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Initial velocity",
         HashMap::from([
             ("en", "Initial velocity"),
@@ -616,6 +1306,78 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Input 1",
+        HashMap::from([
+            ("en", "Input 1"),
+            ("zh", "输入1"),
+            ("de", "Eingang 1"),
+            ("es", "Entrada 1"),
+            ("fr", "Entrée 1"),
+            ("ja", "入力1"),
+            ("ko", "입력 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Input 2",
+        HashMap::from([
+            ("en", "Input 2"),
+            ("zh", "输入2"),
+            ("de", "Eingang 2"),
+            ("es", "Entrada 2"),
+            ("fr", "Entrée 2"),
+            ("ja", "入力2"),
+            ("ko", "입력 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Input 3",
+        HashMap::from([
+            ("en", "Input 3"),
+            ("zh", "输入 3"),
+            ("de", "Eingang 3"),
+            ("es", "Entrada 3"),
+            ("fr", "Entrée 3"),
+            ("ja", "入力 3"),
+            ("ko", "입력 3"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Input 4",
+        HashMap::from([
+            ("en", "Input 4"),
+            ("zh", "输入 4"),
+            ("de", "Eingang 4"),
+            ("es", "Entrada 4"),
+            ("fr", "Entrée 4"),
+            ("ja", "入力 4"),
+            ("ko", "입력 4"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Input selection",
+        HashMap::from([
+            ("en", "Input selection"),
+            ("zh", "输入选择"),
+            ("de", "Eingangsauswahl"),
+            ("es", "Selección de entrada"),
+            ("fr", "Sélection d'entrée"),
+            ("ja", "入力選択"),
+            ("ko", "입력 선택"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Integral control signal",
+        HashMap::from([
+            ("en", "Integral control signal"),
+            ("zh", "积分控制信号"),
+            ("de", "Signal des Integralanteils"),
+            ("es", "Señal de control integral"),
+            ("fr", "Signal de commande intégral"),
+            ("ja", "積分制御信号"),
+            ("ko", "적분 제어 신호"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Integral gain",
         HashMap::from([
             ("en", "Integral gain"),
@@ -628,6 +1390,84 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Integrates a scalar input signal over time.",
+        HashMap::from([
+            ("en", "Integrates a scalar input signal over time."),
+            ("zh", "对标量输入信号进行时间积分。"),
+            (
+                "de",
+                "Integriert ein skalares Eingangssignal über die Zeit.",
+            ),
+            (
+                "es",
+                "Integra una señal de entrada escalar a lo largo del tiempo.",
+            ),
+            ("fr", "Intègre un signal d'entrée scalaire dans le temps."),
+            ("ja", "スカラー入力信号を時間積分します。"),
+            ("ko", "스칼라 입력 신호를 시간 적분합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Interpolates a scalar output from a one-dimensional lookup table.",
+        HashMap::from([
+            ("en", "Interpolates a scalar output from a one-dimensional lookup table."),
+            ("zh", "从一维查找表中插值输出标量。"),
+            ("de", "Interpoliert einen skalaren Ausgang aus einer eindimensionalen Nachschlagetabelle."),
+            ("es", "Interpola una salida escalar a partir de una tabla de búsqueda unidimensional."),
+            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance unidimensionnelle."),
+            ("ja", "1次元ルックアップテーブルからスカラー出力を補間します。"),
+            ("ko", "1차원 룩업 테이블에서 스칼라 출력을 보간합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Interpolates a scalar output from a two-dimensional lookup table.",
+        HashMap::from([
+            ("en", "Interpolates a scalar output from a two-dimensional lookup table."),
+            ("zh", "从二维查找表中插值输出标量。"),
+            ("de", "Interpoliert einen skalaren Ausgang aus einer zweidimensionalen Nachschlagetabelle."),
+            ("es", "Interpola una salida escalar a partir de una tabla de búsqueda bidimensional."),
+            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance bidimensionnelle."),
+            ("ja", "2次元ルックアップテーブルからスカラー出力を補間します。"),
+            ("ko", "2차원 룩업 테이블에서 스칼라 출력을 보간합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Inverts a scalar input.",
+        HashMap::from([
+            ("en", "Inverts a scalar input."),
+            ("zh", "对标量输入取反。"),
+            ("de", "Invertiert einen skalaren Eingang."),
+            ("es", "Invierte una entrada escalar."),
+            ("fr", "Inverse une entrée scalaire."),
+            ("ja", "スカラー入力を反転します。"),
+            ("ko", "스칼라 입력을 반전합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "J input",
+        HashMap::from([
+            ("en", "J input"),
+            ("zh", "J输入"),
+            ("de", "J-Eingang"),
+            ("es", "Entrada J"),
+            ("fr", "Entrée J"),
+            ("ja", "J入力"),
+            ("ko", "J 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "K input",
+        HashMap::from([
+            ("en", "K input"),
+            ("zh", "K输入"),
+            ("de", "K-Eingang"),
+            ("es", "Entrada K"),
+            ("fr", "Entrée K"),
+            ("ja", "K入力"),
+            ("ko", "K 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Kinetic friction",
         HashMap::from([
             ("en", "Kinetic friction"),
@@ -637,6 +1477,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Frottement cinétique"),
             ("ja", "動摩擦"),
             ("ko", "운동 마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lead frequency",
+        HashMap::from([
+            ("en", "Lead frequency"),
+            ("zh", "超前频率"),
+            ("de", "Vorhaltfrequenz"),
+            ("es", "Frecuencia de adelanto"),
+            ("fr", "Fréquence d'avance"),
+            ("ja", "進み周波数"),
+            ("ko", "리드 주파수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -688,6 +1540,93 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Limited error",
+        HashMap::from([
+            ("en", "Limited error"),
+            ("zh", "受限误差"),
+            ("de", "Begrenzter Fehler"),
+            ("es", "Error limitado"),
+            ("fr", "Erreur limitée"),
+            ("ja", "制限誤差"),
+            ("ko", "제한 오차"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Limits a scalar input to the configured upper and lower limits.",
+        HashMap::from([
+            (
+                "en",
+                "Limits a scalar input to the configured upper and lower limits.",
+            ),
+            ("zh", "将标量输入限制在配置的上下限之间。"),
+            (
+                "de",
+                "Begrenzt einen skalaren Eingang auf die konfigurierte obere und untere Grenze.",
+            ),
+            (
+                "es",
+                "Limita una entrada escalar a los límites superior e inferior configurados.",
+            ),
+            (
+                "fr",
+                "Limite une entrée scalaire aux limites supérieure et inférieure configurées.",
+            ),
+            ("ja", "スカラー入力を設定された上限・下限に制限します。"),
+            ("ko", "스칼라 입력을 설정된 상한과 하한으로 제한합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Limits the rate of change of a scalar input.",
+        HashMap::from([
+            ("en", "Limits the rate of change of a scalar input."),
+            ("zh", "限制标量输入的变化速率。"),
+            ("de", "Begrenzt die Änderungsrate eines skalaren Eingangs."),
+            ("es", "Limita la tasa de cambio de una entrada escalar."),
+            (
+                "fr",
+                "Limite la vitesse de variation d'une entrée scalaire.",
+            ),
+            ("ja", "スカラー入力の変化速率を制限します。"),
+            ("ko", "스칼라 입력의 변화율을 제한합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lookup table",
+        HashMap::from([
+            ("en", "Lookup table"),
+            ("zh", "查找表"),
+            ("de", "Nachschlagetabelle"),
+            ("es", "Tabla de búsqueda"),
+            ("fr", "Table de correspondance"),
+            ("ja", "ルックアップテーブル"),
+            ("ko", "룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lower limit",
+        HashMap::from([
+            ("en", "Lower limit"),
+            ("zh", "下限"),
+            ("de", "Untere Grenze"),
+            ("es", "Límite inferior"),
+            ("fr", "Limite inférieure"),
+            ("ja", "下限値"),
+            ("ko", "하한"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lower threshold",
+        HashMap::from([
+            ("en", "Lower threshold"),
+            ("zh", "下阈值"),
+            ("de", "Unterer Schwellenwert"),
+            ("es", "Umbral inferior"),
+            ("fr", "Seuil inférieur"),
+            ("ja", "下限しきい値"),
+            ("ko", "하한 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Maximum angle",
         HashMap::from([
             ("en", "Maximum angle"),
@@ -697,6 +1636,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Angle maximal"),
             ("ja", "最大角度"),
             ("ko", "최대 각도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum decrease rate",
+        HashMap::from([
+            ("en", "Maximum decrease rate"),
+            ("zh", "最大减小率"),
+            ("de", "Maximale Abfallrate"),
+            ("es", "Tasa máxima de disminución"),
+            ("fr", "Taux de diminution maximal"),
+            ("ja", "最大下降率"),
+            ("ko", "최대 감소율"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum delay",
+        HashMap::from([
+            ("en", "Maximum delay"),
+            ("zh", "最大延迟"),
+            ("de", "Maximale Verzögerung"),
+            ("es", "Retardo máximo"),
+            ("fr", "Retard maximal"),
+            ("ja", "最大遅延"),
+            ("ko", "최대 지연"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum increase rate",
+        HashMap::from([
+            ("en", "Maximum increase rate"),
+            ("zh", "最大增长率"),
+            ("de", "Maximale Anstiegsrate"),
+            ("es", "Tasa máxima de aumento"),
+            ("fr", "Taux d'augmentation maximal"),
+            ("ja", "最大上昇率"),
+            ("ko", "최대 증가율"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum output",
+        HashMap::from([
+            ("en", "Maximum output"),
+            ("zh", "最大输出"),
+            ("de", "Maximale Ausgabe"),
+            ("es", "Salida máxima"),
+            ("fr", "Sortie maximale"),
+            ("ja", "最大出力"),
+            ("ko", "최대 출력"),
         ]),
     );
     translation_map.set_translation_key(
@@ -721,6 +1708,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Couple maximal"),
             ("ja", "最大トルク"),
             ("ko", "최대 토크"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Mean",
+        HashMap::from([
+            ("en", "Mean"),
+            ("zh", "均值"),
+            ("de", "Mittelwert"),
+            ("es", "Media"),
+            ("fr", "Moyenne"),
+            ("ja", "平均"),
+            ("ko", "평균"),
         ]),
     );
     translation_map.set_translation_key(
@@ -880,6 +1879,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Minimum output",
+        HashMap::from([
+            ("en", "Minimum output"),
+            ("zh", "最小输出"),
+            ("de", "Minimale Ausgabe"),
+            ("es", "Salida mínima"),
+            ("fr", "Sortie minimale"),
+            ("ja", "最小出力"),
+            ("ko", "최소 출력"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Minimum position",
         HashMap::from([
             ("en", "Minimum position"),
@@ -922,6 +1933,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Multiplies two scalar input signals.",
+        HashMap::from([
+            ("en", "Multiplies two scalar input signals."),
+            ("zh", "将两个标量输入信号相乘。"),
+            ("de", "Multipliziert zwei skalare Eingangssignale."),
+            ("es", "Multiplica dos señales de entrada escalares."),
+            ("fr", "Multiplie deux signaux d'entrée scalaires."),
+            ("ja", "2つのスカラー入力信号を乗算します。"),
+            ("ko", "두 개의 스칼라 입력 신호를 곱합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Numerical damping",
         HashMap::from([
             ("en", "Numerical damping"),
@@ -934,6 +1957,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Offset",
+        HashMap::from([
+            ("en", "Offset"),
+            ("zh", "偏移"),
+            ("de", "Versatz"),
+            ("es", "Desplazamiento"),
+            ("fr", "Décalage"),
+            ("ja", "オフセット"),
+            ("ko", "오프셋"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Output",
         HashMap::from([
             ("en", "Output"),
@@ -943,6 +1978,753 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Sortie"),
             ("ja", "出力"),
             ("ko", "출력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Output 1",
+        HashMap::from([
+            ("en", "Output 1"),
+            ("zh", "输出 1"),
+            ("de", "Ausgang 1"),
+            ("es", "Salida 1"),
+            ("fr", "Sortie 1"),
+            ("ja", "出力 1"),
+            ("ko", "출력 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Output 2",
+        HashMap::from([
+            ("en", "Output 2"),
+            ("zh", "输出 2"),
+            ("de", "Ausgang 2"),
+            ("es", "Salida 2"),
+            ("fr", "Sortie 2"),
+            ("ja", "出力 2"),
+            ("ko", "출력 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Output 3",
+        HashMap::from([
+            ("en", "Output 3"),
+            ("zh", "输出 3"),
+            ("de", "Ausgang 3"),
+            ("es", "Salida 3"),
+            ("fr", "Sortie 3"),
+            ("ja", "出力 3"),
+            ("ko", "출력 3"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Output 4",
+        HashMap::from([
+            ("en", "Output 4"),
+            ("zh", "输出 4"),
+            ("de", "Ausgang 4"),
+            ("es", "Salida 4"),
+            ("fr", "Sortie 4"),
+            ("ja", "出力 4"),
+            ("ko", "출력 4"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
+        HashMap::from([
+            ("en", "Outputs a base value that ramps by the amplitude between the start time and the stop time."),
+            ("zh", "输出在开始时间和停止时间之间按幅值线性增长的基础值。"),
+            ("de", "Gibt einen Grundwert aus, der zwischen Startzeit und Stoppzeit um die Amplitude ansteigt."),
+            ("es", "Salta un valor base que aumenta linealmente por la amplitud entre el inicio y el final."),
+            ("fr", "Fournit une valeur de base qui augmente linéairement de l'amplitude entre l'instant de début et celui de fin."),
+            ("ja", "開始時刻から停止時刻まで振幅だけランプ変化する場合の基準値を出力します。"),
+            ("ko", "시작 시각부터 종료 시각까지 진폭만큼 증가하는 기준값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a base value that rises by the amplitude at the start time and returns at the stop time.",
+        HashMap::from([
+            ("en", "Outputs a base value that rises by the amplitude at the start time and returns at the stop time."),
+            ("zh", "输出在开始时刻按幅值跃升、并在停止时刻返回的基础值。"),
+            ("de", "Gibt einen Grundwert aus, der zur Startzeit um die Amplitude springt und zur Stoppzeit zurückkehrt."),
+            ("es", "Salta un valor base que sube por la amplitud al inicio y vuelve al final."),
+            ("fr", "Fournit une valeur de base qui monte de l'amplitude au début et redescend à la fin."),
+            ("ja", "開始時刻に振幅だけ立ち上がり、停止時刻に戻る基準値を出力します。"),
+            ("ko", "시작 시각에 진폭만큼 올라갔다가 종료 시각에 돌아오는 기준값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a base value that steps by the amplitude at the step time.",
+        HashMap::from([
+            ("en", "Outputs a base value that steps by the amplitude at the step time."),
+            ("zh", "输出在阶跃时刻按幅值跃变的基础值。"),
+            ("de", "Gibt einen Grundwert aus, der zur Stufe um die Amplitude springt."),
+            ("es", "Salta un valor base que aumenta por la amplitud en el instante del escalón."),
+            ("fr", "Fournit une valeur de base qui passe par un marche de l'amplitude à l'instant du marche."),
+            ("ja", "ステップ時刻に振幅だけ変化する基準値を出力します。"),
+            ("ko", "계단 시각에 진폭만큼 변하는 기준값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a configured constant value.",
+        HashMap::from([
+            ("en", "Outputs a configured constant value."),
+            ("zh", "输出配置的常数值。"),
+            ("de", "Gibt einen konfigurierten Konstantwert aus."),
+            ("es", "Salta un valor constante configurado."),
+            ("fr", "Fournit une valeur constante configurée."),
+            ("ja", "設定された定数値を出力します。"),
+            ("ko", "설정된 상수 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a periodic pulse wave with configured frequency and duty cycle.",
+        HashMap::from([
+            ("en", "Outputs a periodic pulse wave with configured frequency and duty cycle."),
+            ("zh", "输出具有配置频率和占空比的周期脉冲波。"),
+            ("de", "Gibt eine periodische Pulswelle mit konfigurierter Frequenz und Tastverhältnis aus."),
+            ("es", "Emite una onda de pulsos periódica con frecuencia y ciclo de trabajo configurados."),
+            ("fr", "Produit une onde impulsionnelle périodique avec fréquence et rapport cyclique configurés."),
+            ("ja", "設定された周波数とデューティ比の周期パルス波を出力します。"),
+            ("ko", "설정된 주파수와 듀티 사이클의 주기적 펄스파를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a random scalar noise signal with configured mean and standard deviation.",
+        HashMap::from([
+            ("en", "Outputs a random scalar noise signal with configured mean and standard deviation."),
+            ("zh", "输出具有配置均值和标准差的随机标量噪声信号。"),
+            ("de", "Gibt ein zufälliges skalares Rauschsignal mit konfiguriertem Mittelwert und Standardabweichung aus."),
+            ("es", "Emite una señal de ruido escalar aleatoria con media y desviación estándar configuradas."),
+            ("fr", "Produit un signal de bruit scalaire aléatoire avec moyenne et écart type configurés."),
+            ("ja", "設定された平均と標準偏差のランダムスカラーノイズ信号を出力します。"),
+            ("ko", "설정된 평균과 표준 편차를 가진 무작위 스칼라 잡음 신호를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a sine wave with the configured amplitude, frequency, and offset.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs a sine wave with the configured amplitude, frequency, and offset.",
+            ),
+            ("zh", "输出具有配置幅值、频率和偏移的正弦波。"),
+            (
+                "de",
+                "Gibt eine Sinuswelle mit konfigurierter Amplitude, Frequenz und Versatz aus.",
+            ),
+            (
+                "es",
+                "Salta una onda sinusoidal con amplitud, frecuencia y desplazamiento configurados.",
+            ),
+            (
+                "fr",
+                "Fournit une onde sinusoïdale avec amplitude, fréquence et décalage configurés.",
+            ),
+            (
+                "ja",
+                "設定された振幅・周波数・オフセットの正弦波を出力します。",
+            ),
+            ("ko", "설정된 진폭·주파수·오프셋의 정현파를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a smooth step transition between the base value and amplitude.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs a smooth step transition between the base value and amplitude.",
+            ),
+            ("zh", "输出基准值与幅值之间的平滑阶跃过渡。"),
+            (
+                "de",
+                "Gibt einen sanften Sprungübergang zwischen Basiswert und Amplitude aus.",
+            ),
+            (
+                "es",
+                "Emite una transición escalonada suave entre el valor base y la amplitud.",
+            ),
+            (
+                "fr",
+                "Produit une transition en échelon lissée entre la valeur de base et l'amplitude.",
+            ),
+            ("ja", "基準値と振幅の間の滑らかなステップ遷移を出力します。"),
+            (
+                "ko",
+                "기본값과 진폭 사이의 부드러운 스텝 전환을 출력합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a square wave with the configured base value, amplitude, and frequency.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs a square wave with the configured base value, amplitude, and frequency.",
+            ),
+            ("zh", "输出具有配置基准值、幅值和频率的方波。"),
+            (
+                "de",
+                "Gibt eine Rechteckwelle mit konfiguriertem Grundwert, Amplitude und Frequenz aus.",
+            ),
+            (
+                "es",
+                "Salta una onda cuadrada con valor base, amplitud y frecuencia configurados.",
+            ),
+            (
+                "fr",
+                "Fournit une onde carrée avec valeur de base, amplitude et fréquence configurées.",
+            ),
+            ("ja", "設定された基準値・振幅・周波数の矩形波を出力します。"),
+            ("ko", "설정된 기준값·진폭·주파수의 사각파를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs a staircase signal stepping at regular intervals.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs a staircase signal stepping at regular intervals.",
+            ),
+            ("zh", "输出按固定时间间隔递进的阶梯信号。"),
+            (
+                "de",
+                "Gibt ein Treppensignal mit regelmäßigen Stufenintervallen aus.",
+            ),
+            (
+                "es",
+                "Emite una señal en escalera con incrementos a intervalos regulares.",
+            ),
+            (
+                "fr",
+                "Produit un signal en escalier progressant à intervalles réguliers.",
+            ),
+            ("ja", "一定間隔で段階的に変化する階段信号を出力します。"),
+            (
+                "ko",
+                "일정한 간격으로 단계적으로 변하는 계단 신호를 출력합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the absolute value of a scalar input.",
+        HashMap::from([
+            ("en", "Outputs the absolute value of a scalar input."),
+            ("zh", "输出标量输入的绝对值。"),
+            ("de", "Gibt den Absolutwert eines skalaren Eingangs aus."),
+            ("es", "Salta el valor absoluto de una entrada escalar."),
+            ("fr", "Fournit la valeur absolue d'une entrée scalaire."),
+            ("ja", "スカラー入力の絶対値を出力します。"),
+            ("ko", "스칼라 입력의 절대값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the base-10 logarithm of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the base-10 logarithm of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的以10为底对数。"),
+            (
+                "de",
+                "Gibt den dekadischen Logarithmus eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite el logaritmo en base 10 de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit le logarithme décimal d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の常用対数を出力します。"),
+            ("ko", "스칼라 입력 신호의 상용로그를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the cosine of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the cosine of a scalar input signal."),
+            ("zh", "输出标量输入信号的余弦值。"),
+            ("de", "Gibt den Kosinus eines skalaren Eingangssignals aus."),
+            ("es", "Emite el coseno de una señal de entrada escalar."),
+            ("fr", "Produit le cosinus d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の余弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 코사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the current simulation time step.",
+        HashMap::from([
+            ("en", "Outputs the current simulation time step."),
+            ("zh", "输出当前仿真时间步长。"),
+            ("de", "Gibt den aktuellen Simulationszeitschritt aus."),
+            ("es", "Emite el paso de tiempo actual de la simulación."),
+            ("fr", "Produit le pas de temps actuel de la simulation."),
+            ("ja", "現在のシミュレーション時間刻みを出力します。"),
+            ("ko", "현재 시뮬레이션 시간 간격을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the current simulation time.",
+        HashMap::from([
+            ("en", "Outputs the current simulation time."),
+            ("zh", "输出当前仿真时间。"),
+            ("de", "Gibt die aktuelle Simulationszeit aus."),
+            ("es", "Salta el tiempo de simulación actual."),
+            ("fr", "Fournit l'heure de simulation actuelle."),
+            ("ja", "現在のシミュレーション時刻を出力します。"),
+            ("ko", "현재 시뮬레이션 시간을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the exponential of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the exponential of a scalar input signal."),
+            ("zh", "输出标量输入信号的指数值。"),
+            (
+                "de",
+                "Gibt die Exponentialfunktion eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite la exponencial de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit l'exponentielle d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の指数を出力します。"),
+            ("ko", "스칼라 입력 신호의 지수 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the hyperbolic cosine of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the hyperbolic cosine of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的双曲余弦值。"),
+            (
+                "de",
+                "Gibt den Kosinus hyperbolicus eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite el coseno hiperbólico de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit le cosinus hyperbolique d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の双曲線余弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 쌍곡선 코사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the hyperbolic sine of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the hyperbolic sine of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的双曲正弦值。"),
+            (
+                "de",
+                "Gibt den Sinus hyperbolicus eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite el seno hiperbólico de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit le sinus hyperbolique d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の双曲線正弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 쌍곡선 사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the hyperbolic tangent of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the hyperbolic tangent of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的双曲正切值。"),
+            (
+                "de",
+                "Gibt den Tangens hyperbolicus eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite la tangente hiperbólica de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit la tangente hyperbolique d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の双曲線正接を出力します。"),
+            ("ko", "스칼라 입력 신호의 쌍곡선 탄젠트 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the inverse cosine of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the inverse cosine of a scalar input signal."),
+            ("zh", "输出标量输入信号的反余弦值。"),
+            (
+                "de",
+                "Gibt den Arkuskosinus eines skalaren Eingangssignals aus.",
+            ),
+            ("es", "Emite el arcocoseno de una señal de entrada escalar."),
+            ("fr", "Produit l'arc cosinus d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の逆余弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 아크코사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the inverse sine of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the inverse sine of a scalar input signal."),
+            ("zh", "输出标量输入信号的反正弦值。"),
+            (
+                "de",
+                "Gibt den Arkussinus eines skalaren Eingangssignals aus.",
+            ),
+            ("es", "Emite el arcoseno de una señal de entrada escalar."),
+            ("fr", "Produit l'arc sinus d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の逆正弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 아크사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the inverse tangent of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the inverse tangent of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的反正切值。"),
+            (
+                "de",
+                "Gibt den Arkustangens eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite el arcotangente de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit l'arc tangente d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の逆正接を出力します。"),
+            ("ko", "스칼라 입력 신호의 아크탄젠트 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the maximum of all connected input signals.",
+        HashMap::from([
+            ("en", "Outputs the maximum of all connected input signals."),
+            ("zh", "输出所有连接的输入信号中的最大值。"),
+            (
+                "de",
+                "Gibt das Maximum aller angeschlossenen Eingangssignale aus.",
+            ),
+            (
+                "es",
+                "Salta el máximo de todas las señales de entrada conectadas.",
+            ),
+            (
+                "fr",
+                "Fournit le maximum de tous les signaux d'entrée connectés.",
+            ),
+            ("ja", "接続されたすべての入力信号の最大値を出力します。"),
+            ("ko", "연결된 모든 입력 신호의 최댓값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the minimum of all connected input signals.",
+        HashMap::from([
+            ("en", "Outputs the minimum of all connected input signals."),
+            ("zh", "输出所有连接的输入信号中的最小值。"),
+            (
+                "de",
+                "Gibt das Minimum aller angeschlossenen Eingangssignale aus.",
+            ),
+            (
+                "es",
+                "Salta el mínimo de todas las señales de entrada conectadas.",
+            ),
+            (
+                "fr",
+                "Fournit le minimum de tous les signaux d'entrée connectés.",
+            ),
+            ("ja", "接続されたすべての入力信号の最小値を出力します。"),
+            ("ko", "연결된 모든 입력 신호의 최솟값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the natural logarithm of a scalar input signal.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the natural logarithm of a scalar input signal.",
+            ),
+            ("zh", "输出标量输入信号的自然对数。"),
+            (
+                "de",
+                "Gibt den natürlichen Logarithmus eines skalaren Eingangssignals aus.",
+            ),
+            (
+                "es",
+                "Emite el logaritmo natural de una señal de entrada escalar.",
+            ),
+            (
+                "fr",
+                "Produit le logarithme naturel d'un signal d'entrée scalaire.",
+            ),
+            ("ja", "スカラー入力信号の自然対数を出力します。"),
+            ("ko", "스칼라 입력 신호의 자연로그를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the sign of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the sign of a scalar input signal."),
+            ("zh", "输出标量输入信号的符号。"),
+            (
+                "de",
+                "Gibt das Vorzeichen eines skalaren Eingangssignals aus.",
+            ),
+            ("es", "Emite el signo de una señal de entrada escalar."),
+            ("fr", "Produit le signe d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の符号を出力します。"),
+            ("ko", "스칼라 입력 신호의 부호를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the sine of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the sine of a scalar input signal."),
+            ("zh", "输出标量输入信号的正弦值。"),
+            ("de", "Gibt den Sinus eines skalaren Eingangssignals aus."),
+            ("es", "Emite el seno de una señal de entrada escalar."),
+            ("fr", "Produit le sinus d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の正弦を出力します。"),
+            ("ko", "스칼라 입력 신호의 사인 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the square of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the square of a scalar input signal."),
+            ("zh", "输出标量输入信号的平方。"),
+            ("de", "Gibt das Quadrat eines skalaren Eingangssignals aus."),
+            ("es", "Emite el cuadrado de una señal de entrada escalar."),
+            ("fr", "Produit le carré d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の二乗を出力します。"),
+            ("ko", "스칼라 입력 신호의 제곱을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the square root of a scalar input.",
+        HashMap::from([
+            ("en", "Outputs the square root of a scalar input."),
+            ("zh", "输出标量输入的平方根。"),
+            ("de", "Gibt die Quadratwurzel eines skalaren Eingangs aus."),
+            ("es", "Salta la raíz cuadrada de una entrada escalar."),
+            ("fr", "Fournit la racine carrée d'une entrée scalaire."),
+            ("ja", "スカラー入力の平方根を出力します。"),
+            ("ko", "스칼라 입력의 제곱근을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the tangent of a scalar input signal.",
+        HashMap::from([
+            ("en", "Outputs the tangent of a scalar input signal."),
+            ("zh", "输出标量输入信号的正切值。"),
+            ("de", "Gibt den Tangens eines skalaren Eingangssignals aus."),
+            ("es", "Emite la tangente de una señal de entrada escalar."),
+            ("fr", "Produit la tangente d'un signal d'entrée scalaire."),
+            ("ja", "スカラー入力信号の正接を出力します。"),
+            ("ko", "스칼라 입력 신호의 탄젠트 값을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs the two-argument arctangent of two scalar inputs.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs the two-argument arctangent of two scalar inputs.",
+            ),
+            ("zh", "输出两个标量输入的二元反正切值。"),
+            (
+                "de",
+                "Gibt den Zweiargument-Arkustangens zweier skalarer Eingänge aus.",
+            ),
+            (
+                "es",
+                "Emite el arcotangente de dos argumentos de dos entradas escalares.",
+            ),
+            (
+                "fr",
+                "Produit l'arc tangente à deux arguments de deux entrées scalaires.",
+            ),
+            ("ja", "2つのスカラー入力の2引数逆正接を出力します。"),
+            ("ko", "두 스칼라 입력의 2인수 아크탄젠트를 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs true only when both scalar inputs are true.",
+        HashMap::from([
+            ("en", "Outputs true only when both scalar inputs are true."),
+            ("zh", "仅当两个标量输入均为真时输出真。"),
+            (
+                "de",
+                "Gibt nur dann wahr aus, wenn beide skalaren Eingänge wahr sind.",
+            ),
+            (
+                "es",
+                "Salta verdadero solo cuando ambas entradas escalares son verdaderas.",
+            ),
+            (
+                "fr",
+                "Fournit vrai seulement quand les deux entrées scalaires sont vraies.",
+            ),
+            (
+                "ja",
+                "2つのスカラー入力がどちらも真のときのみ真を出力します。",
+            ),
+            ("ko", "두 스칼라 입력이 모두 참일 때만 참을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs true when at least one scalar input is true.",
+        HashMap::from([
+            ("en", "Outputs true when at least one scalar input is true."),
+            ("zh", "当至少一个标量输入为真时输出真。"),
+            (
+                "de",
+                "Gibt wahr aus, wenn mindestens ein skalarer Eingang wahr ist.",
+            ),
+            (
+                "es",
+                "Salta verdadero cuando al menos una entrada escalar es verdadera.",
+            ),
+            (
+                "fr",
+                "Fournit vrai quand au moins une entrée scalaire est vraie.",
+            ),
+            (
+                "ja",
+                "少なくとも1つのスカラー入力が真のとき真を出力します。",
+            ),
+            ("ko", "적어도 하나의 스칼라 입력이 참일 때 참을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs true when exactly one of the two scalar inputs is true.",
+        HashMap::from([
+            ("en", "Outputs true when exactly one of the two scalar inputs is true."),
+            ("zh", "仅当两个标量输入中恰有一个为真时输出真。"),
+            ("de", "Gibt wahr aus, wenn genau einer der beiden skalaren Eingänge wahr ist."),
+            ("es", "Emite verdadero cuando exactamente una de las dos entradas escalares es verdadera."),
+            ("fr", "Produit vrai lorsqu'exactement une des deux entrées scalaires est vraie."),
+            ("ja", "2つのスカラー入力のうちちょうど1つが真のとき真を出力します。"),
+            ("ko", "두 스칼라 입력 중 정확히 하나만 참일 때 참을 출력합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs true when the first scalar input is greater than the second.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs true when the first scalar input is greater than the second.",
+            ),
+            ("zh", "当第一个标量输入大于第二个时输出真。"),
+            (
+                "de",
+                "Gibt wahr aus, wenn der erste skalare Eingang größer als der zweite ist.",
+            ),
+            (
+                "es",
+                "Emite verdadero cuando la primera entrada escalar es mayor que la segunda.",
+            ),
+            (
+                "fr",
+                "Produit vrai lorsque la première entrée scalaire est supérieure à la seconde.",
+            ),
+            (
+                "ja",
+                "最初のスカラー入力が2番目より大きいとき真を出力します。",
+            ),
+            (
+                "ko",
+                "첫 번째 스칼라 입력이 두 번째보다 클 때 참을 출력합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs true when the first scalar input is smaller than the second.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs true when the first scalar input is smaller than the second.",
+            ),
+            ("zh", "当第一个标量输入小于第二个时输出真。"),
+            (
+                "de",
+                "Gibt wahr aus, wenn der erste skalare Eingang kleiner als der zweite ist.",
+            ),
+            (
+                "es",
+                "Emite verdadero cuando la primera entrada escalar es menor que la segunda.",
+            ),
+            (
+                "fr",
+                "Produit vrai lorsque la première entrée scalaire est inférieure à la seconde.",
+            ),
+            (
+                "ja",
+                "最初のスカラー入力が2番目より小さいとき真を出力します。",
+            ),
+            (
+                "ko",
+                "첫 번째 스칼라 입력이 두 번째보다 작을 때 참을 출력합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs zero for inputs inside the dead zone and passes other inputs through.",
+        HashMap::from([
+            (
+                "en",
+                "Outputs zero for inputs inside the dead zone and passes other inputs through.",
+            ),
+            ("zh", "对死区内的输入输出零，其他输入直接传递。"),
+            (
+                "de",
+                "Gibt für Eingänge innerhalb der Totzone null aus und lässt andere Eingänge durch.",
+            ),
+            (
+                "es",
+                "Salta cero para entradas dentro de la zona muerta y deja pasar las demás.",
+            ),
+            (
+                "fr",
+                "Fournit zéro pour les entrées dans la zone morte et laisse passer les autres.",
+            ),
+            (
+                "ja",
+                "デッドゾーン内の入力はゼロを出力し、それ以外はそのまま通します。",
+            ),
+            (
+                "ko",
+                "데드존 안의 입력은 0을 출력하고 나머지는 그대로 통과시킵니다.",
+            ),
         ]),
     );
     translation_map.set_translation_key(
@@ -967,6 +2749,69 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Gain proportionnel"),
             ("ja", "比例ゲイン"),
             ("ko", "비례 이득"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Raises the first scalar input to the power of the second.",
+        HashMap::from([
+            (
+                "en",
+                "Raises the first scalar input to the power of the second.",
+            ),
+            ("zh", "计算第一个标量输入的第二个标量输入次幂。"),
+            (
+                "de",
+                "Potenziert den ersten skalaren Eingang mit dem zweiten.",
+            ),
+            (
+                "es",
+                "Eleva la primera entrada escalar a la potencia de la segunda.",
+            ),
+            (
+                "fr",
+                "Éleve la première entrée scalaire à la puissance de la seconde.",
+            ),
+            ("ja", "最初のスカラー入力を2番目の入力でべき乗します。"),
+            (
+                "ko",
+                "첫 번째 스칼라 입력을 두 번째 입력만큼 거듭제곱합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Reference value",
+        HashMap::from([
+            ("en", "Reference value"),
+            ("zh", "参考值"),
+            ("de", "Referenzwert"),
+            ("es", "Valor de referencia"),
+            ("fr", "Valeur de référence"),
+            ("ja", "指令値"),
+            ("ko", "기준값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Reset",
+        HashMap::from([
+            ("en", "Reset"),
+            ("zh", "复位"),
+            ("de", "Zurücksetzen"),
+            ("es", "Reiniciar"),
+            ("fr", "Réinitialisation"),
+            ("ja", "リセット"),
+            ("ko", "리셋"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Reset condition",
+        HashMap::from([
+            ("en", "Reset condition"),
+            ("zh", "复位条件"),
+            ("de", "Rücksetzbedingung"),
+            ("es", "Condición de reinicio"),
+            ("fr", "Condition de réinitialisation"),
+            ("ja", "リセット条件"),
+            ("ko", "리셋 조건"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1006,6 +2851,252 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Rounds a scalar input signal down to the nearest integer.",
+        HashMap::from([
+            (
+                "en",
+                "Rounds a scalar input signal down to the nearest integer.",
+            ),
+            ("zh", "将标量输入信号向下舍入到最接近的整数。"),
+            (
+                "de",
+                "Rundet ein skalares Eingangssignal auf die nächste ganze Zahl ab.",
+            ),
+            (
+                "es",
+                "Redondea una señal de entrada escalar hacia abajo al entero más cercano.",
+            ),
+            (
+                "fr",
+                "Arrondit un signal d'entrée scalaire à l'entier inférieur.",
+            ),
+            ("ja", "スカラー入力信号を最も近い整数に切り捨てます。"),
+            ("ko", "스칼라 입력 신호를 가장 가까운 정수로 내림합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Rounds a scalar input signal to the nearest integer.",
+        HashMap::from([
+            ("en", "Rounds a scalar input signal to the nearest integer."),
+            ("zh", "将标量输入信号四舍五入到最接近的整数。"),
+            (
+                "de",
+                "Rundet ein skalares Eingangssignal auf die nächste ganze Zahl.",
+            ),
+            (
+                "es",
+                "Redondea una señal de entrada escalar al entero más cercano.",
+            ),
+            (
+                "fr",
+                "Arrondit un signal d'entrée scalaire à l'entier le plus proche.",
+            ),
+            ("ja", "スカラー入力信号を最も近い整数に丸めます。"),
+            ("ko", "스칼라 입력 신호를 가장 가까운 정수로 반올림합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Rounds a scalar input signal up to the nearest integer.",
+        HashMap::from([
+            (
+                "en",
+                "Rounds a scalar input signal up to the nearest integer.",
+            ),
+            ("zh", "将标量输入信号向上舍入到最接近的整数。"),
+            (
+                "de",
+                "Rundet ein skalares Eingangssignal auf die nächste ganze Zahl auf.",
+            ),
+            (
+                "es",
+                "Redondea una señal de entrada escalar hacia arriba al entero más cercano.",
+            ),
+            (
+                "fr",
+                "Arrondit un signal d'entrée scalaire à l'entier supérieur.",
+            ),
+            ("ja", "スカラー入力信号を最も近い整数に切り上げます。"),
+            ("ko", "스칼라 입력 신호를 가장 가까운 정수로 올림합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Selects one of four scalar inputs using a route signal.",
+        HashMap::from([
+            (
+                "en",
+                "Selects one of four scalar inputs using a route signal.",
+            ),
+            ("zh", "根据选择信号从四个标量输入中选择一个。"),
+            (
+                "de",
+                "Wählt über ein Auswahlsignal einen von vier skalaren Eingängen aus.",
+            ),
+            (
+                "es",
+                "Selecciona una de cuatro entradas escalares mediante una señal de selección.",
+            ),
+            (
+                "fr",
+                "Sélectionne l'une des quatre entrées scalaires à l'aide d'un signal de sélection.",
+            ),
+            ("ja", "選択信号に従って4つのスカラー入力から1つを選びます。"),
+            (
+                "ko",
+                "선택 신호를 사용해 네 스칼라 입력 중 하나를 선택합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Selects one of three scalar inputs using a route signal.",
+        HashMap::from([
+            (
+                "en",
+                "Selects one of three scalar inputs using a route signal.",
+            ),
+            ("zh", "根据选择信号从三个标量输入中选择一个。"),
+            (
+                "de",
+                "Wählt über ein Auswahlsignal einen von drei skalaren Eingängen aus.",
+            ),
+            (
+                "es",
+                "Selecciona una de tres entradas escalares mediante una señal de selección.",
+            ),
+            (
+                "fr",
+                "Sélectionne l'une des trois entrées scalaires à l'aide d'un signal de sélection.",
+            ),
+            ("ja", "選択信号に従って3つのスカラー入力から1つを選びます。"),
+            (
+                "ko",
+                "선택 신호를 사용해 세 스칼라 입력 중 하나를 선택합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Selects one of two scalar inputs using a route signal.",
+        HashMap::from([
+            (
+                "en",
+                "Selects one of two scalar inputs using a route signal.",
+            ),
+            ("zh", "根据选择信号从两个标量输入中选择一个。"),
+            (
+                "de",
+                "Wählt über ein Auswahlsignal einen von zwei skalaren Eingängen aus.",
+            ),
+            (
+                "es",
+                "Selecciona una de dos entradas escalares mediante una señal de selección.",
+            ),
+            (
+                "fr",
+                "Sélectionne l'une des deux entrées scalaires à l'aide d'un signal de sélection.",
+            ),
+            ("ja", "選択信号に従って2つのスカラー入力から1つを選びます。"),
+            (
+                "ko",
+                "선택 신호를 사용해 두 스칼라 입력 중 하나를 선택합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^0 denominator coefficient",
+        HashMap::from([
+            ("en", "S^0 denominator coefficient"),
+            ("zh", "S^0 分母系数"),
+            ("de", "Koeffizient im Nenner S^0"),
+            ("es", "Coeficiente del denominador S^0"),
+            ("fr", "Coefficient du dénominateur S^0"),
+            ("ja", "S^0 分母係数"),
+            ("ko", "S^0 분모 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^0 numerator coefficient",
+        HashMap::from([
+            ("en", "S^0 numerator coefficient"),
+            ("zh", "S^0 分子系数"),
+            ("de", "Koeffizient im Zähler S^0"),
+            ("es", "Coeficiente del numerador S^0"),
+            ("fr", "Coefficient du numérateur S^0"),
+            ("ja", "S^0 分子係数"),
+            ("ko", "S^0 분자 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^1 denominator coefficient",
+        HashMap::from([
+            ("en", "S^1 denominator coefficient"),
+            ("zh", "S^1 分母系数"),
+            ("de", "Koeffizient im Nenner S^1"),
+            ("es", "Coeficiente del denominador S^1"),
+            ("fr", "Coefficient du dénominateur S^1"),
+            ("ja", "S^1 分母係数"),
+            ("ko", "S^1 분모 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^1 numerator coefficient",
+        HashMap::from([
+            ("en", "S^1 numerator coefficient"),
+            ("zh", "S^1 分子系数"),
+            ("de", "Koeffizient im Zähler S^1"),
+            ("es", "Coeficiente del numerador S^1"),
+            ("fr", "Coefficient du numérateur S^1"),
+            ("ja", "S^1 分子係数"),
+            ("ko", "S^1 분자 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^2 denominator coefficient",
+        HashMap::from([
+            ("en", "S^2 denominator coefficient"),
+            ("zh", "S^2 分母系数"),
+            ("de", "Koeffizient im Nenner S^2"),
+            ("es", "Coeficiente del denominador S^2"),
+            ("fr", "Coefficient du dénominateur S^2"),
+            ("ja", "S^2 分母係数"),
+            ("ko", "S^2 분모 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "S^2 numerator coefficient",
+        HashMap::from([
+            ("en", "S^2 numerator coefficient"),
+            ("zh", "S^2 分子系数"),
+            ("de", "Koeffizient im Zähler S^2"),
+            ("es", "Coeficiente del numerador S^2"),
+            ("fr", "Coefficient du numérateur S^2"),
+            ("ja", "S^2 分子係数"),
+            ("ko", "S^2 분자 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sample period",
+        HashMap::from([
+            ("en", "Sample period"),
+            ("zh", "采样周期"),
+            ("de", "Abtastperiode"),
+            ("es", "Período de muestreo"),
+            ("fr", "Période d'échantillonnage"),
+            ("ja", "サンプリング周期"),
+            ("ko", "샘플링 주기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Samples a scalar input signal at a configured sampling period and holds the value.",
+        HashMap::from([
+            ("en", "Samples a scalar input signal at a configured sampling period and holds the value."),
+            ("zh", "按配置的采样周期对标量输入信号采样并保持。"),
+            ("de", "Tastet ein skalares Eingangssignal mit konfigurierter Abtastperiode ab und hält den Wert."),
+            ("es", "Muestrea una señal de entrada escalar con un período configurado y mantiene el valor."),
+            ("fr", "Échantillonne un signal d'entrée scalaire à une période configurée et maintient la valeur."),
+            ("ja", "設定されたサンプリング周期でスカラー入力をサンプルし保持します。"),
+            ("ko", "설정된 샘플링 주기로 스칼라 입력 신호를 샘플링하고 값을 유지합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Screw efficiency",
         HashMap::from([
             ("en", "Screw efficiency"),
@@ -1030,6 +3121,66 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Second input",
+        HashMap::from([
+            ("en", "Second input"),
+            ("zh", "第二输入"),
+            ("de", "Zweiter Eingang"),
+            ("es", "Segunda entrada"),
+            ("fr", "Seconde entrée"),
+            ("ja", "第2入力"),
+            ("ko", "두 번째 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Selected input",
+        HashMap::from([
+            ("en", "Selected input"),
+            ("zh", "所选输入"),
+            ("de", "Ausgewählter Eingang"),
+            ("es", "Entrada seleccionada"),
+            ("fr", "Entrée sélectionnée"),
+            ("ja", "選択された入力"),
+            ("ko", "선택된 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Selection threshold",
+        HashMap::from([
+            ("en", "Selection threshold"),
+            ("zh", "选择阈值"),
+            ("de", "Auswahlschwelle"),
+            ("es", "Umbral de selección"),
+            ("fr", "Seuil de sélection"),
+            ("ja", "選択しきい値"),
+            ("ko", "선택 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Set",
+        HashMap::from([
+            ("en", "Set"),
+            ("zh", "置位"),
+            ("de", "Setzen"),
+            ("es", "Activar"),
+            ("fr", "Mise à un"),
+            ("ja", "セット"),
+            ("ko", "셋"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Set condition",
+        HashMap::from([
+            ("en", "Set condition"),
+            ("zh", "置位条件"),
+            ("de", "Setzbedingung"),
+            ("es", "Condición de activación"),
+            ("fr", "Condition de mise à un"),
+            ("ja", "セット条件"),
+            ("ko", "셋 조건"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Speed reference",
         HashMap::from([
             ("en", "Speed reference"),
@@ -1042,6 +3193,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Standard deviation",
+        HashMap::from([
+            ("en", "Standard deviation"),
+            ("zh", "标准差"),
+            ("de", "Standardabweichung"),
+            ("es", "Desviación estándar"),
+            ("fr", "Écart type"),
+            ("ja", "標準偏差"),
+            ("ko", "표준 편차"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Start time",
+        HashMap::from([
+            ("en", "Start time"),
+            ("zh", "开始时间"),
+            ("de", "Startzeit"),
+            ("es", "Tiempo de inicio"),
+            ("fr", "Instant de début"),
+            ("ja", "開始時刻"),
+            ("ko", "시작 시각"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "State",
+        HashMap::from([
+            ("en", "State"),
+            ("zh", "状态"),
+            ("de", "Zustand"),
+            ("es", "Estado"),
+            ("fr", "État"),
+            ("ja", "状態"),
+            ("ko", "상태"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Static friction",
         HashMap::from([
             ("en", "Static friction"),
@@ -1051,6 +3238,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Frottement statique"),
             ("ja", "静摩擦"),
             ("ko", "정마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Step height",
+        HashMap::from([
+            ("en", "Step height"),
+            ("zh", "步高"),
+            ("de", "Stufenhöhe"),
+            ("es", "Altura del escalón"),
+            ("fr", "Hauteur de marche"),
+            ("ja", "ステップ高さ"),
+            ("ko", "스텝 높이"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Step period",
+        HashMap::from([
+            ("en", "Step period"),
+            ("zh", "步进周期"),
+            ("de", "Stufenperiode"),
+            ("es", "Período de escalón"),
+            ("fr", "Période de marche"),
+            ("ja", "ステップ周期"),
+            ("ko", "스텝 주기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Step time",
+        HashMap::from([
+            ("en", "Step time"),
+            ("zh", "阶跃时间"),
+            ("de", "Zeitpunkt der Stufe"),
+            ("es", "Tiempo del escalón"),
+            ("fr", "Instant du marche"),
+            ("ja", "ステップ時刻"),
+            ("ko", "계단 시각"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1078,6 +3301,102 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Stop time",
+        HashMap::from([
+            ("en", "Stop time"),
+            ("zh", "停止时间"),
+            ("de", "Stoppzeit"),
+            ("es", "Tiempo de finalización"),
+            ("fr", "Instant de fin"),
+            ("ja", "停止時刻"),
+            ("ko", "종료 시각"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Subtract inputs",
+        HashMap::from([
+            ("en", "Subtract inputs"),
+            ("zh", "相减输入"),
+            ("de", "Subtraktionseingänge"),
+            ("es", "Entradas de sustracción"),
+            ("fr", "Entrées de soustraction"),
+            ("ja", "減算入力"),
+            ("ko", "뺄셈 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sum inputs",
+        HashMap::from([
+            ("en", "Sum inputs"),
+            ("zh", "求和输入"),
+            ("de", "Summeneingänge"),
+            ("es", "Entradas de suma"),
+            ("fr", "Entrées de somme"),
+            ("ja", "合計入力"),
+            ("ko", "합 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sums all connected input signals.",
+        HashMap::from([
+            ("en", "Sums all connected input signals."),
+            ("zh", "对所有连接的输入信号求和。"),
+            ("de", "Summiert alle angeschlossenen Eingangssignale."),
+            ("es", "Suma todas las señales de entrada conectadas."),
+            ("fr", "Additionne tous les signaux d'entrée connectés."),
+            ("ja", "接続されたすべての入力信号を合計します。"),
+            ("ko", "연결된 모든 입력 신호의 합을 구합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Threshold between inputs 1 and 2",
+        HashMap::from([
+            ("en", "Threshold between inputs 1 and 2"),
+            ("zh", "输入 1 与 2 之间的阈值"),
+            ("de", "Schwelle zwischen Eingang 1 und 2"),
+            ("es", "Umbral entre las entradas 1 y 2"),
+            ("fr", "Seuil entre les entrées 1 et 2"),
+            ("ja", "入力 1 と 2 の間のしきい値"),
+            ("ko", "입력 1과 2 사이의 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Threshold between inputs 2 and 3",
+        HashMap::from([
+            ("en", "Threshold between inputs 2 and 3"),
+            ("zh", "输入 2 与 3 之间的阈值"),
+            ("de", "Schwelle zwischen Eingang 2 und 3"),
+            ("es", "Umbral entre las entradas 2 y 3"),
+            ("fr", "Seuil entre les entrées 2 et 3"),
+            ("ja", "入力 2 と 3 の間のしきい値"),
+            ("ko", "입력 2와 3 사이의 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Threshold between inputs 3 and 4",
+        HashMap::from([
+            ("en", "Threshold between inputs 3 and 4"),
+            ("zh", "输入 3 与 4 之间的阈值"),
+            ("de", "Schwelle zwischen Eingang 3 und 4"),
+            ("es", "Umbral entre las entradas 3 y 4"),
+            ("fr", "Seuil entre les entrées 3 et 4"),
+            ("ja", "入力 3 と 4 の間のしきい値"),
+            ("ko", "입력 3과 4 사이의 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Time constant",
+        HashMap::from([
+            ("en", "Time constant"),
+            ("zh", "时间常数"),
+            ("de", "Zeitkonstante"),
+            ("es", "Constante de tiempo"),
+            ("fr", "Constante de temps"),
+            ("ja", "時定数"),
+            ("ko", "시정수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Torque",
         HashMap::from([
             ("en", "Torque"),
@@ -1090,6 +3409,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "True",
+        HashMap::from([
+            ("en", "True"),
+            ("zh", "真"),
+            ("de", "Wahr"),
+            ("es", "Verdadero"),
+            ("fr", "Vrai"),
+            ("ja", "真"),
+            ("ko", "참"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Unstretched length",
         HashMap::from([
             ("en", "Unstretched length"),
@@ -1099,6 +3430,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Longueur au repos"),
             ("ja", "自然長"),
             ("ko", "자연 길이"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Upper limit",
+        HashMap::from([
+            ("en", "Upper limit"),
+            ("zh", "上限"),
+            ("de", "Obere Grenze"),
+            ("es", "Límite superior"),
+            ("fr", "Limite supérieure"),
+            ("ja", "上限値"),
+            ("ko", "상한"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Upper threshold",
+        HashMap::from([
+            ("en", "Upper threshold"),
+            ("zh", "上阈值"),
+            ("de", "Oberer Schwellenwert"),
+            ("es", "Umbral superior"),
+            ("fr", "Seuil supérieur"),
+            ("ja", "上限しきい値"),
+            ("ko", "상한 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Value",
+        HashMap::from([
+            ("en", "Value"),
+            ("zh", "值"),
+            ("de", "Wert"),
+            ("es", "Valor"),
+            ("fr", "Valeur"),
+            ("ja", "値"),
+            ("ko", "값"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1123,6 +3490,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Frottement visqueux"),
             ("ja", "粘性摩擦"),
             ("ko", "점성 마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "X",
+        HashMap::from([
+            ("en", "X"),
+            ("zh", "X"),
+            ("de", "X"),
+            ("es", "X"),
+            ("fr", "X"),
+            ("ja", "X"),
+            ("ko", "X"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Y",
+        HashMap::from([
+            ("en", "Y"),
+            ("zh", "Y"),
+            ("de", "Y"),
+            ("es", "Y"),
+            ("fr", "Y"),
+            ("ja", "Y"),
+            ("ko", "Y"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Z",
+        HashMap::from([
+            ("en", "Z"),
+            ("zh", "Z"),
+            ("de", "Z"),
+            ("es", "Z"),
+            ("fr", "Z"),
+            ("ja", "Z"),
+            ("ko", "Z"),
         ]),
     );
 }

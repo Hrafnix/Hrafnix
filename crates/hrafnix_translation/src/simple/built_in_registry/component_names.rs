@@ -9,6 +9,78 @@ pub(super) fn add_component_names_translation_map(
     translation_map: &mut SharedStringTranslationMap,
 ) {
     translation_map.set_translation_key(
+        "1D lookup table",
+        HashMap::from([
+            ("en", "1D lookup table"),
+            ("zh", "一维查找表"),
+            ("de", "1D-Nachschlagetabelle"),
+            ("es", "Tabla de búsqueda 1D"),
+            ("fr", "Table de correspondance 1D"),
+            ("ja", "1次元ルックアップテーブル"),
+            ("ko", "1차원 룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "2D lookup table",
+        HashMap::from([
+            ("en", "2D lookup table"),
+            ("zh", "二维查找表"),
+            ("de", "2D-Nachschlagetabelle"),
+            ("es", "Tabla de búsqueda 2D"),
+            ("fr", "Table de correspondance 2D"),
+            ("ja", "2次元ルックアップテーブル"),
+            ("ko", "2차원 룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Absolute value",
+        HashMap::from([
+            ("en", "Absolute value"),
+            ("zh", "绝对值"),
+            ("de", "Absolutwert"),
+            ("es", "Valor absoluto"),
+            ("fr", "Valeur absolue"),
+            ("ja", "絶対値"),
+            ("ko", "절대값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Add",
+        HashMap::from([
+            ("en", "Add"),
+            ("zh", "加法"),
+            ("de", "Addition"),
+            ("es", "Suma"),
+            ("fr", "Addition"),
+            ("ja", "加算"),
+            ("ko", "덧셈"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Additive noise",
+        HashMap::from([
+            ("en", "Additive noise"),
+            ("zh", "加性噪声"),
+            ("de", "Additives Rauschen"),
+            ("es", "Ruido aditivo"),
+            ("fr", "Bruit additif"),
+            ("ja", "加算ノイズ"),
+            ("ko", "가산 잡음"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "And",
+        HashMap::from([
+            ("en", "And"),
+            ("zh", "与"),
+            ("de", "Und"),
+            ("es", "Y"),
+            ("fr", "Et"),
+            ("ja", "AND"),
+            ("ko", "AND"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Angle sensor",
         HashMap::from([
             ("en", "Angle sensor"),
@@ -57,6 +129,42 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Arccosine",
+        HashMap::from([
+            ("en", "Arccosine"),
+            ("zh", "反余弦"),
+            ("de", "Arkuskosinus"),
+            ("es", "Arcocoseno"),
+            ("fr", "Arc cosinus"),
+            ("ja", "逆余弦"),
+            ("ko", "아크코사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Arcsine",
+        HashMap::from([
+            ("en", "Arcsine"),
+            ("zh", "反正弦"),
+            ("de", "Arkussinus"),
+            ("es", "Arcoseno"),
+            ("fr", "Arc sinus"),
+            ("ja", "逆正弦"),
+            ("ko", "아크사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Arctangent",
+        HashMap::from([
+            ("en", "Arctangent"),
+            ("zh", "反正切"),
+            ("de", "Arkustangens"),
+            ("es", "Arcotangente"),
+            ("fr", "Arc tangente"),
+            ("ja", "逆正接"),
+            ("ko", "아크탄젠트"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Ball screw",
         HashMap::from([
             ("en", "Ball screw"),
@@ -69,6 +177,150 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Base-10 logarithm",
+        HashMap::from([
+            ("en", "Base-10 logarithm"),
+            ("zh", "常用对数"),
+            ("de", "Dekadischer Logarithmus"),
+            ("es", "Logaritmo en base 10"),
+            ("fr", "Logarithme décimal"),
+            ("ja", "常用対数"),
+            ("ko", "상용로그"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Ceiling",
+        HashMap::from([
+            ("en", "Ceiling"),
+            ("zh", "向上取整"),
+            ("de", "Aufrunden"),
+            ("es", "Techo"),
+            ("fr", "Partie entière supérieure"),
+            ("ja", "切り上げ"),
+            ("ko", "올림"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Constant",
+        HashMap::from([
+            ("en", "Constant"),
+            ("zh", "常量"),
+            ("de", "Konstante"),
+            ("es", "Constante"),
+            ("fr", "Constante"),
+            ("ja", "定数"),
+            ("ko", "상수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Cosine",
+        HashMap::from([
+            ("en", "Cosine"),
+            ("zh", "余弦"),
+            ("de", "Kosinus"),
+            ("es", "Coseno"),
+            ("fr", "Cosinus"),
+            ("ja", "余弦"),
+            ("ko", "코사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Counter",
+        HashMap::from([
+            ("en", "Counter"),
+            ("zh", "计数器"),
+            ("de", "Zähler"),
+            ("es", "Contador"),
+            ("fr", "Compteur"),
+            ("ja", "カウンタ"),
+            ("ko", "카운터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dead zone",
+        HashMap::from([
+            ("en", "Dead zone"),
+            ("zh", "死区"),
+            ("de", "Totzone"),
+            ("es", "Zona muerta"),
+            ("fr", "Zone morte"),
+            ("ja", "デッドゾーン"),
+            ("ko", "데드존"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Divide",
+        HashMap::from([
+            ("en", "Divide"),
+            ("zh", "除法"),
+            ("de", "Division"),
+            ("es", "División"),
+            ("fr", "Division"),
+            ("ja", "除算"),
+            ("ko", "나눗셈"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dual route",
+        HashMap::from([
+            ("en", "Dual route"),
+            ("zh", "双路路由"),
+            ("de", "Zweifach-Verteiler"),
+            ("es", "Ruta doble"),
+            ("fr", "Routage double"),
+            ("ja", "2系統ルート"),
+            ("ko", "이중 라우트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Exponential",
+        HashMap::from([
+            ("en", "Exponential"),
+            ("zh", "指数"),
+            ("de", "Exponentialfunktion"),
+            ("es", "Exponencial"),
+            ("fr", "Exponentielle"),
+            ("ja", "指数関数"),
+            ("ko", "지수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "First-order high-pass filter",
+        HashMap::from([
+            ("en", "First-order high-pass filter"),
+            ("zh", "一阶高通滤波器"),
+            ("de", "Hochpassfilter erster Ordnung"),
+            ("es", "Filtro paso alto de primer orden"),
+            ("fr", "Filtre passe-haut du premier ordre"),
+            ("ja", "1次ハイパスフィルタ"),
+            ("ko", "1차 고역 통과 필터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "First-order low-pass filter",
+        HashMap::from([
+            ("en", "First-order low-pass filter"),
+            ("zh", "一阶低通滤波器"),
+            ("de", "Tiefpass erster Ordnung"),
+            ("es", "Filtro pasa bajos de primer orden"),
+            ("fr", "Filtre passe-bas du premier ordre"),
+            ("ja", "一次ローパスフィルタ"),
+            ("ko", "1차 저역 통과 필터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "First-order transfer function",
+        HashMap::from([
+            ("en", "First-order transfer function"),
+            ("zh", "一阶传递函数"),
+            ("de", "Transferfunktion erster Ordnung"),
+            ("es", "Función de transferencia de primer orden"),
+            ("fr", "Fonction de transfert du premier ordre"),
+            ("ja", "一次伝達関数"),
+            ("ko", "1차 전달함수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Fixed support",
         HashMap::from([
             ("en", "Fixed support"),
@@ -78,6 +330,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Support fixe"),
             ("ja", "固定支持"),
             ("ko", "고정 지지대"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Floor",
+        HashMap::from([
+            ("en", "Floor"),
+            ("zh", "向下取整"),
+            ("de", "Abrunden"),
+            ("es", "Piso"),
+            ("fr", "Partie entière inférieure"),
+            ("ja", "切り捨て"),
+            ("ko", "내림"),
         ]),
     );
     translation_map.set_translation_key(
@@ -153,6 +417,90 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Greater than",
+        HashMap::from([
+            ("en", "Greater than"),
+            ("zh", "大于"),
+            ("de", "Größer als"),
+            ("es", "Mayor que"),
+            ("fr", "Supérieur à"),
+            ("ja", "より大きい"),
+            ("ko", "보다 큼"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hyperbolic cosine",
+        HashMap::from([
+            ("en", "Hyperbolic cosine"),
+            ("zh", "双曲余弦"),
+            ("de", "Kosinus hyperbolicus"),
+            ("es", "Coseno hiperbólico"),
+            ("fr", "Cosinus hyperbolique"),
+            ("ja", "双曲線余弦"),
+            ("ko", "쌍곡선 코사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hyperbolic sine",
+        HashMap::from([
+            ("en", "Hyperbolic sine"),
+            ("zh", "双曲正弦"),
+            ("de", "Sinus hyperbolicus"),
+            ("es", "Seno hiperbólico"),
+            ("fr", "Sinus hyperbolique"),
+            ("ja", "双曲線正弦"),
+            ("ko", "쌍곡선 사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hyperbolic tangent",
+        HashMap::from([
+            ("en", "Hyperbolic tangent"),
+            ("zh", "双曲正切"),
+            ("de", "Tangens hyperbolicus"),
+            ("es", "Tangente hiperbólica"),
+            ("fr", "Tangente hyperbolique"),
+            ("ja", "双曲線正接"),
+            ("ko", "쌍곡선 탄젠트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hysteresis",
+        HashMap::from([
+            ("en", "Hysteresis"),
+            ("zh", "滞环"),
+            ("de", "Hysterese"),
+            ("es", "Histéresis"),
+            ("fr", "Hystérésis"),
+            ("ja", "ヒステリシス"),
+            ("ko", "히스테리시스"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Integrator",
+        HashMap::from([
+            ("en", "Integrator"),
+            ("zh", "积分器"),
+            ("de", "Integrator"),
+            ("es", "Integrador"),
+            ("fr", "Intégrateur"),
+            ("ja", "積分器"),
+            ("ko", "적분기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "JK latch",
+        HashMap::from([
+            ("en", "JK latch"),
+            ("zh", "JK锁存器"),
+            ("de", "JK-Latch"),
+            ("es", "Biestable JK"),
+            ("fr", "Bascule JK"),
+            ("ja", "JKラッチ"),
+            ("ko", "JK 래치"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Linear spring",
         HashMap::from([
             ("en", "Linear spring"),
@@ -198,6 +546,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Masse avec levier"),
             ("ja", "レバー付き質量"),
             ("ko", "레버 부착 질량"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum",
+        HashMap::from([
+            ("en", "Maximum"),
+            ("zh", "最大值"),
+            ("de", "Maximum"),
+            ("es", "Máximo"),
+            ("fr", "Maximum"),
+            ("ja", "最大値"),
+            ("ko", "최대값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Minimum",
+        HashMap::from([
+            ("en", "Minimum"),
+            ("zh", "最小值"),
+            ("de", "Minimum"),
+            ("es", "Mínimo"),
+            ("fr", "Minimum"),
+            ("ja", "最小値"),
+            ("ko", "최소값"),
         ]),
     );
     translation_map.set_translation_key(
@@ -249,6 +621,90 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Multiply",
+        HashMap::from([
+            ("en", "Multiply"),
+            ("zh", "乘法"),
+            ("de", "Multiplikation"),
+            ("es", "Multiplicación"),
+            ("fr", "Multiplication"),
+            ("ja", "乗算"),
+            ("ko", "곱셈"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Natural logarithm",
+        HashMap::from([
+            ("en", "Natural logarithm"),
+            ("zh", "自然对数"),
+            ("de", "Natürlicher Logarithmus"),
+            ("es", "Logaritmo natural"),
+            ("fr", "Logarithme naturel"),
+            ("ja", "自然対数"),
+            ("ko", "자연로그"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Noise generator",
+        HashMap::from([
+            ("en", "Noise generator"),
+            ("zh", "噪声发生器"),
+            ("de", "Rauschgenerator"),
+            ("es", "Generador de ruido"),
+            ("fr", "Générateur de bruit"),
+            ("ja", "ノイズ発生器"),
+            ("ko", "잡음 발생기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Not",
+        HashMap::from([
+            ("en", "Not"),
+            ("zh", "非"),
+            ("de", "Nicht"),
+            ("es", "NO"),
+            ("fr", "Non"),
+            ("ja", "NOT"),
+            ("ko", "NOT"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Or",
+        HashMap::from([
+            ("en", "Or"),
+            ("zh", "或"),
+            ("de", "Oder"),
+            ("es", "O"),
+            ("fr", "Ou"),
+            ("ja", "OR"),
+            ("ko", "OR"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "PI-lead controller",
+        HashMap::from([
+            ("en", "PI-lead controller"),
+            ("zh", "PI超前控制器"),
+            ("de", "PI-Lead-Regler"),
+            ("es", "Controlador PI de adelanto"),
+            ("fr", "Régulateur PI à avance de phase"),
+            ("ja", "PIリード制御器"),
+            ("ko", "PI 리드 제어기"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "PID controller",
+        HashMap::from([
+            ("en", "PID controller"),
+            ("zh", "PID控制器"),
+            ("de", "PID-Regler"),
+            ("es", "Controlador PID"),
+            ("fr", "Régulateur PID"),
+            ("ja", "PID控制器"),
+            ("ko", "PID 제어기"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Position sensor",
         HashMap::from([
             ("en", "Position sensor"),
@@ -258,6 +714,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Capteur de position"),
             ("ja", "位置センサー"),
             ("ko", "위치 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Power",
+        HashMap::from([
+            ("en", "Power"),
+            ("zh", "幂运算"),
+            ("de", "Potenz"),
+            ("es", "Potencia"),
+            ("fr", "Puissance"),
+            ("ja", "べき乗"),
+            ("ko", "거듭제곱"),
         ]),
     );
     translation_map.set_translation_key(
@@ -273,6 +741,42 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Pulse",
+        HashMap::from([
+            ("en", "Pulse"),
+            ("zh", "脉冲"),
+            ("de", "Puls"),
+            ("es", "Pulso"),
+            ("fr", "Impulsion"),
+            ("ja", "パルス"),
+            ("ko", "펄스"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pulse wave",
+        HashMap::from([
+            ("en", "Pulse wave"),
+            ("zh", "脉冲波"),
+            ("de", "Pulswelle"),
+            ("es", "Onda de pulsos"),
+            ("fr", "Onde impulsionnelle"),
+            ("ja", "パルス波"),
+            ("ko", "펄스파"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Quad route",
+        HashMap::from([
+            ("en", "Quad route"),
+            ("zh", "四路路由"),
+            ("de", "Vierfach-Verteiler"),
+            ("es", "Ruta cuádruple"),
+            ("fr", "Routage quadruple"),
+            ("ja", "4系統ルート"),
+            ("ko", "사중 라우트"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Rack and pinion",
         HashMap::from([
             ("en", "Rack and pinion"),
@@ -282,6 +786,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Crémaillère et pignon"),
             ("ja", "ラックピニオン"),
             ("ko", "랙 앤 피니언"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Ramp",
+        HashMap::from([
+            ("en", "Ramp"),
+            ("zh", "斜坡"),
+            ("de", "Rampe"),
+            ("es", "Rampa"),
+            ("fr", "Rampe"),
+            ("ja", "ランプ"),
+            ("ko", "램프"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Rate limiter",
+        HashMap::from([
+            ("en", "Rate limiter"),
+            ("zh", "速率限制器"),
+            ("de", "Begrenzer"),
+            ("es", "Limitador de velocidad"),
+            ("fr", "Limiteur de pente"),
+            ("ja", "レートリミッタ"),
+            ("ko", "레이트 리미터"),
         ]),
     );
     translation_map.set_translation_key(
@@ -333,6 +861,162 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Round",
+        HashMap::from([
+            ("en", "Round"),
+            ("zh", "四舍五入"),
+            ("de", "Runden"),
+            ("es", "Redondeo"),
+            ("fr", "Arrondi"),
+            ("ja", "四捨五入"),
+            ("ko", "반올림"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "SR latch",
+        HashMap::from([
+            ("en", "SR latch"),
+            ("zh", "SR锁存器"),
+            ("de", "SR-Latch"),
+            ("es", "Biestable SR"),
+            ("fr", "Bascule SR"),
+            ("ja", "SRラッチ"),
+            ("ko", "SR 래치"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sample and hold",
+        HashMap::from([
+            ("en", "Sample and hold"),
+            ("zh", "采样保持"),
+            ("de", "Abtast-Halte-Glied"),
+            ("es", "Muestreo y retención"),
+            ("fr", "Échantillonneur-bloqueur"),
+            ("ja", "サンプルホールド"),
+            ("ko", "샘플 앤 홀드"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Saturation",
+        HashMap::from([
+            ("en", "Saturation"),
+            ("zh", "饱和"),
+            ("de", "Sättigung"),
+            ("es", "Saturación"),
+            ("fr", "Saturation"),
+            ("ja", "飽和"),
+            ("ko", "포화"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Second-order high-pass filter",
+        HashMap::from([
+            ("en", "Second-order high-pass filter"),
+            ("zh", "二阶高通滤波器"),
+            ("de", "Hochpassfilter zweiter Ordnung"),
+            ("es", "Filtro paso alto de segundo orden"),
+            ("fr", "Filtre passe-haut du second ordre"),
+            ("ja", "2次ハイパスフィルタ"),
+            ("ko", "2차 고역 통과 필터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Second-order low-pass filter",
+        HashMap::from([
+            ("en", "Second-order low-pass filter"),
+            ("zh", "二阶低通滤波器"),
+            ("de", "Tiefpassfilter zweiter Ordnung"),
+            ("es", "Filtro paso bajo de segundo orden"),
+            ("fr", "Filtre passe-bas du second ordre"),
+            ("ja", "2次ローパスフィルタ"),
+            ("ko", "2차 저역 통과 필터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Second-order transfer function",
+        HashMap::from([
+            ("en", "Second-order transfer function"),
+            ("zh", "二阶传递函数"),
+            ("de", "Transferfunktion zweiter Ordnung"),
+            ("es", "Función de transferencia de segundo orden"),
+            ("fr", "Fonction de transfert du second ordre"),
+            ("ja", "二次伝達関数"),
+            ("ko", "2차 전달함수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sign",
+        HashMap::from([
+            ("en", "Sign"),
+            ("zh", "符号"),
+            ("de", "Vorzeichen"),
+            ("es", "Signo"),
+            ("fr", "Signe"),
+            ("ja", "符号"),
+            ("ko", "부호"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Signal sink",
+        HashMap::from([
+            ("en", "Signal sink"),
+            ("zh", "信号槽"),
+            ("de", "Signal Senke"),
+            ("es", "Sumidero de señal"),
+            ("fr", "Puits de signal"),
+            ("ja", "シンク"),
+            ("ko", "싱크"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sine",
+        HashMap::from([
+            ("en", "Sine"),
+            ("zh", "正弦"),
+            ("de", "Sinus"),
+            ("es", "Seno"),
+            ("fr", "Sinus"),
+            ("ja", "正弦"),
+            ("ko", "사인"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sine wave",
+        HashMap::from([
+            ("en", "Sine wave"),
+            ("zh", "正弦波"),
+            ("de", "Sinuswelle"),
+            ("es", "Onda sinusoidal"),
+            ("fr", "Onde sinusoïdale"),
+            ("ja", "正弦波"),
+            ("ko", "정현파"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Smaller than",
+        HashMap::from([
+            ("en", "Smaller than"),
+            ("zh", "小于"),
+            ("de", "Kleiner als"),
+            ("es", "Menor que"),
+            ("fr", "Inférieur à"),
+            ("ja", "より小さい"),
+            ("ko", "보다 작음"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Soft step",
+        HashMap::from([
+            ("en", "Soft step"),
+            ("zh", "平滑阶跃"),
+            ("de", "Sanfter Sprung"),
+            ("es", "Escalón suave"),
+            ("fr", "Échelon lissé"),
+            ("ja", "ソフトステップ"),
+            ("ko", "소프트 스텝"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Speed sensor",
         HashMap::from([
             ("en", "Speed sensor"),
@@ -354,6 +1038,138 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Ressort avec jeu"),
             ("ja", "遊びばね"),
             ("ko", "슬랙 스프링"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Square",
+        HashMap::from([
+            ("en", "Square"),
+            ("zh", "平方"),
+            ("de", "Quadrat"),
+            ("es", "Cuadrado"),
+            ("fr", "Carré"),
+            ("ja", "二乗"),
+            ("ko", "제곱"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Square root",
+        HashMap::from([
+            ("en", "Square root"),
+            ("zh", "平方根"),
+            ("de", "Quadratwurzel"),
+            ("es", "Raíz cuadrada"),
+            ("fr", "Racine carrée"),
+            ("ja", "平方根"),
+            ("ko", "제곱근"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Square wave",
+        HashMap::from([
+            ("en", "Square wave"),
+            ("zh", "方波"),
+            ("de", "Rechteckwelle"),
+            ("es", "Onda cuadrada"),
+            ("fr", "Onde carrée"),
+            ("ja", "矩形波"),
+            ("ko", "사각파"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Staircase",
+        HashMap::from([
+            ("en", "Staircase"),
+            ("zh", "阶梯波"),
+            ("de", "Treppenfunktion"),
+            ("es", "Escalera"),
+            ("fr", "Signal en escalier"),
+            ("ja", "階段波"),
+            ("ko", "계단파"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Step",
+        HashMap::from([
+            ("en", "Step"),
+            ("zh", "阶跃"),
+            ("de", "Stufe"),
+            ("es", "Escalón"),
+            ("fr", "Marche"),
+            ("ja", "ステップ"),
+            ("ko", "계단"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Subtract",
+        HashMap::from([
+            ("en", "Subtract"),
+            ("zh", "减法"),
+            ("de", "Subtraktion"),
+            ("es", "Sustracción"),
+            ("fr", "Soustraction"),
+            ("ja", "減算"),
+            ("ko", "뺄셈"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Sum",
+        HashMap::from([
+            ("en", "Sum"),
+            ("zh", "求和"),
+            ("de", "Summe"),
+            ("es", "Suma"),
+            ("fr", "Somme"),
+            ("ja", "合計"),
+            ("ko", "합"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Tangent",
+        HashMap::from([
+            ("en", "Tangent"),
+            ("zh", "正切"),
+            ("de", "Tangens"),
+            ("es", "Tangente"),
+            ("fr", "Tangente"),
+            ("ja", "正接"),
+            ("ko", "탄젠트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Time",
+        HashMap::from([
+            ("en", "Time"),
+            ("zh", "时间"),
+            ("de", "Zeit"),
+            ("es", "Tiempo"),
+            ("fr", "Temps"),
+            ("ja", "時間"),
+            ("ko", "시간"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Time delay",
+        HashMap::from([
+            ("en", "Time delay"),
+            ("zh", "时间延迟"),
+            ("de", "Totzeit"),
+            ("es", "Retardo de tiempo"),
+            ("fr", "Retard temporel"),
+            ("ja", "時間遅延"),
+            ("ko", "시간 지연"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Time step",
+        HashMap::from([
+            ("en", "Time step"),
+            ("zh", "时间步长"),
+            ("de", "Zeitschritt"),
+            ("es", "Paso de tiempo"),
+            ("fr", "Pas de temps"),
+            ("ja", "時間刻み"),
+            ("ko", "시간 간격"),
         ]),
     );
     translation_map.set_translation_key(
@@ -405,6 +1221,54 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Triple route",
+        HashMap::from([
+            ("en", "Triple route"),
+            ("zh", "三路路由"),
+            ("de", "Dreifach-Verteiler"),
+            ("es", "Ruta triple"),
+            ("fr", "Routage triple"),
+            ("ja", "3系統ルート"),
+            ("ko", "삼중 라우트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Two-argument arctangent",
+        HashMap::from([
+            ("en", "Two-argument arctangent"),
+            ("zh", "二元反正切"),
+            ("de", "Zweiargument-Arkustangens"),
+            ("es", "Arcotangente de dos argumentos"),
+            ("fr", "Arc tangente à deux arguments"),
+            ("ja", "2引数逆正接"),
+            ("ko", "2인수 아크탄젠트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Unit delay",
+        HashMap::from([
+            ("en", "Unit delay"),
+            ("zh", "单位延迟"),
+            ("de", "Einheitsverzögerung"),
+            ("es", "Retardo unitario"),
+            ("fr", "Retard unitaire"),
+            ("ja", "単位遅延"),
+            ("ko", "단위 지연"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Variable time delay",
+        HashMap::from([
+            ("en", "Variable time delay"),
+            ("zh", "可变时间延迟"),
+            ("de", "Variable Totzeit"),
+            ("es", "Retardo de tiempo variable"),
+            ("fr", "Retard temporel variable"),
+            ("ja", "可変時間遅延"),
+            ("ko", "가변 시간 지연"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Velocity source",
         HashMap::from([
             ("en", "Velocity source"),
@@ -426,6 +1290,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Transmission à vis sans fin"),
             ("ja", "ウォームドライブ"),
             ("ko", "웜 드라이브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Xor",
+        HashMap::from([
+            ("en", "Xor"),
+            ("zh", "异或"),
+            ("de", "Exklusiv-Oder"),
+            ("es", "O exclusivo"),
+            ("fr", "Ou exclusif"),
+            ("ja", "排他的論理和"),
+            ("ko", "배타적 논리합"),
         ]),
     );
 }
