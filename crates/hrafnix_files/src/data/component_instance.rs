@@ -304,6 +304,33 @@ impl ComponentInstance {
         self.interface_hash
     }
 
+    /// Compares the stored interface to the registered definition without normalizing the input.
+    ///
+    /// Returns `None` for a non-built-in source or an unregistered built-in key.
+    #[must_use]
+    pub fn matches_registered_interface(
+        instance: &hrafnix_domain::constant::ComponentInstance,
+    ) -> Option<bool> {
+        let ComponentSource::Builtin { key } = instance.source() else {
+            return None;
+        };
+        registry::get(key)?;
+        let ports: Vec<_> = instance.ports().iter().map(Port::from).collect();
+        let mut groups = instance.required_port_groups().to_vec();
+        for group in &mut groups {
+            group.sort_unstable();
+        }
+        groups.sort_unstable();
+        let stored_hash = interface_hash(
+            &instance.metadata().into(),
+            instance.gui_metadata(),
+            &ports,
+            instance.parameters().definition(),
+            &groups,
+        );
+        Some(stored_hash == Self::from(instance).interface_hash())
+    }
+
     /// Returns the BLAKE3 hash of [`Self::interface_hash`] combined with the
     /// instance's source and rotation.
     ///
@@ -560,6 +587,44 @@ pub(crate) mod tests {
             ),
             vec![vec![port_key!("stale").into()]],
         )
+    }
+
+    #[test]
+    fn registered_interface_check_compares_the_original_builtin_snapshot() {
+        use hrafnix_domain::constant::ComponentInstance as Snapshot;
+        use hrafnix_keys::builtin_component_key;
+
+        let instance = stale_instance(ComponentSource::File {
+            path: "child.hxc".into(),
+        });
+        let snapshot = |key| {
+            Snapshot::new(
+                instance.id().clone(),
+                ComponentSource::Builtin { key },
+                instance.metadata().into(),
+                instance.position(),
+                instance.rotation(),
+                instance.gui_metadata().clone(),
+                instance.ports().iter().map(Into::into).collect(),
+                instance.parameters().clone(),
+                instance.required_port_groups().to_vec(),
+            )
+        };
+        let stale = snapshot(builtin_component_key!("signal", "gain", 1).into());
+        assert_eq!(
+            ComponentInstance::matches_registered_interface(&stale),
+            Some(false)
+        );
+        let normalized = Snapshot::from(&ComponentInstance::from(&stale));
+        assert_eq!(
+            ComponentInstance::matches_registered_interface(&normalized),
+            Some(true)
+        );
+        let unknown = snapshot(builtin_component_key!("builtin", "unknown", 1).into());
+        assert_eq!(
+            ComponentInstance::matches_registered_interface(&unknown),
+            None
+        );
     }
 
     #[test]

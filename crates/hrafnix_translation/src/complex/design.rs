@@ -6,6 +6,72 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
     add_model_translation_map(translation_map);
     add_component_translation_map(translation_map);
     add_project_translation_map(translation_map);
+    translation_map.set_translation_key(
+        "design_instance_source_stale",
+        HashMap::from([
+            (
+                "en",
+                "The stored interface differs from definition '%{source}'",
+            ),
+            ("zh", "保存的接口与定义“%{source}”不同"),
+            (
+                "de",
+                "Die gespeicherte Schnittstelle weicht von der Definition '%{source}' ab",
+            ),
+            (
+                "es",
+                "La interfaz guardada difiere de la definición «%{source}»",
+            ),
+            (
+                "fr",
+                "L’interface enregistrée diffère de la définition « %{source} »",
+            ),
+            (
+                "ja",
+                "保存済みのインターフェースが定義「%{source}」と異なります",
+            ),
+            ("ko", "저장된 인터페이스가 정의 '%{source}'와 다릅니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "design_instance_builtin_source_missing",
+        HashMap::from([
+            ("en", "Built-in definition '%{source}' is not registered"),
+            ("zh", "内置定义“%{source}”未注册"),
+            (
+                "de",
+                "Die integrierte Definition '%{source}' ist nicht registriert",
+            ),
+            (
+                "es",
+                "La definición integrada «%{source}» no está registrada",
+            ),
+            (
+                "fr",
+                "La définition intégrée « %{source} » n’est pas enregistrée",
+            ),
+            ("ja", "組み込み定義「%{source}」は登録されていません"),
+            ("ko", "내장 정의 '%{source}'가 등록되지 않았습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "design_instance_external_source_unresolved",
+        HashMap::from([
+            ("en", "External definition '%{source}' was not resolved"),
+            ("zh", "未解析外部定义“%{source}”"),
+            (
+                "de",
+                "Die externe Definition '%{source}' wurde nicht aufgelöst",
+            ),
+            ("es", "No se resolvió la definición externa «%{source}»"),
+            (
+                "fr",
+                "La définition externe « %{source} » n’a pas été résolue",
+            ),
+            ("ja", "外部定義「%{source}」は解決されていません"),
+            ("ko", "외부 정의 '%{source}'가 확인되지 않았습니다"),
+        ]),
+    );
 }
 
 /// Adds model editing diagnostics.
@@ -26,21 +92,6 @@ fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
             ("fr", "Ce modèle n’a aucun état enregistré à restaurer"),
             ("ja", "このモデルには復元できる保存済みの状態がありません"),
             ("ko", "이 모델에는 되돌릴 수 있는 저장된 상태가 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "design_model_connection_index_out_of_bounds",
-        HashMap::from([
-            ("en", "Connection index %{index} is out of bounds"),
-            ("zh", "连接索引 %{index} 超出范围"),
-            (
-                "de",
-                "Verbindungsindex %{index} liegt außerhalb des gültigen Bereichs",
-            ),
-            ("es", "El índice de conexión %{index} está fuera de rango"),
-            ("fr", "L’indice de connexion %{index} est hors limites"),
-            ("ja", "接続インデックス %{index} が範囲外です"),
-            ("ko", "연결 인덱스 %{index}이(가) 범위를 벗어났습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -270,24 +321,6 @@ fn add_component_translation_map(translation_map: &mut SharedStringTranslationMa
             ("fr", "La connexion '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' est introuvable dans le composant"),
             ("ja", "コンポーネント内に接続 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' が見つかりません"),
             ("ko", "구성 요소에서 연결 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}'을(를) 찾을 수 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "design_component_connection_index_out_of_bounds",
-        HashMap::from([
-            ("en", "Connection index '%{index}' is out of bounds"),
-            ("zh", "连接索引“%{index}”超出范围"),
-            (
-                "de",
-                "Verbindungsindex '%{index}' liegt außerhalb des gültigen Bereichs",
-            ),
-            (
-                "es",
-                "El índice de conexión '%{index}' está fuera de los límites",
-            ),
-            ("fr", "L'indice de connexion '%{index}' est hors limites"),
-            ("ja", "接続インデックス '%{index}' は範囲外です"),
-            ("ko", "연결 인덱스 '%{index}'이(가) 범위를 벗어났습니다"),
         ]),
     );
 }

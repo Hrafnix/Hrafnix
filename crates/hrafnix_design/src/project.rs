@@ -103,6 +103,11 @@ pub(crate) struct ProjectData {
 }
 
 impl ProjectData {
+    /// Borrows the unresolved dependencies declared in the manifest.
+    fn dependencies(&self) -> &BTreeMap<ProjectKey, PackageVersion> {
+        &self.dependencies
+    }
+
     /// Returns the project's root working directory.
     #[must_use]
     pub(crate) fn working_directory(&self) -> &Utf8Path {
@@ -337,6 +342,14 @@ impl Project {
     #[must_use]
     pub fn dependencies_dir(&self) -> Utf8PathBuf {
         self.data.dependencies_dir()
+    }
+
+    /// Returns the dependency names and exact versions declared in the manifest, in key order.
+    ///
+    /// Does not resolve dependencies or check whether they are installed.
+    #[must_use]
+    pub fn dependencies(&self) -> &BTreeMap<ProjectKey, PackageVersion> {
+        self.data.dependencies()
     }
 
     /// Returns the path to `<project>/data` holding miscellaneous data files.
@@ -759,6 +772,8 @@ mod tests {
         let original = read_project_file(&directory.path).unwrap();
         let project = Project::open(directory.path.clone()).unwrap();
         let shared = project.clone();
+        assert_eq!(project.dependencies(), original.dependencies());
+        assert!(std::ptr::eq(project.dependencies(), shared.dependencies()));
         assert!(Arc::ptr_eq(
             &project.data.dependencies,
             &shared.data.dependencies
@@ -1003,6 +1018,7 @@ mod tests {
             directory.path.join("missing").join("nested"),
         ] {
             let project = Project::create(working_directory.clone(), "example").unwrap();
+            assert!(project.dependencies().is_empty());
             assert!(working_directory.is_dir());
             assert!(!project.manifest_path().exists());
             assert!(!project.dependencies_dir().exists());

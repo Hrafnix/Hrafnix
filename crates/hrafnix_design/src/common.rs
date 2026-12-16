@@ -6,7 +6,6 @@ use hrafnix_domain::editable;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use parking_lot::RwLock;
 
 /// Operations shared by foreground and background decorations during single-item edits.
 pub(super) trait DecorationItem: Sized {
@@ -192,16 +191,6 @@ pub(super) fn port_not_found(id: &PortKey) -> Message {
         "design_component_port_not_found",
         "id",
         id.as_str(),
-    )
-}
-
-/// Creates an invalid-index diagnostic for the containing document.
-pub(super) fn connection_index_out_of_bounds(index: usize, message_key: &'static str) -> Message {
-    Message::error_with_param(
-        MessageCategory::Component,
-        message_key,
-        "index",
-        index.to_string(),
     )
 }
 
@@ -489,9 +478,4 @@ pub(super) fn update_metadata(
     let mut snapshot: Metadata = edited.into();
     snapshot.launder(store);
     *metadata = snapshot;
-}
-
-/// Updates a field while the caller serializes document edits.
-pub(super) fn edit<T, R>(field: &RwLock<T>, update: impl FnOnce(&mut T) -> R) -> R {
-    update(&mut field.write())
 }

@@ -26,9 +26,17 @@
 mod common;
 /// User-component authoring.
 pub mod component;
+/// Helpers for refreshing instances from their source definitions.
+mod instance_refresh;
 /// Independently lockable state of open simulation models.
 pub mod model;
+/// Convenience re-exports for common design types.
+pub mod prelude;
 /// Project context and directory layout shared across open design objects.
 pub mod project;
-/// Expression verification shared by model and component snapshots.
-mod verification;
+/// Read-only resolution and comparison of component sources.
+mod source_checks;
+/// Validation of model and component snapshots.
+pub mod validation;
+
+pub use validation::ValidationMode;

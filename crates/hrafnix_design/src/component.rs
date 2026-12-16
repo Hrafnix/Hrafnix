@@ -1,4 +1,6 @@
+use crate::ValidationMode;
 use crate::common;
+use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -34,14 +36,14 @@ pub(crate) struct ComponentData {
     file_path: Arc<Utf8PathBuf>,
     /// Local provenance used by snapshots and generated instances.
     source: Arc<ComponentSource>,
-    /// Original file hash, unaffected by edits.
-    source_hash: [u8; 32],
+    /// Last loaded, saved, or initial file hash.
+    source_hash: Arc<RwLock<[u8; 32]>>,
     /// Editable snapshot at the last successful load or save, if any.
     saved_snapshot: Arc<RwLock<Option<Arc<constant::Component>>>>,
-    /// Original external-interface hash, unaffected by edits.
-    source_interface_hash: [u8; 32],
-    /// Original derived port requirements, not live editing-state requirements.
-    source_required_port_groups: Arc<Vec<Vec<PortKey>>>,
+    /// Last loaded, saved, or initial external-interface hash.
+    source_interface_hash: Arc<RwLock<[u8; 32]>>,
+    /// Last loaded, saved, or initial derived port requirements.
+    source_required_port_groups: Arc<RwLock<Vec<Vec<PortKey>>>>,
     /// Descriptive metadata.
     metadata: Arc<RwLock<Metadata>>,
     /// Drawing dimensions and unresolved icon.
@@ -116,10 +118,12 @@ impl ComponentData {
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
             source: Arc::new(file.source().clone()),
-            source_hash: file.file_hash(),
+            source_hash: Arc::new(RwLock::new(file.file_hash())),
             saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
-            source_interface_hash: file.interface_hash(),
-            source_required_port_groups: Arc::new(file.required_port_groups().to_vec()),
+            source_interface_hash: Arc::new(RwLock::new(file.interface_hash())),
+            source_required_port_groups: Arc::new(RwLock::new(
+                file.required_port_groups().to_vec(),
+            )),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             gui_metadata: Arc::new(RwLock::new(file.gui_metadata().clone())),
             ports: Arc::new(RwLock::new(file.ports().iter().map(Into::into).collect())),
@@ -150,10 +154,10 @@ impl ComponentData {
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
             source: Arc::clone(&self.source),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(self.source_hash())),
             saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
-            source_interface_hash: self.source_interface_hash,
-            source_required_port_groups: Arc::clone(&self.source_required_port_groups),
+            source_interface_hash: Arc::new(RwLock::new(self.source_interface_hash())),
+            source_required_port_groups: Arc::new(RwLock::new(self.source_required_port_groups())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             gui_metadata: Arc::new(RwLock::new(self.gui_metadata())),
             ports: Arc::new(RwLock::new(self.ports())),
@@ -180,9 +184,16 @@ impl ComponentData {
     ) -> Result<Self, Message> {
         hrafnix_files::formats::component::validate_file_name(file_name)?;
         let store = project_data.shared_string_store();
-        let mut snapshot = self.snapshot();
+        let (mut snapshot, source_hash, source_interface_hash, mut source_required_port_groups) = {
+            let _edits = self.edits.lock();
+            (
+                self.snapshot_locked(self.source().clone()),
+                self.source_hash(),
+                self.source_interface_hash(),
+                self.source_required_port_groups(),
+            )
+        };
         snapshot.launder(store);
-        let mut source_required_port_groups = self.source_required_port_groups();
         for group in &mut source_required_port_groups {
             for key in group {
                 key.launder(store);
@@ -195,10 +206,10 @@ impl ComponentData {
             source: Arc::new(ComponentSource::File {
                 path: file_name.to_owned(),
             }),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(source_hash)),
             saved_snapshot: Arc::new(RwLock::new(None)),
-            source_interface_hash: self.source_interface_hash,
-            source_required_port_groups: Arc::new(source_required_port_groups),
+            source_interface_hash: Arc::new(RwLock::new(source_interface_hash)),
+            source_required_port_groups: Arc::new(RwLock::new(source_required_port_groups)),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
             gui_metadata: Arc::new(RwLock::new(snapshot.gui_metadata().clone())),
             ports: Arc::new(RwLock::new(snapshot.ports().to_vec())),
@@ -218,6 +229,11 @@ impl ComponentData {
         })
     }
 
+    /// Returns the validated local filename under `components/`.
+    pub(crate) fn file_name(&self) -> &Utf8Path {
+        self.file_name.as_path()
+    }
+
     /// Returns the absolute document destination.
     pub(crate) fn file_path(&self) -> &Utf8Path {
         self.file_path.as_path()
@@ -229,18 +245,18 @@ impl ComponentData {
     }
 
     /// Returns the loaded file's hash.
-    pub(crate) const fn source_hash(&self) -> [u8; 32] {
-        self.source_hash
+    pub(crate) fn source_hash(&self) -> [u8; 32] {
+        *self.source_hash.read()
     }
 
     /// Returns the loaded file's external-interface hash.
-    pub(crate) const fn source_interface_hash(&self) -> [u8; 32] {
-        self.source_interface_hash
+    pub(crate) fn source_interface_hash(&self) -> [u8; 32] {
+        *self.source_interface_hash.read()
     }
 
     /// Returns a detached copy of the loaded file's derived requirements.
     pub(crate) fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
-        self.source_required_port_groups.as_ref().clone()
+        self.source_required_port_groups.read().clone()
     }
 
     /// Returns the containing project's interned-string store.
@@ -257,7 +273,7 @@ impl ComponentData {
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        *self.metadata.write() = metadata;
     }
 
     /// Returns the display name.
@@ -269,11 +285,13 @@ impl ComponentData {
     pub(crate) fn set_name<S: Into<ShareableString>>(&self, name: S) {
         let name = name.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_display_name(name);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the description.
@@ -285,11 +303,13 @@ impl ComponentData {
     pub(crate) fn set_description<S: Into<ShareableString>>(&self, description: S) {
         let description = description.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_description(description);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the author.
@@ -301,11 +321,13 @@ impl ComponentData {
     pub(crate) fn set_author<S: Into<ShareableString>>(&self, author: S) {
         let author = author.into();
         let _edits = self.edits.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), |metadata| {
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            |metadata| {
                 metadata.set_author(author);
-            });
-        });
+            },
+        );
     }
 
     /// Returns the metadata snapshot's minimum version.
@@ -321,7 +343,7 @@ impl ComponentData {
     /// Publishes constant GUI metadata.
     pub(crate) fn set_gui_metadata(&self, metadata: GuiMetadata) {
         let _edits = self.edits.lock();
-        common::edit(&self.gui_metadata, |value| *value = metadata);
+        *self.gui_metadata.write() = metadata;
     }
 
     /// Returns detached exposed ports.
@@ -335,7 +357,7 @@ impl ComponentData {
             port.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.ports, |value| *value = ports);
+        *self.ports.write() = ports;
     }
 
     /// Returns one detached exposed port.
@@ -359,7 +381,7 @@ impl ComponentData {
     /// Rejects missing or ambiguous identifiers without modifying state.
     pub(crate) fn update_port(&self, port: Port) -> Result<(), Message> {
         let _edits = self.edits.lock();
-        common::edit(&self.ports, |ports| self.replace_port(ports, port))
+        self.replace_port(&mut self.ports.write(), port)
     }
 
     /// Replaces an exposed port.
@@ -481,7 +503,7 @@ impl ComponentData {
             decoration.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        *self.foreground_decorations.write() = decorations;
     }
 
     /// Returns detached background decorations.
@@ -592,7 +614,7 @@ impl ComponentData {
             decoration.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        *self.background_decorations.write() = decorations;
     }
 
     /// Returns detached nested instances.
@@ -606,7 +628,7 @@ impl ComponentData {
             component.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.components, |value| *value = components);
+        *self.components.write() = components;
     }
 
     /// Returns one detached nested instance.
@@ -641,6 +663,40 @@ impl ComponentData {
         Ok(())
     }
 
+    /// Refreshes a nested instance from its local file or registered built-in under the edit lock.
+    fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        let _edits = self.edits.lock();
+        let missing = || common::component_not_found(id, "design_component_instance_not_found");
+        let (index, current) = {
+            let instances = self.components.read();
+            let interfaces = self.interface_components.read();
+            let index = Self::removable_instance_index(&instances, &interfaces, id)?;
+            let current = instances.get(index).cloned().ok_or_else(missing)?;
+            (index, current)
+        };
+        let replacement = refreshed_instance(self.project_data.working_directory(), &current)?;
+        let mut instances = self.components.write();
+        let interfaces = self.interface_components.read();
+        let ports = self.ports.read();
+        let mut connections = self.connections.write();
+        let removals = connection_removals(
+            &instances,
+            &interfaces,
+            &ports,
+            &connections,
+            &current,
+            &replacement,
+        );
+        let current = instances.get_mut(index).ok_or_else(missing)?;
+        Ok(commit_refresh(
+            current,
+            &mut connections,
+            removals,
+            replacement,
+            self.shared_string_store(),
+        ))
+    }
+
     /// Replaces a nested instance.
     fn replace_instance(
         &self,
@@ -668,7 +724,7 @@ impl ComponentData {
             interface.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.interface_components, |value| *value = interfaces);
+        *self.interface_components.write() = interfaces;
     }
 
     /// Returns one detached interface node.
@@ -739,7 +795,7 @@ impl ComponentData {
             connection.launder(self.shared_string_store());
         }
         let _edits = self.edits.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        *self.connections.write() = connections;
     }
 
     /// Validates both endpoints and atomically appends a non-duplicate connection.
@@ -755,9 +811,11 @@ impl ComponentData {
         let _edits = self.edits.lock();
         self.validate_connection_endpoints(&from, &to)?;
         let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
-        common::edit(&self.connections, |connections| {
-            common::add_connection(connections, connection, self.shared_string_store())
-        })
+        common::add_connection(
+            &mut self.connections.write(),
+            connection,
+            self.shared_string_store(),
+        )
     }
 
     /// Resolves both endpoints while the caller holds the component's edit lock.
@@ -837,28 +895,12 @@ impl ComponentData {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _edits = self.edits.lock();
-        common::edit(&self.connections, |connections| {
-            common::remove_connection(
-                connections,
-                from,
-                to,
-                "design_component_connection_not_found",
-            )
-        })
-    }
-
-    /// Returns one detached internal connection by its current list index.
-    ///
-    /// # Errors
-    ///
-    /// Rejects out-of-bounds indices.
-    pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(
-                index,
-                "design_component_connection_index_out_of_bounds",
-            )
-        })
+        common::remove_connection(
+            &mut self.connections.write(),
+            from,
+            to,
+            "design_component_connection_not_found",
+        )
     }
 
     /// Returns detached source-language and translation data.
@@ -870,7 +912,7 @@ impl ComponentData {
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        *self.translations.write() = translations;
     }
 
     /// Returns a detached parameter-definition snapshot.
@@ -882,7 +924,7 @@ impl ComponentData {
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        *self.parameter_definition.write() = definition;
     }
 
     /// Returns a detached variable-definition snapshot.
@@ -894,7 +936,7 @@ impl ComponentData {
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _edits = self.edits.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        *self.variable_definition.write() = definition;
     }
 
     /// Returns a coherent snapshot of the current editing state.
@@ -909,12 +951,27 @@ impl ComponentData {
     }
 
     /// Compares the current editing state with its saved baseline.
-    fn is_out_of_date(&self) -> bool {
+    fn is_dirty(&self) -> bool {
         let _edits = self.edits.lock();
         self.saved_snapshot
             .read()
             .as_deref()
             .is_none_or(|saved| *saved != self.snapshot_locked(self.source().clone()))
+    }
+
+    /// Applies a complete snapshot to every editable field; callers hold the edit lock.
+    fn apply_snapshot(&self, snapshot: &constant::Component) {
+        *self.metadata.write() = snapshot.metadata().clone();
+        *self.gui_metadata.write() = snapshot.gui_metadata().clone();
+        *self.ports.write() = snapshot.ports().to_vec();
+        *self.foreground_decorations.write() = snapshot.foreground_decorations().to_vec();
+        *self.background_decorations.write() = snapshot.background_decorations().to_vec();
+        *self.components.write() = snapshot.components().to_vec();
+        *self.interface_components.write() = snapshot.interface_components().to_vec();
+        *self.connections.write() = snapshot.connections().to_vec();
+        *self.translations.write() = snapshot.translations().clone();
+        *self.parameter_definition.write() = snapshot.parameter_definition().clone();
+        *self.variable_definition.write() = snapshot.variable_definition().clone();
     }
 
     /// Restores the saved fields under the document edit lock.
@@ -924,18 +981,27 @@ impl ComponentData {
         let saved = baseline.as_deref().ok_or_else(|| {
             Message::error(MessageCategory::File, "design_component_no_saved_snapshot")
         })?;
+        self.apply_snapshot(saved);
+        Ok(())
+    }
 
-        *self.metadata.write() = saved.metadata().clone();
-        *self.gui_metadata.write() = saved.gui_metadata().clone();
-        *self.ports.write() = saved.ports().to_vec();
-        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
-        *self.background_decorations.write() = saved.background_decorations().to_vec();
-        *self.components.write() = saved.components().to_vec();
-        *self.interface_components.write() = saved.interface_components().to_vec();
-        *self.connections.write() = saved.connections().to_vec();
-        *self.translations.write() = saved.translations().clone();
-        *self.parameter_definition.write() = saved.parameter_definition().clone();
-        *self.variable_definition.write() = saved.variable_definition().clone();
+    /// Re-reads the component file from disk, refreshing the cache and saved baseline.
+    fn reload(&self) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let root = self.project_data.working_directory();
+        self.project_data
+            .file_cache()
+            .invalidate_component(root, &self.file_name);
+        let cached =
+            self.project_data
+                .file_cache()
+                .read_component_file(root, &self.file_name, None)?;
+        let snapshot: constant::Component = cached.file().into();
+        self.apply_snapshot(&snapshot);
+        *self.source_hash.write() = cached.file().file_hash();
+        *self.source_interface_hash.write() = cached.file().interface_hash();
+        *self.source_required_port_groups.write() = cached.file().required_port_groups().to_vec();
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
 
@@ -999,11 +1065,17 @@ impl ComponentData {
                 )
             })?;
         }
+        let file_hash = file.file_hash();
+        let interface_hash = file.interface_hash();
+        let required_port_groups = file.required_port_groups().to_vec();
         self.project_data.file_cache().write_component_file(
             file,
             self.project_data.working_directory(),
             file_name,
         )?;
+        *self.source_hash.write() = file_hash;
+        *self.source_interface_hash.write() = interface_hash;
+        *self.source_required_port_groups.write() = required_port_groups;
         *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
@@ -1036,8 +1108,8 @@ impl ComponentData {
         )
     }
 
-    /// Removes an exposed port and any bound node and wires.
-    fn remove_port(&self, id: &PortKey) -> Result<(), Message> {
+    /// Returns the removed port and discards any bound interface node and its incident wires.
+    fn remove_port(&self, id: &PortKey) -> Result<Port, Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let mut interfaces = self.interface_components.write();
@@ -1048,11 +1120,10 @@ impl ComponentData {
             let mut connections = self.connections.write();
             let removed = interfaces.remove(node_index);
             Self::remove_incident_connections(&mut connections, removed.id());
-            ports.remove(index);
+            Ok(ports.remove(index))
         } else {
-            ports.remove(index);
+            Ok(ports.remove(index))
         }
-        Ok(())
     }
 
     /// Renames a nested instance and updates its wires.
@@ -1137,25 +1208,23 @@ impl ComponentData {
         Ok(())
     }
 
-    /// Removes an interface node and its wires.
-    fn remove_interface_component(&self, id: &ComponentKey) -> Result<(), Message> {
+    /// Returns the removed interface node and discards its incident wires.
+    fn remove_interface_component(&self, id: &ComponentKey) -> Result<InterfaceComponent, Message> {
         let _edits = self.edits.lock();
         let components = self.components.read();
         let mut interfaces = self.interface_components.write();
         let index = Self::checked_interface_index(&components, &interfaces, id)?;
         let mut connections = self.connections.write();
-        interfaces.remove(index);
+        let removed = interfaces.remove(index);
         Self::remove_incident_connections(&mut connections, id);
-        Ok(())
+        Ok(removed)
     }
 
     /// Inserts one nested instance, respecting the shared instance/interface namespace.
     pub(crate) fn add_component(&self, component: ComponentInstance) -> Result<(), Message> {
         let _edits = self.edits.lock();
         let interfaces = self.interface_components.read();
-        common::edit(&self.components, |components| {
-            self.insert_instance(components, &interfaces, component)
-        })
+        self.insert_instance(&mut self.components.write(), &interfaces, component)
     }
 
     /// Inserts an instance.
@@ -1333,7 +1402,8 @@ impl ComponentData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] for full validation. [`Self::save`] rejects write-scope
+/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
 /// Edit a detached value and convert it
@@ -1353,8 +1423,9 @@ impl ComponentData {
 /// }
 /// ```
 ///
-/// Source hashes and derived requirements describe the initial snapshot, whether
-/// loaded from disk or initialized as an empty draft.
+/// Source hashes and derived requirements describe the last loaded or saved snapshot
+/// (updated by [`Self::save`], [`Self::save_as`], and [`Self::reload`]) or the initial
+/// snapshot for an unsaved draft.
 /// File conversion, validation, and saving derive current required-port flags/groups.
 /// Editing alone does not recalculate the raw stored flags or resolve nested sources.
 ///
@@ -1429,43 +1500,31 @@ impl Component {
             .to_vec())
     }
 
-    /// Validates current state, including required connections, without touching disk.
+    /// Runs the selected validation checks on one snapshot without touching disk.
+    ///
+    /// Expression checks evaluate parameter and variable defaults, then the parameter
+    /// expressions of immediate instances. If a stage fails, dependent stages are skipped.
+    /// Referenced component sources are not loaded.
     ///
     /// # Errors
     ///
-    /// Returns derivation, semantic, and canvas errors from the file layer.
-    pub fn validate(&self) -> Result<(), MessageCollector> {
-        ComponentFile::try_from(&self.snapshot())?.validate()
+    /// Returns the collected diagnostics for the selected mode.
+    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
+        crate::validation::validate_component(&self.snapshot(), mode)
     }
 
-    /// Verifies the current snapshot without touching disk.
+    /// Checks saved local definitions and registered built-ins against immediate nested instances.
     ///
-    /// Evaluates parameter and variable defaults, then the parameter expressions of immediate
-    /// instances. Does not load referenced component sources. If an expression stage fails,
-    /// dependent stages are skipped.
+    /// Reads local definitions directly from disk. Does not refresh instances or recurse.
     ///
     /// # Errors
     ///
-    /// Returns the collected file and expression diagnostics if verification fails.
-    pub fn verify(&self) -> Result<(), MessageCollector> {
-        let snapshot = self.snapshot();
-        let mut diagnostics = ComponentFile::try_from(&snapshot)
-            .map_err(MessageCollector::from)
-            .and_then(|file| file.validate())
-            .err()
-            .unwrap_or_default();
-        crate::verification::verify_expressions(
-            snapshot.parameter_definition(),
-            snapshot.variable_definition(),
-            None,
-            snapshot.components(),
-            &mut diagnostics,
-        );
-        if diagnostics.is_empty() {
-            Ok(())
-        } else {
-            Err(diagnostics)
-        }
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
+        crate::source_checks::check_component_sources(
+            self.data.project_data.working_directory(),
+            &self.components(),
+        )
     }
 
     /// Atomically writes current state and refreshes the project's cache.
@@ -1572,8 +1631,14 @@ impl Component {
     /// the last loaded or successfully saved editing state. Does not check
     /// for filesystem changes.
     #[must_use]
-    pub fn is_out_of_date(&self) -> bool {
-        self.data.is_out_of_date()
+    pub fn is_dirty(&self) -> bool {
+        self.data.is_dirty()
+    }
+
+    /// Returns the validated single `.hxc` filename under `components/`.
+    #[must_use]
+    pub fn file_name(&self) -> &Utf8Path {
+        self.data.file_name()
     }
 
     /// Discards unsaved edits and restores the last loaded or successfully saved state.
@@ -1585,6 +1650,18 @@ impl Component {
     /// Returns a localized error without modifying an unsaved draft or project copy.
     pub fn revert_to_last_save(&self) -> Result<(), Message> {
         self.data.revert_to_last_save()
+    }
+
+    /// Re-reads the component file from disk, replacing current edits and refreshing
+    /// the project's file cache, saved baseline, and source hashes/requirements across all clones.
+    ///
+    /// Does not modify editable state or the saved baseline if reading fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized I/O or schema errors if the file is missing or cannot be read.
+    pub fn reload(&self) -> Result<(), Message> {
+        self.data.reload()
     }
 
     /// Returns the absolute destination, which may not exist yet for an unsaved draft or copy.
@@ -1599,19 +1676,22 @@ impl Component {
         self.data.source()
     }
 
-    /// Returns the initial snapshot's file hash, unaffected by edits.
+    /// Returns the last loaded, saved, or initial snapshot's file hash, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_hash(&self) -> [u8; 32] {
+    pub fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
     }
 
-    /// Returns the original external-interface hash, unaffected by edits.
+    /// Returns the last loaded, saved, or initial external-interface hash, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_interface_hash(&self) -> [u8; 32] {
+    pub fn source_interface_hash(&self) -> [u8; 32] {
         self.data.source_interface_hash()
     }
 
-    /// Returns original derived requirements, not requirements recalculated from edits.
+    /// Returns the last loaded, saved, or initial derived requirements, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
     pub fn source_required_port_groups(&self) -> Vec<Vec<PortKey>> {
         self.data.source_required_port_groups()
@@ -1724,12 +1804,14 @@ impl Component {
         self.data.rename_port(id, new_id)
     }
 
-    /// Removes an exposed port, its interface node, and that node's incident wires.
+    /// Removes and returns an exposed port.
+    ///
+    /// Any bound interface node and its incident wires are also removed but not returned.
     ///
     /// # Errors
     ///
     /// Rejects a missing or ambiguous port or an ambiguous interface binding.
-    pub fn remove_port(&self, id: &PortKey) -> Result<(), Message> {
+    pub fn remove_port(&self, id: &PortKey) -> Result<Port, Message> {
         self.data.remove_port(id)
     }
 
@@ -1937,6 +2019,20 @@ impl Component {
         self.data.update_component(component)
     }
 
+    /// Refreshes a nested instance from its saved local definition or registered built-in in one edit.
+    ///
+    /// Reads local definitions directly from disk. Preserves the instance's ID, placement, and
+    /// compatible stored parameter values. Removes and returns wires with a newly missing port
+    /// or newly incompatible types, in document order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the instance ID is missing or ambiguous, a local definition cannot
+    /// be read, a built-in key is not registered, or the source is an unresolved external package.
+    pub fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        self.data.refresh_instance(id)
+    }
+
     /// Returns detached exposed-port interface nodes.
     #[must_use]
     pub fn interface_components(&self) -> Vec<InterfaceComponent> {
@@ -1977,12 +2073,17 @@ impl Component {
         self.data.rename_interface_component(id, new_id)
     }
 
-    /// Removes an interface node and its incident wires, leaving the exposed port.
+    /// Removes and returns an interface node, leaving the exposed port in place.
+    ///
+    /// Incident wires are also removed but not returned.
     ///
     /// # Errors
     ///
     /// Rejects a missing or ambiguous node.
-    pub fn remove_interface_component(&self, id: &ComponentKey) -> Result<(), Message> {
+    pub fn remove_interface_component(
+        &self,
+        id: &ComponentKey,
+    ) -> Result<InterfaceComponent, Message> {
         self.data.remove_interface_component(id)
     }
 
@@ -2058,7 +2159,8 @@ impl Component {
     ///
     /// Endpoints may refer to a nested instance or an interface node. The wire
     /// keeps its list position and bend points, even when both endpoints change.
-    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    /// Connection semantics such as port compatibility are checked by
+    /// [`Self::validate`] with [`ValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -2078,7 +2180,7 @@ impl Component {
 
     /// Removes and returns the first connection matching the directed endpoints.
     ///
-    /// Other connections retain their order; subsequent list indices shift.
+    /// Other connections retain their order.
     ///
     /// # Errors
     ///
@@ -2089,15 +2191,6 @@ impl Component {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         self.data.remove_connection(from, to)
-    }
-
-    /// Returns one detached connection by its current, non-stable list index.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.data.connection(index)
     }
 
     /// Returns detached source-language and translation data.
@@ -2632,6 +2725,59 @@ mod tests {
     }
 
     #[test]
+    fn instance_refresh_reports_removed_ports_and_preserves_compatible_interface_wires() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let child = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let original = nested(&parent, component_key!("child").into());
+        let in_port = original.ports()[0].clone();
+        parent.set_components(vec![original.clone()]);
+        parent.set_ports(original.ports().to_vec());
+        parent.set_interface_components(vec![
+            InterfaceComponent::new(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            ),
+            InterfaceComponent::new(
+                component_key!("exit").into(),
+                port_key!("out").into(),
+                Position::new(20, 0),
+                Rotation::Degrees0,
+            ),
+        ]);
+        parent.set_connections(Vec::new());
+        let endpoint = |node: ComponentKey, port: PortKey| ConnectionEndpoint::new(node, port);
+        parent
+            .add_connection(
+                endpoint(component_key!("entry").into(), port_key!("in").into()),
+                endpoint(original.id().clone(), port_key!("in").into()),
+            )
+            .unwrap();
+        parent
+            .add_connection(
+                endpoint(component_key!("exit").into(), port_key!("out").into()),
+                endpoint(original.id().clone(), port_key!("out").into()),
+            )
+            .unwrap();
+        let old_wires = parent.connections();
+        let before = parent.snapshot();
+        let error = parent.refresh_instance(original.id()).unwrap_err();
+        assert_eq!(error.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(parent.snapshot(), before);
+        child.set_ports(vec![in_port]);
+        child.save().unwrap();
+        let removed = parent.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, old_wires[1..]);
+        assert_eq!(parent.connections(), old_wires[..1]);
+        assert_eq!(parent.component(original.id()).unwrap().ports().len(), 1);
+    }
+
+    #[test]
     fn instance_updates_reject_interface_id_collisions_without_changing_wires() {
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -2698,7 +2844,7 @@ mod tests {
             component.connections(),
             vec![wire("entry", "replacement", "child", "in"), incoming]
         );
-        component.validate().unwrap();
+        component.validate(ValidationMode::Structure).unwrap();
         component.save().unwrap();
         let reopened = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
         assert_eq!(reopened.connections(), component.connections());
@@ -2952,7 +3098,8 @@ mod tests {
         let mut interface: editable::InterfaceComponent = entry.clone().into();
         interface.set_position(editable::Position::new(20, 40));
         interface.set_port(PortKey::new("out".to_owned().into()).unwrap());
-        component.remove_interface_component(exit.id()).unwrap();
+        let removed_exit = component.remove_interface_component(exit.id()).unwrap();
+        assert_eq!(removed_exit, exit);
         assert_eq!(clone.interface_component(entry.id()).unwrap(), entry);
         component
             .update_interface_component(interface.into())
@@ -3092,7 +3239,7 @@ mod tests {
             .rename_component(&child, renamed_child.clone())
             .unwrap();
 
-        let connection = component.connection(0).unwrap();
+        let connection = component.connections()[0].clone();
         assert_eq!(connection.from_component(), &renamed_entry);
         assert_eq!(connection.from_port(), &renamed_input);
         assert_eq!(connection.to_component(), &renamed_child);
@@ -3107,14 +3254,18 @@ mod tests {
 
         let port = component.port(&renamed_input).unwrap();
         let interface = component.interface_component(&renamed_entry).unwrap();
-        component.remove_port(&renamed_input).unwrap();
+        let removed_port = component.remove_port(&renamed_input).unwrap();
+        assert_eq!(removed_port, port);
         assert!(component.interface_component(&renamed_entry).is_err());
         assert_eq!(component.connections(), Vec::<Connection>::new());
-        component.add_port(port).unwrap();
-        component.add_interface_component(interface).unwrap();
+        component.add_port(removed_port).unwrap();
         component
+            .add_interface_component(interface.clone())
+            .unwrap();
+        let removed_interface = component
             .remove_interface_component(&renamed_entry)
             .unwrap();
+        assert_eq!(removed_interface, interface);
         assert!(component.port(&renamed_input).is_ok());
     }
 
@@ -3131,7 +3282,7 @@ mod tests {
             )
         };
         add().unwrap();
-        let original = component.connection(0).unwrap();
+        let original = component.connections()[0].clone();
         assert_eq!(original.line().midpoints(), &[]);
         let midpoint = Position::new(20, 40);
         component
@@ -3141,7 +3292,7 @@ mod tests {
                 vec![midpoint],
             )
             .unwrap();
-        let original = component.connection(0).unwrap();
+        let original = component.connections()[0].clone();
         assert_eq!(original.line().midpoints(), &[midpoint]);
         assert!(
             original
@@ -3185,11 +3336,6 @@ mod tests {
             .unwrap();
         assert_eq!(removed, original);
         assert_eq!(component.connections(), Vec::new());
-        let missing = component.connection(usize::MAX).unwrap_err();
-        assert_eq!(
-            missing.translate_data().message_key().as_str(),
-            "design_component_connection_index_out_of_bounds"
-        );
     }
 
     #[test]
@@ -3231,7 +3377,7 @@ mod tests {
             error.translate_data().message_key().as_str(),
             "files_connection_unknown_port"
         );
-        assert_eq!(component.connection(0).unwrap(), original);
+        assert_eq!(component.connections()[0], original);
 
         component
             .set_connection_endpoints(
@@ -3242,7 +3388,7 @@ mod tests {
             )
             .unwrap();
         assert_eq!(
-            component.connection(0).unwrap(),
+            component.connections()[0],
             Connection::new(entry, input.clone(), right, input, line)
         );
     }
@@ -3347,8 +3493,9 @@ mod tests {
                 ConnectionEndpoint::new(exit.clone(), output.clone()),
             )
             .unwrap();
-        let removed = component.connection(0).unwrap();
-        let retained = component.connection(1).unwrap();
+        let connections = component.connections();
+        let removed = connections[0].clone();
+        let retained = connections[1].clone();
         let barrier = Barrier::new(2);
         let clone = component.clone();
         std::thread::scope(|scope| {
@@ -3673,10 +3820,10 @@ mod tests {
         .unwrap();
 
         let component = project.open_component(name).unwrap();
-        assert!(component.validate().is_err());
+        assert!(component.validate(ValidationMode::Structure).is_err());
         assert!(component.save().is_err());
         component.set_interface_components(Vec::new());
-        component.validate().unwrap();
+        component.validate(ValidationMode::Structure).unwrap();
         component.save().unwrap();
         assert_eq!(
             project.open_component(name).unwrap().interface_components(),
@@ -3697,11 +3844,11 @@ mod tests {
         component.set_ports(Vec::new());
         component.set_interface_components(Vec::new());
         component.set_connections(Vec::new());
-        assert!(component.is_out_of_date());
+        assert!(component.is_dirty());
 
         clone.revert_to_last_save().unwrap();
         assert_eq!(component.snapshot(), saved);
-        assert!(!component.is_out_of_date());
+        assert!(!component.is_dirty());
     }
 
     #[test]
@@ -3712,7 +3859,7 @@ mod tests {
         let component = project.open_component(name).unwrap();
         let clone = component.clone();
         assert!(component.is_in_memory());
-        assert!(component.is_out_of_date());
+        assert!(component.is_dirty());
         assert_eq!(component.name(), "new_component");
         assert!(
             component
@@ -3751,7 +3898,7 @@ mod tests {
         component.save().unwrap();
 
         assert!(!clone.is_in_memory());
-        assert!(!clone.is_out_of_date());
+        assert!(!clone.is_dirty());
         assert!(component.file_path().is_file());
         assert_eq!(
             project.open_component(name).unwrap().name(),
@@ -3931,7 +4078,8 @@ mod tests {
             .required_port_groups_mut()
             .push(vec![port_key!("in").into()]);
         copy.set_components(vec![child.into()]);
-        assert!(copy.validate().is_err());
+        assert!(copy.validate(ValidationMode::Structure).is_err());
+        copy.validate(ValidationMode::Save).unwrap();
         ComponentFile::try_from(&copy.snapshot())
             .unwrap()
             .validate_for_write()
@@ -3940,7 +4088,7 @@ mod tests {
         assert!(copy.file_path().is_file());
         let reopened = Component::open(&target_project, name).unwrap();
         assert_eq!(reopened.components(), copy.components());
-        assert!(reopened.validate().is_err());
+        assert!(reopened.validate(ValidationMode::Structure).is_err());
     }
 
     #[test]
@@ -4053,18 +4201,18 @@ mod tests {
         let original = project.open_component(original_name).unwrap();
         let mut copy = original.clone();
         assert!(!original.is_in_memory());
-        assert!(!original.is_out_of_date());
+        assert!(!original.is_dirty());
         let initial_name = original.name();
         original.set_name("Unsaved component rename");
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         original.set_name(initial_name);
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
 
         let blocked = Utf8Path::new("blocked.hxc");
         fs::create_dir(project.components_dir().join(blocked)).unwrap();
         original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), original.file_path());
         assert_eq!(copy.source(), original.source());
         copy.set_name("After failed save as");
@@ -4072,14 +4220,21 @@ mod tests {
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
-        assert!(original.is_out_of_date());
+        assert!(original.is_dirty());
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
         assert_eq!(
             project.open_component(copy_name).unwrap().name(),
             "Before save as"
         );
-        assert_eq!(copy.source_hash(), original.source_hash());
+        let saved_copy = ComponentFile::try_from(&copy.snapshot()).unwrap();
+        assert_eq!(copy.source_hash(), saved_copy.file_hash());
+        assert_eq!(copy.source_interface_hash(), saved_copy.interface_hash());
+        assert_eq!(
+            copy.source_required_port_groups(),
+            saved_copy.required_port_groups()
+        );
+        assert_ne!(copy.source_hash(), original.source_hash());
         assert_eq!(
             original.file_path(),
             project.components_dir().join(original_name)
@@ -4095,10 +4250,21 @@ mod tests {
         assert_eq!(original.name(), "Before save as");
         original.set_name("Original only");
         assert_eq!(copy.name(), "Copy only");
+        original.save().unwrap();
+        let saved_original = ComponentFile::try_from(&original.snapshot()).unwrap();
+        assert_eq!(original.source_hash(), saved_original.file_hash());
+        assert_eq!(
+            original.source_interface_hash(),
+            saved_original.interface_hash()
+        );
+        assert_eq!(
+            original.source_required_port_groups(),
+            saved_original.required_port_groups()
+        );
     }
 
     #[test]
-    fn verify_combines_file_and_expression_diagnostics_without_editing() {
+    fn validation_modes_separate_and_combine_diagnostics_without_editing() {
         use hrafnix_datastore::definition::NumberDefinition;
         use hrafnix_keys::{parameter_key, variable_key};
 
@@ -4128,7 +4294,16 @@ mod tests {
         let snapshot = component.snapshot();
         let bytes = fs::read(component.file_path()).unwrap();
 
-        let diagnostics = component.verify().unwrap_err();
+        let structure = component.validate(ValidationMode::Structure).unwrap_err();
+        assert!(structure.iter().all(|message| {
+            message.translate_data().message_key() == "files_component_dimensions_too_small"
+        }));
+        let expressions = component.validate(ValidationMode::Expression).unwrap_err();
+        assert!(expressions.iter().all(|message| {
+            message.translate_data().message_key()
+                == "expression_engine_evaluation_division_by_zero"
+        }));
+        let diagnostics = component.validate(ValidationMode::Full).unwrap_err();
         assert!(diagnostics.iter().any(|message| {
             message.translate_data().message_key() == "files_component_dimensions_too_small"
         }));
@@ -4141,5 +4316,176 @@ mod tests {
         );
         assert_eq!(component.snapshot(), snapshot);
         assert_eq!(fs::read(component.file_path()).unwrap(), bytes);
+    }
+
+    #[test]
+    fn file_name_tracks_open_and_save_as() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let mut component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        assert_eq!(component.file_name(), Utf8Path::new("example.hxc"));
+        component.save_as(Utf8Path::new("renamed.hxc")).unwrap();
+        assert_eq!(component.file_name(), Utf8Path::new("renamed.hxc"));
+        assert_eq!(
+            component.file_path(),
+            project.components_dir().join("renamed.hxc").as_path()
+        );
+    }
+
+    #[test]
+    fn reload_reads_external_disk_changes_and_preserves_state_on_error() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let component = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let clone = component.clone();
+        component.set_name("Local unsaved edit");
+        assert!(component.is_dirty());
+
+        project.save().unwrap();
+        let external_project = Project::open(project.working_directory().to_owned()).unwrap();
+        let external = external_project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        external.set_name("External disk update");
+        external.save().unwrap();
+
+        let original_hash = component.source_hash();
+        let original_interface_hash = component.source_interface_hash();
+        component.reload().unwrap();
+        let reloaded_file = ComponentFile::try_from(&component.snapshot()).unwrap();
+        assert_ne!(reloaded_file.file_hash(), original_hash);
+        assert_ne!(reloaded_file.interface_hash(), original_interface_hash);
+        assert_eq!(component.source_hash(), reloaded_file.file_hash());
+        assert_eq!(clone.source_hash(), reloaded_file.file_hash());
+        assert_eq!(
+            component.source_interface_hash(),
+            reloaded_file.interface_hash()
+        );
+        assert_eq!(
+            clone.source_interface_hash(),
+            reloaded_file.interface_hash()
+        );
+        assert_eq!(
+            component.source_required_port_groups(),
+            reloaded_file.required_port_groups()
+        );
+        assert_eq!(
+            clone.source_required_port_groups(),
+            reloaded_file.required_port_groups()
+        );
+        assert_eq!(component.name(), "External disk update");
+        assert_eq!(clone.name(), "External disk update");
+        assert!(!component.is_in_memory());
+        assert!(!component.is_dirty());
+
+        let draft = project
+            .open_component(Utf8Path::new("unsaved.hxc"))
+            .unwrap();
+        let draft_hash = draft.source_hash();
+        let draft_interface_hash = draft.source_interface_hash();
+        draft.set_name("Draft name");
+        assert!(draft.reload().is_err());
+        assert_eq!(draft.name(), "Draft name");
+        assert_eq!(draft.source_hash(), draft_hash);
+        assert_eq!(draft.source_interface_hash(), draft_interface_hash);
+        assert!(draft.is_in_memory());
+        assert!(draft.is_dirty());
+    }
+
+    #[test]
+    fn component_source_checks_detect_disk_changes_without_editing_instances() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let definition = project
+            .open_component(Utf8Path::new("unsaved_child.hxc"))
+            .unwrap();
+        parent.set_components(vec![
+            definition
+                .instantiate(
+                    component_key!("nested").into(),
+                    Position::new(0, 0),
+                    Rotation::Degrees0,
+                )
+                .unwrap(),
+        ]);
+        let before = parent.snapshot();
+
+        let missing = parent.check_component_sources().unwrap_err();
+        let message = missing.iter().next().unwrap();
+        assert_eq!(message.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "nested"
+        );
+
+        definition.save().unwrap();
+        assert!(parent.check_component_sources().is_ok());
+
+        definition.set_name("Updated child");
+        definition.save().unwrap();
+        let stale = parent.check_component_sources().unwrap_err();
+        assert_eq!(
+            stale.iter().next().unwrap().translate_data().message_key(),
+            "design_instance_source_stale"
+        );
+        assert_eq!(parent.snapshot(), before);
+    }
+
+    #[test]
+    fn builtin_instance_refresh_rebuilds_nested_builtin_and_checks_errors() {
+        use hrafnix_keys::builtin_component_key;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let template = nested(&parent, component_key!("template").into());
+        let stale_port = template.ports()[0].clone();
+        let stale_builtin = ComponentInstance::new(
+            component_key!("gain").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+            template.metadata().clone(),
+            Position::new(10, 20),
+            Rotation::Degrees90,
+            template.gui_metadata().clone(),
+            vec![stale_port.clone()],
+            template.parameters().clone(),
+            template.required_port_groups().to_vec(),
+        );
+        parent.set_components(vec![stale_builtin.clone()]);
+        parent.set_ports(vec![stale_port.clone()]);
+        parent.set_interface_components(vec![InterfaceComponent::new(
+            component_key!("entry").into(),
+            stale_port.id().clone(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+        )]);
+        parent.set_connections(Vec::new());
+        parent
+            .add_connection(
+                ConnectionEndpoint::new(component_key!("entry").into(), stale_port.id().clone()),
+                ConnectionEndpoint::new(stale_builtin.id().clone(), stale_port.id().clone()),
+            )
+            .unwrap();
+        let old_wires = parent.connections();
+        assert!(parent.check_component_sources().is_err());
+
+        let removed = parent.refresh_instance(stale_builtin.id()).unwrap();
+        assert_eq!(removed, old_wires);
+        assert_eq!(parent.connections(), Vec::new());
+        assert!(parent.check_component_sources().is_ok());
+        let refreshed = parent.component(stale_builtin.id()).unwrap();
+        assert_eq!(refreshed.position(), stale_builtin.position());
+        assert_eq!(refreshed.rotation(), stale_builtin.rotation());
     }
 }

@@ -1,4 +1,6 @@
+use crate::ValidationMode;
 use crate::common;
+use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -30,8 +32,8 @@ pub(crate) struct ModelData {
     project_data: ProjectData,
     /// Absolute path of the model file.
     file_path: Arc<Utf8PathBuf>,
-    /// Hash of the initial snapshot, unaffected by edits.
-    source_hash: [u8; 32],
+    /// Hash of the last loaded, saved, or initial snapshot.
+    source_hash: Arc<RwLock<[u8; 32]>>,
     /// Editable snapshot at the last successful load or save, if any.
     saved_snapshot: Arc<RwLock<Option<Arc<constant::Model>>>>,
     /// Descriptive metadata.
@@ -66,7 +68,7 @@ impl ModelData {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
-            source_hash: file.file_hash(),
+            source_hash: Arc::new(RwLock::new(file.file_hash())),
             saved_snapshot: Arc::new(RwLock::new((!in_memory).then(|| Arc::new(file.into())))),
             metadata: Arc::new(RwLock::new(file.metadata().into())),
             foreground_decorations: Arc::new(RwLock::new(file.foreground_decorations().to_vec())),
@@ -93,7 +95,7 @@ impl ModelData {
             file_name: Arc::clone(&self.file_name),
             project_data: self.project_data.clone(),
             file_path: Arc::clone(&self.file_path),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(self.source_hash())),
             saved_snapshot: Arc::new(RwLock::new(self.saved_snapshot.read().clone())),
             metadata: Arc::new(RwLock::new(self.metadata())),
             foreground_decorations: Arc::new(RwLock::new(self.foreground_decorations())),
@@ -114,13 +116,16 @@ impl ModelData {
         file_name: &Utf8Path,
     ) -> Result<Self, Message> {
         validate_file_name(file_name)?;
-        let mut snapshot = self.snapshot();
+        let (mut snapshot, source_hash) = {
+            let _mutation = self.mutation_lock.lock();
+            (self.snapshot_locked(), self.source_hash())
+        };
         snapshot.launder(project_data.shared_string_store());
         Ok(Self {
             mutation_lock: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.models_dir().join(file_name)),
-            source_hash: self.source_hash,
+            source_hash: Arc::new(RwLock::new(source_hash)),
             saved_snapshot: Arc::new(RwLock::new(None)),
             metadata: Arc::new(RwLock::new(snapshot.metadata().clone())),
             foreground_decorations: Arc::new(RwLock::new(
@@ -139,16 +144,22 @@ impl ModelData {
         })
     }
 
+    /// Returns the validated local filename under `models/`.
+    #[must_use]
+    pub(crate) fn file_name(&self) -> &Utf8Path {
+        self.file_name.as_path()
+    }
+
     /// Returns the absolute document destination.
     #[must_use]
     pub(crate) fn file_path(&self) -> &Utf8Path {
         self.file_path.as_path()
     }
 
-    /// Returns the initial snapshot's hash.
+    /// Returns the last loaded, saved, or initial snapshot's hash.
     #[must_use]
-    pub(crate) const fn source_hash(&self) -> [u8; 32] {
-        self.source_hash
+    pub(crate) fn source_hash(&self) -> [u8; 32] {
+        *self.source_hash.read()
     }
 
     /// Returns the project's shared string store for interning edited values.
@@ -167,7 +178,7 @@ impl ModelData {
     pub(crate) fn set_metadata(&self, mut metadata: Metadata) {
         metadata.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |value| *value = metadata);
+        *self.metadata.write() = metadata;
     }
 
     /// Returns the model's display name.
@@ -217,9 +228,11 @@ impl ModelData {
     /// Publishes a constant snapshot while holding the lock across a metadata edit.
     fn update_metadata(&self, update: impl FnOnce(&mut editable::Metadata)) {
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.metadata, |metadata| {
-            common::update_metadata(metadata, self.shared_string_store(), update);
-        });
+        common::update_metadata(
+            &mut self.metadata.write(),
+            self.shared_string_store(),
+            update,
+        );
     }
 
     /// Returns detached foreground decoration snapshots.
@@ -333,7 +346,7 @@ impl ModelData {
             decoration.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.foreground_decorations, |value| *value = decorations);
+        *self.foreground_decorations.write() = decorations;
     }
 
     /// Returns detached background decoration snapshots.
@@ -447,7 +460,7 @@ impl ModelData {
             decoration.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.background_decorations, |value| *value = decorations);
+        *self.background_decorations.write() = decorations;
     }
 
     /// Returns a detached frozen global settings snapshot.
@@ -460,7 +473,7 @@ impl ModelData {
     pub(crate) fn set_global_settings(&self, mut settings: GlobalObjectFrozen) {
         settings.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| *value = settings);
+        *self.global_settings.write() = settings;
     }
 
     /// Merges compatible frozen global edits while preserving current definitions.
@@ -469,10 +482,9 @@ impl ModelData {
     /// pass it here. Uses [`GlobalObjectFrozen::merge_from`].
     pub(crate) fn merge_global_settings(&self, settings: &GlobalObjectFrozen) {
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.global_settings, |value| {
-            value.merge_from(settings);
-            value.launder(self.shared_string_store());
-        });
+        let mut value = self.global_settings.write();
+        value.merge_from(settings);
+        value.launder(self.shared_string_store());
     }
 
     /// Returns detached component instance snapshots.
@@ -512,6 +524,32 @@ impl ModelData {
         Ok(())
     }
 
+    /// Refreshes an instance from its local file or registered built-in under the mutation lock.
+    fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        let _mutation = self.mutation_lock.lock();
+        let missing = || common::component_not_found(id, "design_model_component_not_found");
+        let (index, current) = {
+            let instances = self.components.read();
+            let index =
+                common::component_index(&instances, id, "design_model_component_not_found")?;
+            let current = instances.get(index).cloned().ok_or_else(missing)?;
+            (index, current)
+        };
+        let replacement = refreshed_instance(self.project_data.working_directory(), &current)?;
+        let mut instances = self.components.write();
+        let mut connections = self.connections.write();
+        let removals =
+            connection_removals(&instances, &[], &[], &connections, &current, &replacement);
+        let current = instances.get_mut(index).ok_or_else(missing)?;
+        Ok(commit_refresh(
+            current,
+            &mut connections,
+            removals,
+            replacement,
+            self.shared_string_store(),
+        ))
+    }
+
     /// Replaces a uniquely identified component and returns its index.
     fn replace_instance(
         &self,
@@ -537,7 +575,7 @@ impl ModelData {
             component.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.components, |value| *value = components);
+        *self.components.write() = components;
     }
 
     /// Returns detached connection snapshots.
@@ -650,27 +688,13 @@ impl ModelData {
         )
     }
 
-    /// Returns one detached connection snapshot by its current list index.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub(crate) fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.connections.read().get(index).cloned().ok_or_else(|| {
-            common::connection_index_out_of_bounds(
-                index,
-                "design_model_connection_index_out_of_bounds",
-            )
-        })
-    }
-
     /// Replaces connections with constant snapshots.
     pub(crate) fn set_connections(&self, mut connections: Vec<Connection>) {
         for connection in &mut connections {
             connection.launder(self.shared_string_store());
         }
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.connections, |value| *value = connections);
+        *self.connections.write() = connections;
     }
 
     /// Returns a detached translations snapshot.
@@ -683,7 +707,7 @@ impl ModelData {
     pub(crate) fn set_translations(&self, mut translations: Translations) {
         translations.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.translations, |value| *value = translations);
+        *self.translations.write() = translations;
     }
 
     /// Returns a detached parameter definition snapshot.
@@ -696,7 +720,7 @@ impl ModelData {
     pub(crate) fn set_parameter_definition(&self, mut definition: ParameterObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.parameter_definition, |value| *value = definition);
+        *self.parameter_definition.write() = definition;
     }
 
     /// Returns a detached variable definition snapshot.
@@ -709,7 +733,7 @@ impl ModelData {
     pub(crate) fn set_variable_definition(&self, mut definition: VariableObjectDefinition) {
         definition.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
-        common::edit(&self.variable_definition, |value| *value = definition);
+        *self.variable_definition.write() = definition;
     }
 
     /// Returns a coherent snapshot of the current editing state.
@@ -724,12 +748,25 @@ impl ModelData {
     }
 
     /// Compares the current editing state with its saved baseline.
-    fn is_out_of_date(&self) -> bool {
+    fn is_dirty(&self) -> bool {
         let _mutation = self.mutation_lock.lock();
         self.saved_snapshot
             .read()
             .as_deref()
             .is_none_or(|saved| *saved != self.snapshot_locked())
+    }
+
+    /// Applies a complete snapshot to every editable field; callers hold the mutation lock.
+    fn apply_snapshot(&self, snapshot: &constant::Model) {
+        *self.metadata.write() = snapshot.metadata().clone();
+        *self.foreground_decorations.write() = snapshot.foreground_decorations().to_vec();
+        *self.background_decorations.write() = snapshot.background_decorations().to_vec();
+        *self.global_settings.write() = snapshot.global_settings().clone();
+        *self.components.write() = snapshot.components().to_vec();
+        *self.connections.write() = snapshot.connections().to_vec();
+        *self.translations.write() = snapshot.translations().clone();
+        *self.parameter_definition.write() = snapshot.parameter_definition().clone();
+        *self.variable_definition.write() = snapshot.variable_definition().clone();
     }
 
     /// Restores the saved fields under the document mutation lock.
@@ -739,16 +776,25 @@ impl ModelData {
         let saved = baseline.as_deref().ok_or_else(|| {
             Message::error(MessageCategory::File, "design_model_no_saved_snapshot")
         })?;
+        self.apply_snapshot(saved);
+        Ok(())
+    }
 
-        *self.metadata.write() = saved.metadata().clone();
-        *self.foreground_decorations.write() = saved.foreground_decorations().to_vec();
-        *self.background_decorations.write() = saved.background_decorations().to_vec();
-        *self.global_settings.write() = saved.global_settings().clone();
-        *self.components.write() = saved.components().to_vec();
-        *self.connections.write() = saved.connections().to_vec();
-        *self.translations.write() = saved.translations().clone();
-        *self.parameter_definition.write() = saved.parameter_definition().clone();
-        *self.variable_definition.write() = saved.variable_definition().clone();
+    /// Re-reads the model file from disk, refreshing the cache and saved baseline.
+    fn reload(&self) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let root = self.project_data.working_directory();
+        self.project_data
+            .file_cache()
+            .invalidate_model(root, &self.file_name);
+        let cached = self
+            .project_data
+            .file_cache()
+            .read_model_file(root, &self.file_name)?;
+        let snapshot: constant::Model = cached.file().into();
+        self.apply_snapshot(&snapshot);
+        *self.source_hash.write() = cached.file().file_hash();
+        *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
 
@@ -801,11 +847,13 @@ impl ModelData {
                 )
             })?;
         }
+        let file_hash = file.file_hash();
         self.project_data.file_cache().write_model_file(
             file,
             self.project_data.working_directory(),
             file_name,
         )?;
+        *self.source_hash.write() = file_hash;
         *self.saved_snapshot.write() = Some(Arc::new(snapshot));
         Ok(())
     }
@@ -919,7 +967,8 @@ impl ModelData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] for full validation. [`Self::save`] rejects write-scope
+/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
 /// Stored values are constant snapshots. Edit a separate copy, convert it back,
@@ -992,42 +1041,31 @@ impl Model {
         self.data.snapshot()
     }
 
-    /// Validates current state, including required connections, without touching disk.
+    /// Runs the selected validation checks on one snapshot without touching disk.
+    ///
+    /// Expression checks evaluate parameter and variable defaults, model global settings,
+    /// and the parameter expressions of immediate instances in that order. If a stage
+    /// fails, dependent stages are skipped. Referenced component sources are not loaded.
     ///
     /// # Errors
     ///
-    /// Returns all semantic and canvas errors from the file validator.
-    pub fn validate(&self) -> Result<(), MessageCollector> {
-        ModelFile::from(&self.snapshot()).validate()
+    /// Returns the collected diagnostics for the selected mode.
+    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
+        crate::validation::validate_model(&self.snapshot(), mode)
     }
 
-    /// Verifies the current snapshot without touching disk.
+    /// Checks saved local definitions and registered built-ins against immediate instances.
     ///
-    /// Evaluates parameter and variable defaults, model global settings, and the parameter
-    /// expressions of immediate instances in that order. Does not load referenced component
-    /// sources. If an expression stage fails, dependent stages are skipped.
+    /// Reads local definitions directly from disk. Does not refresh instances or recurse.
     ///
     /// # Errors
     ///
-    /// Returns the collected file and expression diagnostics if verification fails.
-    pub fn verify(&self) -> Result<(), MessageCollector> {
-        let snapshot = self.snapshot();
-        let mut diagnostics = ModelFile::from(&snapshot)
-            .validate()
-            .err()
-            .unwrap_or_default();
-        crate::verification::verify_expressions(
-            snapshot.parameter_definition(),
-            snapshot.variable_definition(),
-            Some(snapshot.global_settings()),
-            snapshot.components(),
-            &mut diagnostics,
-        );
-        if diagnostics.is_empty() {
-            Ok(())
-        } else {
-            Err(diagnostics)
-        }
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
+        crate::source_checks::check_component_sources(
+            self.data.project_data.working_directory(),
+            &self.components(),
+        )
     }
 
     /// Atomically writes current state to the model's path and refreshes the project's cache.
@@ -1125,8 +1163,14 @@ impl Model {
     /// the last loaded or successfully saved editing state. Does not check
     /// for filesystem changes.
     #[must_use]
-    pub fn is_out_of_date(&self) -> bool {
-        self.data.is_out_of_date()
+    pub fn is_dirty(&self) -> bool {
+        self.data.is_dirty()
+    }
+
+    /// Returns the validated single `.hxm` filename under `models/`.
+    #[must_use]
+    pub fn file_name(&self) -> &Utf8Path {
+        self.data.file_name()
     }
 
     /// Discards unsaved edits and restores the last loaded or successfully saved state.
@@ -1140,15 +1184,28 @@ impl Model {
         self.data.revert_to_last_save()
     }
 
+    /// Re-reads the model file from disk, replacing current edits and refreshing
+    /// the project's file cache, saved baseline, and [`Self::source_hash`] across all clones.
+    ///
+    /// Does not modify editable state or the saved baseline if reading fails.
+    ///
+    /// # Errors
+    ///
+    /// Returns localized I/O or schema errors if the file is missing or cannot be read.
+    pub fn reload(&self) -> Result<(), Message> {
+        self.data.reload()
+    }
+
     /// Returns the absolute path where the model is saved.
     #[must_use]
     pub fn file_path(&self) -> &Utf8Path {
         self.data.file_path()
     }
 
-    /// Returns the hash of the initial snapshot, whether loaded or newly initialized.
+    /// Returns the hash of the last loaded, saved, or initial snapshot, updated by
+    /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]
-    pub const fn source_hash(&self) -> [u8; 32] {
+    pub fn source_hash(&self) -> [u8; 32] {
         self.data.source_hash()
     }
 
@@ -1437,6 +1494,20 @@ impl Model {
         self.data.update_component(component)
     }
 
+    /// Refreshes an instance from its saved local definition or registered built-in in one edit.
+    ///
+    /// Reads local definitions directly from disk. Preserves the instance's ID, placement, and
+    /// compatible stored parameter values. Removes and returns wires with a newly missing port
+    /// or newly incompatible types, in document order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the instance ID is missing or ambiguous, a local definition cannot
+    /// be read, a built-in key is not registered, or the source is an unresolved external package.
+    pub fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        self.data.refresh_instance(id)
+    }
+
     /// Replaces component instances with constant snapshots.
     ///
     /// Not checked and leaves connections untouched, so invalid drafts can be repaired
@@ -1491,7 +1562,8 @@ impl Model {
     /// Reconnects the first wire directed from `original_from` to `original_to`.
     ///
     /// The wire keeps its list position and bend points, even when both endpoints change.
-    /// Connection semantics such as port compatibility are checked by [`Self::validate`].
+    /// Connection semantics such as port compatibility are checked by
+    /// [`Self::validate`] with [`ValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -1529,7 +1601,6 @@ impl Model {
     ///
     /// Repeated connections are removed one at a time, in list order, matching
     /// Hopsan's first-match removal behavior. Other connections retain their order.
-    /// Removing an entry shifts the indices of all subsequent connections.
     ///
     /// # Errors
     ///
@@ -1540,18 +1611,6 @@ impl Model {
         to: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         self.data.remove_connection(from, to)
-    }
-
-    /// Returns a detached snapshot of one connection by its current list index.
-    ///
-    /// Indices are not stable identities: removing a connection or replacing the
-    /// full connection list can change which connection an index identifies.
-    ///
-    /// # Errors
-    ///
-    /// Returns a localized error if the index is out of bounds.
-    pub fn connection(&self, index: usize) -> Result<Connection, Message> {
-        self.data.connection(index)
     }
 
     /// Replaces connections with constant snapshots.
@@ -1720,6 +1779,331 @@ mod tests {
         model.set_components(components.into());
     }
 
+    #[test]
+    fn component_source_checks_detect_disk_changes_without_editing_instances() {
+        use hrafnix_domain::constant::Rotation;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        model
+            .add_component(
+                definition
+                    .instantiate(
+                        component_key!("first").into(),
+                        Position::new(0, 0),
+                        Rotation::Degrees0,
+                    )
+                    .unwrap(),
+            )
+            .unwrap();
+        let before = model.snapshot();
+        let missing = model.check_component_sources().unwrap_err();
+        let message = missing.iter().next().unwrap();
+        assert_eq!(message.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "first"
+        );
+        definition.save().unwrap();
+        assert!(model.check_component_sources().is_ok());
+
+        definition.set_name("Changed interface");
+        assert!(model.check_component_sources().is_ok());
+        hrafnix_files::formats::component::write_component_file(
+            &hrafnix_files::data::component::ComponentFile::try_from(&definition.snapshot())
+                .unwrap(),
+            project.working_directory(),
+            definition.file_name(),
+        )
+        .unwrap();
+        let stale = model.check_component_sources().unwrap_err();
+        assert_eq!(
+            stale.iter().next().unwrap().translate_data().message_key(),
+            "design_instance_source_stale"
+        );
+        assert_eq!(model.snapshot(), before);
+    }
+
+    #[test]
+    fn component_source_checks_handle_builtin_and_external_sources() {
+        use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+        use hrafnix_domain::source::ComponentSource;
+        use hrafnix_files::data::component_instance::ComponentInstance as FileInstance;
+        use hrafnix_keys::{builtin_component_key, project_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let template = test_component(
+            &model,
+            component_key!("template").into(),
+            Position::new(0, 0),
+        );
+        let with_source = |id: ComponentKey, source: ComponentSource| {
+            ComponentInstance::new(
+                id,
+                source,
+                template.metadata().clone(),
+                template.position(),
+                template.rotation(),
+                template.gui_metadata().clone(),
+                template.ports().to_vec(),
+                template.parameters().clone(),
+                template.required_port_groups().to_vec(),
+            )
+        };
+
+        let stale_builtin = with_source(
+            component_key!("stale_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        );
+        let matching_builtin = ComponentInstance::from(&FileInstance::from(&with_source(
+            component_key!("matching_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        )));
+        let missing_builtin = with_source(
+            component_key!("missing_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("builtin", "unknown", 1).into(),
+            },
+        );
+        let external = with_source(
+            component_key!("external").into(),
+            ComponentSource::ExternalFile {
+                package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
+                path: Utf8PathBuf::from("ext.hxc"),
+            },
+        );
+
+        model.set_components(vec![matching_builtin]);
+        assert!(model.check_component_sources().is_ok());
+
+        model.set_components(vec![stale_builtin, missing_builtin, external]);
+        let diagnostics = model.check_component_sources().unwrap_err();
+        let results: Vec<_> = diagnostics
+            .iter()
+            .map(|message| {
+                (
+                    message.object_path().unwrap().object_key().as_str(),
+                    message.translate_data().message_key().as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            results,
+            [
+                ("stale_builtin", "design_instance_source_stale"),
+                ("missing_builtin", "design_instance_builtin_source_missing"),
+                ("external", "design_instance_external_source_unresolved"),
+            ]
+        );
+    }
+
+    #[test]
+    fn instance_refresh_merges_parameters_and_returns_removed_wires() {
+        use hrafnix_datastore::definition::{NumberDefinition, StringDefinition};
+        use hrafnix_domain::constant::{Port, Rotation};
+        use hrafnix_keys::parameter_key;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let id = component_key!("first").into();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let template = test_component(&model, id, Position::new(0, 0));
+        let old_out = template.ports()[0].clone();
+        let kept_in = template.ports()[1].clone();
+        definition.set_ports(template.ports().to_vec());
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_keep"),
+                    NumberDefinition::new_with_default("Old", "7"),
+                )
+                .with(
+                    parameter_key!("p_change"),
+                    NumberDefinition::new_with_default("Old", "9"),
+                )
+                .finish(),
+        );
+        let original = definition
+            .instantiate(
+                template.id().clone(),
+                Position::new(4, 5),
+                Rotation::Degrees180,
+            )
+            .unwrap();
+        model.set_components(vec![original.clone(), peer.clone()]);
+        let from = ConnectionEndpoint::new(original.id().clone(), old_out.id().clone());
+        let to = ConnectionEndpoint::new(peer.id().clone(), kept_in.id().clone());
+        model.add_connection(from, to).unwrap();
+        model
+            .add_connection(
+                ConnectionEndpoint::new(peer.id().clone(), old_out.id().clone()),
+                ConnectionEndpoint::new(original.id().clone(), kept_in.id().clone()),
+            )
+            .unwrap();
+        let before = model.connections();
+
+        definition.set_name("Refreshed");
+        definition.set_ports(vec![
+            Port::new(
+                old_out.id().clone(),
+                "Changed".into(),
+                PortType::Input(SignalKind::Scalar),
+                *old_out.gui_metadata(),
+                false,
+            ),
+            kept_in,
+        ]);
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_keep"),
+                    NumberDefinition::new_with_default("New", "1"),
+                )
+                .with(
+                    parameter_key!("p_change"),
+                    StringDefinition::new_with_default("New", "reset"),
+                )
+                .finish(),
+        );
+        definition.save().unwrap();
+        let removed = model.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, before[..1]);
+        let refreshed = model.component(original.id()).unwrap();
+        assert_eq!(refreshed.position(), original.position());
+        assert_eq!(refreshed.rotation(), original.rotation());
+        assert_eq!(refreshed.metadata().display_name().as_str(), "Refreshed");
+        assert_eq!(
+            refreshed
+                .parameters()
+                .get("p_keep")
+                .unwrap()
+                .get_number()
+                .unwrap()
+                .value(),
+            "7"
+        );
+        assert_eq!(
+            refreshed
+                .parameters()
+                .get("p_change")
+                .unwrap()
+                .get_string()
+                .unwrap()
+                .value(),
+            "reset"
+        );
+        assert_eq!(model.connections(), before[1..]);
+    }
+
+    #[test]
+    fn instance_refresh_preserves_preexisting_missing_port_wires() {
+        use hrafnix_domain::constant::{ConnectionLine, Rotation};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let template = test_component(&model, component_key!("first").into(), Position::new(0, 0));
+        let kept_port = template.ports()[0].clone();
+        let removed_port = template.ports()[1].clone();
+        definition.set_ports(vec![kept_port.clone(), removed_port.clone()]);
+        let original = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        let preexisting_broken = Connection::from_endpoints(
+            ConnectionEndpoint::new(original.id().clone(), port_key!("ghost").into()),
+            ConnectionEndpoint::new(peer.id().clone(), kept_port.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        let newly_broken = Connection::from_endpoints(
+            ConnectionEndpoint::new(peer.id().clone(), kept_port.id().clone()),
+            ConnectionEndpoint::new(original.id().clone(), removed_port.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        model.set_components(vec![original.clone(), peer]);
+        model.set_connections(vec![preexisting_broken.clone(), newly_broken.clone()]);
+
+        definition.set_ports(vec![kept_port]);
+        definition.save().unwrap();
+        let removed = model.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, vec![newly_broken]);
+        assert_eq!(model.connections(), vec![preexisting_broken]);
+    }
+
+    #[test]
+    fn instance_refresh_preserves_wires_to_ambiguous_peers() {
+        use hrafnix_domain::constant::{ConnectionLine, Port, Rotation};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let output = &peer.ports()[0];
+        let input = &peer.ports()[1];
+        definition.set_ports(vec![output.clone()]);
+        let original = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        let wire = Connection::from_endpoints(
+            ConnectionEndpoint::new(original.id().clone(), output.id().clone()),
+            ConnectionEndpoint::new(peer.id().clone(), input.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        definition.set_ports(vec![Port::new(
+            output.id().clone(),
+            "Changed".into(),
+            PortType::Input(SignalKind::Scalar),
+            *output.gui_metadata(),
+            false,
+        )]);
+        definition.save().unwrap();
+
+        let mut duplicate_ports: editable::ComponentInstance = peer.clone().into();
+        duplicate_ports.ports_mut().push(input.clone().into());
+        duplicate_ports.ports_mut().push(input.clone().into());
+        for peers in [
+            vec![peer.clone(), peer.clone(), peer.clone()],
+            vec![duplicate_ports.into()],
+        ] {
+            model.set_components(std::iter::once(original.clone()).chain(peers).collect());
+            model.set_connections(vec![wire.clone()]);
+            assert_eq!(model.refresh_instance(original.id()).unwrap(), []);
+            assert_eq!(model.connections(), vec![wire.clone()]);
+        }
+    }
+
     /// Changes the second component's input role for duplicate-rule tests.
     fn set_second_input_type(model: &Model, port_type: PortType) {
         let id = component_key!("second").into();
@@ -1816,11 +2200,12 @@ mod tests {
                 ConnectionEndpoint::new(component_key!("sixth").into(), port_key!("in").into()),
             )
             .unwrap();
-        let wire = updated.connection(0).unwrap();
+        let connections = updated.connections();
+        let wire = &connections[0];
         assert_eq!(wire.from_component().as_str(), "fifth");
         assert_eq!(wire.to_component().as_str(), "sixth");
         assert_eq!(wire.line().midpoints(), &[latest_bend]);
-        assert_eq!(&updated.connection(1).unwrap(), other);
+        assert_eq!(&connections[1], other);
     }
 
     #[test]
@@ -1904,7 +2289,7 @@ mod tests {
     }
 
     #[test]
-    fn single_connection_snapshots_are_detached() {
+    fn connection_snapshots_are_detached() {
         let directory = TestDirectory::new();
         let project = directory.project();
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
@@ -1912,14 +2297,14 @@ mod tests {
         let second = test_connection(Position::new(20, 20));
         model.set_connections(vec![first.clone(), second.clone()]);
         let clone = model.clone();
-        let snapshot = model.connection(1).unwrap();
+        let snapshot = model.connections()[1].clone();
         assert!(model.data.connections.try_write().is_some());
         let mut connection: editable::Connection = snapshot.clone().into();
         connection
             .line_mut()
             .set_midpoints(vec![editable::Position::new(80, 80)]);
         connection.set_to_component(component_key!("third").into());
-        assert_eq!(clone.connection(1).unwrap(), second);
+        assert_eq!(clone.connections()[1], second);
         let edited: Connection = connection.into();
         assert_eq!(edited.line().midpoints(), &[Position::new(80, 80)]);
         assert_eq!(edited.to_component().as_str(), "third");
@@ -1945,16 +2330,17 @@ mod tests {
         model.set_connections(vec![original.clone(), duplicate.clone()]);
         let midpoints = vec![Position::new(5, 6), Position::new(7, 8)];
         update(midpoints.clone()).unwrap();
-        let updated = model.connection(0).unwrap();
+        let connections = model.connections();
+        let updated = &connections[0];
         assert_eq!(updated.line().midpoints(), midpoints);
         assert_eq!(updated.from_component(), original.from_component());
         assert_eq!(updated.from_port(), original.from_port());
         assert_eq!(updated.to_component(), original.to_component());
         assert_eq!(updated.to_port(), original.to_port());
-        assert_eq!(model.connection(1).unwrap(), duplicate);
+        assert_eq!(connections[1], duplicate);
 
         update(Vec::new()).unwrap();
-        assert_eq!(model.connection(0).unwrap().line().midpoints(), &[]);
+        assert_eq!(model.connections()[0].line().midpoints(), &[]);
         let before = model.connections();
         let error = model
             .set_connection_midpoints(original.to_endpoint(), original.from_endpoint(), midpoints)
@@ -1964,24 +2350,6 @@ mod tests {
             "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), before);
-    }
-
-    #[test]
-    fn invalid_connection_indices_leave_state_unchanged() {
-        let directory = TestDirectory::new();
-        let project = directory.project();
-        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
-        for connections in [Vec::new(), vec![test_connection(Position::new(10, 10))]] {
-            model.set_connections(connections.clone());
-            for index in [connections.len(), usize::MAX] {
-                let error = model.connection(index).unwrap_err();
-                assert_eq!(
-                    error.translate_data().message_key().as_str(),
-                    "design_model_connection_index_out_of_bounds"
-                );
-                assert_eq!(model.connections(), connections);
-            }
-        }
     }
 
     #[test]
@@ -2011,7 +2379,7 @@ mod tests {
                 ),
             )
             .unwrap();
-        let added = model.connection(1).unwrap();
+        let added = model.connections()[1].clone();
         for (key, text) in [
             (added.from_component().as_shareable_string(), "first"),
             (added.from_port().as_shareable_string(), "out"),
@@ -2065,7 +2433,7 @@ mod tests {
                 ConnectionEndpoint::new(component_key!("second").into(), port_key!("out").into()),
             )
             .unwrap();
-        assert_eq!(model.connection(0).unwrap(), original);
+        assert_eq!(model.connections()[0], original);
         assert_eq!(model.connections().len(), 2);
     }
 
@@ -2089,7 +2457,7 @@ mod tests {
                 ),
             )
             .unwrap();
-        let original = model.connection(0).unwrap();
+        let original = model.connections()[0].clone();
         for reverse in [false, true] {
             let (from_component, from_port, to_component, to_port) = if reverse {
                 (
@@ -2274,7 +2642,7 @@ mod tests {
                 third.clone(),
             ]
         );
-        assert_eq!(model.connection(1).unwrap(), second);
+        assert_eq!(model.connections()[1], second);
 
         for expected in [&second, &third] {
             let removed = model
@@ -2670,7 +3038,7 @@ mod tests {
 
         clone.revert_to_last_save().unwrap();
         assert_eq!(model.snapshot(), saved);
-        assert!(!model.is_out_of_date());
+        assert!(!model.is_dirty());
         assert!(!model.file_path().exists());
     }
 
@@ -2682,7 +3050,7 @@ mod tests {
         let model = project.open_model(file_name).unwrap();
         let clone = model.clone();
         assert!(model.is_in_memory());
-        assert!(model.is_out_of_date());
+        assert!(model.is_dirty());
         assert_eq!(model.name(), "missing");
         assert_eq!(model.snapshot(), constant::Model::empty(model.metadata()));
         assert_eq!(model.file_path(), project.models_dir().join(file_name));
@@ -2700,7 +3068,7 @@ mod tests {
         model.save().unwrap();
 
         assert!(!clone.is_in_memory());
-        assert!(!clone.is_out_of_date());
+        assert!(!clone.is_dirty());
         assert!(model.file_path().is_file());
         assert_eq!(project.open_model(file_name).unwrap().name(), "Saved model");
     }
@@ -2959,7 +3327,7 @@ mod tests {
         assert!(model.rename_component(&first, second).is_err());
         assert_eq!(model.connections(), vec![wire]);
         model.rename_component(&first, renamed.clone()).unwrap();
-        let wire = model.connection(0).unwrap();
+        let wire = model.connections()[0].clone();
         assert_eq!(wire.from_component(), &renamed);
         assert_eq!(wire.line().midpoints(), &[position]);
         assert!(model.component(&first).is_err());
@@ -3017,7 +3385,7 @@ mod tests {
         let file_name = Utf8Path::new("example.hxm");
         let model = project.open_model(file_name).unwrap();
         model.set_name("Saved");
-        model.validate().unwrap();
+        model.validate(ValidationMode::Structure).unwrap();
         assert_eq!(project.open_model(file_name).unwrap().name(), "Example");
 
         model.save().unwrap();
@@ -3491,7 +3859,7 @@ mod tests {
 
         let copy = source.copy_to_project(&target_project, name).unwrap();
         assert!(copy.is_in_memory());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), target_project.models_dir().join(name));
         assert_eq!(copy.snapshot(), before);
         assert_eq!(copy.source_hash(), source.source_hash());
@@ -3503,8 +3871,8 @@ mod tests {
         assert_eq!(source.snapshot(), before);
         copy.save().unwrap();
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
-        assert!(source.is_out_of_date());
+        assert!(!copy.is_dirty());
+        assert!(source.is_dirty());
         let saved = target_project.open_model(name).unwrap();
         assert_eq!(saved.name(), "Unsaved model copy");
         assert_eq!(saved.author(), "Target author");
@@ -3571,15 +3939,22 @@ mod tests {
         fs::write(&destination, MODEL).unwrap();
         assert_eq!(project.open_model(name).unwrap().name(), "Example");
         fork.save_as(name).unwrap();
+        let saved_fork_hash = ModelFile::from(&fork.snapshot()).file_hash();
         assert_eq!(project.open_model(name).unwrap().name(), "Fork only");
         assert_eq!(fork.file_path(), destination);
-        assert_eq!(fork.source_hash(), source.source_hash());
+        assert_eq!(fork.source_hash(), saved_fork_hash);
+        assert_ne!(fork.source_hash(), source.source_hash());
         assert_eq!(source.file_path(), project.models_dir().join(current_name));
         assert_eq!(source.name(), "Source only");
         assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
 
         fork.set_name("Saved again");
         fork.save().unwrap();
+        assert_eq!(
+            fork.source_hash(),
+            ModelFile::from(&fork.snapshot()).file_hash()
+        );
+        assert_ne!(fork.source_hash(), saved_fork_hash);
         assert_eq!(fs::read(source.file_path()).unwrap(), bytes);
         source.save_as(current_name).unwrap();
         assert_eq!(
@@ -3598,32 +3973,36 @@ mod tests {
         let original = project.open_model(original_name).unwrap();
         let mut copy = original.clone();
         assert!(!original.is_in_memory());
-        assert!(!original.is_out_of_date());
+        assert!(!original.is_dirty());
         let initial_name = original.name();
         original.set_name("Unsaved model rename");
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         original.set_name(initial_name);
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
 
         let blocked = Utf8Path::new("blocked.hxm");
         fs::create_dir(project.models_dir().join(blocked)).unwrap();
         original.set_name("Before failed save as");
         assert!(copy.save_as(blocked).is_err());
-        assert!(copy.is_out_of_date());
+        assert!(copy.is_dirty());
         assert_eq!(copy.file_path(), original.file_path());
         copy.set_name("After failed save as");
         assert_eq!(original.name(), "After failed save as");
 
         original.set_name("Before save as");
         copy.save_as(copy_name).unwrap();
-        assert!(original.is_out_of_date());
+        assert!(original.is_dirty());
         assert!(!copy.is_in_memory());
-        assert!(!copy.is_out_of_date());
+        assert!(!copy.is_dirty());
         assert_eq!(
             project.open_model(copy_name).unwrap().name(),
             "Before save as"
         );
-        assert_eq!(copy.source_hash(), original.source_hash());
+        assert_eq!(
+            copy.source_hash(),
+            ModelFile::from(&copy.snapshot()).file_hash()
+        );
+        assert_ne!(copy.source_hash(), original.source_hash());
         assert_eq!(
             original.file_path(),
             project.models_dir().join(original_name)
@@ -3636,7 +4015,7 @@ mod tests {
     }
 
     #[test]
-    fn verify_evaluates_globals_and_reports_each_failing_immediate_instance() {
+    fn validation_evaluates_globals_and_reports_each_failing_immediate_instance() {
         use hrafnix_datastore::definition::NumberDefinition;
         use hrafnix_datastore::frozen::ParameterObjectFrozen;
         use hrafnix_domain::Icon;
@@ -3700,7 +4079,7 @@ mod tests {
                 "g_scale + v_output + p_input",
             ))
             .unwrap();
-        assert_eq!(model.verify(), Ok(()));
+        assert_eq!(model.validate(ValidationMode::Full), Ok(()));
 
         for id in [component_key!("first"), component_key!("second")] {
             model
@@ -3708,7 +4087,19 @@ mod tests {
                 .unwrap();
         }
 
-        let diagnostics = model.verify().unwrap_err();
+        let structure = model.validate(ValidationMode::Structure).unwrap_err();
+        assert!(
+            structure.iter().all(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
+        let expressions = model.validate(ValidationMode::Expression).unwrap_err();
+        assert!(
+            expressions
+                .iter()
+                .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
+        );
+        let diagnostics = model.validate(ValidationMode::Full).unwrap_err();
         assert!(
             diagnostics.iter().any(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
@@ -3720,5 +4111,174 @@ mod tests {
             .map(|message| message.object_path().unwrap().object_key().as_str())
             .collect();
         assert_eq!(failing_instances, ["first", "second"]);
+    }
+
+    #[test]
+    fn save_validation_allows_unconnected_required_ports_but_rejects_write_errors() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let mut required: editable::ComponentInstance =
+            test_component(&model, component_key!("first").into(), Position::new(0, 0)).into();
+        required.ports_mut()[0].set_required(true);
+        model.set_components(vec![required.into()]);
+        model.set_connections(Vec::new());
+
+        model.validate(ValidationMode::Save).unwrap();
+        assert!(model.validate(ValidationMode::Structure).is_err());
+
+        model
+            .add_component(test_component(
+                &model,
+                component_key!("overlap").into(),
+                Position::new(0, 0),
+            ))
+            .unwrap();
+        let errors = model.validate(ValidationMode::Save).unwrap_err();
+        assert!(
+            errors.iter().all(|message| {
+                message.translate_data().message_key() == "files_canvas_overlap"
+            })
+        );
+    }
+
+    #[test]
+    fn file_name_tracks_open_and_save_as() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let mut model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        assert_eq!(model.file_name(), Utf8Path::new("example.hxm"));
+        model.save_as(Utf8Path::new("renamed.hxm")).unwrap();
+        assert_eq!(model.file_name(), Utf8Path::new("renamed.hxm"));
+        assert_eq!(
+            model.file_path(),
+            project.models_dir().join("renamed.hxm").as_path()
+        );
+    }
+
+    #[test]
+    fn reload_reads_external_disk_changes_and_preserves_state_on_error() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let clone = model.clone();
+        model.set_name("Local unsaved edit");
+        assert!(model.is_dirty());
+
+        // Write an external change directly to disk via a separate handle/project.
+        project.save().unwrap();
+        let external_project = Project::open(project.working_directory().to_owned()).unwrap();
+        let external = external_project
+            .open_model(Utf8Path::new("example.hxm"))
+            .unwrap();
+        external.set_name("External disk update");
+        external.save().unwrap();
+
+        let original_hash = model.source_hash();
+        model.reload().unwrap();
+        let reloaded_hash = ModelFile::from(&model.snapshot()).file_hash();
+        assert_ne!(reloaded_hash, original_hash);
+        assert_eq!(model.source_hash(), reloaded_hash);
+        assert_eq!(clone.source_hash(), reloaded_hash);
+        assert_eq!(model.name(), "External disk update");
+        assert_eq!(clone.name(), "External disk update");
+        assert!(!model.is_in_memory());
+        assert!(!model.is_dirty());
+
+        // Failing reload (missing file for an unsaved draft) leaves state intact.
+        let draft = project.open_model(Utf8Path::new("unsaved.hxm")).unwrap();
+        let draft_hash = draft.source_hash();
+        draft.set_name("Draft name");
+        assert!(draft.reload().is_err());
+        assert_eq!(draft.name(), "Draft name");
+        assert_eq!(draft.source_hash(), draft_hash);
+        assert!(draft.is_in_memory());
+        assert!(draft.is_dirty());
+    }
+
+    #[test]
+    fn builtin_instance_refresh_rebuilds_from_registry_and_prunes_removed_port_wires() {
+        use hrafnix_domain::constant::{ConnectionLine, Rotation};
+        use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+        use hrafnix_domain::source::ComponentSource;
+        use hrafnix_keys::{builtin_component_key, project_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let template = test_component(
+            &model,
+            component_key!("template").into(),
+            Position::new(0, 0),
+        );
+        let peer = test_component(&model, component_key!("peer").into(), Position::new(40, 0));
+        let stale_port = template.ports()[0].clone();
+        let peer_in = peer.ports()[1].clone();
+        let make_instance = |id: ComponentKey, source: ComponentSource| {
+            ComponentInstance::new(
+                id,
+                source,
+                template.metadata().clone(),
+                Position::new(3, 7),
+                Rotation::Degrees90,
+                template.gui_metadata().clone(),
+                vec![stale_port.clone()],
+                template.parameters().clone(),
+                template.required_port_groups().to_vec(),
+            )
+        };
+        let stale_builtin = make_instance(
+            component_key!("gain").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        );
+        let unknown_builtin = make_instance(
+            component_key!("unknown").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("builtin", "unknown", 1).into(),
+            },
+        );
+        let external = make_instance(
+            component_key!("external").into(),
+            ComponentSource::ExternalFile {
+                package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
+                path: Utf8PathBuf::from("ext.hxc"),
+            },
+        );
+        let broken_wire = Connection::from_endpoints(
+            ConnectionEndpoint::new(stale_builtin.id().clone(), stale_port.id().clone()),
+            ConnectionEndpoint::new(peer.id().clone(), peer_in.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        model.set_components(vec![
+            stale_builtin.clone(),
+            unknown_builtin.clone(),
+            external.clone(),
+            peer,
+        ]);
+        model.set_connections(vec![broken_wire.clone()]);
+
+        let before = model.snapshot();
+        let unresolved = model.refresh_instance(external.id()).unwrap_err();
+        assert_eq!(
+            unresolved.translate_data().message_key(),
+            "design_instance_external_source_unresolved"
+        );
+        let missing = model.refresh_instance(unknown_builtin.id()).unwrap_err();
+        assert_eq!(
+            missing.translate_data().message_key(),
+            "design_instance_builtin_source_missing"
+        );
+        assert_eq!(model.snapshot(), before);
+
+        let removed = model.refresh_instance(stale_builtin.id()).unwrap();
+        assert_eq!(removed, vec![broken_wire]);
+        assert_eq!(model.connections(), Vec::new());
+        let refreshed = model.component(stale_builtin.id()).unwrap();
+        assert_eq!(refreshed.position(), stale_builtin.position());
+        assert_eq!(refreshed.rotation(), stale_builtin.rotation());
+        model.set_components(vec![refreshed]);
+        assert!(model.check_component_sources().is_ok());
     }
 }
