@@ -1027,6 +1027,20 @@ impl Model {
         crate::validation::validate_model(&self.snapshot(), mode)
     }
 
+    /// Checks saved local definitions and registered built-ins against immediate instances.
+    ///
+    /// Reads local definitions directly from disk. Does not refresh instances or recurse.
+    ///
+    /// # Errors
+    ///
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
+        crate::source_checks::check_component_sources(
+            self.data.project_data.working_directory(),
+            &self.components(),
+        )
+    }
+
     /// Atomically writes current state to the model's path and refreshes the project's cache.
     ///
     /// Creates `models/` if necessary and replaces any existing file without
@@ -1722,6 +1736,131 @@ mod tests {
         ]
         .map(|(id, position)| test_component(model, id.into(), position));
         model.set_components(components.into());
+    }
+
+    #[test]
+    fn component_source_checks_detect_disk_changes_without_editing_instances() {
+        use hrafnix_domain::constant::Rotation;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        model
+            .add_component(
+                definition
+                    .instantiate(
+                        component_key!("first").into(),
+                        Position::new(0, 0),
+                        Rotation::Degrees0,
+                    )
+                    .unwrap(),
+            )
+            .unwrap();
+        let before = model.snapshot();
+        let missing = model.check_component_sources().unwrap_err();
+        let message = missing.iter().next().unwrap();
+        assert_eq!(message.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "first"
+        );
+        definition.save().unwrap();
+        assert!(model.check_component_sources().is_ok());
+
+        definition.set_name("Changed interface");
+        assert!(model.check_component_sources().is_ok());
+        hrafnix_files::formats::component::write_component_file(
+            &hrafnix_files::data::component::ComponentFile::try_from(&definition.snapshot()).unwrap(),
+            project.working_directory(),
+            definition.file_name(),
+        )
+        .unwrap();
+        let stale = model.check_component_sources().unwrap_err();
+        assert_eq!(
+            stale.iter().next().unwrap().translate_data().message_key(),
+            "design_instance_source_stale"
+        );
+        assert_eq!(model.snapshot(), before);
+    }
+
+    #[test]
+    fn component_source_checks_handle_builtin_and_external_sources() {
+        use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+        use hrafnix_domain::source::ComponentSource;
+        use hrafnix_files::data::component_instance::ComponentInstance as FileInstance;
+        use hrafnix_keys::{builtin_component_key, project_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let template = test_component(
+            &model,
+            component_key!("template").into(),
+            Position::new(0, 0),
+        );
+        let with_source = |id: ComponentKey, source: ComponentSource| {
+            ComponentInstance::new(
+                id,
+                source,
+                template.metadata().clone(),
+                template.position(),
+                template.rotation(),
+                template.gui_metadata().clone(),
+                template.ports().to_vec(),
+                template.parameters().clone(),
+                template.required_port_groups().to_vec(),
+            )
+        };
+
+        let stale_builtin = with_source(
+            component_key!("stale_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        );
+        let matching_builtin = ComponentInstance::from(&FileInstance::from(&with_source(
+            component_key!("matching_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        )));
+        let missing_builtin = with_source(
+            component_key!("missing_builtin").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("builtin", "unknown", 1).into(),
+            },
+        );
+        let external = with_source(
+            component_key!("external").into(),
+            ComponentSource::ExternalFile {
+                package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
+                path: Utf8PathBuf::from("ext.hxc"),
+            },
+        );
+
+        model.set_components(vec![matching_builtin]);
+        assert!(model.check_component_sources().is_ok());
+
+        model.set_components(vec![stale_builtin, missing_builtin, external]);
+        let diagnostics = model.check_component_sources().unwrap_err();
+        let results: Vec<_> = diagnostics
+            .iter()
+            .map(|message| {
+                (
+                    message.object_path().unwrap().object_key().as_str(),
+                    message.translate_data().message_key().as_str(),
+                )
+            })
+            .collect();
+        assert_eq!(
+            results,
+            [
+                ("stale_builtin", "design_instance_source_stale"),
+                ("missing_builtin", "design_instance_builtin_source_missing"),
+                ("external", "design_instance_external_source_unresolved"),
+            ]
+        );
     }
 
     /// Changes the second component's input role for duplicate-rule tests.

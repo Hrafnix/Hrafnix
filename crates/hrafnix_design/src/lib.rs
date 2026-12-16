@@ -32,6 +32,8 @@ pub mod model;
 pub mod prelude;
 /// Project context and directory layout shared across open design objects.
 pub mod project;
+/// Read-only resolution and comparison of component sources.
+mod source_checks;
 /// Validation of model and component snapshots.
 pub mod validation;
 

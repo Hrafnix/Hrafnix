@@ -1477,6 +1477,20 @@ impl Component {
         crate::validation::validate_component(&self.snapshot(), mode)
     }
 
+    /// Checks saved local definitions and registered built-ins against immediate nested instances.
+    ///
+    /// Reads local definitions directly from disk. Does not refresh instances or recurse.
+    ///
+    /// # Errors
+    ///
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
+        crate::source_checks::check_component_sources(
+            self.data.project_data.working_directory(),
+            &self.components(),
+        )
+    }
+
     /// Atomically writes current state and refreshes the project's cache.
     ///
     /// Creates `components/` if necessary and replaces an existing destination
@@ -4277,5 +4291,47 @@ mod tests {
         assert_eq!(draft.source_interface_hash(), draft_interface_hash);
         assert!(draft.is_in_memory());
         assert!(draft.is_dirty());
+    }
+
+    #[test]
+    fn component_source_checks_detect_disk_changes_without_editing_instances() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let definition = project
+            .open_component(Utf8Path::new("unsaved_child.hxc"))
+            .unwrap();
+        parent.set_components(vec![
+            definition
+                .instantiate(
+                    component_key!("nested").into(),
+                    Position::new(0, 0),
+                    Rotation::Degrees0,
+                )
+                .unwrap(),
+        ]);
+        let before = parent.snapshot();
+
+        let missing = parent.check_component_sources().unwrap_err();
+        let message = missing.iter().next().unwrap();
+        assert_eq!(message.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "nested"
+        );
+
+        definition.save().unwrap();
+        assert!(parent.check_component_sources().is_ok());
+
+        definition.set_name("Updated child");
+        definition.save().unwrap();
+        let stale = parent.check_component_sources().unwrap_err();
+        assert_eq!(
+            stale.iter().next().unwrap().translate_data().message_key(),
+            "design_instance_source_stale"
+        );
+        assert_eq!(parent.snapshot(), before);
     }
 }
