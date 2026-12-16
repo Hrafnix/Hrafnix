@@ -17,10 +17,10 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             registry::versions(key.plugin(), key.component_key()).unwrap(),
         )
     };
-    assert_eq!(registry::plugins().len(), 3);
+    assert_eq!(registry::plugins().len(), 4);
     assert_eq!(
         registry::plugins().rev().collect::<Vec<_>>(),
-        vec!["signal", "mechanical", "electric"]
+        vec!["signal", "mechanical", "hydraulic", "electric"]
     );
     assert_eq!(components.len(), 34);
     assert_eq!(
@@ -65,7 +65,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 127);
+    assert_eq!(definitions.len(), 170);
     assert_eq!(
         definitions
             .rev()
@@ -180,6 +180,49 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("mechanical", "angular_velocity_source", 1),
             builtin_component_key!("mechanical", "angular_velocity_sensor", 1),
             builtin_component_key!("mechanical", "angle_sensor", 1),
+            builtin_component_key!("hydraulic", "volume_multi_port", 1),
+            builtin_component_key!("hydraulic", "volume", 1),
+            builtin_component_key!("hydraulic", "variable_displacement_pump", 1),
+            builtin_component_key!("hydraulic", "variable_displacement_motor", 1),
+            builtin_component_key!("hydraulic", "valve_43_load_sensing", 1),
+            builtin_component_key!("hydraulic", "valve_43", 1),
+            builtin_component_key!("hydraulic", "valve_42", 1),
+            builtin_component_key!("hydraulic", "valve_33", 1),
+            builtin_component_key!("hydraulic", "valve_22", 1),
+            builtin_component_key!("hydraulic", "turbulent_orifice", 1),
+            builtin_component_key!("hydraulic", "tank", 1),
+            builtin_component_key!("hydraulic", "symmetric_cylinder", 1),
+            builtin_component_key!("hydraulic", "shuttle_valve", 1),
+            builtin_component_key!("hydraulic", "pressure_source", 1),
+            builtin_component_key!("hydraulic", "pressure_sensor", 1),
+            builtin_component_key!("hydraulic", "pressure_relief_valve", 1),
+            builtin_component_key!("hydraulic", "pressure_reducing_valve", 1),
+            builtin_component_key!("hydraulic", "pressure_controlled_pump", 1),
+            builtin_component_key!("hydraulic", "pressure_compensating_valve", 1),
+            builtin_component_key!("hydraulic", "power_sensor", 1),
+            builtin_component_key!("hydraulic", "poppet_valve_22", 1),
+            builtin_component_key!("hydraulic", "plug", 1),
+            builtin_component_key!("hydraulic", "piston_accumulator", 1),
+            builtin_component_key!("hydraulic", "pilot_controlled_check_valve", 1),
+            builtin_component_key!("hydraulic", "over_center_valve", 1),
+            builtin_component_key!("hydraulic", "open_center_valve", 1),
+            builtin_component_key!("hydraulic", "lossless_t_connector", 1),
+            builtin_component_key!("hydraulic", "lossless_connector", 1),
+            builtin_component_key!("hydraulic", "laminar_orifice", 1),
+            builtin_component_key!("hydraulic", "hose", 1),
+            builtin_component_key!("hydraulic", "flow_source", 1),
+            builtin_component_key!("hydraulic", "flow_sensor", 1),
+            builtin_component_key!("hydraulic", "fixed_displacement_pump", 1),
+            builtin_component_key!("hydraulic", "fixed_displacement_motor", 1),
+            builtin_component_key!("hydraulic", "directional_valve_42", 1),
+            builtin_component_key!("hydraulic", "directional_valve_32", 1),
+            builtin_component_key!("hydraulic", "directional_valve_22", 1),
+            builtin_component_key!("hydraulic", "differential_pressure_sensor", 1),
+            builtin_component_key!("hydraulic", "cylinder", 1),
+            builtin_component_key!("hydraulic", "check_valve_preloaded", 1),
+            builtin_component_key!("hydraulic", "check_valve", 1),
+            builtin_component_key!("hydraulic", "centrifugal_pump", 1),
+            builtin_component_key!("hydraulic", "accumulator", 1),
             builtin_component_key!("electric", "voltage_source_multi_port", 1),
             builtin_component_key!("electric", "voltage_source", 1),
             builtin_component_key!("electric", "voltage_sensor", 1),

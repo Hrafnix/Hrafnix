@@ -237,7 +237,13 @@ mod tests {
         let plugins: Vec<_> = plugins().collect();
         assert_eq!(
             plugins,
-            vec!["electric", "mechanical", "registry_test", "signal",]
+            vec![
+                "electric",
+                "hydraulic",
+                "mechanical",
+                "registry_test",
+                "signal",
+            ]
         );
 
         let electric_key: BuiltinComponentKey =
@@ -265,6 +271,58 @@ mod tests {
                 "voltage_sensor",
                 "voltage_source",
                 "voltage_source_multi_port",
+            ]
+        );
+
+        let hydraulic_key: BuiltinComponentKey =
+            builtin_component_key!("hydraulic", "tank", 1).into();
+        let hydraulic_components: Vec<_> = components(hydraulic_key.plugin()).unwrap().collect();
+        assert_eq!(
+            hydraulic_components,
+            vec![
+                "accumulator",
+                "centrifugal_pump",
+                "check_valve",
+                "check_valve_preloaded",
+                "cylinder",
+                "differential_pressure_sensor",
+                "directional_valve_22",
+                "directional_valve_32",
+                "directional_valve_42",
+                "fixed_displacement_motor",
+                "fixed_displacement_pump",
+                "flow_sensor",
+                "flow_source",
+                "hose",
+                "laminar_orifice",
+                "lossless_connector",
+                "lossless_t_connector",
+                "open_center_valve",
+                "over_center_valve",
+                "pilot_controlled_check_valve",
+                "piston_accumulator",
+                "plug",
+                "poppet_valve_22",
+                "power_sensor",
+                "pressure_compensating_valve",
+                "pressure_controlled_pump",
+                "pressure_reducing_valve",
+                "pressure_relief_valve",
+                "pressure_sensor",
+                "pressure_source",
+                "shuttle_valve",
+                "symmetric_cylinder",
+                "tank",
+                "turbulent_orifice",
+                "valve_22",
+                "valve_33",
+                "valve_42",
+                "valve_43",
+                "valve_43_load_sensing",
+                "variable_displacement_motor",
+                "variable_displacement_pump",
+                "volume",
+                "volume_multi_port",
             ]
         );
 

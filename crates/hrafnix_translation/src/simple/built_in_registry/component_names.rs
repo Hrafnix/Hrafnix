@@ -21,6 +21,42 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "2/2 directional valve",
+        HashMap::from([
+            ("en", "2/2 directional valve"),
+            ("zh", "二位二通换向阀"),
+            ("de", "2/2-Wegeventil"),
+            ("es", "Válvula direccional 2/2"),
+            ("fr", "Distributeur 2/2"),
+            ("ja", "2/2方向制御弁"),
+            ("ko", "2/2 방향 제어 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "2/2 poppet valve",
+        HashMap::from([
+            ("en", "2/2 poppet valve"),
+            ("zh", "二通插装阀"),
+            ("de", "2/2-Sitzventil"),
+            ("es", "Válvula de asiento 2/2"),
+            ("fr", "Valve à clapet 2/2"),
+            ("ja", "2/2ポペット弁"),
+            ("ko", "2/2 포핏 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "2/2 proportional valve",
+        HashMap::from([
+            ("en", "2/2 proportional valve"),
+            ("zh", "二通比例阀"),
+            ("de", "2/2-Proportionalventil"),
+            ("es", "Válvula proporcional 2/2"),
+            ("fr", "Vanne proportionnelle 2/2"),
+            ("ja", "2/2比例弁"),
+            ("ko", "2/2 비례 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "2D lookup table",
         HashMap::from([
             ("en", "2D lookup table"),
@@ -30,6 +66,78 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Table de correspondance 2D"),
             ("ja", "2次元ルックアップテーブル"),
             ("ko", "2차원 룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "3/2 directional valve",
+        HashMap::from([
+            ("en", "3/2 directional valve"),
+            ("zh", "二位三通换向阀"),
+            ("de", "3/2-Wegeventil"),
+            ("es", "Válvula direccional 3/2"),
+            ("fr", "Distributeur 3/2"),
+            ("ja", "3/2方向制御弁"),
+            ("ko", "3/2 방향 제어 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "3/3 proportional valve",
+        HashMap::from([
+            ("en", "3/3 proportional valve"),
+            ("zh", "三位三通比例阀"),
+            ("de", "3/3-Proportionalventil"),
+            ("es", "Válvula proporcional 3/3"),
+            ("fr", "Vanne proportionnelle 3/3"),
+            ("ja", "3/3比例弁"),
+            ("ko", "3/3 비례 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "4/2 directional valve",
+        HashMap::from([
+            ("en", "4/2 directional valve"),
+            ("zh", "二位四通换向阀"),
+            ("de", "4/2-Wegeventil"),
+            ("es", "Válvula direccional 4/2"),
+            ("fr", "Distributeur 4/2"),
+            ("ja", "4/2方向制御弁"),
+            ("ko", "4/2 방향 제어 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "4/2 proportional valve",
+        HashMap::from([
+            ("en", "4/2 proportional valve"),
+            ("zh", "二位四通比例阀"),
+            ("de", "4/2-Proportionalventil"),
+            ("es", "Válvula proporcional 4/2"),
+            ("fr", "Vanne proportionnelle 4/2"),
+            ("ja", "4/2比例弁"),
+            ("ko", "4/2 비례 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "4/3 load-sensing valve",
+        HashMap::from([
+            ("en", "4/3 load-sensing valve"),
+            ("zh", "三位四通负载敏感阀"),
+            ("de", "4/3-Load-Sensing-Ventil"),
+            ("es", "Válvula 4/3 con detección de carga"),
+            ("fr", "Vanne 4/3 à détection de charge"),
+            ("ja", "4/3ロードセンシング弁"),
+            ("ko", "4/3 부하 감지 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "4/3 proportional valve",
+        HashMap::from([
+            ("en", "4/3 proportional valve"),
+            ("zh", "三位四通比例阀"),
+            ("de", "4/3-Proportionalventil"),
+            ("es", "Válvula proporcional 4/3"),
+            ("fr", "Vanne proportionnelle 4/3"),
+            ("ja", "4/3比例弁"),
+            ("ko", "4/3 비례 밸브"),
         ]),
     );
     translation_map.set_translation_key(
@@ -237,6 +345,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Centrifugal pump",
+        HashMap::from([
+            ("en", "Centrifugal pump"),
+            ("zh", "离心泵"),
+            ("de", "Kreiselpumpe"),
+            ("es", "Bomba centrífuga"),
+            ("fr", "Pompe centrifuge"),
+            ("ja", "遠心ポンプ"),
+            ("ko", "원심 펌프"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Check valve",
+        HashMap::from([
+            ("en", "Check valve"),
+            ("zh", "单向阀"),
+            ("de", "Rückschlagventil"),
+            ("es", "Válvula de retención"),
+            ("fr", "Clapet de retenue"),
+            ("ja", "逆止弁"),
+            ("ko", "체크 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Constant",
         HashMap::from([
             ("en", "Constant"),
@@ -309,6 +441,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Cylinder",
+        HashMap::from([
+            ("en", "Cylinder"),
+            ("zh", "液压缸"),
+            ("de", "Hydraulikzylinder"),
+            ("es", "Cilindro hidráulico"),
+            ("fr", "Vérin hydraulique"),
+            ("ja", "油圧シリンダ"),
+            ("ko", "유압 실린더"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Dead zone",
         HashMap::from([
             ("en", "Dead zone"),
@@ -318,6 +462,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Zone morte"),
             ("ja", "デッドゾーン"),
             ("ko", "데드존"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Differential pressure sensor",
+        HashMap::from([
+            ("en", "Differential pressure sensor"),
+            ("zh", "压差传感器"),
+            ("de", "Differenzdrucksensor"),
+            ("es", "Sensor de presión diferencial"),
+            ("fr", "Capteur de pression différentielle"),
+            ("ja", "差圧センサー"),
+            ("ko", "차압 센서"),
         ]),
     );
     translation_map.set_translation_key(
@@ -429,6 +585,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Fixed-displacement motor",
+        HashMap::from([
+            ("en", "Fixed-displacement motor"),
+            ("zh", "定量马达"),
+            ("de", "Motor mit fester Verdrängung"),
+            ("es", "Motor de desplazamiento fijo"),
+            ("fr", "Moteur à cylindrée fixe"),
+            ("ja", "固定変位モータ"),
+            ("ko", "고정 배량 모터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Fixed-displacement pump",
+        HashMap::from([
+            ("en", "Fixed-displacement pump"),
+            ("zh", "定量泵"),
+            ("de", "Pumpe mit fester Verdrängung"),
+            ("es", "Bomba de desplazamiento fijo"),
+            ("fr", "Pompe à cylindrée fixe"),
+            ("ja", "固定変位ポンプ"),
+            ("ko", "고정 배량 펌프"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Floor",
         HashMap::from([
             ("en", "Floor"),
@@ -438,6 +618,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Partie entière inférieure"),
             ("ja", "切り捨て"),
             ("ko", "내림"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Flow sensor",
+        HashMap::from([
+            ("en", "Flow sensor"),
+            ("zh", "流量传感器"),
+            ("de", "Flusssensor"),
+            ("es", "Sensor de caudal"),
+            ("fr", "Capteur de débit"),
+            ("ja", "流量センサー"),
+            ("ko", "유량 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Flow source",
+        HashMap::from([
+            ("en", "Flow source"),
+            ("zh", "流量源"),
+            ("de", "Flussquelle"),
+            ("es", "Fuente de caudal"),
+            ("fr", "Source de débit"),
+            ("ja", "流量源"),
+            ("ko", "유량 원천"),
         ]),
     );
     translation_map.set_translation_key(
@@ -537,6 +741,54 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Hose",
+        HashMap::from([
+            ("en", "Hose"),
+            ("zh", "软管"),
+            ("de", "Schlauch"),
+            ("es", "Manguera"),
+            ("fr", "Tuyau"),
+            ("ja", "ホース"),
+            ("ko", "호스"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hydraulic accumulator",
+        HashMap::from([
+            ("en", "Hydraulic accumulator"),
+            ("zh", "液压蓄能器"),
+            ("de", "Hydraulikspeicher"),
+            ("es", "Acumulador hidráulico"),
+            ("fr", "Accumulateur hydraulique"),
+            ("ja", "油圧アキュムレータ"),
+            ("ko", "유압 어큐뮬레이터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hydraulic plug",
+        HashMap::from([
+            ("en", "Hydraulic plug"),
+            ("zh", "液压堵头"),
+            ("de", "Hydraulikstopfen"),
+            ("es", "Tapón hidráulico"),
+            ("fr", "Bouchon hydraulique"),
+            ("ja", "油圧プラグ"),
+            ("ko", "유압 플러그"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hydraulic power sensor",
+        HashMap::from([
+            ("en", "Hydraulic power sensor"),
+            ("zh", "液压功率传感器"),
+            ("de", "Hydraulikleistungssensor"),
+            ("es", "Sensor de potencia hidráulica"),
+            ("fr", "Capteur de puissance hydraulique"),
+            ("ja", "油圧動力センサー"),
+            ("ko", "유압 동력 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Hyperbolic cosine",
         HashMap::from([
             ("en", "Hyperbolic cosine"),
@@ -621,6 +873,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Laminar orifice",
+        HashMap::from([
+            ("en", "Laminar orifice"),
+            ("zh", "层流孔口"),
+            ("de", "Laminarblende"),
+            ("es", "Orificio laminar"),
+            ("fr", "Orifice laminaire"),
+            ("ja", "層流オリフィス"),
+            ("ko", "층류 오리피스"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Linear spring",
         HashMap::from([
             ("en", "Linear spring"),
@@ -630,6 +894,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Ressort linéaire"),
             ("ja", "線形ばね"),
             ("ko", "선형 스프링"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lossless T-connector",
+        HashMap::from([
+            ("en", "Lossless T-connector"),
+            ("zh", "无损T型接头"),
+            ("de", "Verlustfreies T-Stück"),
+            ("es", "Conector en T sin pérdidas"),
+            ("fr", "Raccord en T sans perte"),
+            ("ja", "無損失T字コネクタ"),
+            ("ko", "무손실 T형 커넥터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Lossless connector",
+        HashMap::from([
+            ("en", "Lossless connector"),
+            ("zh", "无损连接器"),
+            ("de", "Verlustfreier Verbinder"),
+            ("es", "Conector sin pérdidas"),
+            ("fr", "Connecteur sans pertes"),
+            ("ja", "損失なしコネクタ"),
+            ("ko", "무손실 커넥터"),
         ]),
     );
     translation_map.set_translation_key(
@@ -729,6 +1017,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Multi-port hydraulic volume",
+        HashMap::from([
+            ("en", "Multi-port hydraulic volume"),
+            ("zh", "多端口液压容腔"),
+            ("de", "Mehrport-Hydraulikvolumen"),
+            ("es", "Volumen hidráulico multipuerto"),
+            ("fr", "Volume hydraulique multiport"),
+            ("ja", "マルチポート油圧容積"),
+            ("ko", "다중 포트 유압 체적"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Multi-port mass",
         HashMap::from([
             ("en", "Multi-port mass"),
@@ -813,6 +1113,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Open-center valve",
+        HashMap::from([
+            ("en", "Open-center valve"),
+            ("zh", "中开式换向阀"),
+            ("de", "Open-Center-Ventil"),
+            ("es", "Válvula de centro abierto"),
+            ("fr", "Distributeur à centre ouvert"),
+            ("ja", "オープンセンタ弁"),
+            ("ko", "오픈 센터 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Or",
         HashMap::from([
             ("en", "Or"),
@@ -822,6 +1134,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Ou"),
             ("ja", "OR"),
             ("ko", "OR"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Over-center valve",
+        HashMap::from([
+            ("en", "Over-center valve"),
+            ("zh", "平衡阀"),
+            ("de", "Senkbremsventil"),
+            ("es", "Válvula de contrabalance"),
+            ("fr", "Valve d'équilibrage"),
+            ("ja", "カウンタバランス弁"),
+            ("ko", "오버센터 밸브"),
         ]),
     );
     translation_map.set_translation_key(
@@ -861,6 +1185,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Pilot-controlled check valve",
+        HashMap::from([
+            ("en", "Pilot-controlled check valve"),
+            ("zh", "液控单向阀"),
+            ("de", "Entsperrbares Rückschlagventil"),
+            ("es", "Válvula antirretorno pilotada"),
+            ("fr", "Clapet anti-retour piloté"),
+            ("ja", "パイロット操作逆止弁"),
+            ("ko", "파일럿 제어 체크 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Piston accumulator",
+        HashMap::from([
+            ("en", "Piston accumulator"),
+            ("zh", "活塞式蓄能器"),
+            ("de", "Kolbenspeicher"),
+            ("es", "Acumulador de pistón"),
+            ("fr", "Accumulateur à piston"),
+            ("ja", "ピストンアキュムレータ"),
+            ("ko", "피스톤 어큐뮬레이터"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Position sensor",
         HashMap::from([
             ("en", "Position sensor"),
@@ -882,6 +1230,90 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Puissance"),
             ("ja", "べき乗"),
             ("ko", "거듭제곱"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pre-loaded check valve",
+        HashMap::from([
+            ("en", "Pre-loaded check valve"),
+            ("zh", "预载单向阀"),
+            ("de", "Vorgespanntes Rückschlagventil"),
+            ("es", "Válvula antirretorno precargada"),
+            ("fr", "Clapet anti-retour taré"),
+            ("ja", "ばね付き逆止弁"),
+            ("ko", "예압 체크 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure compensating valve",
+        HashMap::from([
+            ("en", "Pressure compensating valve"),
+            ("zh", "压力补偿阀"),
+            ("de", "Druckwaage"),
+            ("es", "Válvula compensadora de presión"),
+            ("fr", "Balance de pression"),
+            ("ja", "圧力補償弁"),
+            ("ko", "압력 보상 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure reducing valve",
+        HashMap::from([
+            ("en", "Pressure reducing valve"),
+            ("zh", "减压阀"),
+            ("de", "Druckminderventil"),
+            ("es", "Válvula reductora de presión"),
+            ("fr", "Réducteur de pression"),
+            ("ja", "減圧弁"),
+            ("ko", "감압 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure relief valve",
+        HashMap::from([
+            ("en", "Pressure relief valve"),
+            ("zh", "溢流阀"),
+            ("de", "Druckbegrenzungsventil"),
+            ("es", "Válvula limitadora de presión"),
+            ("fr", "Limiteur de pression"),
+            ("ja", "リリーフ弁"),
+            ("ko", "압력 릴리프 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure sensor",
+        HashMap::from([
+            ("en", "Pressure sensor"),
+            ("zh", "压力传感器"),
+            ("de", "Drucksensor"),
+            ("es", "Sensor de presión"),
+            ("fr", "Capteur de pression"),
+            ("ja", "圧力センサー"),
+            ("ko", "압력 센서"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure source",
+        HashMap::from([
+            ("en", "Pressure source"),
+            ("zh", "压力源"),
+            ("de", "Druckquelle"),
+            ("es", "Fuente de presión"),
+            ("fr", "Source de pression"),
+            ("ja", "圧力源"),
+            ("ko", "압력 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure-controlled pump",
+        HashMap::from([
+            ("en", "Pressure-controlled pump"),
+            ("zh", "恒压变量泵"),
+            ("de", "Druckgeregelte Pumpe"),
+            ("es", "Bomba controlada por presión"),
+            ("fr", "Pompe régulée en pression"),
+            ("ja", "圧力制御ポンプ"),
+            ("ko", "압력 제어 펌프"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1113,6 +1545,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Shuttle valve",
+        HashMap::from([
+            ("en", "Shuttle valve"),
+            ("zh", "梭阀"),
+            ("de", "Wechselventil"),
+            ("es", "Válvula selectora"),
+            ("fr", "Sélecteur de circuit"),
+            ("ja", "シャトル弁"),
+            ("ko", "셔틀 밸브"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Sign",
         HashMap::from([
             ("en", "Sign"),
@@ -1305,6 +1749,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Symmetric cylinder",
+        HashMap::from([
+            ("en", "Symmetric cylinder"),
+            ("zh", "对称液压缸"),
+            ("de", "Gleichgangzylinder"),
+            ("es", "Cilindro simétrico"),
+            ("fr", "Vérin symétrique"),
+            ("ja", "対称シリンダ"),
+            ("ko", "대칭 실린더"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Tangent",
         HashMap::from([
             ("en", "Tangent"),
@@ -1314,6 +1770,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Tangente"),
             ("ja", "正接"),
             ("ko", "탄젠트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Tank",
+        HashMap::from([
+            ("en", "Tank"),
+            ("zh", "油箱"),
+            ("de", "Ölbehälter"),
+            ("es", "Depósito"),
+            ("fr", "Réservoir"),
+            ("ja", "タンク"),
+            ("ko", "탱크"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1413,6 +1881,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Turbulent orifice",
+        HashMap::from([
+            ("en", "Turbulent orifice"),
+            ("zh", "湍流孔口"),
+            ("de", "Turbulenzblende"),
+            ("es", "Orificio turbulento"),
+            ("fr", "Orifice turbulent"),
+            ("ja", "乱流オリフィス"),
+            ("ko", "난류 오리피스"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Two-argument arctangent",
         HashMap::from([
             ("en", "Two-argument arctangent"),
@@ -1461,6 +1941,30 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Variable-displacement motor",
+        HashMap::from([
+            ("en", "Variable-displacement motor"),
+            ("zh", "变量马达"),
+            ("de", "Motor mit variabler Verdrängung"),
+            ("es", "Motor de desplazamiento variable"),
+            ("fr", "Moteur à cylindrée variable"),
+            ("ja", "可変変位モータ"),
+            ("ko", "가변 배량 모터"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Variable-displacement pump",
+        HashMap::from([
+            ("en", "Variable-displacement pump"),
+            ("zh", "变量泵"),
+            ("de", "Pumpe mit variabler Verdrängung"),
+            ("es", "Bomba de desplazamiento variable"),
+            ("fr", "Pompe à cylindrée variable"),
+            ("ja", "可変変位ポンプ"),
+            ("ko", "가변 배량 펌프"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Velocity source",
         HashMap::from([
             ("en", "Velocity source"),
@@ -1494,6 +1998,18 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Source de tension"),
             ("ja", "電圧源"),
             ("ko", "전압 원천"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Volume",
+        HashMap::from([
+            ("en", "Volume"),
+            ("zh", "容积"),
+            ("de", "Volumen"),
+            ("es", "Volumen"),
+            ("fr", "Volume"),
+            ("ja", "容積"),
+            ("ko", "체적"),
         ]),
     );
     translation_map.set_translation_key(

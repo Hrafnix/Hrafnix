@@ -55,6 +55,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "A check valve that can be opened in reverse flow by a hydraulic pilot signal.",
+        HashMap::from([
+            ("en", "A check valve that can be opened in reverse flow by a hydraulic pilot signal."),
+            ("zh", "可通过液压先导信号反向开启的单向阀。"),
+            ("de", "Ein Rückschlagventil, das durch ein hydraulisches Steuersignal in Gegenrichtung geöffnet werden kann."),
+            ("es", "Una válvula antirretorno que puede abrirse en flujo inverso mediante una señal piloto hidráulica."),
+            ("fr", "Un clapet anti-retour pouvant être ouvert en sens inverse par un signal pilote hydraulique."),
+            ("ja", "油圧パイロット信号によって逆流方向にも開ける逆止弁。"),
+            ("ko", "유압 파일럿 신호로 역류 방향으로 열 수 있는 체크 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A check valve that opens only when the differential pressure exceeds the cracking pressure.",
+        HashMap::from([
+            ("en", "A check valve that opens only when the differential pressure exceeds the cracking pressure."),
+            ("zh", "仅在压差超过开启压力时打开的单向阀。"),
+            ("de", "Ein Rückschlagventil, das erst öffnet, wenn der Differenzdruck den Öffnungsdruck überschreitet."),
+            ("es", "Una válvula antirretorno que solo se abre cuando la presión diferencial supera la presión de apertura."),
+            ("fr", "Un clapet anti-retour qui s'ouvre uniquement lorsque la pression différentielle dépasse la pression d'ouverture."),
+            ("ja", "差圧がクラッキング圧を超えたときのみ開く逆止弁。"),
+            ("ko", "차압이 개방 압력을 초과할 때만 열리는 체크 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A JK latch with set and reset inputs and complementary outputs.",
         HashMap::from([
             (
@@ -76,6 +100,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "セット入力とリセット入力、および相補出力を持つJKラッチ。"),
             ("ko", "설정 및 재설정 입력과 상보 출력을 갖는 JK 래치."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A fixed-displacement motor converting hydraulic power to rotational mechanical power.",
+        HashMap::from([
+            ("en", "A fixed-displacement motor converting hydraulic power to rotational mechanical power."),
+            ("zh", "将液压功率转换为旋转机械功率的定量马达。"),
+            ("de", "Ein Motor mit fester Verdrängung, der Hydraulikleistung in rotatorische mechanische Leistung umwandelt."),
+            ("es", "Un motor de desplazamiento fijo que convierte la potencia hidráulica en potencia mecánica rotacional."),
+            ("fr", "Un moteur à cylindrée fixe convertissant la puissance hydraulique en puissance mécanique rotative."),
+            ("ja", "油圧動力を回転動力に変換する固定変位モータ。"),
+            ("ko", "유압 동력을 회전 동력으로 변환하는 고정 배량 모터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A fixed-displacement pump driven at a configured angular velocity.",
+        HashMap::from([
+            ("en", "A fixed-displacement pump driven at a configured angular velocity."),
+            ("zh", "以配置角速度驱动的定量泵。"),
+            ("de", "Eine Pumpe mit fester Verdrängung, die mit konfigurierter Winkelgeschwindigkeit betrieben wird."),
+            ("es", "Una bomba de desplazamiento fijo accionada a una velocidad angular configurada."),
+            ("fr", "Une pompe à cylindrée fixe entraînée à une vitesse angulaire configurée."),
+            ("ja", "設定された角速度で駆動される固定変位ポンプ。"),
+            ("ko", "설정된 각속도로 구동되는 고정 배량 펌프."),
         ]),
     );
     translation_map.set_translation_key(
@@ -112,6 +160,270 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "2つの回転機械接続点をつなぐ柔軟軸。"),
             ("ko", "두 개의 회전 기계 연결점을 연결하는 탄성 축."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A four-port, three-position hydraulic valve with a load-sensing port.",
+        HashMap::from([
+            (
+                "en",
+                "A four-port, three-position hydraulic valve with a load-sensing port.",
+            ),
+            ("zh", "带负载敏感口的三位四通液压阀。"),
+            ("de", "Ein 4/3-Hydraulikventil mit Load-Sensing-Anschluss."),
+            (
+                "es",
+                "Una válvula hidráulica 4/3 con puerto de detección de carga.",
+            ),
+            (
+                "fr",
+                "Une vanne hydraulique 4/3 avec orifice de détection de charge.",
+            ),
+            ("ja", "ロードセンシングポートを備えた4ポート3位置油圧弁。"),
+            ("ko", "부하 감지 포트를 갖춘 4포트 3위치 유압 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A four-port, three-position proportional hydraulic flow control valve.",
+        HashMap::from([
+            (
+                "en",
+                "A four-port, three-position proportional hydraulic flow control valve.",
+            ),
+            ("zh", "三位四通比例液压流量控制阀。"),
+            ("de", "Ein proportionales 4/3-Hydraulikstromregelventil."),
+            (
+                "es",
+                "Una válvula proporcional hidráulica de cuatro puertos y tres posiciones.",
+            ),
+            (
+                "fr",
+                "Une vanne proportionnelle hydraulique à quatre orifices et trois positions.",
+            ),
+            ("ja", "4ポート3位置の比例油圧流量制御弁。"),
+            ("ko", "4포트 3위치 비례 유압 유량 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A four-port, two-position hydraulic directional valve.",
+        HashMap::from([
+            (
+                "en",
+                "A four-port, two-position hydraulic directional valve.",
+            ),
+            ("zh", "二位四通液压换向阀。"),
+            ("de", "Ein hydraulisches 4/2-Wegeventil."),
+            (
+                "es",
+                "Una válvula direccional hidráulica de cuatro puertos y dos posiciones.",
+            ),
+            (
+                "fr",
+                "Un distributeur hydraulique à quatre orifices et deux positions.",
+            ),
+            ("ja", "4ポート2位置の油圧方向制御弁。"),
+            ("ko", "4포트 2위치 유압 방향 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A four-port, two-position proportional hydraulic flow control valve.",
+        HashMap::from([
+            (
+                "en",
+                "A four-port, two-position proportional hydraulic flow control valve.",
+            ),
+            ("zh", "二位四通比例液压流量控制阀。"),
+            ("de", "Ein proportionales 4/2-Hydraulikstromregelventil."),
+            (
+                "es",
+                "Una válvula proporcional hidráulica de cuatro puertos y dos posiciones.",
+            ),
+            (
+                "fr",
+                "Une vanne proportionnelle hydraulique à quatre orifices et deux positions.",
+            ),
+            ("ja", "4ポート2位置の比例油圧流量制御弁。"),
+            ("ko", "4포트 2위치 비례 유압 유량 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A gas-charged hydraulic accumulator storing pressurized fluid energy.",
+        HashMap::from([
+            ("en", "A gas-charged hydraulic accumulator storing pressurized fluid energy."),
+            ("zh", "储存加压流体能量的充气式液压蓄能器。"),
+            ("de", "Ein gasgeladener Hydraulikspeicher zur Speicherung von Druckenergie."),
+            ("es", "Un acumulador hidráulico cargado con gas que almacena energía de fluido presurizado."),
+            ("fr", "Un accumulateur hydraulique chargé en gaz stockant l'énergie du fluide sous pression."),
+            ("ja", "加圧流体エネルギーを蓄えるガス封入式油圧アキュムレータ。"),
+            ("ko", "가압 유체 에너지를 저장하는 가스 충전식 유압 어큐뮬레이터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A gas-charged hydraulic accumulator with a moving piston.",
+        HashMap::from([
+            (
+                "en",
+                "A gas-charged hydraulic accumulator with a moving piston.",
+            ),
+            ("zh", "带活动活塞的充气式液压蓄能器。"),
+            (
+                "de",
+                "Ein gasgeladener Hydraulikspeicher mit beweglichem Kolben.",
+            ),
+            (
+                "es",
+                "Un acumulador hidráulico cargado con gas con pistón móvil.",
+            ),
+            (
+                "fr",
+                "Un accumulateur hydraulique chargé en gaz à piston mobile.",
+            ),
+            ("ja", "可動ピストンを備えたガス封入式油圧アキュムレータ。"),
+            ("ko", "이동식 피스톤이 있는 가스 충전식 유압 어큐뮬레이터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydraulic cylinder with equal piston areas in both chambers.",
+        HashMap::from([
+            (
+                "en",
+                "A hydraulic cylinder with equal piston areas in both chambers.",
+            ),
+            ("zh", "两腔活塞面积相等的液压缸。"),
+            (
+                "de",
+                "Ein Hydraulikzylinder mit gleichen Kolbenflächen in beiden Kammern.",
+            ),
+            (
+                "es",
+                "Un cilindro hidráulico con áreas de pistón iguales en ambas cámaras.",
+            ),
+            (
+                "fr",
+                "Un vérin hydraulique à surfaces de piston égales dans les deux chambres.",
+            ),
+            ("ja", "両室のピストン面積が等しい油圧シリンダ。"),
+            ("ko", "양쪽 챔버의 피스톤 면적이 동일한 유압 실린더."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydraulic cylinder with two chambers and a mechanical rod attachment.",
+        HashMap::from([
+            (
+                "en",
+                "A hydraulic cylinder with two chambers and a mechanical rod attachment.",
+            ),
+            ("zh", "具有两个油腔和机械杆连接点的液压缸。"),
+            (
+                "de",
+                "Ein Hydraulikzylinder mit zwei Kammern und einem mechanischen Stangenanschluss.",
+            ),
+            (
+                "es",
+                "Un cilindro hidráulico con dos cámaras y una conexión de varilla mecánica.",
+            ),
+            (
+                "fr",
+                "Un vérin hydraulique avec deux chambres et une connexion de tige mécanique.",
+            ),
+            ("ja", "2つの油室と機械的ロッド接続点を持つ油圧シリンダ。"),
+            ("ko", "두 유압 실과 기계적 로드 연결점을 가진 유압 실린더."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydraulic hose with fluid properties and wall viscosity.",
+        HashMap::from([
+            (
+                "en",
+                "A hydraulic hose with fluid properties and wall viscosity.",
+            ),
+            ("zh", "具有流体属性和壁面粘度的液压软管。"),
+            (
+                "de",
+                "Ein Hydraulikschlauch mit Fluid-Eigenschaften und Wandviskosität.",
+            ),
+            (
+                "es",
+                "Una manguera hidráulica con propiedades del fluido y viscosidad de pared.",
+            ),
+            (
+                "fr",
+                "Un tuyau hydraulique avec propriétés du fluide et viscosité de paroi.",
+            ),
+            ("ja", "流体物性と壁面粘度を持つ油圧ホース。"),
+            ("ko", "유체 특성과 벽 점성을 가진 유압 호스."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydraulic tank at a configured pressure.",
+        HashMap::from([
+            ("en", "A hydraulic tank at a configured pressure."),
+            ("zh", "处于配置压力的液压油箱。"),
+            ("de", "Ein Ölbehälter mit konfiguriertem Druck."),
+            ("es", "Un depósito hidráulico a una presión configurada."),
+            ("fr", "Un réservoir hydraulique à une pression configurée."),
+            ("ja", "設定された圧力にある油圧タンク。"),
+            ("ko", "설정된 압력의 유압 탱크."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydraulic volume with compressibility and numerical damping.",
+        HashMap::from([
+            (
+                "en",
+                "A hydraulic volume with compressibility and numerical damping.",
+            ),
+            ("zh", "具有压缩性和数值阻尼的液压容腔。"),
+            (
+                "de",
+                "Ein Hydraulikvolumen mit Kompressibilität und numerischer Dämpfung.",
+            ),
+            (
+                "es",
+                "Un volumen hidráulico con compresibilidad y amortiguación numérica.",
+            ),
+            (
+                "fr",
+                "Un volume hydraulique avec compressibilité et amortissement numérique.",
+            ),
+            ("ja", "圧縮性と数値減衰を持つ油圧容積。"),
+            ("ko", "압축성과 수치 감쇠를 가진 유압 체적."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A hydrodynamic centrifugal pump driven at a configured angular velocity.",
+        HashMap::from([
+            ("en", "A hydrodynamic centrifugal pump driven at a configured angular velocity."),
+            ("zh", "以配置角速度驱动的流体动力离心泵。"),
+            ("de", "Eine hydrodynamische Kreiselpumpe, betrieben mit konfigurierter Winkelgeschwindigkeit."),
+            ("es", "Una bomba centrífuga hidrodinámica accionada a una velocidad angular configurada."),
+            ("fr", "Une pompe centrifuge hydrodynamique entraînée à une vitesse angulaire configurée."),
+            ("ja", "設定された角速度で駆動される流体力学式遠心ポンプ。"),
+            ("ko", "설정된 각속도로 구동되는 유체동역학 원심 펌프."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A laminar flow restrictor with a pressure-flow coefficient.",
+        HashMap::from([
+            (
+                "en",
+                "A laminar flow restrictor with a pressure-flow coefficient.",
+            ),
+            ("zh", "具有压力-流量系数的层流节流器。"),
+            (
+                "de",
+                "Ein laminarer Strömungswiderstand mit Druck-Fluss-Koeffizient.",
+            ),
+            (
+                "es",
+                "Un restricción de flujo laminar con un coeficiente presión-flujo.",
+            ),
+            (
+                "fr",
+                "Un restricteur d'écoulement laminaire avec un coefficient pression-débit.",
+            ),
+            ("ja", "圧力-流量係数を持つ層流制限器。"),
+            ("ko", "압력-유량 계수를 가진 층류 유량 제한기."),
         ]),
     );
     translation_map.set_translation_key(
@@ -163,6 +475,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "設定された電気容量と数値減衰を持つマルチポートコンデンサ。",
             ),
             ("ko", "설정된 정전용량과 수치 감쇠를 가진 다중 포트 콘덴서."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A multi-port hydraulic volume with compressibility and numerical damping.",
+        HashMap::from([
+            (
+                "en",
+                "A multi-port hydraulic volume with compressibility and numerical damping.",
+            ),
+            ("zh", "具有可压缩性和数值阻尼的多端口液压容腔。"),
+            (
+                "de",
+                "Ein Mehrport-Hydraulikvolumen mit Kompressibilität und numerischer Dämpfung.",
+            ),
+            (
+                "es",
+                "Un volumen hidráulico multipuerto con compresibilidad y amortiguación numérica.",
+            ),
+            (
+                "fr",
+                "Un volume hydraulique multiport avec compressibilité et amortissement numérique.",
+            ),
+            ("ja", "圧縮性と数値減衰を持つマルチポート油圧容積。"),
+            ("ko", "압축성과 수치 감쇠를 가진 다중 포트 유압 체적."),
         ]),
     );
     translation_map.set_translation_key(
@@ -316,6 +652,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "A six-port, three-position open-center hydraulic directional valve.",
+        HashMap::from([
+            ("en", "A six-port, three-position open-center hydraulic directional valve."),
+            ("zh", "六口三位中开式液压换向阀。"),
+            ("de", "Ein hydraulisches 6/3-Open-Center-Wegeventil."),
+            ("es", "Una válvula direccional hidráulica de centro abierto de seis puertos y tres posiciones."),
+            ("fr", "Un distributeur hydraulique à centre ouvert à six orifices et trois positions."),
+            ("ja", "6ポート3位置のオープンセンタ油圧方向制御弁。"),
+            ("ko", "6포트 3위치 오픈 센터 유압 방향 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A spring-loaded hydraulic cartridge poppet valve with a control port.",
+        HashMap::from([
+            ("en", "A spring-loaded hydraulic cartridge poppet valve with a control port."),
+            ("zh", "带控制口的弹簧加载液压插装锥阀。"),
+            ("de", "Ein federbelastetes hydraulisches Einbausitzventil mit Steueranschluss."),
+            ("es", "Una válvula de asiento hidráulica de cartucho accionada por resorte con puerto de control."),
+            ("fr", "Une valve hydraulique à clapet cartouche chargée par ressort avec orifice de commande."),
+            ("ja", "制御ポートを備えたばね負荷油圧カートリッジポペット弁。"),
+            ("ko", "제어 포트가 있는 스프링 부하 유압 카트리지 포핏 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "A stationary boundary for multiple translational mechanical connections.",
         HashMap::from([
             (
@@ -385,6 +745,48 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "ストップ位置と粘性摩擦を持つ固定ウォール。"),
             ("ko", "스톱 위치와 점성 마찰이 있는 고정 벽."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A three-port, three-position proportional hydraulic flow control valve.",
+        HashMap::from([
+            (
+                "en",
+                "A three-port, three-position proportional hydraulic flow control valve.",
+            ),
+            ("zh", "三位三通比例液压流量控制阀。"),
+            ("de", "Ein proportionales 3/3-Hydraulikstromregelventil."),
+            (
+                "es",
+                "Una válvula proporcional hidráulica de tres puertos y tres posiciones.",
+            ),
+            (
+                "fr",
+                "Une vanne proportionnelle hydraulique à trois orifices et trois positions.",
+            ),
+            ("ja", "3ポート3位置の比例油圧流量制御弁。"),
+            ("ko", "3포트 3위치 비례 유압 유량 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A three-port, two-position hydraulic directional valve.",
+        HashMap::from([
+            (
+                "en",
+                "A three-port, two-position hydraulic directional valve.",
+            ),
+            ("zh", "二位三通液压换向阀。"),
+            ("de", "Ein hydraulisches 3/2-Wegeventil."),
+            (
+                "es",
+                "Una válvula direccional hidráulica de tres puertos y dos posiciones.",
+            ),
+            (
+                "fr",
+                "Un distributeur hydraulique à trois orifices et deux positions.",
+            ),
+            ("ja", "3ポート2位置の油圧方向制御弁。"),
+            ("ko", "3포트 2위치 유압 방향 제어 밸브."),
         ]),
     );
     translation_map.set_translation_key(
@@ -496,6 +898,108 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "A turbulent flow restrictor defined by area, discharge coefficient, and oil density.",
+        HashMap::from([
+            ("en", "A turbulent flow restrictor defined by area, discharge coefficient, and oil density."),
+            ("zh", "由面积、流量系数和油液密度定义的湍流节流器。"),
+            ("de", "Ein turbulenter Strömungswiderstand, definiert durch Fläche, Flossbeiwert und Öldichte."),
+            ("es", "Una restricción de flujo turbulenta definida por área, coeficiente de descarga y densidad de aceite."),
+            ("fr", "Un restricteur d'écoulement turbulent défini par la surface, le coefficient de décharge et la densité de l'huile."),
+            ("ja", "面積、流量係数、油密度で定義される乱流制限器。"),
+            ("ko", "면적, 유량 계수, 유유 밀도로 정의되는 난류 유량 제한기."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A two-port proportional hydraulic flow control valve.",
+        HashMap::from([
+            (
+                "en",
+                "A two-port proportional hydraulic flow control valve.",
+            ),
+            ("zh", "二通比例液压流量控制阀。"),
+            ("de", "Ein proportionales 2/2-Hydraulikstromregelventil."),
+            (
+                "es",
+                "Una válvula proporcional hidráulica de control de flujo de dos puertos.",
+            ),
+            (
+                "fr",
+                "Une vanne proportionnelle hydraulique de débit à deux orifices.",
+            ),
+            ("ja", "2ポート比例油圧流量制御弁。"),
+            ("ko", "2포트 비례 유압 유량 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A two-port, two-position hydraulic directional valve.",
+        HashMap::from([
+            (
+                "en",
+                "A two-port, two-position hydraulic directional valve.",
+            ),
+            ("zh", "二位二通液压换向阀。"),
+            ("de", "Ein hydraulisches 2/2-Wegeventil."),
+            (
+                "es",
+                "Una válvula direccional hidráulica de dos puertos y dos posiciones.",
+            ),
+            (
+                "fr",
+                "Un distributeur hydraulique à deux orifices et deux positions.",
+            ),
+            ("ja", "2ポート2位置の油圧方向制御弁。"),
+            ("ko", "2포트 2위치 유압 방향 제어 밸브."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A variable-displacement hydraulic pump regulated by a reference pressure port.",
+        HashMap::from([
+            ("en", "A variable-displacement hydraulic pump regulated by a reference pressure port."),
+            ("zh", "由参考压力口调节的变量液压泵。"),
+            ("de", "Eine über einen Referenzdruckanschluss geregelte Verstellpumpe."),
+            ("es", "Una bomba hidráulica de desplazamiento variable regulada por un puerto de presión de referencia."),
+            ("fr", "Une pompe hydraulique à cylindrée variable régulée par un orifice de pression de référence."),
+            ("ja", "基準圧力ポートで制御される可変変位油圧ポンプ。"),
+            ("ko", "기준 압력 포트로 조절되는 가변 배량 유압 펌프."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A variable-displacement motor converting hydraulic power to rotational mechanical power.",
+        HashMap::from([
+            ("en", "A variable-displacement motor converting hydraulic power to rotational mechanical power."),
+            ("zh", "将液压功率转换为旋转机械功率的变量马达。"),
+            ("de", "Ein Motor mit variabler Verdrängung, der Hydraulikleistung in rotatorische mechanische Leistung umwandelt."),
+            ("es", "Un motor de desplazamiento variable que convierte la potencia hidráulica en potencia mecánica rotacional."),
+            ("fr", "Un moteur à cylindrée variable convertissant la puissance hydraulique en puissance mécanique rotative."),
+            ("ja", "油圧動力を回転動力に変換する可変変位モータ。"),
+            ("ko", "유압 동력을 회전 기계 동력으로 변환하는 가변 배량 모터."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "A variable-displacement pump with a configurable displacement setting.",
+        HashMap::from([
+            (
+                "en",
+                "A variable-displacement pump with a configurable displacement setting.",
+            ),
+            ("zh", "具有可配置排量设置的变量泵。"),
+            (
+                "de",
+                "Eine Pumpe mit variabler Verdrängung und einstellbarer Verdrängung.",
+            ),
+            (
+                "es",
+                "Una bomba de desplazamiento variable con ajuste de desplazamiento configurable.",
+            ),
+            (
+                "fr",
+                "Une pompe à cylindrée variable avec un réglage de cylindrée configurable.",
+            ),
+            ("ja", "設定可能な変位設定を持つ可変変位ポンプ。"),
+            ("ko", "설정 가능한 배량 설정을 가진 가변 배량 펌프."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Actual value",
         HashMap::from([
             ("en", "Actual value"),
@@ -544,6 +1048,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "スカラー入力信号に平均0のランダムノイズを加算します。",
             ),
             ("ko", "스칼라 입력 신호에 평균 0의 무작위 잡음을 더합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Allows flow in one direction and blocks it in the other.",
+        HashMap::from([
+            (
+                "en",
+                "Allows flow in one direction and blocks it in the other.",
+            ),
+            ("zh", "允许一个方向的流动并阻止另一个方向。"),
+            (
+                "de",
+                "Lässt Strömung in einer Richtung zu und blockiert sie in der anderen.",
+            ),
+            (
+                "es",
+                "Permite el flujo en una dirección y lo bloquea en la otra.",
+            ),
+            (
+                "fr",
+                "Autorise l'écoulement dans un sens et le bloque dans l'autre.",
+            ),
+            ("ja", "一方方向の流れを許容し、他方向は阻止します。"),
+            ("ko", "한쪽 방향의 흐름은 허용하고 다른 쪽은 차단합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -667,6 +1195,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Area",
+        HashMap::from([
+            ("en", "Area"),
+            ("zh", "面积"),
+            ("de", "Fläche"),
+            ("es", "Área"),
+            ("fr", "Surface"),
+            ("ja", "面積"),
+            ("ko", "면적"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Attachment",
         HashMap::from([
             ("en", "Attachment"),
@@ -703,6 +1243,33 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Blocks flow at a hydraulic connection point.",
+        HashMap::from([
+            ("en", "Blocks flow at a hydraulic connection point."),
+            ("zh", "阻断液压连接点处的流量。"),
+            (
+                "de",
+                "Blockiert den Durchfluss an einem hydraulischen Anschlusspunkt.",
+            ),
+            ("es", "Bloquea el flujo en un punto de conexión hidráulico."),
+            ("fr", "Bloque le débit à un point de connexion hydraulique."),
+            ("ja", "油圧接続点での流量を遮断します。"),
+            ("ko", "유압 연결 지점의 유량을 차단합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Branch port",
+        HashMap::from([
+            ("en", "Branch port"),
+            ("zh", "分支口"),
+            ("de", "Abzweiganschluss"),
+            ("es", "Puerto de derivación"),
+            ("fr", "Orifice de dérivation"),
+            ("ja", "分岐ポート"),
+            ("ko", "분기 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Break frequency",
         HashMap::from([
             ("en", "Break frequency"),
@@ -712,6 +1279,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Fréquence de coupure"),
             ("ja", "遮断周波数"),
             ("ko", "컷오프 주파수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Bulk modulus",
+        HashMap::from([
+            ("en", "Bulk modulus"),
+            ("zh", "体积模量"),
+            ("de", "Kompressionsmodul"),
+            ("es", "Módulo de compresibilidad"),
+            ("fr", "Module de compressibilité"),
+            ("ja", "体積弾性率"),
+            ("ko", "체적 계수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -727,6 +1306,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Center port 1",
+        HashMap::from([
+            ("en", "Center port 1"),
+            ("zh", "中位口 1"),
+            ("de", "Mittenanschluss 1"),
+            ("es", "Puerto central 1"),
+            ("fr", "Orifice central 1"),
+            ("ja", "センタポート 1"),
+            ("ko", "센터 포트 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Center port 2",
+        HashMap::from([
+            ("en", "Center port 2"),
+            ("zh", "中位口 2"),
+            ("de", "Mittenanschluss 2"),
+            ("es", "Puerto central 2"),
+            ("fr", "Orifice central 2"),
+            ("ja", "センタポート 2"),
+            ("ko", "센터 포트 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Chamber 1",
+        HashMap::from([
+            ("en", "Chamber 1"),
+            ("zh", "油腔1"),
+            ("de", "Kammer 1"),
+            ("es", "Cámara 1"),
+            ("fr", "Chambre 1"),
+            ("ja", "油室1"),
+            ("ko", "실 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Chamber 2",
+        HashMap::from([
+            ("en", "Chamber 2"),
+            ("zh", "油腔2"),
+            ("de", "Kammer 2"),
+            ("es", "Cámara 2"),
+            ("fr", "Chambre 2"),
+            ("ja", "油室2"),
+            ("ko", "실 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Clock",
         HashMap::from([
             ("en", "Clock"),
@@ -736,6 +1363,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Horloge"),
             ("ja", "クロック"),
             ("ko", "클럭"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Closing pilot",
+        HashMap::from([
+            ("en", "Closing pilot"),
+            ("zh", "关闭先导口"),
+            ("de", "Schließender Steueranschluss"),
+            ("es", "Piloto de cierre"),
+            ("fr", "Pilote de fermeture"),
+            ("ja", "閉側パイロット"),
+            ("ko", "폐쇄 파일럿"),
         ]),
     );
     translation_map.set_translation_key(
@@ -847,6 +1486,78 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Connects the higher-pressure hydraulic inlet to the outlet port.",
+        HashMap::from([
+            (
+                "en",
+                "Connects the higher-pressure hydraulic inlet to the outlet port.",
+            ),
+            ("zh", "将较高压力的液压入口连接到出口。"),
+            (
+                "de",
+                "Verbindet den Hydraulikeingang mit dem höheren Druck mit dem Ausgang.",
+            ),
+            (
+                "es",
+                "Conecta la entrada hidráulica de mayor presión con el puerto de salida.",
+            ),
+            (
+                "fr",
+                "Connecte l'entrée hydraulique à plus haute pression à l'orifice de sortie.",
+            ),
+            ("ja", "より高圧な油圧入口を出口ポートに接続します。"),
+            ("ko", "더 높은 압력의 유압 입구를 출구 포트에 연결합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Connects three hydraulic ports without adding dynamics.",
+        HashMap::from([
+            (
+                "en",
+                "Connects three hydraulic ports without adding dynamics.",
+            ),
+            ("zh", "在不增加动力学的情况下连接三个液压端口。"),
+            (
+                "de",
+                "Verbindet drei Hydraulikanschlüsse ohne zusätzliche Dynamik.",
+            ),
+            (
+                "es",
+                "Conecta tres puertos hidráulicos sin añadir dinámica.",
+            ),
+            (
+                "fr",
+                "Connecte trois orifices hydrauliques sans ajouter de dynamique.",
+            ),
+            ("ja", "動特性を追加せずに3つの油圧ポートを接続します。"),
+            (
+                "ko",
+                "동역학을 추가하지 않고 세 개의 유압 포트를 연결합니다.",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Connects two hydraulic ports without adding dynamics.",
+        HashMap::from([
+            (
+                "en",
+                "Connects two hydraulic ports without adding dynamics.",
+            ),
+            ("zh", "连接两个液压端口而不增加动力学。"),
+            (
+                "de",
+                "Verbindet zwei Hydraulikanschlüsse ohne zusätzliche Dynamik.",
+            ),
+            ("es", "Conecta dos puertos hidráulicos sin añadir dinámica."),
+            (
+                "fr",
+                "Connecte deux ports hydrauliques sans ajouter de dynamique.",
+            ),
+            ("ja", "動力学を追加せず2つの油圧ポートを接続します。"),
+            ("ko", "동역학을 추가하지 않고 두 유압 포트를 연결합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Connects two translational mechanical attachment points without adding dynamics.",
         HashMap::from([
             ("en", "Connects two translational mechanical attachment points without adding dynamics."),
@@ -883,6 +1594,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Control port",
+        HashMap::from([
+            ("en", "Control port"),
+            ("zh", "控制口"),
+            ("de", "Steueranschluss"),
+            ("es", "Puerto de control"),
+            ("fr", "Orifice de commande"),
+            ("ja", "制御ポート"),
+            ("ko", "제어 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Control signal",
         HashMap::from([
             ("en", "Control signal"),
@@ -916,6 +1639,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Contrôle le courant entre deux ports électriques avec des limites de tension et de courant configurées."),
             ("ja", "設定された電圧・電流制限内で2つの電気ポート間の電流を制御します。"),
             ("ko", "설정된 전압 및 전류 제한 내에서 두 전기 포트 간의 전류를 제어합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Controls overrunning hydraulic loads using pilot pressure and a configured area ratio.",
+        HashMap::from([
+            ("en", "Controls overrunning hydraulic loads using pilot pressure and a configured area ratio."),
+            ("zh", "利用先导压力和配置的面积比控制超速液压负载。"),
+            ("de", "Steuert ziehende Hydrauliklasten mittels Steuerdruck und konfiguriertem Flächenverhältnis."),
+            ("es", "Controla cargas hidráulicas motrices mediante presión piloto y una relación de áreas configurada."),
+            ("fr", "Contrôle les charges hydrauliques entraînantes à l'aide de la pression pilote et d'un rapport de surfaces configuré."),
+            ("ja", "パイロット圧力と設定された面積比を用いて過走油圧負荷を制御します。"),
+            ("ko", "파일럿 압력과 설정된 면적비를 사용하여 과주행 유압 부하를 제어합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1027,6 +1762,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Cracking pressure",
+        HashMap::from([
+            ("en", "Cracking pressure"),
+            ("zh", "开启压力"),
+            ("de", "Öffnungsdruck"),
+            ("es", "Presión de apertura"),
+            ("fr", "Pression d'ouverture"),
+            ("ja", "クラッキング圧力"),
+            ("ko", "크래킹 압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Current",
         HashMap::from([
             ("en", "Current"),
@@ -1060,6 +1807,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Coefficient d'amortissement"),
             ("ja", "減衰比"),
             ("ko", "감쇠비"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dead volume 1",
+        HashMap::from([
+            ("en", "Dead volume 1"),
+            ("zh", "死容积1"),
+            ("de", "Totvolumen 1"),
+            ("es", "Volumen muerto 1"),
+            ("fr", "Volume mort 1"),
+            ("ja", "デッドボリューム 1"),
+            ("ko", "데드 볼륨 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Dead volume 2",
+        HashMap::from([
+            ("en", "Dead volume 2"),
+            ("zh", "死容积2"),
+            ("de", "Totvolumen 2"),
+            ("es", "Volumen muerto 2"),
+            ("fr", "Volume mort 2"),
+            ("ja", "デッドボリューム 2"),
+            ("ko", "데드 볼륨 2"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1189,6 +1960,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Differential pressure",
+        HashMap::from([
+            ("en", "Differential pressure"),
+            ("zh", "压差"),
+            ("de", "Differenzdruck"),
+            ("es", "Presión diferencial"),
+            ("fr", "Pression différentielle"),
+            ("ja", "差圧"),
+            ("ko", "차압"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Discharge exponent",
         HashMap::from([
             ("en", "Discharge exponent"),
@@ -1198,6 +1981,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Exposant de décharge"),
             ("ja", "放電指数"),
             ("ko", "방전 지수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Displacement",
+        HashMap::from([
+            ("en", "Displacement"),
+            ("zh", "排量"),
+            ("de", "Verdrängung"),
+            ("es", "Desplazamiento"),
+            ("fr", "Déplacement"),
+            ("ja", "変位量"),
+            ("ko", "배량"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Displacement command",
+        HashMap::from([
+            ("en", "Displacement command"),
+            ("zh", "排量指令"),
+            ("de", "Verdrängungsvorgabe"),
+            ("es", "Consigna de cilindrada"),
+            ("fr", "Consigne de cylindrée"),
+            ("ja", "押しのけ容積指令"),
+            ("ko", "배기량 명령"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Displacement setting",
+        HashMap::from([
+            ("en", "Displacement setting"),
+            ("zh", "排量设置"),
+            ("de", "Verdrängungseinstellung"),
+            ("es", "Ajuste de desplazamiento"),
+            ("fr", "Réglage du déplacement"),
+            ("ja", "変位設定"),
+            ("ko", "배량 설정"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Displacement setting when unconnected",
+        HashMap::from([
+            ("en", "Displacement setting when unconnected"),
+            ("zh", "未连接时的排量设定"),
+            ("de", "Verdrängungseinstellung ohne Verbindung"),
+            ("es", "Ajuste de cilindrada sin conexión"),
+            ("fr", "Réglage de cylindrée sans connexion"),
+            ("ja", "未接続時の押しのけ容積設定"),
+            ("ko", "미연결 시 배기량 설정"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1240,6 +2071,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Dynamic viscosity",
+        HashMap::from([
+            ("en", "Dynamic viscosity"),
+            ("zh", "动力粘度"),
+            ("de", "Dynamische Viskosität"),
+            ("es", "Viscosidad dinámica"),
+            ("fr", "Viscosité dynamique"),
+            ("ja", "動粘度"),
+            ("ko", "동점도"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "EMF constant",
         HashMap::from([
             ("en", "EMF constant"),
@@ -1249,6 +2092,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Constante FCEM"),
             ("ja", "起電力定数"),
             ("ko", "기전력 상수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Equivalent wall viscosity",
+        HashMap::from([
+            ("en", "Equivalent wall viscosity"),
+            ("zh", "等效壁面粘度"),
+            ("de", "Äquivalente Wandviskosität"),
+            ("es", "Viscosidad de pared equivalente"),
+            ("fr", "Viscosité de paroi équivalente"),
+            ("ja", "等価壁面粘度"),
+            ("ko", "등가 벽 점도"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1441,6 +2296,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Flow",
+        HashMap::from([
+            ("en", "Flow"),
+            ("zh", "流量"),
+            ("de", "Fluss"),
+            ("es", "Caudal"),
+            ("fr", "Débit"),
+            ("ja", "流量"),
+            ("ko", "유량"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Flow coefficient",
+        HashMap::from([
+            ("en", "Flow coefficient"),
+            ("zh", "流量系数"),
+            ("de", "Flussbeiwert"),
+            ("es", "Coeficiente de flujo"),
+            ("fr", "Coefficient de débit"),
+            ("ja", "流量係数"),
+            ("ko", "유량 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Force",
         HashMap::from([
             ("en", "Force"),
@@ -1477,6 +2356,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Gas pressure",
+        HashMap::from([
+            ("en", "Gas pressure"),
+            ("zh", "气体压力"),
+            ("de", "Gasdruck"),
+            ("es", "Presión del gas"),
+            ("fr", "Pression du gaz"),
+            ("ja", "ガス圧力"),
+            ("ko", "가스 압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Gas volume",
+        HashMap::from([
+            ("en", "Gas volume"),
+            ("zh", "气体体积"),
+            ("de", "Gasvolumen"),
+            ("es", "Volumen del gas"),
+            ("fr", "Volume de gaz"),
+            ("ja", "ガス体積"),
+            ("ko", "가스 체적"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Gear friction coefficient",
         HashMap::from([
             ("en", "Gear friction coefficient"),
@@ -1498,6 +2401,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Rapport de transmission"),
             ("ja", "ギア比"),
             ("ko", "기어비"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Hysteresis pressure",
+        HashMap::from([
+            ("en", "Hysteresis pressure"),
+            ("zh", "迟滞压力"),
+            ("de", "Hysteresedruck"),
+            ("es", "Presión de histéresis"),
+            ("fr", "Pression d'hystérésis"),
+            ("ja", "ヒステリシス圧力"),
+            ("ko", "히스테리시스 압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Impeller diameter",
+        HashMap::from([
+            ("en", "Impeller diameter"),
+            ("zh", "叶轮直径"),
+            ("de", "Laufraddurchmesser"),
+            ("es", "Diámetro del impulsor"),
+            ("fr", "Diamètre de la roue"),
+            ("ja", "インペラ径"),
+            ("ko", "임펠러 직경"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Impeller width",
+        HashMap::from([
+            ("en", "Impeller width"),
+            ("zh", "叶轮宽度"),
+            ("de", "Laufradbreite"),
+            ("es", "Ancho del impulsor"),
+            ("fr", "Largeur de la roue"),
+            ("ja", "インペラ幅"),
+            ("ko", "임펠러 폭"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1546,6 +2485,54 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "設定された電流を電気接続点に強制します。"),
             ("ko", "설정된 전류를 전기 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured flow on a hydraulic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Imposes a configured flow on a hydraulic connection point.",
+            ),
+            ("zh", "对液压连接点施加配置的流量。"),
+            (
+                "de",
+                "Erzwingt einen konfigurierten Fluss an einem Hydraulik-Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Impone un caudal configurado a un punto de conexión hidráulico.",
+            ),
+            (
+                "fr",
+                "Impose un débit configuré à un point de connexion hydraulique.",
+            ),
+            ("ja", "設定された流量を油圧接続点に強制します。"),
+            ("ko", "설정된 유량을 유압 연결점에 강제합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Imposes a configured pressure on a hydraulic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Imposes a configured pressure on a hydraulic connection point.",
+            ),
+            ("zh", "对液压连接点施加配置的压力。"),
+            (
+                "de",
+                "Erzwingt einen konfigurierten Druck an einem Hydraulik-Anschlusspunkt.",
+            ),
+            (
+                "es",
+                "Impone una presión configurada a un punto de conexión hidráulico.",
+            ),
+            (
+                "fr",
+                "Impose une pression configurée à un point de connexion hydraulique.",
+            ),
+            ("ja", "設定された圧力を油圧接続点に強制します。"),
+            ("ko", "설정된 압력을 유압 연결점에 강제합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1642,6 +2629,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Vitesse initiale"),
             ("ja", "初期速度"),
             ("ko", "초기 속도"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Inlet 1",
+        HashMap::from([
+            ("en", "Inlet 1"),
+            ("zh", "入口 1"),
+            ("de", "Eingang 1"),
+            ("es", "Entrada 1"),
+            ("fr", "Entrée 1"),
+            ("ja", "入口 1"),
+            ("ko", "입구 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Inlet 2",
+        HashMap::from([
+            ("en", "Inlet 2"),
+            ("zh", "入口 2"),
+            ("de", "Eingang 2"),
+            ("es", "Entrada 2"),
+            ("fr", "Entrée 2"),
+            ("ja", "入口 2"),
+            ("ko", "입구 2"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1843,6 +2854,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Leakage coefficient",
+        HashMap::from([
+            ("en", "Leakage coefficient"),
+            ("zh", "泄漏系数"),
+            ("de", "Leckage-Koeffizient"),
+            ("es", "Coeficiente de fugas"),
+            ("fr", "Coefficient de fuite"),
+            ("ja", "漏れ係数"),
+            ("ko", "누설 계수"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Left attachment",
         HashMap::from([
             ("en", "Left attachment"),
@@ -1942,6 +2965,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Limits upstream hydraulic pressure by relieving flow above the configured threshold.",
+        HashMap::from([
+            ("en", "Limits upstream hydraulic pressure by relieving flow above the configured threshold."),
+            ("zh", "通过在超过配置阈值时溢流来限制上游液压压力。"),
+            ("de", "Begrenzt den vorgelagerten Hydraulikdruck durch Abblasen über dem konfigurierten Schwellenwert."),
+            ("es", "Limita la presión hidráulica aguas arriba aliviando el flujo por encima del umbral configurado."),
+            ("fr", "Limite la pression hydraulique en amont en déchargeant le débit au-dessus du seuil configuré."),
+            ("ja", "設定されたしきい値を超えると流量を逃がして上流の油圧を制限します。"),
+            ("ko", "설정된 임계값을 초과할 때 유량을 배출하여 상류 유압을 제한합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Line diameter",
+        HashMap::from([
+            ("en", "Line diameter"),
+            ("zh", "管路直径"),
+            ("de", "Leitungsdurchmesser"),
+            ("es", "Diámetro de línea"),
+            ("fr", "Diamètre de la tuyauterie"),
+            ("ja", "配管直径"),
+            ("ko", "배관 직경"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Line length",
+        HashMap::from([
+            ("en", "Line length"),
+            ("zh", "管路长度"),
+            ("de", "Leitungslänge"),
+            ("es", "Longitud de línea"),
+            ("fr", "Longitud de la tuyauterie"),
+            ("ja", "配管長"),
+            ("ko", "배관 길이"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Load moment of inertia",
         HashMap::from([
             ("en", "Load moment of inertia"),
@@ -1963,6 +3022,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Frottement visqueux de la charge"),
             ("ja", "負荷粘性摩擦"),
             ("ko", "부하 점성 마찰"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Load-sensing port",
+        HashMap::from([
+            ("en", "Load-sensing port"),
+            ("zh", "负载敏感口"),
+            ("de", "Load-Sensing-Anschluss"),
+            ("es", "Puerto de detección de carga"),
+            ("fr", "Orifice de détection de charge"),
+            ("ja", "ロードセンシングポート"),
+            ("ko", "부하 감지 포트"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1999,6 +3070,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Seuil inférieur"),
             ("ja", "下限しきい値"),
             ("ko", "하한 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maintains a constant pressure differential across a hydraulic orifice.",
+        HashMap::from([
+            ("en", "Maintains a constant pressure differential across a hydraulic orifice."),
+            ("zh", "在液压节流口两端保持恒定压差。"),
+            ("de", "Hält eine konstante Druckdifferenz über einer Hydraulikblende aufrecht."),
+            ("es", "Mantiene una diferencia de presión constante a través de un orificio hidráulico."),
+            ("fr", "Maintient une différence de pression constante aux bornes d'un orifice hydraulique."),
+            ("ja", "油圧オリフィス間の圧力差を一定に保ちます。"),
+            ("ko", "유압 오리피스 양단의 압력 차이를 일정하게 유지합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -2050,6 +3133,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Maximum flow",
+        HashMap::from([
+            ("en", "Maximum flow"),
+            ("zh", "最大流量"),
+            ("de", "Maximaler Durchfluss"),
+            ("es", "Caudal máximo"),
+            ("fr", "Débit maximal"),
+            ("ja", "最大流量"),
+            ("ko", "최대 유량"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Maximum increase rate",
         HashMap::from([
             ("en", "Maximum increase rate"),
@@ -2059,6 +3154,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Taux d'augmentation maximal"),
             ("ja", "最大上昇率"),
             ("ko", "최대 증가율"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Maximum opening",
+        HashMap::from([
+            ("en", "Maximum opening"),
+            ("zh", "最大开度"),
+            ("de", "Maximale Öffnung"),
+            ("es", "Apertura máxima"),
+            ("fr", "Ouverture maximale"),
+            ("ja", "最大開度"),
+            ("ko", "최대 개도"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2206,6 +3313,27 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the flow through a hydraulic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the flow through a hydraulic connection point.",
+            ),
+            ("zh", "测量流过液压连接点的流量。"),
+            ("de", "Miss den Fluss durch einen Hydraulik-Anschlusspunkt."),
+            (
+                "es",
+                "Mide el caudal a través de un punto de conexión hidráulico.",
+            ),
+            (
+                "fr",
+                "Mesure le débit à travers un point de connexion hydraulique.",
+            ),
+            ("ja", "油圧接続点を流れる流量を測定します。"),
+            ("ko", "유압 연결점을 통과하는 유량을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Measures the force at a translational mechanical attachment point.",
         HashMap::from([
             (
@@ -2230,6 +3358,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Measures the hydraulic power transmitted through a connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the hydraulic power transmitted through a connection point.",
+            ),
+            ("zh", "测量通过连接点传输的液压功率。"),
+            (
+                "de",
+                "Misst die über einen Anschlusspunkt übertragene Hydraulikleistung.",
+            ),
+            (
+                "es",
+                "Mide la potencia hidráulica transmitida a través de un punto de conexión.",
+            ),
+            (
+                "fr",
+                "Mesure la puissance hydraulique transmise par un point de connexion.",
+            ),
+            ("ja", "接続点を通過する油圧動力を測定します。"),
+            ("ko", "연결 지점을 통해 전달되는 유압 동력을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Measures the position of a translational mechanical attachment point.",
         HashMap::from([
             (
@@ -2251,6 +3403,48 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             ("ja", "並進機械接続点の位置を測定します。"),
             ("ko", "병진 기계 연결점의 위치를 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Measures the pressure at a hydraulic connection point.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the pressure at a hydraulic connection point.",
+            ),
+            ("zh", "测量液压连接点处的压力。"),
+            ("de", "Miss den Druck an einem Hydraulik-Anschlusspunkt."),
+            ("es", "Mide la presión en un punto de conexión hidráulico."),
+            (
+                "fr",
+                "Mesure la pression en un point de connexion hydraulique.",
+            ),
+            ("ja", "油圧接続点の圧力を測定します。"),
+            ("ko", "유압 연결점의 압력을 측정합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Measures the pressure difference between two hydraulic connection points.",
+        HashMap::from([
+            (
+                "en",
+                "Measures the pressure difference between two hydraulic connection points.",
+            ),
+            ("zh", "测量两个液压连接点之间的压差。"),
+            (
+                "de",
+                "Miss die Druckdifferenz zwischen zwei Hydraulik-Anschlusspunkten.",
+            ),
+            (
+                "es",
+                "Mide la diferencia de presión entre dos puntos de conexión hidráulicos.",
+            ),
+            (
+                "fr",
+                "Mesure la différence de pression entre deux points de connexion hydrauliques.",
+            ),
+            ("ja", "2つの油圧接続点間の圧差を測定します。"),
+            ("ko", "두 유압 연결점 사이의 차압을 측정합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -2461,6 +3655,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Natural frequency",
+        HashMap::from([
+            ("en", "Natural frequency"),
+            ("zh", "固有频率"),
+            ("de", "Eigenfrequenz"),
+            ("es", "Frecuencia natural"),
+            ("fr", "Fréquence propre"),
+            ("ja", "固有振動数"),
+            ("ko", "고유 진동수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Nominal flow",
+        HashMap::from([
+            ("en", "Nominal flow"),
+            ("zh", "额定流量"),
+            ("de", "Nenndurchfluss"),
+            ("es", "Caudal nominal"),
+            ("fr", "Débit nominal"),
+            ("ja", "定格流量"),
+            ("ko", "정격 유량"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Nominal voltage",
         HashMap::from([
             ("en", "Nominal voltage"),
@@ -2521,6 +3739,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Oil density",
+        HashMap::from([
+            ("en", "Oil density"),
+            ("zh", "油液密度"),
+            ("de", "Öldichte"),
+            ("es", "Densidad de aceite"),
+            ("fr", "Densité de l'huile"),
+            ("ja", "油密度"),
+            ("ko", "유유 밀도"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "On-state resistance",
         HashMap::from([
             ("en", "On-state resistance"),
@@ -2530,6 +3760,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Résistance à l'état passant"),
             ("ja", "オン状態抵抗"),
             ("ko", "온 상태 저항"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Opening pilot",
+        HashMap::from([
+            ("en", "Opening pilot"),
+            ("zh", "开启先导口"),
+            ("de", "Öffnender Steueranschluss"),
+            ("es", "Piloto de apertura"),
+            ("fr", "Pilote d'ouverture"),
+            ("ja", "開側パイロット"),
+            ("ko", "개방 파일럿"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outlet",
+        HashMap::from([
+            ("en", "Outlet"),
+            ("zh", "出口"),
+            ("de", "Ausgang"),
+            ("es", "Salida"),
+            ("fr", "Sortie"),
+            ("ja", "出口"),
+            ("ko", "출구"),
         ]),
     );
     translation_map.set_translation_key(
@@ -3292,6 +4546,90 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Pilot area ratio",
+        HashMap::from([
+            ("en", "Pilot area ratio"),
+            ("zh", "先导面积比"),
+            ("de", "Steuerflächenverhältnis"),
+            ("es", "Relación de área piloto"),
+            ("fr", "Rapport de surface pilote"),
+            ("ja", "パイロット面積比"),
+            ("ko", "파일럿 면적비"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pilot port",
+        HashMap::from([
+            ("en", "Pilot port"),
+            ("zh", "先导口"),
+            ("de", "Steueranschluss"),
+            ("es", "Puerto piloto"),
+            ("fr", "Orifice pilote"),
+            ("ja", "パイロットポート"),
+            ("ko", "파일럿 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Piston area",
+        HashMap::from([
+            ("en", "Piston area"),
+            ("zh", "活塞面积"),
+            ("de", "Kolbenfläche"),
+            ("es", "Área del pistón"),
+            ("fr", "Surface du piston"),
+            ("ja", "ピストン面積"),
+            ("ko", "피스톤 면적"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Piston area 1",
+        HashMap::from([
+            ("en", "Piston area 1"),
+            ("zh", "活塞面积1"),
+            ("de", "Kolbenfläche 1"),
+            ("es", "Área del pistón 1"),
+            ("fr", "Surface du piston 1"),
+            ("ja", "ピストン面積1"),
+            ("ko", "피스톤 면적 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Piston area 2",
+        HashMap::from([
+            ("en", "Piston area 2"),
+            ("zh", "活塞面积2"),
+            ("de", "Kolbenfläche 2"),
+            ("es", "Área del pistón 2"),
+            ("fr", "Surface du piston 2"),
+            ("ja", "ピストン面積2"),
+            ("ko", "피스톤 면적 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Polytropic exponent",
+        HashMap::from([
+            ("en", "Polytropic exponent"),
+            ("zh", "多变指数"),
+            ("de", "Polytropenexponent"),
+            ("es", "Exponente politrópico"),
+            ("fr", "Exposant polytropique"),
+            ("ja", "ポリトロープ指数"),
+            ("ko", "폴리트로픽 지수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Poppet diameter",
+        HashMap::from([
+            ("en", "Poppet diameter"),
+            ("zh", "锥阀直径"),
+            ("de", "Kegeldurchmesser"),
+            ("es", "Diámetro del obturador"),
+            ("fr", "Diamètre du clapet"),
+            ("ja", "ポペット径"),
+            ("ko", "포핏 직경"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Position",
         HashMap::from([
             ("en", "Position"),
@@ -3301,6 +4639,66 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Position"),
             ("ja", "位置"),
             ("ko", "위치"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Precharge pressure",
+        HashMap::from([
+            ("en", "Precharge pressure"),
+            ("zh", "预充压力"),
+            ("de", "Vorladedruck"),
+            ("es", "Presión de precarga"),
+            ("fr", "Pression de précharge"),
+            ("ja", "予圧圧力"),
+            ("ko", "예비 충전 압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Preload force",
+        HashMap::from([
+            ("en", "Preload force"),
+            ("zh", "预紧力"),
+            ("de", "Vorspannkraft"),
+            ("es", "Fuerza de precarga"),
+            ("fr", "Force de précharge"),
+            ("ja", "予圧荷重"),
+            ("ko", "예압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure",
+        HashMap::from([
+            ("en", "Pressure"),
+            ("zh", "压力"),
+            ("de", "Druck"),
+            ("es", "Presión"),
+            ("fr", "Pression"),
+            ("ja", "圧力"),
+            ("ko", "압력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure differential",
+        HashMap::from([
+            ("en", "Pressure differential"),
+            ("zh", "压差"),
+            ("de", "Druckdifferenz"),
+            ("es", "Diferencia de presión"),
+            ("fr", "Différence de pression"),
+            ("ja", "圧力差"),
+            ("ko", "압력 차"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Pressure-flow coefficient",
+        HashMap::from([
+            ("en", "Pressure-flow coefficient"),
+            ("zh", "压力-流量系数"),
+            ("de", "Druck-Fluss-Koeffizient"),
+            ("es", "Coeficiente presión-flujo"),
+            ("fr", "Coefficient pression-débit"),
+            ("ja", "圧力-流量係数"),
+            ("ko", "압력-유량 계수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -3340,6 +4738,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "ko",
                 "첫 번째 스칼라 입력을 두 번째 입력만큼 거듭제곱합니다.",
             ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Reduces downstream hydraulic pressure to the configured reference pressure.",
+        HashMap::from([
+            ("en", "Reduces downstream hydraulic pressure to the configured reference pressure."),
+            ("zh", "将下游液压压力降低至配置的参考压力。"),
+            ("de", "Mindert den nachgelagerten Hydraulikdruck auf den konfigurierten Referenzdruck."),
+            ("es", "Reduce la presión hidráulica aguas abajo hasta la presión de referencia configurada."),
+            ("fr", "Réduit la pression hydraulique en aval à la pression de référence configurée."),
+            ("ja", "下流の油圧を設定された基準圧力まで減圧します。"),
+            ("ko", "하류 유압을 설정된 기준 압력으로 낮춥니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Reference pressure",
+        HashMap::from([
+            ("en", "Reference pressure"),
+            ("zh", "参考压力"),
+            ("de", "Referenzdruck"),
+            ("es", "Presión de referencia"),
+            ("fr", "Pression de référence"),
+            ("ja", "基準圧力"),
+            ("ko", "기준 압력"),
         ]),
     );
     translation_map.set_translation_key(
@@ -3388,6 +4810,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Résistance"),
             ("ja", "抵抗"),
             ("ko", "저항"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Restrictor coefficient",
+        HashMap::from([
+            ("en", "Restrictor coefficient"),
+            ("zh", "节流器系数"),
+            ("de", "Blenden-Koeffizient"),
+            ("es", "Coeficiente de restricción"),
+            ("fr", "Coefficient de restriction"),
+            ("ja", "制限器係数"),
+            ("ko", "제한기 계수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -3769,6 +5203,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Spool diameter",
+        HashMap::from([
+            ("en", "Spool diameter"),
+            ("zh", "阀芯直径"),
+            ("de", "Schieberdurchmesser"),
+            ("es", "Diámetro del carrete"),
+            ("fr", "Diamètre du tiroir"),
+            ("ja", "スプール径"),
+            ("ko", "스풀 직경"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Spool position",
+        HashMap::from([
+            ("en", "Spool position"),
+            ("zh", "阀芯位置"),
+            ("de", "Schieberposition"),
+            ("es", "Posición del carrete"),
+            ("fr", "Position du tiroir"),
+            ("ja", "スプール位置"),
+            ("ko", "스풀 위치"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Standard deviation",
         HashMap::from([
             ("en", "Standard deviation"),
@@ -3901,6 +5359,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Stroke",
+        HashMap::from([
+            ("en", "Stroke"),
+            ("zh", "行程"),
+            ("de", "Hub"),
+            ("es", "Carrera"),
+            ("fr", "Course"),
+            ("ja", "ストローク"),
+            ("ko", "스트로크"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Subtract inputs",
         HashMap::from([
             ("en", "Subtract inputs"),
@@ -3934,6 +5404,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Additionne tous les signaux d'entrée connectés."),
             ("ja", "接続されたすべての入力信号を合計します。"),
             ("ko", "연결된 모든 입력 신호의 합을 구합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Supply port",
+        HashMap::from([
+            ("en", "Supply port"),
+            ("zh", "供油口"),
+            ("de", "Versorgungsanschluss"),
+            ("es", "Puerto de suministro"),
+            ("fr", "Orifice d'alimentation"),
+            ("ja", "供給ポート"),
+            ("ko", "공급 포트"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Tank port",
+        HashMap::from([
+            ("en", "Tank port"),
+            ("zh", "回油口"),
+            ("de", "Tankanschluss"),
+            ("es", "Puerto de tanque"),
+            ("fr", "Orifice de réservoir"),
+            ("ja", "タンクポート"),
+            ("ko", "탱크 포트"),
         ]),
     );
     translation_map.set_translation_key(
@@ -4102,6 +5596,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Tension"),
             ("ja", "電圧"),
             ("ko", "전압"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Work port A",
+        HashMap::from([
+            ("en", "Work port A"),
+            ("zh", "工作口 A"),
+            ("de", "Arbeitsanschluss A"),
+            ("es", "Puerto de trabajo A"),
+            ("fr", "Orifice de travail A"),
+            ("ja", "作業ポート A"),
+            ("ko", "작업 포트 A"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Work port B",
+        HashMap::from([
+            ("en", "Work port B"),
+            ("zh", "工作口 B"),
+            ("de", "Arbeitsanschluss B"),
+            ("es", "Puerto de trabajo B"),
+            ("fr", "Orifice de travail B"),
+            ("ja", "作業ポート B"),
+            ("ko", "작업 포트 B"),
         ]),
     );
     translation_map.set_translation_key(

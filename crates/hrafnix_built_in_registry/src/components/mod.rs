@@ -1,5 +1,7 @@
 /// Electric components.
 pub mod electric;
+/// Hydraulic components.
+pub mod hydraulic;
 /// Mechanical components.
 pub mod mechanical;
 /// Signal-processing components.
