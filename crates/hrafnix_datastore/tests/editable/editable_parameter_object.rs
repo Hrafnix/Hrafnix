@@ -271,3 +271,175 @@ fn test_editable_parameter_object_print() {
         "Parameter Object Editable\n    ├── p_p1 (D1) String - \"edited\"\n    ├── p_p2 (D2) Boolean - \"true\"\n    ├── p_p3 (D3) File - \"test.ext\"\n    ├── p_p4_v1 (D4) Integer - \"1\"\n    ├── p_p4_v2 (D4) Integer - \"2\"\n    ├── p_p4_v3 (D4) Integer - \"3\"\n    ├── p_p4_v4 (D4) Integer - \"4\"\n    ├── p_p4_v5 (D4) Integer - \"5\"\n    ├── p_p4_v6 (D4) Integer - \"6\"\n    ├── p_p4_v7 (D4) Integer - \"7\"\n    ├── p_p4_v8 (D4) Integer - \"8\"\n    ├── p_p5_v1 (D5) Number - \"1.0\"\n    ├── p_p5_v2 (D5) Number - \"2.0\"\n    ├── p_p5_v3 (D5) Number - \"3.0\"\n    ├── p_p5_v4 (D5) Number - \"4.0\"\n    ├── p_p5_v5 (D5) Number - \"5.0\"\n    ├── p_p5_v6 (D5) Number - \"6.0\"\n    ├── p_p5_v7 (D5) Number - \"7.0\"\n    ├── p_p5_v8 (D5) Number - \"8.0\"\n    ├── p_p5_v9 (D5) Number - \"9.0\"\n    ├── p_p6 (D6) Choice - \"test\"\n    ├── p_p7 (D7) Table 1 rows\n    │   ├── data\n    │   │   └── Row 0\n    │   │       ├── col1 \"100.0\"\n    │   │       └── col2 \"200.0\"\n    │   └── Parameter \"\"\n    └── p_p8 (D8) Map\n        └── key1\n            ├── col1 (C1) String - \"test 1\"\n            ├── col2 (C2) Number - \"55.0\"\n            └── col3 (C3) Table 1 rows\n                ├── data\n                │   └── Row 0\n                │       ├── col3_1 \"150.0\"\n                │       └── col3_2 \"250.0\"\n                └── Parameter \"\"\n"
     );
 }
+
+#[test]
+fn test_object_and_item_api_completeness() {
+    use hrafnix_units::{UnitFamilyId, UnitId};
+
+    fn check_frozen<O: ObjectFrozen>(obj: &O, key: &str) {
+        assert!(obj.contains_key(key));
+        assert!(!obj.is_empty());
+        assert!(obj.get(key).is_some());
+        assert_ne!(obj.hash(), [0u8; 32]);
+    }
+
+    let def = ParameterObjectDefinition::builder()
+        .with(parameter_key!("p_z_tab"), TabDefinition::new("General"))
+        .with(
+            parameter_key!("p_a_folder"),
+            FolderDefinition::new_with_default("Folder", true, "/init"),
+        )
+        .with(
+            parameter_key!("p_m_nwu"),
+            NumberWithUnitsDefinition::new_with_default("Len", "10", UnitId::Length_Meter),
+        )
+        .with(
+            parameter_key!("p_b_twu"),
+            TableWithUnitsDefinition::new(
+                "TWU",
+                Vec::<(StoreKey, NumberWithUnitsDefinition)>::new(),
+            ),
+        )
+        .with(
+            parameter_key!("p_c_sep"),
+            SeparatorDefinition::new("Section"),
+        )
+        .with(
+            parameter_key!("p_d_bool"),
+            BooleanDefinition::new_with_default("Flag", true),
+        )
+        .with(
+            parameter_key!("p_e_int"),
+            IntegerDefinition::new_with_default("Count", "7"),
+        )
+        .with(
+            parameter_key!("p_f_choice"),
+            ChoiceDefinition::new_with_default(
+                "Mode",
+                vec![ChoiceItemDefinition::new(store_key!("auto"), "Auto")],
+                "auto",
+            ),
+        )
+        .with(
+            parameter_key!("p_g_unit"),
+            UnitDefinition::new("Unit", UnitFamilyId::Length),
+        )
+        .finish();
+
+    let frozen = ParameterObjectFrozen::new(def);
+    assert_eq!(frozen.count(), 9);
+    assert!(!frozen.is_empty());
+    assert!(frozen.contains_key("p_z_tab"));
+    assert!(frozen.contains_key(parameter_key!("p_a_folder")));
+    assert_eq!(
+        frozen.keys().next().map(ParameterKey::as_str),
+        Some("p_z_tab")
+    );
+
+    // ObjectFrozen trait usage.
+    check_frozen(&frozen, "p_a_folder");
+
+    // ItemFrozen getters + thaw.
+    assert!(frozen.get("p_z_tab").unwrap().get_tab().is_some());
+    assert!(frozen.get("p_a_folder").unwrap().get_folder().is_some());
+    assert!(
+        frozen
+            .get("p_m_nwu")
+            .unwrap()
+            .get_number_with_units()
+            .is_some()
+    );
+    assert!(
+        frozen
+            .get("p_b_twu")
+            .unwrap()
+            .get_table_with_units()
+            .is_some()
+    );
+    assert!(frozen.get("p_c_sep").unwrap().get_separator().is_some());
+    assert!(frozen.get("p_d_bool").unwrap().get_boolean().is_some());
+    assert!(frozen.get("p_e_int").unwrap().get_integer().is_some());
+    assert!(frozen.get("p_f_choice").unwrap().get_choice().is_some());
+    assert!(frozen.get("p_g_unit").unwrap().get_unit().is_some());
+    assert_eq!(
+        frozen.get("p_a_folder").unwrap().thaw().freeze(),
+        *frozen.get("p_a_folder").unwrap()
+    );
+
+    // ParameterObjectEditable ordered_iter, iter_mut, TreePrint order, ObjectEditable, reset.
+    let mut editable = frozen.thaw();
+    assert_eq!(editable.count(), 9);
+    assert!(!editable.is_empty());
+    assert!(editable.contains_key(parameter_key!("p_m_nwu")));
+    assert_eq!(
+        editable
+            .ordered_iter()
+            .map(|(k, _)| k.as_str())
+            .collect::<Vec<_>>(),
+        editable
+            .keys()
+            .map(ParameterKey::as_str)
+            .collect::<Vec<_>>()
+    );
+    assert!(format!("{editable}").contains("├── p_z_tab"));
+
+    assert!(editable.get("p_z_tab").unwrap().get_tab().is_some());
+    assert!(editable.get_mut("p_z_tab").unwrap().get_mut_tab().is_some());
+    assert!(editable.get("p_c_sep").unwrap().get_separator().is_some());
+    assert!(
+        editable
+            .get_mut("p_c_sep")
+            .unwrap()
+            .get_mut_separator()
+            .is_some()
+    );
+    assert!(editable.get("p_a_folder").unwrap().get_folder().is_some());
+    assert!(
+        editable
+            .get("p_b_twu")
+            .unwrap()
+            .get_table_with_units()
+            .is_some()
+    );
+    assert!(
+        editable
+            .get_mut("p_b_twu")
+            .unwrap()
+            .get_mut_table_with_units()
+            .is_some()
+    );
+    assert!(editable.get("p_f_choice").unwrap().get_choice().is_some());
+
+    // Mutate via iter_mut and get_mut_number_with_units / get_mut_folder.
+    for (key, item) in editable.iter_mut() {
+        if key.as_str() == "p_a_folder" {
+            item.get_mut_folder().unwrap().set("/changed");
+        } else if key.as_str() == "p_m_nwu" {
+            let nwu = item.get_mut_number_with_units().unwrap();
+            nwu.set("99");
+            nwu.set_units(UnitId::Length_Centimeter.string_id());
+        }
+    }
+    assert_eq!(
+        editable
+            .get("p_a_folder")
+            .unwrap()
+            .get_folder()
+            .unwrap()
+            .value(),
+        "/changed"
+    );
+    assert_eq!(
+        editable
+            .get("p_m_nwu")
+            .unwrap()
+            .get_number_with_units()
+            .unwrap()
+            .units(),
+        UnitId::Length_Centimeter.string_id().as_str()
+    );
+
+    // Reset all to defaults.
+    editable.reset_to_defaults();
+    assert_eq!(editable.freeze(), frozen);
+}

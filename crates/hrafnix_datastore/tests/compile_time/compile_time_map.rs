@@ -103,3 +103,66 @@ fn map_compile_time_preserves_items_and_order() {
         ["name", "dimensions"]
     );
 }
+
+#[test]
+fn compile_time_parity_for_boolean_table_and_map_defaults() {
+    const CUSTOM_BOOL: BooleanCompileTime = const_boolean!(
+        "Mode",
+        true_description = "Enabled",
+        false_description = "Disabled",
+        default = true
+    );
+    const DEFAULT_ROWS: &[&[&str]] = &[&["1"], &["2"]];
+    const TABLE_WITH_DEFAULT: TableCompileTime =
+        const_table!("Dims", TABLE_COLUMNS, default = DEFAULT_ROWS);
+    const TWU_WITH_DEFAULT: TableWithUnitsCompileTime = const_table_with_units!(
+        "Measures",
+        UNIT_COLUMNS,
+        &[(store_key!("length"), TableColumnRequirement::Increasing)],
+        default = DEFAULT_ROWS
+    );
+    const MAP_ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[
+        (
+            store_key!("dir"),
+            const_map_item!(folder = const_folder!("Dir", true, default = "/base")),
+        ),
+        (store_key!("tbl"), const_map_item!(table = TABLE)),
+    ];
+    const MAP_DEFAULTS: &[(ConstStoreKey, MapEntryDefaultCompileTime)] = &[(
+        store_key!("entry1"),
+        &[
+            MapItemDefaultCompileTime::scalar("/custom"),
+            MapItemDefaultCompileTime::table(DEFAULT_ROWS),
+        ],
+    )];
+    const MAP_WITH_DEFAULTS: MapCompileTime = const_map!("Maps", MAP_ITEMS, default = MAP_DEFAULTS);
+
+    assert_eq!(CUSTOM_BOOL.true_description(), "Enabled");
+    assert_eq!(CUSTOM_BOOL.false_description(), "Disabled");
+    let bool_def = CUSTOM_BOOL.into_definition();
+    assert_eq!(bool_def.true_description_ref(), "Enabled");
+    assert_eq!(bool_def.false_description_ref(), "Disabled");
+    assert_eq!(bool_def.default_value(), "true");
+
+    assert_eq!(TABLE_WITH_DEFAULT.default_table(), Some(DEFAULT_ROWS));
+    assert_eq!(
+        TableFrozen::new(TABLE_WITH_DEFAULT.into_definition()).row_count(),
+        2
+    );
+
+    assert_eq!(TWU_WITH_DEFAULT.default_table(), Some(DEFAULT_ROWS));
+    assert_eq!(
+        TableWithUnitsFrozen::new(TWU_WITH_DEFAULT.into_definition()).row_count(),
+        2
+    );
+
+    assert_eq!(MAP_WITH_DEFAULTS.default_map(), Some(MAP_DEFAULTS));
+    let frozen_map = MapFrozen::new(MAP_WITH_DEFAULTS.into_definition());
+    assert_eq!(frozen_map.count(), 1);
+    let entry = frozen_map.get("entry1").unwrap();
+    assert_eq!(
+        entry.get("dir").unwrap().get_folder().unwrap().value(),
+        "/custom"
+    );
+    assert_eq!(entry.get_table("tbl").unwrap().row_count(), 2);
+}
