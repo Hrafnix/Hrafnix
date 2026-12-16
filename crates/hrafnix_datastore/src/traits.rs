@@ -1,5 +1,6 @@
 use crate::editable::ItemEditable;
 use crate::frozen::ItemFrozen;
+use hrafnix_message::message::Message;
 use std::fmt;
 
 /// Trait for types that can be printed as a tree for debugging.
@@ -35,8 +36,15 @@ pub trait ObjectEditable {
     /// Returns a reference to the item with the specified key if it exists.
     fn get<S: AsRef<str>>(&self, key: S) -> Option<&ItemEditable>;
 
-    /// Returns a mutable reference to the item with the specified key if it exists.
-    fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut ItemEditable>;
+    /// Edits an item without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the item's
+    /// definition changes. The item is left unchanged on error.
+    fn edit_item<S: AsRef<str>, F>(&mut self, key: S, edit: F) -> Result<(), Message>
+    where
+        F: FnOnce(&mut ItemEditable) -> Result<(), Message>;
 
     /// Returns `true` if the object contains an item with the specified key.
     fn contains_key<S: AsRef<str>>(&self, key: S) -> bool;

@@ -1,8 +1,10 @@
 use crate::definition::ParameterObjectDefinition;
 use crate::editable::ItemEditable;
+use crate::editable::editable_helper::{edit_object_items, edit_value};
 use crate::frozen::ParameterObjectFrozen;
 use crate::traits::{ObjectEditable, TreePrint};
 use hrafnix_keys::parameter_key::ParameterKey;
+use hrafnix_message::message::{Message, MessageCategory};
 use std::collections::BTreeMap;
 
 /// Represents a set of items for an object in the editable data.
@@ -39,9 +41,24 @@ impl ParameterObjectEditable {
         self.items.get(key.as_ref())
     }
 
-    /// Returns a mutable reference to the parameter with the specified key if it exists.
-    pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut ItemEditable> {
-        self.items.get_mut(key.as_ref())
+    /// Edits a parameter without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the key is missing, the callback fails, or the parameter's
+    /// definition changes. The parameter is left unchanged on error.
+    pub fn edit_item(
+        &mut self,
+        key: impl AsRef<str>,
+        edit: impl FnOnce(&mut ItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        let item = self
+            .items
+            .get_mut(key.as_ref())
+            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        edit_value(item, edit, |before, after| {
+            before.definition() == after.definition()
+        })
     }
 
     /// Returns `true` if the object contains a parameter with the specified key.
@@ -71,9 +88,17 @@ impl ParameterObjectEditable {
         self.items.iter()
     }
 
-    /// Returns a mutable iterator over the key-parameter pairs in the object.
-    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&ParameterKey, &mut ItemEditable)> {
-        self.items.iter_mut()
+    /// Edits each parameter in key order without changing its definition.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if a callback fails or changes a parameter's definition.
+    /// No parameter edits are committed on error.
+    pub fn edit_items(
+        &mut self,
+        edit: impl FnMut(&ParameterKey, &mut ItemEditable) -> Result<(), Message>,
+    ) -> Result<(), Message> {
+        edit_object_items(&mut self.items, edit)
     }
 
     /// Returns an iterator over the key-item pairs in definition order.
@@ -103,9 +128,12 @@ impl ObjectEditable for ParameterObjectEditable {
         self.get(key)
     }
 
-    /// Returns a mutable reference to the parameter with the specified key if it exists.
-    fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut ItemEditable> {
-        self.get_mut(key)
+    /// Edits the parameter with the specified key without changing its definition.
+    fn edit_item<S: AsRef<str>, F>(&mut self, key: S, edit: F) -> Result<(), Message>
+    where
+        F: FnOnce(&mut ItemEditable) -> Result<(), Message>,
+    {
+        self.edit_item(key, edit)
     }
 
     fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {

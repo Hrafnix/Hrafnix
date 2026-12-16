@@ -18,9 +18,14 @@ fn test_editable_variable_object_round_trip() {
     let item = editable.get("v_v1").expect("v_v1 item");
     assert_eq!(item.get_string().unwrap().value(), "");
 
-    if let ItemEditable::String(string_editable) = editable.get_mut("v_v1").expect("v_v1 item") {
-        string_editable.set("edited");
-    }
+    editable
+        .edit_item("v_v1", |item| {
+            if let ItemEditable::String(string_editable) = item {
+                string_editable.set("edited");
+            }
+            Ok(())
+        })
+        .expect("v_v1 item");
 
     let frozen_2 = editable.freeze();
     assert_ne!(frozen_2.hash(), frozen.hash());
@@ -249,25 +254,32 @@ fn test_editable_variable_object_print() {
     editable_set_value(&mut editable_1, "v_p5_v9", "9.0").unwrap();
     editable_set_value(&mut editable_1, "v_p6", "test").unwrap();
 
-    let table = editable_1.get_mut("v_p7").unwrap().get_mut_table().unwrap();
-    table.add_row(1);
-    table.set_cell(0, "col1", "100.0").unwrap();
-    table.set_cell(0, "col2", "200.0").unwrap();
-
-    let map = editable_1.get_mut("v_p8").unwrap().get_mut_map().unwrap();
-    map.create(store_key!("key1"));
-
-    map.edit_entry("key1", |entry| {
-        editable_set_map_value(entry, "col1", "test 1")?;
-        editable_set_map_value(entry, "col2", "55.0")?;
-        entry.edit_item("col3", |item| {
+    editable_1
+        .edit_item("v_p7", |item| {
             let table = item.get_mut_table().unwrap();
             table.add_row(1);
-            table.set_cell(0, "col3_1", "150.0")?;
-            table.set_cell(0, "col3_2", "250.0")
+            table.set_cell(0, "col1", "100.0")?;
+            table.set_cell(0, "col2", "200.0")
         })
-    })
-    .unwrap();
+        .unwrap();
+
+    editable_1
+        .edit_item("v_p8", |item| {
+            let map = item.get_mut_map().unwrap();
+            map.create(store_key!("key1"));
+
+            map.edit_entry("key1", |entry| {
+                editable_set_map_value(entry, "col1", "test 1")?;
+                editable_set_map_value(entry, "col2", "55.0")?;
+                entry.edit_item("col3", |item| {
+                    let table = item.get_mut_table().unwrap();
+                    table.add_row(1);
+                    table.set_cell(0, "col3_1", "150.0")?;
+                    table.set_cell(0, "col3_2", "250.0")
+                })
+            })
+        })
+        .unwrap();
 
     assert_eq!(
         format!("{editable_1}"),

@@ -434,10 +434,15 @@ mod tests {
                 ParameterObjectFrozen::new(CHECKED_DEFINITION.parameters().into_definition())
                     .thaw();
             for (key, expression) in [("p_a", a), ("p_b", b)] {
-                let Some(ItemEditable::Number(number)) = parameters.get_mut(key) else {
-                    panic!("expected a number parameter");
-                };
-                number.set(expression);
+                parameters
+                    .edit_item(key, |item| {
+                        let ItemEditable::Number(number) = item else {
+                            panic!("expected a number parameter");
+                        };
+                        number.set(expression);
+                        Ok(())
+                    })
+                    .unwrap();
             }
             let variables =
                 VariableObjectFrozen::new(CHECKED_DEFINITION.variables().into_definition());
