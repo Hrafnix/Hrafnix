@@ -6,7 +6,6 @@ use crate::editable::{
 use crate::frozen::{MapEntryFrozen, MapFrozen, MapItemFrozen};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
-use hrafnix_shareable_string::ShareableString;
 use std::collections::BTreeMap;
 
 /// Represents an item within an editable map entry.
@@ -82,6 +81,23 @@ impl MapItemEditable {
                 MapItemFrozen::TableWithUnits(table_with_units.freeze())
             }
             MapItemEditable::Unit(unit) => MapItemFrozen::Unit(unit.freeze()),
+        }
+    }
+
+    /// Resets this map item to its definition's default value.
+    pub fn reset_to_default(&mut self) {
+        match self {
+            MapItemEditable::Boolean(value) => value.reset_to_default(),
+            MapItemEditable::Choice(value) => value.reset_to_default(),
+            MapItemEditable::File(value) => value.reset_to_default(),
+            MapItemEditable::Folder(value) => value.reset_to_default(),
+            MapItemEditable::Integer(value) => value.reset_to_default(),
+            MapItemEditable::Number(value) => value.reset_to_default(),
+            MapItemEditable::NumberWithUnits(value) => value.reset_to_default(),
+            MapItemEditable::String(value) => value.reset_to_default(),
+            MapItemEditable::Table(value) => value.reset_to_default(),
+            MapItemEditable::TableWithUnits(value) => value.reset_to_default(),
+            MapItemEditable::Unit(value) => value.reset_to_default(),
         }
     }
 
@@ -301,6 +317,42 @@ impl MapItemEditable {
         }
     }
 
+    /// Returns the number-with-units value if this item is a number-with-units value.
+    #[must_use]
+    pub const fn get_number_with_units(&self) -> Option<&NumberWithUnitsEditable> {
+        match self {
+            MapItemEditable::NumberWithUnits(number_with_units) => Some(number_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the number-with-units value if this item is a number-with-units value.
+    #[must_use]
+    pub const fn get_mut_number_with_units(&mut self) -> Option<&mut NumberWithUnitsEditable> {
+        match self {
+            MapItemEditable::NumberWithUnits(number_with_units) => Some(number_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
     /// Returns the string value if this item is a string value.
     #[must_use]
     pub const fn get_string(&self) -> Option<&StringEditable> {
@@ -369,6 +421,42 @@ impl MapItemEditable {
             | MapItemEditable::NumberWithUnits(_)
             | MapItemEditable::String(_)
             | MapItemEditable::TableWithUnits(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns the table-with-units value if this item is a table-with-units value.
+    #[must_use]
+    pub const fn get_table_with_units(&self) -> Option<&TableWithUnitsEditable> {
+        match self {
+            MapItemEditable::TableWithUnits(table_with_units) => Some(table_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
+            | MapItemEditable::Unit(_) => None,
+        }
+    }
+
+    /// Returns a mutable reference to the table-with-units value if this item is a table-with-units value.
+    #[must_use]
+    pub const fn get_mut_table_with_units(&mut self) -> Option<&mut TableWithUnitsEditable> {
+        match self {
+            MapItemEditable::TableWithUnits(table_with_units) => Some(table_with_units),
+            MapItemEditable::Boolean(_)
+            | MapItemEditable::Choice(_)
+            | MapItemEditable::File(_)
+            | MapItemEditable::Folder(_)
+            | MapItemEditable::Integer(_)
+            | MapItemEditable::Number(_)
+            | MapItemEditable::NumberWithUnits(_)
+            | MapItemEditable::String(_)
+            | MapItemEditable::Table(_)
             | MapItemEditable::Unit(_) => None,
         }
     }
@@ -508,8 +596,8 @@ impl MapEntryEditable {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapItemEditable> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapItemEditable> {
+        self.items.get(key.as_ref())
     }
 
     /// Returns a mutable reference to the item with the specified key if it exists.
@@ -517,27 +605,53 @@ impl MapEntryEditable {
         self.items.get_mut(key.as_ref())
     }
 
+    /// Returns `true` if the entry contains an item with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
+    }
+
+    /// Returns the number of items in the entry.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Returns `true` if the entry contains no items.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Returns an iterator over the keys in the entry.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
+    }
+
     /// Return the string value if this item is a string value.
-    pub fn get_string<S: Into<ShareableString>>(&self, key: S) -> Option<&StringEditable> {
-        if let Some(item) = self.get(key) {
-            item.get_string()
-        } else {
-            None
-        }
+    pub fn get_string<S: AsRef<str>>(&self, key: S) -> Option<&StringEditable> {
+        self.get(key).and_then(MapItemEditable::get_string)
     }
 
     /// Return the table value if this item is a table value.
-    pub fn get_table<S: Into<ShareableString>>(&self, key: S) -> Option<&TableEditable> {
-        if let Some(item) = self.get(key) {
-            item.get_table()
-        } else {
-            None
-        }
+    pub fn get_table<S: AsRef<str>>(&self, key: S) -> Option<&TableEditable> {
+        self.get(key).and_then(MapItemEditable::get_table)
     }
 
     /// Returns an iterator over the key-item pairs in the entry.
     pub fn iter(&self) -> impl Iterator<Item = (&StoreKey, &MapItemEditable)> {
         self.items.iter()
+    }
+
+    /// Returns a mutable iterator over the key-item pairs in the entry.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&StoreKey, &mut MapItemEditable)> {
+        self.items.iter_mut()
+    }
+
+    /// Resets all items in this entry to their definition defaults.
+    pub fn reset_to_defaults(&mut self) {
+        for item in self.items.values_mut() {
+            item.reset_to_default();
+        }
     }
 
     /// Returns the schema of this entry, derived from its current items.
@@ -615,13 +729,18 @@ impl MapEditable {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapEntryEditable> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapEntryEditable> {
+        self.items.get(key.as_ref())
     }
 
     /// Returns a mutable reference to the item with the specified key if it exists.
     pub fn get_mut<S: AsRef<str>>(&mut self, key: S) -> Option<&mut MapEntryEditable> {
         self.items.get_mut(key.as_ref())
+    }
+
+    /// Returns `true` if the map contains an entry with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
     }
 
     /// Creates a new entry in the map with the specified key.
@@ -632,9 +751,50 @@ impl MapEditable {
         self.items.insert(key, entry);
     }
 
+    /// Removes the entry with the specified key, returning it if it existed.
+    pub fn remove<S: AsRef<str>>(&mut self, key: S) -> Option<MapEntryEditable> {
+        self.items.remove(key.as_ref())
+    }
+
+    /// Removes all entries from the map.
+    pub fn clear(&mut self) {
+        self.items.clear();
+    }
+
+    /// Renames an existing entry from `old_key` to `new_key`.
+    ///
+    /// Returns `true` if `old_key` existed and was renamed (or if `old_key` and `new_key`
+    /// refer to the same existing key). If `new_key` already exists, its entry is replaced.
+    pub fn rename<S: AsRef<str>, K: Into<StoreKey>>(&mut self, old_key: S, new_key: K) -> bool {
+        let new_key = new_key.into();
+        if old_key.as_ref() == new_key.as_str() {
+            return self.items.contains_key(old_key.as_ref());
+        }
+        let Some(entry) = self.items.remove(old_key.as_ref()) else {
+            return false;
+        };
+        self.items.insert(new_key, entry);
+        true
+    }
+
+    /// Resets the map entries to the definition's defaults.
+    pub fn reset_to_default(&mut self) {
+        *self = MapFrozen::new(self.definition.clone()).thaw();
+    }
+
+    /// Returns an iterator over the keys in the map.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
+    }
+
     /// Returns an iterator over the key-item pairs in the map.
     pub fn iter(&self) -> impl Iterator<Item = (&StoreKey, &MapEntryEditable)> {
         self.items.iter()
+    }
+
+    /// Returns a mutable iterator over the key-item pairs in the map.
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = (&StoreKey, &mut MapEntryEditable)> {
+        self.items.iter_mut()
     }
 
     /// Returns a reference to the map definition.
@@ -647,6 +807,12 @@ impl MapEditable {
     #[must_use]
     pub fn count(&self) -> usize {
         self.items.len()
+    }
+
+    /// Returns `true` if the map contains no entries.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
     }
 }
 

@@ -186,6 +186,12 @@ impl From<NumberDefinition> for MapItemDefinition {
     }
 }
 
+impl From<NumberWithUnitsDefinition> for MapItemDefinition {
+    fn from(definition: NumberWithUnitsDefinition) -> Self {
+        Self::NumberWithUnits(definition)
+    }
+}
+
 impl From<StringDefinition> for MapItemDefinition {
     fn from(definition: StringDefinition) -> Self {
         Self::String(definition)

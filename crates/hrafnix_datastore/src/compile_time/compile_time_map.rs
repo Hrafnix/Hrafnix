@@ -4,8 +4,46 @@ use crate::compile_time::{
     NumberCompileTime, NumberWithUnitsCompileTime, StringCompileTime, TableCompileTime,
     TableWithUnitsCompileTime, UnitCompileTime,
 };
-use crate::definition::{MapDefinition, MapItemDefinition};
-use hrafnix_keys::store_key::ConstStoreKey;
+use crate::definition::{MapDefinition, MapItemDefault, MapItemDefinition};
+use hrafnix_keys::store_key::{ConstStoreKey, StoreKey};
+use std::collections::BTreeMap;
+
+/// Compile-time default value for an item in a map entry.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MapItemDefaultCompileTime {
+    /// A default value for a scalar map item.
+    Scalar(&'static str),
+    /// Default rows for a table map item.
+    Table(&'static [&'static [&'static str]]),
+}
+
+impl MapItemDefaultCompileTime {
+    /// Creates a compile-time scalar default value.
+    #[must_use]
+    pub const fn scalar(value: &'static str) -> Self {
+        Self::Scalar(value)
+    }
+
+    /// Creates a compile-time table default value.
+    #[must_use]
+    pub const fn table(rows: &'static [&'static [&'static str]]) -> Self {
+        Self::Table(rows)
+    }
+
+    /// Converts this compile-time default into a runtime [`MapItemDefault`].
+    #[must_use]
+    pub fn into_default(self) -> MapItemDefault {
+        match self {
+            Self::Scalar(value) => MapItemDefault::scalar(value),
+            Self::Table(rows) => {
+                MapItemDefault::table(rows.iter().map(|row| row.to_vec()).collect())
+            }
+        }
+    }
+}
+
+/// Compile-time default values for one map entry, in the map definition's item order.
+pub type MapEntryDefaultCompileTime = &'static [MapItemDefaultCompileTime];
 
 /// Compile-time representation of a map item. Use the `const_map_item!` macro to
 /// construct values; Rust enum variants remain public for matching.
@@ -209,6 +247,8 @@ pub struct MapCompileTime {
     description: &'static str,
     /// Keyed items contained in this compile-time container.
     items: &'static [(ConstStoreKey, MapItemCompileTime)],
+    /// Optional default map entries.
+    default_map: Option<&'static [(ConstStoreKey, MapEntryDefaultCompileTime)]>,
 }
 
 impl MapCompileTime {
@@ -225,7 +265,33 @@ impl MapCompileTime {
         items: &'static [(ConstStoreKey, MapItemCompileTime)],
     ) -> Self {
         assert_unique_keys!(items, "MapCompileTime item keys must be unique");
-        Self { description, items }
+        Self {
+            description,
+            items,
+            default_map: None,
+        }
+    }
+
+    /// Hidden backing constructor for `const_map!(description, items, default = default_map)`.
+    ///
+    /// This is an implementation detail; call `const_map!` instead.
+    #[doc(hidden)]
+    #[must_use]
+    pub const fn __new_with_default(
+        description: &'static str,
+        items: &'static [(ConstStoreKey, MapItemCompileTime)],
+        default_map: &'static [(ConstStoreKey, MapEntryDefaultCompileTime)],
+    ) -> Self {
+        assert_unique_keys!(items, "MapCompileTime item keys must be unique");
+        assert_unique_keys!(
+            default_map,
+            "MapCompileTime default entry keys must be unique"
+        );
+        Self {
+            description,
+            items,
+            default_map: Some(default_map),
+        }
     }
 
     /// Returns the description.
@@ -238,6 +304,14 @@ impl MapCompileTime {
     #[must_use]
     pub const fn items(&self) -> &'static [(ConstStoreKey, MapItemCompileTime)] {
         self.items
+    }
+
+    /// Returns the default map entries, if configured.
+    #[must_use]
+    pub const fn default_map(
+        &self,
+    ) -> Option<&'static [(ConstStoreKey, MapEntryDefaultCompileTime)]> {
+        self.default_map
     }
 
     /// Returns the number of entries.
@@ -273,13 +347,29 @@ impl MapCompileTime {
     /// Converts this compile-time map into a runtime definition.
     #[must_use]
     pub fn into_definition(self) -> MapDefinition {
-        MapDefinition::new(
-            self.description,
-            self.items
-                .iter()
-                .map(|(key, item)| (*key, item.into_definition()))
-                .collect(),
-        )
+        let items: Vec<(ConstStoreKey, MapItemDefinition)> = self
+            .items
+            .iter()
+            .map(|(key, item)| (*key, item.into_definition()))
+            .collect();
+        match self.default_map {
+            Some(entries) => {
+                let default_map: BTreeMap<StoreKey, Vec<MapItemDefault>> = entries
+                    .iter()
+                    .map(|(key, defaults)| {
+                        (
+                            StoreKey::from(*key),
+                            defaults
+                                .iter()
+                                .map(|default| default.into_default())
+                                .collect(),
+                        )
+                    })
+                    .collect();
+                MapDefinition::new_with_default(self.description, items, default_map)
+            }
+            None => MapDefinition::new(self.description, items),
+        }
     }
 }
 
@@ -406,6 +496,16 @@ macro_rules! const_map {
         const {
             #[allow(clippy::disallowed_methods)]
             $crate::compile_time::MapCompileTime::__new($description, $items)
+        }
+    };
+    ($description:expr, $items:expr, default = $default_map:expr) => {
+        const {
+            #[allow(clippy::disallowed_methods)]
+            $crate::compile_time::MapCompileTime::__new_with_default(
+                $description,
+                $items,
+                $default_map,
+            )
         }
     };
 }

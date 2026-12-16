@@ -7,7 +7,7 @@ use crate::frozen::{
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
 use hrafnix_message::message::{Message, MessageCategory};
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
 /// Represents an item within a frozen map entry.
@@ -119,6 +119,60 @@ impl MapItemFrozen {
         }
     }
 
+    /// Returns the boolean value if this item is a boolean value.
+    #[must_use]
+    pub const fn get_boolean(&self) -> Option<&BooleanFrozen> {
+        match self {
+            MapItemFrozen::Boolean(boolean) => Some(boolean),
+            MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the choice value if this item is a choice value.
+    #[must_use]
+    pub const fn get_choice(&self) -> Option<&ChoiceFrozen> {
+        match self {
+            MapItemFrozen::Choice(choice) => Some(choice),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the file value if this item is a file value.
+    #[must_use]
+    pub const fn get_file(&self) -> Option<&FileFrozen> {
+        match self {
+            MapItemFrozen::File(file) => Some(file),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
     /// Returns the folder value if this item is a folder value.
     #[must_use]
     pub const fn get_folder(&self) -> Option<&FolderFrozen> {
@@ -130,6 +184,60 @@ impl MapItemFrozen {
             | MapItemFrozen::Integer(_)
             | MapItemFrozen::Number(_)
             | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the integer value if this item is an integer value.
+    #[must_use]
+    pub const fn get_integer(&self) -> Option<&IntegerFrozen> {
+        match self {
+            MapItemFrozen::Integer(integer) => Some(integer),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the number value if this item is a number value.
+    #[must_use]
+    pub const fn get_number(&self) -> Option<&NumberFrozen> {
+        match self {
+            MapItemFrozen::Number(number) => Some(number),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
+            | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the number-with-units value if this item is a number-with-units value.
+    #[must_use]
+    pub const fn get_number_with_units(&self) -> Option<&NumberWithUnitsFrozen> {
+        match self {
+            MapItemFrozen::NumberWithUnits(number_with_units) => Some(number_with_units),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
             | MapItemFrozen::String(_)
             | MapItemFrozen::Table(_)
             | MapItemFrozen::TableWithUnits(_)
@@ -169,6 +277,24 @@ impl MapItemFrozen {
             | MapItemFrozen::NumberWithUnits(_)
             | MapItemFrozen::String(_)
             | MapItemFrozen::TableWithUnits(_)
+            | MapItemFrozen::Unit(_) => None,
+        }
+    }
+
+    /// Returns the table-with-units value if this item is a table-with-units value.
+    #[must_use]
+    pub const fn get_table_with_units(&self) -> Option<&TableWithUnitsFrozen> {
+        match self {
+            MapItemFrozen::TableWithUnits(table_with_units) => Some(table_with_units),
+            MapItemFrozen::Boolean(_)
+            | MapItemFrozen::Choice(_)
+            | MapItemFrozen::File(_)
+            | MapItemFrozen::Folder(_)
+            | MapItemFrozen::Integer(_)
+            | MapItemFrozen::Number(_)
+            | MapItemFrozen::NumberWithUnits(_)
+            | MapItemFrozen::String(_)
+            | MapItemFrozen::Table(_)
             | MapItemFrozen::Unit(_) => None,
         }
     }
@@ -451,30 +577,44 @@ impl MapEntryFrozen {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapItemFrozen> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapItemFrozen> {
+        self.items.get(key.as_ref())
+    }
+
+    /// Returns `true` if the entry contains an item with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
+    }
+
+    /// Returns the number of items in the entry.
+    #[must_use]
+    pub fn count(&self) -> usize {
+        self.items.len()
+    }
+
+    /// Returns `true` if the entry contains no items.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
+    }
+
+    /// Returns an iterator over the keys in the entry.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
     }
 
     /// Return the string value if this item is a string value.
-    pub fn get_string<S: Into<ShareableString>>(&self, key: S) -> Option<&StringFrozen> {
-        if let Some(item) = self.get(key) {
-            item.get_string()
-        } else {
-            None
-        }
+    pub fn get_string<S: AsRef<str>>(&self, key: S) -> Option<&StringFrozen> {
+        self.get(key).and_then(MapItemFrozen::get_string)
     }
 
     /// Return the table value if this item is a table value.
-    pub fn get_table<S: Into<ShareableString>>(&self, key: S) -> Option<&TableFrozen> {
-        if let Some(item) = self.get(key) {
-            item.get_table()
-        } else {
-            None
-        }
+    pub fn get_table<S: AsRef<str>>(&self, key: S) -> Option<&TableFrozen> {
+        self.get(key).and_then(MapItemFrozen::get_table)
     }
 
     /// Return the unit value if this item is a unit value.
-    pub fn get_unit<S: Into<ShareableString>>(&self, key: S) -> Option<&UnitFrozen> {
+    pub fn get_unit<S: AsRef<str>>(&self, key: S) -> Option<&UnitFrozen> {
         self.get(key).and_then(MapItemFrozen::get_unit)
     }
 
@@ -686,8 +826,18 @@ impl MapFrozen {
     }
 
     /// Returns a reference to the item with the specified key if it exists.
-    pub fn get<S: Into<ShareableString>>(&self, key: S) -> Option<&MapEntryFrozen> {
-        self.items.get(&key.into())
+    pub fn get<S: AsRef<str>>(&self, key: S) -> Option<&MapEntryFrozen> {
+        self.items.get(key.as_ref())
+    }
+
+    /// Returns `true` if the map contains an entry with the specified key.
+    pub fn contains_key<S: AsRef<str>>(&self, key: S) -> bool {
+        self.items.contains_key(key.as_ref())
+    }
+
+    /// Returns an iterator over the keys in the map.
+    pub fn keys(&self) -> impl Iterator<Item = &StoreKey> {
+        self.items.keys()
     }
 
     /// Returns an iterator over the key-item pairs in the map.
@@ -705,6 +855,12 @@ impl MapFrozen {
     #[must_use]
     pub fn count(&self) -> usize {
         self.items.len()
+    }
+
+    /// Returns `true` if the map contains no entries.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.items.is_empty()
     }
 
     /// Replaces the entries of `self` with those of `other` if their definitions are merge compatible.
