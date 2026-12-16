@@ -6,6 +6,107 @@
 mod generation;
 
 #[test]
+fn converted_interfaces_preserve_legacy_control_and_monitoring_ports() {
+    use hrafnix_built_in_registry::components::{hydraulic, petri_net, pneumatic, signal};
+    use hrafnix_datastore::compile_time::ItemCompileTime;
+    use hrafnix_domain::port::{PortType, SignalKind};
+
+    let input = PortType::Input(SignalKind::Scalar);
+    let output = PortType::Output(SignalKind::Scalar);
+    for (definition, thresholds) in [
+        (
+            &signal::dual_route_v1::DEFINITION,
+            &[("p_limit", "0.5")][..],
+        ),
+        (
+            &signal::triple_route_v1::DEFINITION,
+            &[("p_limit_12", "0.5"), ("p_limit_23", "1.5")][..],
+        ),
+        (
+            &signal::quad_route_v1::DEFINITION,
+            &[
+                ("p_limit_12", "0.5"),
+                ("p_limit_23", "1.5"),
+                ("p_limit_34", "2.5"),
+            ][..],
+        ),
+    ] {
+        assert_eq!(
+            definition
+                .ports()
+                .iter()
+                .filter(|port| port.port_type() == output)
+                .count(),
+            1
+        );
+        assert!(
+            definition
+                .ports()
+                .iter()
+                .any(|port| port.id() == "route" && port.port_type() == input)
+        );
+        let parameters = definition.parameters();
+        for &(key, expected) in thresholds {
+            let Some(ItemCompileTime::Number(value)) = parameters.get(key) else {
+                panic!("missing numeric threshold {key}");
+            };
+            assert_eq!(value.default_value(), expected);
+        }
+    }
+
+    for (definition, id, port_type) in [
+        (&petri_net::merge_v1::DEFINITION, "event_1", input),
+        (&petri_net::merge_v1::DEFINITION, "event_2", input),
+        (
+            &hydraulic::variable_displacement_pump_v1::DEFINITION,
+            "displacement_command",
+            input,
+        ),
+        (&pneumatic::volume_v1::DEFINITION, "mass", output),
+        (&signal::jk_latch_v1::DEFINITION, "inverted_output", output),
+        (&signal::acos_v1::DEFINITION, "error", output),
+        (&signal::asin_v1::DEFINITION, "error", output),
+        (&signal::log_v1::DEFINITION, "error", output),
+        (&signal::log10_v1::DEFINITION, "error", output),
+        (&signal::square_root_v1::DEFINITION, "error", output),
+    ] {
+        assert!(
+            definition
+                .ports()
+                .iter()
+                .any(|port| port.id() == id && port.port_type() == port_type && !port.required())
+        );
+    }
+    assert_eq!(
+        signal::jk_latch_v1::DEFINITION
+            .ports()
+            .iter()
+            .filter(|port| port.port_type() == input)
+            .count(),
+        2
+    );
+    let counter_parameters = signal::counter_v1::DEFINITION.parameters();
+    for key in ["p_count_rising_edges", "p_count_falling_edges"] {
+        let Some(ItemCompileTime::Boolean(value)) = counter_parameters.get(key) else {
+            panic!("missing boolean edge control {key}");
+        };
+        assert_eq!(value.default_value(), "true");
+    }
+    for definition in [
+        &hydraulic::over_center_valve_v1::DEFINITION,
+        &hydraulic::pressure_compensating_valve_v1::DEFINITION,
+        &hydraulic::pressure_reducing_valve_v1::DEFINITION,
+    ] {
+        let parameters = definition.parameters();
+        let Some(ItemCompileTime::NumberWithUnits(value)) = parameters.get("p_reference_pressure")
+        else {
+            panic!("missing reference pressure");
+        };
+        assert_eq!(value.default_value(), "2000000.0");
+    }
+}
+
+#[test]
 fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     use hrafnix_built_in_registry::{BuiltInComponentDefinition, registry};
     use hrafnix_keys::{BuiltinComponentKey, builtin_component_key};
