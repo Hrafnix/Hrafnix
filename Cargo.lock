@@ -347,6 +347,8 @@ dependencies = [
  "hrafnix_expression_engine",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_shareable_string",
+ "hrafnix_translation",
  "hrafnix_units",
 ]
 
