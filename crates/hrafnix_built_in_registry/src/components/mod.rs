@@ -7,5 +7,6 @@ pub mod signal;
 #[cfg(test)]
 pub(crate) mod test;
 
-pub use mechanical::*;
-pub use signal::*;
+// Component modules are reached through their plugin paths
+// (`components::<plugin>::<component>_v1`); flat re-exports would be
+// ambiguous now that several plugins share component names.
