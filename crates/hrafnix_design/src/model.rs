@@ -1,5 +1,6 @@
 use crate::ValidationMode;
 use crate::common;
+use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -521,6 +522,32 @@ impl ModelData {
             common::remove_dangling_connections(&mut connections, updated);
         }
         Ok(())
+    }
+
+    /// Refreshes an instance from its local file or registered built-in under the mutation lock.
+    fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        let _mutation = self.mutation_lock.lock();
+        let missing = || common::component_not_found(id, "design_model_component_not_found");
+        let (index, current) = {
+            let instances = self.components.read();
+            let index =
+                common::component_index(&instances, id, "design_model_component_not_found")?;
+            let current = instances.get(index).cloned().ok_or_else(missing)?;
+            (index, current)
+        };
+        let replacement = refreshed_instance(self.project_data.working_directory(), &current)?;
+        let mut instances = self.components.write();
+        let mut connections = self.connections.write();
+        let removals =
+            connection_removals(&instances, &[], &[], &connections, &current, &replacement);
+        let current = instances.get_mut(index).ok_or_else(missing)?;
+        Ok(commit_refresh(
+            current,
+            &mut connections,
+            removals,
+            replacement,
+            self.shared_string_store(),
+        ))
     }
 
     /// Replaces a uniquely identified component and returns its index.
@@ -1467,6 +1494,20 @@ impl Model {
         self.data.update_component(component)
     }
 
+    /// Refreshes an instance from its saved local definition or registered built-in in one edit.
+    ///
+    /// Reads local definitions directly from disk. Preserves the instance's ID, placement, and
+    /// compatible stored parameter values. Removes and returns wires with a newly missing port
+    /// or newly incompatible types, in document order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the instance ID is missing or ambiguous, a local definition cannot
+    /// be read, a built-in key is not registered, or the source is an unresolved external package.
+    pub fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        self.data.refresh_instance(id)
+    }
+
     /// Replaces component instances with constant snapshots.
     ///
     /// Not checked and leaves connections untouched, so invalid drafts can be repaired
@@ -1771,7 +1812,8 @@ mod tests {
         definition.set_name("Changed interface");
         assert!(model.check_component_sources().is_ok());
         hrafnix_files::formats::component::write_component_file(
-            &hrafnix_files::data::component::ComponentFile::try_from(&definition.snapshot()).unwrap(),
+            &hrafnix_files::data::component::ComponentFile::try_from(&definition.snapshot())
+                .unwrap(),
             project.working_directory(),
             definition.file_name(),
         )
@@ -1861,6 +1903,205 @@ mod tests {
                 ("external", "design_instance_external_source_unresolved"),
             ]
         );
+    }
+
+    #[test]
+    fn instance_refresh_merges_parameters_and_returns_removed_wires() {
+        use hrafnix_datastore::definition::{NumberDefinition, StringDefinition};
+        use hrafnix_domain::constant::{Port, Rotation};
+        use hrafnix_keys::parameter_key;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let id = component_key!("first").into();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let template = test_component(&model, id, Position::new(0, 0));
+        let old_out = template.ports()[0].clone();
+        let kept_in = template.ports()[1].clone();
+        definition.set_ports(template.ports().to_vec());
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_keep"),
+                    NumberDefinition::new_with_default("Old", "7"),
+                )
+                .with(
+                    parameter_key!("p_change"),
+                    NumberDefinition::new_with_default("Old", "9"),
+                )
+                .finish(),
+        );
+        let original = definition
+            .instantiate(
+                template.id().clone(),
+                Position::new(4, 5),
+                Rotation::Degrees180,
+            )
+            .unwrap();
+        model.set_components(vec![original.clone(), peer.clone()]);
+        let from = ConnectionEndpoint::new(original.id().clone(), old_out.id().clone());
+        let to = ConnectionEndpoint::new(peer.id().clone(), kept_in.id().clone());
+        model.add_connection(from, to).unwrap();
+        model
+            .add_connection(
+                ConnectionEndpoint::new(peer.id().clone(), old_out.id().clone()),
+                ConnectionEndpoint::new(original.id().clone(), kept_in.id().clone()),
+            )
+            .unwrap();
+        let before = model.connections();
+
+        definition.set_name("Refreshed");
+        definition.set_ports(vec![
+            Port::new(
+                old_out.id().clone(),
+                "Changed".into(),
+                PortType::Input(SignalKind::Scalar),
+                *old_out.gui_metadata(),
+                false,
+            ),
+            kept_in,
+        ]);
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_keep"),
+                    NumberDefinition::new_with_default("New", "1"),
+                )
+                .with(
+                    parameter_key!("p_change"),
+                    StringDefinition::new_with_default("New", "reset"),
+                )
+                .finish(),
+        );
+        definition.save().unwrap();
+        let removed = model.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, before[..1]);
+        let refreshed = model.component(original.id()).unwrap();
+        assert_eq!(refreshed.position(), original.position());
+        assert_eq!(refreshed.rotation(), original.rotation());
+        assert_eq!(refreshed.metadata().display_name().as_str(), "Refreshed");
+        assert_eq!(
+            refreshed
+                .parameters()
+                .get("p_keep")
+                .unwrap()
+                .get_number()
+                .unwrap()
+                .value(),
+            "7"
+        );
+        assert_eq!(
+            refreshed
+                .parameters()
+                .get("p_change")
+                .unwrap()
+                .get_string()
+                .unwrap()
+                .value(),
+            "reset"
+        );
+        assert_eq!(model.connections(), before[1..]);
+    }
+
+    #[test]
+    fn instance_refresh_preserves_preexisting_missing_port_wires() {
+        use hrafnix_domain::constant::{ConnectionLine, Rotation};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let template = test_component(&model, component_key!("first").into(), Position::new(0, 0));
+        let kept_port = template.ports()[0].clone();
+        let removed_port = template.ports()[1].clone();
+        definition.set_ports(vec![kept_port.clone(), removed_port.clone()]);
+        let original = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        let preexisting_broken = Connection::from_endpoints(
+            ConnectionEndpoint::new(original.id().clone(), port_key!("ghost").into()),
+            ConnectionEndpoint::new(peer.id().clone(), kept_port.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        let newly_broken = Connection::from_endpoints(
+            ConnectionEndpoint::new(peer.id().clone(), kept_port.id().clone()),
+            ConnectionEndpoint::new(original.id().clone(), removed_port.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        model.set_components(vec![original.clone(), peer]);
+        model.set_connections(vec![preexisting_broken.clone(), newly_broken.clone()]);
+
+        definition.set_ports(vec![kept_port]);
+        definition.save().unwrap();
+        let removed = model.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, vec![newly_broken]);
+        assert_eq!(model.connections(), vec![preexisting_broken]);
+    }
+
+    #[test]
+    fn instance_refresh_preserves_wires_to_ambiguous_peers() {
+        use hrafnix_domain::constant::{ConnectionLine, Port, Rotation};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let peer = test_component(
+            &model,
+            component_key!("second").into(),
+            Position::new(40, 0),
+        );
+        let output = &peer.ports()[0];
+        let input = &peer.ports()[1];
+        definition.set_ports(vec![output.clone()]);
+        let original = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        let wire = Connection::from_endpoints(
+            ConnectionEndpoint::new(original.id().clone(), output.id().clone()),
+            ConnectionEndpoint::new(peer.id().clone(), input.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        definition.set_ports(vec![Port::new(
+            output.id().clone(),
+            "Changed".into(),
+            PortType::Input(SignalKind::Scalar),
+            *output.gui_metadata(),
+            false,
+        )]);
+        definition.save().unwrap();
+
+        let mut duplicate_ports: editable::ComponentInstance = peer.clone().into();
+        duplicate_ports.ports_mut().push(input.clone().into());
+        duplicate_ports.ports_mut().push(input.clone().into());
+        for peers in [
+            vec![peer.clone(), peer.clone(), peer.clone()],
+            vec![duplicate_ports.into()],
+        ] {
+            model.set_components(std::iter::once(original.clone()).chain(peers).collect());
+            model.set_connections(vec![wire.clone()]);
+            assert_eq!(model.refresh_instance(original.id()).unwrap(), []);
+            assert_eq!(model.connections(), vec![wire.clone()]);
+        }
     }
 
     /// Changes the second component's input role for duplicate-rule tests.
@@ -3953,5 +4194,91 @@ mod tests {
         assert_eq!(draft.source_hash(), draft_hash);
         assert!(draft.is_in_memory());
         assert!(draft.is_dirty());
+    }
+
+    #[test]
+    fn builtin_instance_refresh_rebuilds_from_registry_and_prunes_removed_port_wires() {
+        use hrafnix_domain::constant::{ConnectionLine, Rotation};
+        use hrafnix_domain::project::{PackageVersion, ProjectPackage};
+        use hrafnix_domain::source::ComponentSource;
+        use hrafnix_keys::{builtin_component_key, project_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let template = test_component(
+            &model,
+            component_key!("template").into(),
+            Position::new(0, 0),
+        );
+        let peer = test_component(&model, component_key!("peer").into(), Position::new(40, 0));
+        let stale_port = template.ports()[0].clone();
+        let peer_in = peer.ports()[1].clone();
+        let make_instance = |id: ComponentKey, source: ComponentSource| {
+            ComponentInstance::new(
+                id,
+                source,
+                template.metadata().clone(),
+                Position::new(3, 7),
+                Rotation::Degrees90,
+                template.gui_metadata().clone(),
+                vec![stale_port.clone()],
+                template.parameters().clone(),
+                template.required_port_groups().to_vec(),
+            )
+        };
+        let stale_builtin = make_instance(
+            component_key!("gain").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+        );
+        let unknown_builtin = make_instance(
+            component_key!("unknown").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("builtin", "unknown", 1).into(),
+            },
+        );
+        let external = make_instance(
+            component_key!("external").into(),
+            ComponentSource::ExternalFile {
+                package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
+                path: Utf8PathBuf::from("ext.hxc"),
+            },
+        );
+        let broken_wire = Connection::from_endpoints(
+            ConnectionEndpoint::new(stale_builtin.id().clone(), stale_port.id().clone()),
+            ConnectionEndpoint::new(peer.id().clone(), peer_in.id().clone()),
+            ConnectionLine::new(Vec::new()),
+        );
+        model.set_components(vec![
+            stale_builtin.clone(),
+            unknown_builtin.clone(),
+            external.clone(),
+            peer,
+        ]);
+        model.set_connections(vec![broken_wire.clone()]);
+
+        let before = model.snapshot();
+        let unresolved = model.refresh_instance(external.id()).unwrap_err();
+        assert_eq!(
+            unresolved.translate_data().message_key(),
+            "design_instance_external_source_unresolved"
+        );
+        let missing = model.refresh_instance(unknown_builtin.id()).unwrap_err();
+        assert_eq!(
+            missing.translate_data().message_key(),
+            "design_instance_builtin_source_missing"
+        );
+        assert_eq!(model.snapshot(), before);
+
+        let removed = model.refresh_instance(stale_builtin.id()).unwrap();
+        assert_eq!(removed, vec![broken_wire]);
+        assert_eq!(model.connections(), Vec::new());
+        let refreshed = model.component(stale_builtin.id()).unwrap();
+        assert_eq!(refreshed.position(), stale_builtin.position());
+        assert_eq!(refreshed.rotation(), stale_builtin.rotation());
+        model.set_components(vec![refreshed]);
+        assert!(model.check_component_sources().is_ok());
     }
 }

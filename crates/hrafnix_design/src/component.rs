@@ -1,5 +1,6 @@
 use crate::ValidationMode;
 use crate::common;
+use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
@@ -660,6 +661,40 @@ impl ComponentData {
             common::remove_dangling_connections(&mut connections, updated);
         }
         Ok(())
+    }
+
+    /// Refreshes a nested instance from its local file or registered built-in under the edit lock.
+    fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        let _edits = self.edits.lock();
+        let missing = || common::component_not_found(id, "design_component_instance_not_found");
+        let (index, current) = {
+            let instances = self.components.read();
+            let interfaces = self.interface_components.read();
+            let index = Self::removable_instance_index(&instances, &interfaces, id)?;
+            let current = instances.get(index).cloned().ok_or_else(missing)?;
+            (index, current)
+        };
+        let replacement = refreshed_instance(self.project_data.working_directory(), &current)?;
+        let mut instances = self.components.write();
+        let interfaces = self.interface_components.read();
+        let ports = self.ports.read();
+        let mut connections = self.connections.write();
+        let removals = connection_removals(
+            &instances,
+            &interfaces,
+            &ports,
+            &connections,
+            &current,
+            &replacement,
+        );
+        let current = instances.get_mut(index).ok_or_else(missing)?;
+        Ok(commit_refresh(
+            current,
+            &mut connections,
+            removals,
+            replacement,
+            self.shared_string_store(),
+        ))
     }
 
     /// Replaces a nested instance.
@@ -1388,8 +1423,9 @@ impl ComponentData {
 /// }
 /// ```
 ///
-/// Source hashes and derived requirements describe the last loaded snapshot
-/// (updated by [`Self::reload`]) or the initial snapshot for a new draft.
+/// Source hashes and derived requirements describe the last loaded or saved snapshot
+/// (updated by [`Self::save`], [`Self::save_as`], and [`Self::reload`]) or the initial
+/// snapshot for an unsaved draft.
 /// File conversion, validation, and saving derive current required-port flags/groups.
 /// Editing alone does not recalculate the raw stored flags or resolve nested sources.
 ///
@@ -1981,6 +2017,20 @@ impl Component {
     /// Returns a localized error for missing or ambiguous identifiers, without modifying state.
     pub fn update_component(&self, component: ComponentInstance) -> Result<(), Message> {
         self.data.update_component(component)
+    }
+
+    /// Refreshes a nested instance from its saved local definition or registered built-in in one edit.
+    ///
+    /// Reads local definitions directly from disk. Preserves the instance's ID, placement, and
+    /// compatible stored parameter values. Removes and returns wires with a newly missing port
+    /// or newly incompatible types, in document order.
+    ///
+    /// # Errors
+    ///
+    /// Returns an error if the instance ID is missing or ambiguous, a local definition cannot
+    /// be read, a built-in key is not registered, or the source is an unresolved external package.
+    pub fn refresh_instance(&self, id: &ComponentKey) -> Result<Vec<Connection>, Message> {
+        self.data.refresh_instance(id)
     }
 
     /// Returns detached exposed-port interface nodes.
@@ -2672,6 +2722,59 @@ mod tests {
         edited.ports_mut().clear();
         component.update_component(edited.into()).unwrap();
         assert_eq!(clone.connections(), vec![unrelated]);
+    }
+
+    #[test]
+    fn instance_refresh_reports_removed_ports_and_preserves_compatible_interface_wires() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let child = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        let original = nested(&parent, component_key!("child").into());
+        let in_port = original.ports()[0].clone();
+        parent.set_components(vec![original.clone()]);
+        parent.set_ports(original.ports().to_vec());
+        parent.set_interface_components(vec![
+            InterfaceComponent::new(
+                component_key!("entry").into(),
+                port_key!("in").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            ),
+            InterfaceComponent::new(
+                component_key!("exit").into(),
+                port_key!("out").into(),
+                Position::new(20, 0),
+                Rotation::Degrees0,
+            ),
+        ]);
+        parent.set_connections(Vec::new());
+        let endpoint = |node: ComponentKey, port: PortKey| ConnectionEndpoint::new(node, port);
+        parent
+            .add_connection(
+                endpoint(component_key!("entry").into(), port_key!("in").into()),
+                endpoint(original.id().clone(), port_key!("in").into()),
+            )
+            .unwrap();
+        parent
+            .add_connection(
+                endpoint(component_key!("exit").into(), port_key!("out").into()),
+                endpoint(original.id().clone(), port_key!("out").into()),
+            )
+            .unwrap();
+        let old_wires = parent.connections();
+        let before = parent.snapshot();
+        let error = parent.refresh_instance(original.id()).unwrap_err();
+        assert_eq!(error.translate_data().message_key(), "files_io_not_found");
+        assert_eq!(parent.snapshot(), before);
+        child.set_ports(vec![in_port]);
+        child.save().unwrap();
+        let removed = parent.refresh_instance(original.id()).unwrap();
+        assert_eq!(removed, old_wires[1..]);
+        assert_eq!(parent.connections(), old_wires[..1]);
+        assert_eq!(parent.component(original.id()).unwrap().ports().len(), 1);
     }
 
     #[test]
@@ -4333,5 +4436,56 @@ mod tests {
             "design_instance_source_stale"
         );
         assert_eq!(parent.snapshot(), before);
+    }
+
+    #[test]
+    fn builtin_instance_refresh_rebuilds_nested_builtin_and_checks_errors() {
+        use hrafnix_keys::builtin_component_key;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let parent = project
+            .open_component(Utf8Path::new("example.hxc"))
+            .unwrap();
+        let template = nested(&parent, component_key!("template").into());
+        let stale_port = template.ports()[0].clone();
+        let stale_builtin = ComponentInstance::new(
+            component_key!("gain").into(),
+            ComponentSource::Builtin {
+                key: builtin_component_key!("signal", "gain", 1).into(),
+            },
+            template.metadata().clone(),
+            Position::new(10, 20),
+            Rotation::Degrees90,
+            template.gui_metadata().clone(),
+            vec![stale_port.clone()],
+            template.parameters().clone(),
+            template.required_port_groups().to_vec(),
+        );
+        parent.set_components(vec![stale_builtin.clone()]);
+        parent.set_ports(vec![stale_port.clone()]);
+        parent.set_interface_components(vec![InterfaceComponent::new(
+            component_key!("entry").into(),
+            stale_port.id().clone(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+        )]);
+        parent.set_connections(Vec::new());
+        parent
+            .add_connection(
+                ConnectionEndpoint::new(component_key!("entry").into(), stale_port.id().clone()),
+                ConnectionEndpoint::new(stale_builtin.id().clone(), stale_port.id().clone()),
+            )
+            .unwrap();
+        let old_wires = parent.connections();
+        assert!(parent.check_component_sources().is_err());
+
+        let removed = parent.refresh_instance(stale_builtin.id()).unwrap();
+        assert_eq!(removed, old_wires);
+        assert_eq!(parent.connections(), Vec::new());
+        assert!(parent.check_component_sources().is_ok());
+        let refreshed = parent.component(stale_builtin.id()).unwrap();
+        assert_eq!(refreshed.position(), stale_builtin.position());
+        assert_eq!(refreshed.rotation(), stale_builtin.rotation());
     }
 }
