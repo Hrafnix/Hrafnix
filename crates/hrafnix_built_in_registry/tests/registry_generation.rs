@@ -22,15 +22,50 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
         registry::plugins().rev().collect::<Vec<_>>(),
         vec!["signal", "mechanical"]
     );
-    assert_eq!(components.len(), 3);
+    assert_eq!(components.len(), 34);
     assert_eq!(
         components.rev().collect::<Vec<_>>(),
-        vec!["mass", "linear_spring", "fixed_support"]
+        vec![
+            "worm_drive",
+            "velocity_source",
+            "torsional_spring",
+            "torque_source",
+            "torque_sensor",
+            "theta_source",
+            "spring_with_slack",
+            "speed_sensor",
+            "rotational_shaft",
+            "rotational_inertia_with_gear_ratio",
+            "rotational_inertia_with_coulomb_friction",
+            "rotational_inertia_multi_port",
+            "rotational_inertia",
+            "rack_and_pinion",
+            "pulley",
+            "position_sensor",
+            "motor",
+            "mass_with_lever",
+            "mass_with_coulomb_friction",
+            "mass_multi_port",
+            "mass",
+            "lossless_connector",
+            "linear_spring",
+            "gear_shaft",
+            "gear_clutch",
+            "free_length_wall",
+            "force_source",
+            "force_sensor",
+            "fixed_support_multi_port",
+            "fixed_support",
+            "ball_screw",
+            "angular_velocity_source",
+            "angular_velocity_sensor",
+            "angle_sensor",
+        ]
     );
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 4);
+    assert_eq!(definitions.len(), 35);
     assert_eq!(
         definitions
             .rev()
@@ -38,9 +73,40 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             .collect::<Vec<_>>(),
         vec![
             builtin_component_key!("signal", "gain", 1),
+            builtin_component_key!("mechanical", "worm_drive", 1),
+            builtin_component_key!("mechanical", "velocity_source", 1),
+            builtin_component_key!("mechanical", "torsional_spring", 1),
+            builtin_component_key!("mechanical", "torque_source", 1),
+            builtin_component_key!("mechanical", "torque_sensor", 1),
+            builtin_component_key!("mechanical", "theta_source", 1),
+            builtin_component_key!("mechanical", "spring_with_slack", 1),
+            builtin_component_key!("mechanical", "speed_sensor", 1),
+            builtin_component_key!("mechanical", "rotational_shaft", 1),
+            builtin_component_key!("mechanical", "rotational_inertia_with_gear_ratio", 1),
+            builtin_component_key!("mechanical", "rotational_inertia_with_coulomb_friction", 1),
+            builtin_component_key!("mechanical", "rotational_inertia_multi_port", 1),
+            builtin_component_key!("mechanical", "rotational_inertia", 1),
+            builtin_component_key!("mechanical", "rack_and_pinion", 1),
+            builtin_component_key!("mechanical", "pulley", 1),
+            builtin_component_key!("mechanical", "position_sensor", 1),
+            builtin_component_key!("mechanical", "motor", 1),
+            builtin_component_key!("mechanical", "mass_with_lever", 1),
+            builtin_component_key!("mechanical", "mass_with_coulomb_friction", 1),
+            builtin_component_key!("mechanical", "mass_multi_port", 1),
             builtin_component_key!("mechanical", "mass", 1),
+            builtin_component_key!("mechanical", "lossless_connector", 1),
             builtin_component_key!("mechanical", "linear_spring", 1),
+            builtin_component_key!("mechanical", "gear_shaft", 1),
+            builtin_component_key!("mechanical", "gear_clutch", 1),
+            builtin_component_key!("mechanical", "free_length_wall", 1),
+            builtin_component_key!("mechanical", "force_source", 1),
+            builtin_component_key!("mechanical", "force_sensor", 1),
+            builtin_component_key!("mechanical", "fixed_support_multi_port", 1),
             builtin_component_key!("mechanical", "fixed_support", 1),
+            builtin_component_key!("mechanical", "ball_screw", 1),
+            builtin_component_key!("mechanical", "angular_velocity_source", 1),
+            builtin_component_key!("mechanical", "angular_velocity_sensor", 1),
+            builtin_component_key!("mechanical", "angle_sensor", 1),
         ]
     );
 }

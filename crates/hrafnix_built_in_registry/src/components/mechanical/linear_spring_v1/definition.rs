@@ -43,20 +43,20 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         ),
     ]),
     hrafnix_datastore::const_variable_object!([]),
-    icon_definition!(include_str!("linear_spring.svg"), (32, 32)),
+    icon_definition!(include_str!("linear_spring.svg"), (32, 16)),
     [
         port_definition!(
             "a",
             "Left end",
             PortType::Power(PowerKind::TranslationalMechanical),
-            (0, 16),
+            (0, 8),
             true
         ),
         port_definition!(
             "b",
             "Right end",
             PortType::Power(PowerKind::TranslationalMechanical),
-            (32, 16),
+            (32, 8),
             true
         ),
     ],

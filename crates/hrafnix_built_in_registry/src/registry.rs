@@ -235,19 +235,54 @@ mod tests {
     #[test]
     fn registry_iterators_expose_plugins_components_and_versions() {
         let plugins: Vec<_> = plugins().collect();
-        assert_eq!(plugins, vec!["mechanical", "registry_test", "signal"]);
+        assert_eq!(plugins, vec!["mechanical", "registry_test", "signal",]);
 
         let mechanical_key: BuiltinComponentKey =
             builtin_component_key!("mechanical", "mass", 1).into();
         let mechanical_components: Vec<_> = components(mechanical_key.plugin()).unwrap().collect();
         assert_eq!(
             mechanical_components,
-            vec!["fixed_support", "linear_spring", "mass"]
+            vec![
+                "angle_sensor",
+                "angular_velocity_sensor",
+                "angular_velocity_source",
+                "ball_screw",
+                "fixed_support",
+                "fixed_support_multi_port",
+                "force_sensor",
+                "force_source",
+                "free_length_wall",
+                "gear_clutch",
+                "gear_shaft",
+                "linear_spring",
+                "lossless_connector",
+                "mass",
+                "mass_multi_port",
+                "mass_with_coulomb_friction",
+                "mass_with_lever",
+                "motor",
+                "position_sensor",
+                "pulley",
+                "rack_and_pinion",
+                "rotational_inertia",
+                "rotational_inertia_multi_port",
+                "rotational_inertia_with_coulomb_friction",
+                "rotational_inertia_with_gear_ratio",
+                "rotational_shaft",
+                "speed_sensor",
+                "spring_with_slack",
+                "theta_source",
+                "torque_sensor",
+                "torque_source",
+                "torsional_spring",
+                "velocity_source",
+                "worm_drive",
+            ]
         );
 
         let signal_key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
         let signal_components: Vec<_> = components(signal_key.plugin()).unwrap().collect();
-        assert_eq!(signal_components, vec!["gain"]);
+        assert_eq!(signal_components, vec!["gain",]);
     }
 
     #[test]

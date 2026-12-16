@@ -1,3 +1,5 @@
+/// This module contains built-in registry validation translations.
+pub(crate) mod built_in_registry;
 /// This module contains the datastore translation map.
 pub(crate) mod datastore;
 /// This module contains design translations for models, components, and projects.
@@ -9,6 +11,7 @@ pub(crate) mod files;
 /// This module contains key validation translations.
 pub(crate) mod keys;
 
+use crate::complex::built_in_registry::add_built_in_registry_translation_map;
 use crate::complex::datastore::add_datastore_translation_map;
 use crate::complex::design::add_design_translation_map;
 use crate::complex::expression_engine::add_expression_engine_translation_map;
@@ -18,6 +21,7 @@ use hrafnix_shareable_string::SharedStringTranslationMap;
 
 /// Adds complex translations to the provided `SharedStringTranslationMap`.
 pub(crate) fn add_complex_translations(translation_map: &mut SharedStringTranslationMap) {
+    add_built_in_registry_translation_map(translation_map);
     add_datastore_translation_map(translation_map);
     add_expression_engine_translation_map(translation_map);
     add_files_translation_map(translation_map);

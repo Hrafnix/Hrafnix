@@ -1,0 +1,37 @@
+use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::icon_definition::icon_definition;
+use crate::definitions::port_definition::port_definition;
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
+
+/// Registry key of this component version.
+pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("mechanical", "torque_sensor", 1);
+
+/// Version 1 definition of the Torque sensor component.
+pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+    KEY,
+    "Torque sensor",
+    "Measures the torque at a rotational mechanical attachment point.",
+    MinimumVersion::new(0, 1),
+    hrafnix_datastore::const_parameter_object!([]),
+    hrafnix_datastore::const_variable_object!([]),
+    icon_definition!(include_str!("torque_sensor.svg"), (32, 32)),
+    [
+        port_definition!(
+            "mechanical",
+            "Attachment",
+            PortType::Power(PowerKind::RotationalMechanical),
+            (0, 16),
+            false
+        ),
+        port_definition!(
+            "output",
+            "Torque",
+            PortType::Output(SignalKind::Scalar),
+            (32, 16),
+            false
+        ),
+    ],
+);

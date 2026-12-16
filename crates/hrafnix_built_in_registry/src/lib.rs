@@ -54,10 +54,6 @@
 /// Registry of built-in component definitions.
 pub mod components;
 /// Shared cross-parameter constraint validators for built-in components.
-#[expect(
-    dead_code,
-    reason = "helpers are used by built-in component constraints"
-)]
 pub(crate) mod constraints;
 /// Component definitions.
 pub mod definitions;
