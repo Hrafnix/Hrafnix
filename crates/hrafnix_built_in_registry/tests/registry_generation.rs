@@ -173,7 +173,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 196);
+    assert_eq!(definitions.len(), 197);
     assert_eq!(
         definitions
             .rev()
@@ -191,6 +191,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("signal", "tan", 1),
             builtin_component_key!("signal", "sum", 1),
             builtin_component_key!("signal", "subtract", 1),
+            builtin_component_key!("signal", "step_exponential_delay", 1),
             builtin_component_key!("signal", "step", 1),
             builtin_component_key!("signal", "steady_state_identifier", 1),
             builtin_component_key!("signal", "staircase", 1),

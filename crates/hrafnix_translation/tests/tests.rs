@@ -263,7 +263,7 @@ const TRANSLATION_KEYS: [&str; 254] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 633] = [
+const TRANSLATION_TEXTS: [&str; 635] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -362,6 +362,7 @@ const TRANSLATION_TEXTS: [&str; 633] = [
     "Arcsine",
     "Arctangent",
     "Area",
+    "At the step time, the output jumps by the amplitude, then decays exponentially back to the base value.",
     "Attachment",
     "Ball screw",
     "Base value",
@@ -827,6 +828,7 @@ const TRANSLATION_TEXTS: [&str; 633] = [
     "Step height",
     "Step period",
     "Step time",
+    "Step with exponential delay",
     "Stiffness",
     "Stop position",
     "Stop time",

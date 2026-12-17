@@ -1309,6 +1309,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "At the step time, the output jumps by the amplitude, then decays exponentially back to the base value.",
+        HashMap::from([
+            ("en", "At the step time, the output jumps by the amplitude, then decays exponentially back to the base value."),
+            ("zh", "在阶跃时刻，输出突变一个幅值，然后以指数方式回到基准值。"),
+            ("de", "Zum Sprungzeitpunkt springt der Ausgang um die Amplitude und kehrt dann exponentiell zum Grundwert zurück."),
+            ("es", "En el instante del escalón, la salida cambia bruscamente en la amplitud y luego vuelve exponencialmente al valor base."),
+            ("fr", "À l'instant de l'échelon, la sortie varie brusquement de l'amplitude, puis revient exponentiellement à la valeur de base."),
+            ("ja", "ステップ時刻に出力が振幅分だけ急変し、その後指数関数的に基準値へ戻る。"),
+            ("ko", "스텝 시각에 출력이 진폭만큼 급변한 뒤 지수적으로 기준값으로 돌아간다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Attachment",
         HashMap::from([
             ("en", "Attachment"),

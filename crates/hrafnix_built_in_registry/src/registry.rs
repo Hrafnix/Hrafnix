@@ -483,6 +483,7 @@ mod tests {
                 "staircase",
                 "steady_state_identifier",
                 "step",
+                "step_exponential_delay",
                 "subtract",
                 "sum",
                 "tan",

@@ -137,6 +137,8 @@ pub mod sr_latch_v1;
 pub mod staircase_v1;
 /// Built-in `steady_state_identifier_v1` signal component.
 pub mod steady_state_identifier_v1;
+/// Built-in `step_exponential_delay_v1` signal component.
+pub mod step_exponential_delay_v1;
 /// Built-in `step_v1` signal component.
 pub mod step_v1;
 /// Built-in `subtract_v1` signal component.
@@ -199,7 +201,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 77);
+        assert_eq!(count, 78);
     }
 
     #[test]

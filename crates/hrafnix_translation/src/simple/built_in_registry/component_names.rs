@@ -1977,6 +1977,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Step with exponential delay",
+        HashMap::from([
+            ("en", "Step with exponential delay"),
+            ("zh", "指数延迟阶跃"),
+            ("de", "Sprung mit exponentieller Verzögerung"),
+            ("es", "Escalón con retardo exponencial"),
+            ("fr", "Échelon avec retard exponentiel"),
+            ("ja", "指数遅延ステップ"),
+            ("ko", "지수 지연 계단"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Subtract",
         HashMap::from([
             ("en", "Subtract"),
