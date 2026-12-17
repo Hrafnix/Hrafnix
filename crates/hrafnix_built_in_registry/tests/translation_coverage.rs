@@ -176,7 +176,7 @@ fn every_built_in_label_has_a_translation() {
             definition
                 .ports()
                 .iter()
-                .map(hrafnix_built_in_registry::PortDefinition::display_name),
+                .map(hrafnix_built_in_registry::prelude::PortDefinition::display_name),
         );
         for (_, item) in definition.parameters().iter() {
             collect_item_labels(item, &mut labels);

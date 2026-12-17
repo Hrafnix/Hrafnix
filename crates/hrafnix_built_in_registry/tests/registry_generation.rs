@@ -7,7 +7,8 @@ mod generation;
 
 #[test]
 fn palette_categories_are_ordered_and_cover_every_current_component_once() {
-    use hrafnix_built_in_registry::{BuiltInComponentDefinition, registry};
+    use hrafnix_built_in_registry::prelude::BuiltInComponentDefinition;
+    use hrafnix_built_in_registry::registry;
     use hrafnix_keys::palette_category_key;
     use std::collections::BTreeSet;
 
@@ -191,7 +192,8 @@ fn converted_interfaces_preserve_legacy_control_and_monitoring_ports() {
 
 #[test]
 fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
-    use hrafnix_built_in_registry::{BuiltInComponentDefinition, registry};
+    use hrafnix_built_in_registry::prelude::BuiltInComponentDefinition;
+    use hrafnix_built_in_registry::registry;
     use hrafnix_keys::{BuiltinComponentKey, builtin_component_key};
 
     let (components, versions) = {

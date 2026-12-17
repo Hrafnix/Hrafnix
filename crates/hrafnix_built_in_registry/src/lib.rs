@@ -59,10 +59,9 @@ pub mod components;
 pub(crate) mod constraints;
 /// Component definitions.
 pub mod definitions;
+/// Convenience imports for built-in components and definitions.
+pub mod prelude;
 /// Built-in definitions and typed lookups.
 pub mod registry;
 /// Localized search over the built-in component palette.
 pub mod search;
-
-pub use components::*;
-pub use definitions::*;

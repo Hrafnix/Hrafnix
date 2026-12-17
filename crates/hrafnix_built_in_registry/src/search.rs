@@ -1,4 +1,5 @@
-use crate::{BuiltInComponentDefinition, registry};
+use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
+use crate::registry;
 use caseless::Caseless;
 use hrafnix_shareable_string::SharedStringTranslationMap;
 use unicode_normalization::{UnicodeNormalization, char::is_combining_mark};

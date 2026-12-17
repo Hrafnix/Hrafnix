@@ -1,4 +1,6 @@
-use crate::definitions::{ComponentDeprecation, IconDefinition, PortDefinition};
+use super::component_deprecation::ComponentDeprecation;
+use super::icon_definition::IconDefinition;
+use super::port_definition::PortDefinition;
 use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
@@ -295,27 +297,34 @@ macro_rules! built_in_component_definition {
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         const {
+            use $crate::definitions::built_in_component_definition::{
+                BuiltInComponentDefinition, ConstraintCheckFn,
+            };
+            use $crate::definitions::component_deprecation::ComponentDeprecation;
+            use $crate::definitions::icon_definition::IconDefinition;
+            use $crate::definitions::port_definition::PortDefinition;
+
             let key: ::hrafnix_keys::ConstBuiltinComponentKey = $key;
             let category_key = ::hrafnix_keys::ConstPaletteCategoryKey::new(
                 key.plugin(),
                 ::hrafnix_keys::component_key!($category),
             );
-            let icon: $crate::IconDefinition = $icon;
+            let icon: IconDefinition = $icon;
             let dimensions = icon.dimensions();
-            let ports: &'static [$crate::PortDefinition] = $ports;
+            let ports: &'static [PortDefinition] = $ports;
             let deprecation = {
-                let value: Option<$crate::ComponentDeprecation> = None;
+                let value: Option<ComponentDeprecation> = None;
                 $(
                     let _ = value;
                     let value = Some($deprecation);
                 )?
                 value
             };
-            let check_constraints: Option<$crate::ConstraintCheckFn> = {
-                let value: Option<$crate::ConstraintCheckFn> = None;
+            let check_constraints: Option<ConstraintCheckFn> = {
+                let value: Option<ConstraintCheckFn> = None;
                 $(
                     let _ = value;
-                    let value: Option<$crate::ConstraintCheckFn> = Some($check_constraints);
+                    let value: Option<ConstraintCheckFn> = Some($check_constraints);
                 )?
                 value
             };
@@ -354,7 +363,7 @@ macro_rules! built_in_component_definition {
             }
 
             #[allow(clippy::disallowed_methods)]
-            $crate::BuiltInComponentDefinition::__new(
+            BuiltInComponentDefinition::__new(
                 key,
                 $display_name,
                 $description,
@@ -434,7 +443,7 @@ mod tests {
 
     #[test]
     fn deprecation_records_migration_guidance_and_stays_local_to_the_definition() {
-        use crate::DeprecationScope;
+        use crate::prelude::DeprecationScope;
 
         const REPLACEMENT: ConstBuiltinComponentKey =
             builtin_component_key!("builtin", "example", 1);

@@ -1,6 +1,6 @@
-use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
+use crate::prelude::BuiltInComponentDefinition;
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 

@@ -6,8 +6,3 @@ pub mod component_deprecation;
 pub mod icon_definition;
 /// Component port definitions.
 pub mod port_definition;
-
-pub use built_in_component_definition::*;
-pub use component_deprecation::{ComponentDeprecation, DeprecationScope};
-pub use icon_definition::*;
-pub use port_definition::*;

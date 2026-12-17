@@ -2088,10 +2088,10 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
 /// Wires each required port of `simulation_clock` and `partner`, two instances of
 /// one built-in, to a compatible port on the other instance, preferring the same port.
 fn builtin_partner_connections(
-    definition: &hrafnix_built_in_registry::BuiltInComponentDefinition,
+    definition: &hrafnix_built_in_registry::prelude::BuiltInComponentDefinition,
 ) -> Value {
     let ports = definition.ports();
-    let partner = |port: &hrafnix_built_in_registry::definitions::PortDefinition| {
+    let partner = |port: &hrafnix_built_in_registry::prelude::PortDefinition| {
         if hrafnix_domain::connections::can_connect(port.port_type(), port.port_type()) {
             port.id()
         } else {

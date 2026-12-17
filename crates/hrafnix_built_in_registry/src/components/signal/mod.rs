@@ -56,7 +56,7 @@ pub use timing_and_routing::{
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PortDefinition;
+    use crate::prelude::PortDefinition;
     use hrafnix_datastore::compile_time::ItemCompileTime;
     use hrafnix_domain::connections::can_connect;
     use hrafnix_domain::minimum_version::MinimumVersion;
@@ -108,7 +108,7 @@ mod tests {
             sum_v1::DEFINITION.ports()[1].port_type()
         ));
         assert!(!can_connect(
-            crate::mechanical::mass_v1::DEFINITION.ports()[0].port_type(),
+            crate::components::mechanical::mass_v1::DEFINITION.ports()[0].port_type(),
             add_v1::DEFINITION.ports()[0].port_type()
         ));
     }

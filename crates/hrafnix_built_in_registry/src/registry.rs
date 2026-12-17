@@ -28,7 +28,7 @@
 //!     .unwrap().any(|entry| std::ptr::eq(entry, definition)));
 //! ```
 
-use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
 use hrafnix_keys::{
     BuiltinComponentKey, ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey,
     PaletteCategoryKey, PluginKey,
@@ -328,7 +328,6 @@ pub fn latest(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ComponentDeprecation;
     use crate::definitions::built_in_component_definition::built_in_component_definition;
     use crate::definitions::icon_definition::icon_definition;
     use hrafnix_keys::builtin_component_key;
@@ -771,7 +770,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "built-in component versions must be greater than zero")]
     fn zero_declared_versions_are_rejected() {
-        static DEFINITION: crate::BuiltInComponentDefinition = built_in_component_definition!(
+        static DEFINITION: crate::prelude::BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", 0),
             "Example",
             "An example built-in component.",
