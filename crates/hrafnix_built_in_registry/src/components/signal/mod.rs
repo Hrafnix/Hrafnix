@@ -141,6 +141,8 @@ pub mod steady_state_identifier_v1;
 pub mod step_exponential_delay_v1;
 /// Built-in `step_v1` signal component.
 pub mod step_v1;
+/// Built-in `stop_simulation_v1` signal component.
+pub mod stop_simulation_v1;
 /// Built-in `subtract_v1` signal component.
 pub mod subtract_v1;
 /// Built-in `sum_v1` signal component.
@@ -201,7 +203,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 78);
+        assert_eq!(count, 79);
     }
 
     #[test]

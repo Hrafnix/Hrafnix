@@ -6,6 +6,20 @@ use std::collections::HashMap;
 /// Adds simple translations for built-in component, parameter, and port descriptions.
 #[allow(clippy::too_many_lines)] // Flat catalog table; grows with the built-in component set.
 pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStringTranslationMap) {
+    for operator in ["<", "<=", ">", ">="] {
+        translation_map.set_translation_key(
+            operator,
+            HashMap::from([
+                ("en", operator),
+                ("zh", operator),
+                ("de", operator),
+                ("es", operator),
+                ("fr", operator),
+                ("ja", operator),
+                ("ko", operator),
+            ]),
+        );
+    }
     translation_map.set_translation_key(
         "A Petri-net activity diagram action state with a scalar state output.",
         HashMap::from([
@@ -1549,6 +1563,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Pilote de fermeture"),
             ("ja", "閉側パイロット"),
             ("ko", "폐쇄 파일럿"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Comparison operator",
+        HashMap::from([
+            ("en", "Comparison operator"),
+            ("zh", "比较运算符"),
+            ("de", "Vergleichsoperator"),
+            ("es", "Operador de comparación"),
+            ("fr", "Opérateur de comparaison"),
+            ("ja", "比較演算子"),
+            ("ko", "비교 연산자"),
         ]),
     );
     translation_map.set_translation_key(
@@ -6103,6 +6129,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Stop message",
+        HashMap::from([
+            ("en", "Stop message"),
+            ("zh", "停止消息"),
+            ("de", "Stoppmeldung"),
+            ("es", "Mensaje de detención"),
+            ("fr", "Message d'arrêt"),
+            ("ja", "停止メッセージ"),
+            ("ko", "중지 메시지"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Stop position",
         HashMap::from([
             ("en", "Stop position"),
@@ -6124,6 +6162,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Instant de fin"),
             ("ja", "停止時刻"),
             ("ko", "종료 시각"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Stops the simulation when the input satisfies the selected comparison with the threshold.",
+        HashMap::from([
+            ("en", "Stops the simulation when the input satisfies the selected comparison with the threshold."),
+            ("zh", "当输入值满足与阈值的所选比较条件时，停止仿真。"),
+            ("de", "Beendet die Simulation, wenn der Eingangswert die gewählte Vergleichsbedingung zum Schwellenwert erfüllt."),
+            ("es", "Detiene la simulación cuando la entrada cumple la condición de comparación seleccionada con el umbral."),
+            ("fr", "Arrête la simulation lorsque l'entrée satisfait la condition de comparaison choisie avec le seuil."),
+            ("ja", "入力値がしきい値との選択された比較条件を満たすと、シミュレーションを停止する。"),
+            ("ko", "입력값이 임계값과의 선택된 비교 조건을 만족하면 시뮬레이션을 중지한다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -6286,6 +6336,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Troisième entrée"),
             ("ja", "第3入力"),
             ("ko", "세 번째 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Threshold",
+        HashMap::from([
+            ("en", "Threshold"),
+            ("zh", "阈值"),
+            ("de", "Schwellenwert"),
+            ("es", "Umbral"),
+            ("fr", "Seuil"),
+            ("ja", "しきい値"),
+            ("ko", "임계값"),
         ]),
     );
     translation_map.set_translation_key(

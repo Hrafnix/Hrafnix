@@ -263,7 +263,7 @@ const TRANSLATION_KEYS: [&str; 254] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 635] = [
+const TRANSLATION_TEXTS: [&str; 644] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -276,6 +276,10 @@ const TRANSLATION_TEXTS: [&str; 635] = [
     "4/2 proportional valve",
     "4/3 load-sensing valve",
     "4/3 proportional valve",
+    "<",
+    "<=",
+    ">",
+    ">=",
     "A Petri-net activity diagram action state with a scalar state output.",
     "A battery with nominal voltage, capacity, and state-of-charge reporting.",
     "A capacitor with configured capacitance and numerical damping.",
@@ -389,6 +393,7 @@ const TRANSLATION_TEXTS: [&str; 635] = [
     "Check valve",
     "Clock",
     "Closing pilot",
+    "Comparison operator",
     "Complementary state",
     "Computes a PID control signal from reference and actual values.",
     "Computes the sum of the first inputs minus the sum of the second inputs.",
@@ -830,8 +835,11 @@ const TRANSLATION_TEXTS: [&str; 635] = [
     "Step time",
     "Step with exponential delay",
     "Stiffness",
+    "Stop message",
     "Stop position",
+    "Stop simulation",
     "Stop time",
+    "Stops the simulation when the input satisfies the selected comparison with the threshold.",
     "Stroke",
     "Subtract",
     "Subtract inputs",
@@ -851,6 +859,7 @@ const TRANSLATION_TEXTS: [&str; 635] = [
     "Terminates a Petri-net token when the event input triggers.",
     "The electric reference potential.",
     "Third input",
+    "Threshold",
     "Threshold between inputs 1 and 2",
     "Threshold between inputs 2 and 3",
     "Threshold between inputs 3 and 4",

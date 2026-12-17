@@ -484,6 +484,7 @@ mod tests {
                 "steady_state_identifier",
                 "step",
                 "step_exponential_delay",
+                "stop_simulation",
                 "subtract",
                 "sum",
                 "tan",

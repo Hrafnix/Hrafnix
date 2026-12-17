@@ -1989,6 +1989,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Stop simulation",
+        HashMap::from([
+            ("en", "Stop simulation"),
+            ("zh", "停止仿真"),
+            ("de", "Simulation beenden"),
+            ("es", "Detener simulación"),
+            ("fr", "Arrêter la simulation"),
+            ("ja", "シミュレーション停止"),
+            ("ko", "시뮬레이션 중지"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Subtract",
         HashMap::from([
             ("en", "Subtract"),

@@ -1989,8 +1989,33 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 let mut second = first.clone();
                 second["id"] = json!("partner");
                 second["position"] = json!({"x": 200, "y": 0});
+                let partner_definition = if key
+                    == hrafnix_keys::builtin_component_key!("signal", "stop_simulation", 1)
+                {
+                    // Stop Simulation is input-only; another instance cannot drive it.
+                    let source =
+                        &hrafnix_built_in_registry::components::signal::constant_v1::DEFINITION;
+                    let source_key = source.key();
+                    second["source"] = json!({
+                        "type": "builtin",
+                        "plugin": source_key.plugin().as_str(),
+                        "component_key": source_key.component_key().as_str(),
+                        "version": source_key.version()
+                    });
+                    source
+                } else {
+                    definition
+                };
                 let mut value = document(root, json!([first, second]));
-                value[root]["connections"] = builtin_partner_connections(definition);
+                value[root]["connections"] = if std::ptr::eq(partner_definition, definition) {
+                    builtin_partner_connections(definition)
+                } else {
+                    json!([{
+                        "from_component": "partner", "from_port": "output",
+                        "to_component": "simulation_clock", "to_port": "input",
+                        "line": {"midpoints": []}
+                    }])
+                };
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
@@ -2027,13 +2052,19 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 );
                 write(root, &directory.path, &file_name).unwrap();
                 assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
-                for instance in value[root]["components"].as_array_mut().unwrap() {
+                for (instance, definition) in value[root]["components"]
+                    .as_array_mut()
+                    .unwrap()
+                    .iter_mut()
+                    .zip([definition, partner_definition])
+                {
+                    let minimum_version = definition.minimum_version();
                     instance["metadata"] = json!({
                         "display-name": definition.display_name(),
                         "description": definition.description(),
                         "author": "",
-                        "minimum-version-major": expected.major(),
-                        "minimum-version-minor": expected.minor()
+                        "minimum-version-major": minimum_version.major(),
+                        "minimum-version-minor": minimum_version.minor()
                     });
                 }
                 value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
