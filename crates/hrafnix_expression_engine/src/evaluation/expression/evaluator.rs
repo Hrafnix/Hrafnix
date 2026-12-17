@@ -14,7 +14,7 @@ use crate::{
 };
 use hrafnix_common::math::canonicalize_f64;
 use hrafnix_datastore::definition::{
-    IntegerConstraintEnum, NumberConstraintEnum, TableColumnRequirement,
+    IntegerConstraintEnum, NumberConstraintEnum, NumberWithUnitsDefinition, TableColumnRequirement,
 };
 use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_message::message_collector::MessageCollector;
@@ -253,13 +253,68 @@ enum ConstraintViolation {
     AboveMaximum(std::string::String),
 }
 
+impl ConstraintViolation {
+    /// Labels the violated bound with `unit`'s symbol.
+    fn with_unit(self, unit: UnitId) -> Self {
+        match self {
+            Self::BelowMinimum(min) => Self::BelowMinimum(format_with_unit(&min, unit)),
+            Self::AboveMaximum(max) => Self::AboveMaximum(format_with_unit(&max, unit)),
+        }
+    }
+}
+
+/// Formats `value` followed by `unit`'s symbol, or the bare value when unitless.
+fn format_with_unit(value: &dyn std::fmt::Display, unit: UnitId) -> std::string::String {
+    if unit == UnitId::None {
+        value.to_string()
+    } else {
+        format!("{value} {}", unit.description())
+    }
+}
+
 /// Checks `value` against a floating-point constraint.
 fn number_constraint_violation(
     value: f64,
     constraint: &NumberConstraintEnum,
 ) -> Option<ConstraintViolation> {
-    let below = |min: f64, inclusive: bool| value < min || (!inclusive && value <= min);
-    let above = |max: f64, inclusive: bool| value > max || (!inclusive && value >= max);
+    number_constraint_violation_with_rounding(value, constraint, None)
+}
+
+/// Machine epsilons of relative error tolerated after a unit conversion. Conversions perform at
+/// most a few roundings, each bounded by one epsilon of the largest magnitude involved.
+const CONVERSION_ROUNDING_EPSILONS: f64 = 8.0;
+
+/// Checks `value` against a floating-point constraint. `conversion_offset` is set when `value`
+/// was produced by a unit conversion and holds the magnitude of that conversion's offset (zero
+/// for proportional units). Values within the conversion's rounding error of a bound then count
+/// as equal to it.
+fn number_constraint_violation_with_rounding(
+    value: f64,
+    constraint: &NumberConstraintEnum,
+    conversion_offset: Option<f64>,
+) -> Option<ConstraintViolation> {
+    let compare = |bound: f64| match conversion_offset {
+        Some(offset) if bound.is_finite() => {
+            let scale = value.abs().max(bound.abs()).max(offset);
+            let tolerance = CONVERSION_ROUNDING_EPSILONS.mul(f64::EPSILON).mul(scale);
+            if value.sub(bound).abs() <= tolerance {
+                Some(Ordering::Equal)
+            } else {
+                value.partial_cmp(&bound)
+            }
+        }
+        _ => value.partial_cmp(&bound),
+    };
+    let below = |min, inclusive: bool| match compare(min) {
+        Some(Ordering::Less) => true,
+        Some(Ordering::Equal) => !inclusive,
+        _ => false,
+    };
+    let above = |max, inclusive: bool| match compare(max) {
+        Some(Ordering::Greater) => true,
+        Some(Ordering::Equal) => !inclusive,
+        _ => false,
+    };
     match constraint {
         NumberConstraintEnum::Min { min, inclusive } => {
             below(*min, *inclusive).then(|| ConstraintViolation::BelowMinimum(min.to_string()))
@@ -1564,7 +1619,7 @@ fn evaluate_basic_expression(
         }
         NumberWithUnits(number_definition) => {
             let preferred_units = number_definition.preferred_units();
-            let (computed, value) = match computed {
+            let (output, value, source_unit) = match computed {
                 ComputedItem::Float(value) => {
                     if preferred_units != UnitId::None {
                         return Err(expected_definition_value_error(
@@ -1574,7 +1629,7 @@ fn evaluate_basic_expression(
                             span,
                         ));
                     }
-                    (computed, value)
+                    (computed, value, UnitId::None)
                 }
                 ComputedItem::FloatWithUnit { value, unit } => {
                     if preferred_units.family_id() != unit.family_id() {
@@ -1585,22 +1640,15 @@ fn evaluate_basic_expression(
                             span,
                         ));
                     }
-                    let converted_value =
-                        convert(value, unit, preferred_units).map_err(|error| {
-                            create_error_message(
-                                MessageCategory::ExpressionEvaluation,
-                                "expression_engine_evaluation_unit_conversion_failed".into(),
-                                [("error".into(), error.into())].into_iter().collect(),
-                                Some(source.clone()),
-                                Some(SpanSet::from_span(span)),
-                            )
-                        })?;
+                    let converted_value = convert(value, unit, preferred_units)
+                        .map_err(|error| unit_conversion_error(error, source, span))?;
                     (
                         ComputedItem::FloatWithUnit {
                             value: converted_value,
                             unit: preferred_units,
                         },
-                        converted_value,
+                        value,
+                        unit,
                     )
                 }
                 ComputedItem::Boolean(_)
@@ -1616,14 +1664,16 @@ fn evaluate_basic_expression(
                     ));
                 }
             };
-            if let Some(violation) =
-                number_constraint_violation(value, &number_definition.constraint())
-            {
-                return Err(constraint_violation_error(
-                    violation, &value, None, source, span,
-                ));
-            }
-            Ok(computed)
+            validate_number_with_units_constraint(
+                value,
+                source_unit,
+                preferred_units,
+                number_definition,
+                false,
+                source,
+                span,
+            )?;
+            Ok(output)
         }
         String(_string_definition) => {
             // Validate that the computed value is a string
@@ -1645,12 +1695,72 @@ fn evaluate_basic_expression(
     }
 }
 
-/// Evaluates a number expression and converts float results to the definition's preferred units.
+/// Builds the error returned when a value cannot be converted between units.
+fn unit_conversion_error(
+    error: std::string::String,
+    source: &ShareableString,
+    span: Span,
+) -> Message {
+    create_error_message(
+        MessageCategory::ExpressionEvaluation,
+        "expression_engine_evaluation_unit_conversion_failed".into(),
+        [("error".into(), error.into())].into_iter().collect(),
+        Some(source.clone()),
+        Some(SpanSet::from_span(span)),
+    )
+}
+
+/// Checks a unit-aware definition's bounds in the stored unit family's base unit.
+fn validate_number_with_units_constraint(
+    value: f64,
+    source_unit: UnitId,
+    result_unit: UnitId,
+    definition: &NumberWithUnitsDefinition,
+    table_cell: bool,
+    source: &ShareableString,
+    span: Span,
+) -> Result<(), Message> {
+    let constraint = definition.constraint_ref();
+    if matches!(constraint, NumberConstraintEnum::None) {
+        return Ok(());
+    }
+
+    let base_unit = result_unit
+        .family_id()
+        .unit_ids()
+        .first()
+        .copied()
+        .unwrap_or(result_unit);
+    let constraint_value = convert(value, source_unit, base_unit)
+        .map_err(|error| unit_conversion_error(error, source, span))?;
+    let conversion_offset = if base_unit != UnitId::None && source_unit != base_unit {
+        let offset = convert(0.0, source_unit, base_unit)
+            .map_err(|error| unit_conversion_error(error, source, span))?;
+        Some(offset.abs())
+    } else {
+        None
+    };
+    if let Some(violation) =
+        number_constraint_violation_with_rounding(constraint_value, constraint, conversion_offset)
+    {
+        return Err(constraint_violation_error(
+            violation.with_unit(base_unit),
+            &format_with_unit(&value, source_unit),
+            table_cell.then(|| definition.description()),
+            source,
+            span,
+        ));
+    }
+    Ok(())
+}
+
+/// Evaluates a number expression and checks its bounds after converting units.
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn evaluate_number_with_units_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     basic: &BasicInputWithUnitsData,
+    table_cell: bool,
 ) -> Result<ComputedItem, Message> {
     let source = basic.data();
     let expression = string_to_expression(source)?;
@@ -1704,22 +1814,30 @@ fn evaluate_number_with_units_expression(
         }
     };
 
-    if source_unit == UnitId::None && !is_float_literal && !is_identifier_reference {
-        return Ok(ComputedItem::Float(value));
-    }
-
-    let value =
-        convert(value, source_unit, number_definition.preferred_units()).map_err(|error| {
-            create_error_message(
-                MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_unit_conversion_failed".into(),
-                [("error".into(), error.into())].into_iter().collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(span)),
-            )
-        })?;
-
-    Ok(computed_float(value, number_definition.preferred_units()))
+    let (source_unit, result_unit) =
+        if source_unit == UnitId::None && !is_float_literal && !is_identifier_reference {
+            // Tables store bare formulas in the column unit; standalone formulas stay unitless.
+            let unit = if table_cell {
+                number_definition.preferred_units()
+            } else {
+                UnitId::None
+            };
+            (unit, unit)
+        } else {
+            (source_unit, number_definition.preferred_units())
+        };
+    let output_value = convert(value, source_unit, result_unit)
+        .map_err(|error| unit_conversion_error(error, source, span))?;
+    validate_number_with_units_constraint(
+        value,
+        source_unit,
+        result_unit,
+        number_definition,
+        table_cell,
+        source,
+        span,
+    )?;
+    Ok(computed_float(output_value, result_unit))
 }
 
 /// Rejects missing constrained cells and validates adjacent values after unit conversion.
@@ -2133,7 +2251,8 @@ fn evaluate_table_with_units_expression(
                     .and_then(|units| units.get(j))
                     .copied()
                     .unwrap_or(UnitId::None);
-                let data = match convert(*data, source_unit, column_definition.preferred_units()) {
+                let result_unit = column_definition.preferred_units();
+                let converted = match convert(*data, source_unit, result_unit) {
                     Ok(value) => value,
                     Err(error) => {
                         errors.push(create_error_message(
@@ -2161,18 +2280,18 @@ fn evaluate_table_with_units_expression(
                         continue;
                     }
                 };
-                if let Some(violation) =
-                    number_constraint_violation(data, &column_definition.constraint())
-                {
-                    errors.push(constraint_violation_error(
-                        violation,
-                        &data,
-                        Some(column_definition.description()),
-                        &parameter_source,
-                        parameter_span,
-                    ));
+                if let Err(error) = validate_number_with_units_constraint(
+                    *data,
+                    source_unit,
+                    result_unit,
+                    column_definition,
+                    true,
+                    &parameter_source,
+                    parameter_span,
+                ) {
+                    errors.push(error);
                 }
-                converted_row.push(data);
+                converted_row.push(converted);
             }
             converted_rows.push(converted_row);
         }
@@ -2235,8 +2354,12 @@ fn evaluate_table_with_units_expression(
                 unit.clone(),
             );
 
-            match evaluate_number_with_units_expression(computed_data, functions, &basic_input_data)
-            {
+            match evaluate_number_with_units_expression(
+                computed_data,
+                functions,
+                &basic_input_data,
+                true,
+            ) {
                 Ok(ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, unit: _ }) => {
                     evaluated_row.push(value);
                 }
@@ -2306,6 +2429,7 @@ pub(crate) fn evaluator(
                     computed_data,
                     functions,
                     basic_with_units_data,
+                    false,
                 ) {
                     Ok(computed_item) => {
                         result.insert(key.clone(), computed_item);
@@ -3801,6 +3925,262 @@ mod tests {
             panic!("Expected a unitless computed table");
         };
         assert_eq!(table.rows(), &[vec![1.0]]);
+    }
+
+    #[test]
+    fn number_with_units_checks_constraints_after_unit_conversion() {
+        for (value, units, preferred_units, constraint, expected_output, expected_error) in [
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "200.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 2.0,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::max(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 0.5,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "150.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 150.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 35.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.35, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "0.0 - 1.0",
+                UnitId::Length_Meter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(0.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::none(),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1e308,
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            // -400 °F is exactly 33.15 K, but the offset conversion lands several ULPs below.
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: -400.0,
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+        ] {
+            let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+                "length",
+                constraint,
+                preferred_units,
+            ));
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                    definition,
+                    value.into(),
+                    units.string_id().into(),
+                )),
+            )]);
+
+            let (computed, errors) =
+                evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+            assert_eq!(
+                errors.first().map(message_key),
+                expected_error,
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+            assert_eq!(
+                computed.get("length"),
+                expected_output.as_ref(),
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn basic_number_with_units_checks_constraints_in_base_units() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(1.0, true),
+            UnitId::Length_Centimeter,
+        ));
+        for (value, expected_error) in [(50.0, true), (150.0, false)] {
+            let computed_data = BTreeMap::from([(
+                "x".into(),
+                ComputedItem::FloatWithUnit {
+                    value,
+                    unit: UnitId::Length_Centimeter,
+                },
+            )]);
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::Basic(BasicInputData::new(definition.clone(), "x".into())),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+
+            if expected_error {
+                assert!(output.is_empty());
+                let error = errors.first().expect("constraint error");
+                assert_eq!(
+                    message_key(error),
+                    "expression_engine_evaluation_value_below_minimum"
+                );
+                let params = error.translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            } else {
+                assert!(errors.is_empty());
+                assert_eq!(
+                    output.get("length"),
+                    Some(&ComputedItem::FloatWithUnit {
+                        value,
+                        unit: UnitId::Length_Centimeter,
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn table_with_units_checks_inline_and_referenced_cells_in_base_units() {
+        let preferred_unit = UnitId::Length_Centimeter;
+        let definition = TableWithUnitsDefinition::new(
+            "Length Table",
+            vec![(
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::min(1.0, true),
+                    preferred_unit,
+                ),
+            )],
+        );
+        for (reference, formula, value, valid) in [
+            ("", "25.0 + 25.0", 50.0, false),
+            ("", "50.0 + 50.0", 100.0, true),
+            ("source_table", "", 50.0, false),
+            ("source_table", "", 100.0, true),
+        ] {
+            let computed_data = BTreeMap::from([(
+                "source_table".into(),
+                ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                    vec!["length".into()],
+                    vec![preferred_unit],
+                    vec![vec![value]],
+                )),
+            )]);
+            let input_data = BTreeMap::from([(
+                "table".into(),
+                ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                    definition.clone(),
+                    reference.into(),
+                    vec![preferred_unit.string_id().into()],
+                    vec![vec![formula.into()]],
+                )),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+            if valid {
+                assert!(errors.is_empty());
+                let ComputedItem::TableWithUnits(table) = &output["table"] else {
+                    panic!("Expected a computed table with units");
+                };
+                assert_eq!(table.units(), &[preferred_unit]);
+                assert_eq!(table.rows(), &[vec![value]]);
+            } else {
+                assert!(output.is_empty());
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    message_key(errors.first().unwrap()),
+                    "expression_engine_evaluation_table_value_below_minimum"
+                );
+                let params = errors.first().unwrap().translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            }
+        }
     }
 
     #[test]
