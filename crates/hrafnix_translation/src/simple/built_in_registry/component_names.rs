@@ -93,6 +93,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "3D lookup table",
+        HashMap::from([
+            ("en", "3D lookup table"),
+            ("zh", "三维查找表"),
+            ("de", "3D-Nachschlagetabelle"),
+            ("es", "Tabla de búsqueda 3D"),
+            ("fr", "Table de correspondance 3D"),
+            ("ja", "3次元ルックアップテーブル"),
+            ("ko", "3차원 룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "4/2 directional valve",
         HashMap::from([
             ("en", "4/2 directional valve"),
@@ -1797,6 +1809,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Signal logger",
+        HashMap::from([
+            ("en", "Signal logger"),
+            ("zh", "信号记录器"),
+            ("de", "Signal-Logger"),
+            ("es", "Registrador de señales"),
+            ("fr", "Enregistreur de signaux"),
+            ("ja", "信号ロガー"),
+            ("ko", "신호 로거"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Signal sink",
         HashMap::from([
             ("en", "Signal sink"),
@@ -1929,6 +1953,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Steady-state identifier",
+        HashMap::from([
+            ("en", "Steady-state identifier"),
+            ("zh", "稳态辨识器"),
+            ("de", "Stationärzustands-Identifikator"),
+            ("es", "Identificador de estado estacionario"),
+            ("fr", "Identificateur d'état permanent"),
+            ("ja", "定常状態識別子"),
+            ("ko", "정상 상태 식별자"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Step",
         HashMap::from([
             ("en", "Step"),
@@ -1938,6 +1974,30 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Marche"),
             ("ja", "ステップ"),
             ("ko", "계단"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Step with exponential delay",
+        HashMap::from([
+            ("en", "Step with exponential delay"),
+            ("zh", "指数延迟阶跃"),
+            ("de", "Sprung mit exponentieller Verzögerung"),
+            ("es", "Escalón con retardo exponencial"),
+            ("fr", "Échelon avec retard exponentiel"),
+            ("ja", "指数遅延ステップ"),
+            ("ko", "지수 지연 계단"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Stop simulation",
+        HashMap::from([
+            ("en", "Stop simulation"),
+            ("zh", "停止仿真"),
+            ("de", "Simulation beenden"),
+            ("es", "Detener simulación"),
+            ("fr", "Arrêter la simulation"),
+            ("ja", "シミュレーション停止"),
+            ("ko", "시뮬레이션 중지"),
         ]),
     );
     translation_map.set_translation_key(

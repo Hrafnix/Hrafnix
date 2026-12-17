@@ -4,6 +4,8 @@
 //! sources and sinks, filters and transfer functions, non-linearities, and a
 //! PID controller. Ports carry scalar signals. Parameters use dimensionless
 //! values unless they carry a physical unit such as time or frequency.
+//! AND, OR, XOR, NOT, and Counter expose a Logical threshold (`p_threshold`, default `0.5`).
+//! The intended logic convention is that only inputs strictly above the threshold are true.
 //! Expression-variable schemas are empty; simulation state and results do not
 //! belong in them. No dynamics are implemented in these static definitions.
 
@@ -63,10 +65,14 @@ pub mod jk_latch_v1;
 pub mod log10_v1;
 /// Built-in `log_v1` signal component.
 pub mod log_v1;
+/// Built-in `logger_v1` signal component.
+pub mod logger_v1;
 /// Built-in `lookup_table_1d_v1` signal component.
 pub mod lookup_table_1d_v1;
 /// Built-in `lookup_table_2d_v1` signal component.
 pub mod lookup_table_2d_v1;
+/// Built-in `lookup_table_3d_v1` signal component.
+pub mod lookup_table_3d_v1;
 /// Built-in `lp1_filter_v1` signal component.
 pub mod lp1_filter_v1;
 /// Built-in `lp2_filter_v1` signal component.
@@ -131,8 +137,14 @@ pub mod square_wave_v1;
 pub mod sr_latch_v1;
 /// Built-in `staircase_v1` signal component.
 pub mod staircase_v1;
+/// Built-in `steady_state_identifier_v1` signal component.
+pub mod steady_state_identifier_v1;
+/// Built-in `step_exponential_delay_v1` signal component.
+pub mod step_exponential_delay_v1;
 /// Built-in `step_v1` signal component.
 pub mod step_v1;
+/// Built-in `stop_simulation_v1` signal component.
+pub mod stop_simulation_v1;
 /// Built-in `subtract_v1` signal component.
 pub mod subtract_v1;
 /// Built-in `sum_v1` signal component.
@@ -193,7 +205,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 74);
+        assert_eq!(count, 79);
     }
 
     #[test]

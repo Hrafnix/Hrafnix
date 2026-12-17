@@ -173,7 +173,7 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
     assert_eq!(versions.len(), 1);
     assert_eq!(versions.rev().collect::<Vec<_>>(), vec![1]);
     let definitions = registry::definitions();
-    assert_eq!(definitions.len(), 193);
+    assert_eq!(definitions.len(), 198);
     assert_eq!(
         definitions
             .rev()
@@ -191,7 +191,10 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("signal", "tan", 1),
             builtin_component_key!("signal", "sum", 1),
             builtin_component_key!("signal", "subtract", 1),
+            builtin_component_key!("signal", "stop_simulation", 1),
+            builtin_component_key!("signal", "step_exponential_delay", 1),
             builtin_component_key!("signal", "step", 1),
+            builtin_component_key!("signal", "steady_state_identifier", 1),
             builtin_component_key!("signal", "staircase", 1),
             builtin_component_key!("signal", "sr_latch", 1),
             builtin_component_key!("signal", "square_wave", 1),
@@ -224,8 +227,10 @@ fn public_browsing_iterators_support_reverse_order_and_outlive_lookup_keys() {
             builtin_component_key!("signal", "max", 1),
             builtin_component_key!("signal", "lp2_filter", 1),
             builtin_component_key!("signal", "lp1_filter", 1),
+            builtin_component_key!("signal", "lookup_table_3d", 1),
             builtin_component_key!("signal", "lookup_table_2d", 1),
             builtin_component_key!("signal", "lookup_table_1d", 1),
+            builtin_component_key!("signal", "logger", 1),
             builtin_component_key!("signal", "log10", 1),
             builtin_component_key!("signal", "log", 1),
             builtin_component_key!("signal", "jk_latch", 1),
