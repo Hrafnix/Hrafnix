@@ -30,7 +30,8 @@
 
 use crate::BuiltInComponentDefinition;
 use hrafnix_keys::{
-    BuiltinComponentKey, ComponentKey, ConstPaletteCategoryKey, PaletteCategoryKey, PluginKey,
+    BuiltinComponentKey, ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey,
+    PaletteCategoryKey, PluginKey,
 };
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
@@ -88,6 +89,23 @@ impl Registry {
                 .or_default()
                 .insert(key.version(), definition);
             assert!(previous.is_none(), "built-in component keys must be unique");
+        }
+        for &definition in &definitions {
+            if let Some(replacement) = definition
+                .deprecation()
+                .and_then(|notice| notice.suggested_component())
+            {
+                assert!(
+                    replacement != definition.key(),
+                    "deprecated component cannot suggest itself as a replacement"
+                );
+                let exists = plugins
+                    .get(replacement.plugin().as_str())
+                    .and_then(|components| components.get(replacement.component_key().as_str()))
+                    .and_then(|versions| versions.get(&replacement.version()))
+                    .is_some();
+                assert!(exists, "deprecation suggested component must be registered");
+            }
         }
         let mut categories = CategoryMap::new();
         for components in plugins.values() {
@@ -167,12 +185,24 @@ const fn identifiers_equal(first: &str, second: &str) -> bool {
     }
 }
 
-/// Validates the actual definitions' declared keys at compile time.
+/// Compares declared component keys in const evaluation.
+const fn keys_equal(first: ConstBuiltinComponentKey, second: ConstBuiltinComponentKey) -> bool {
+    first.version() == second.version()
+        && identifiers_equal(first.plugin().as_str(), second.plugin().as_str())
+        && identifiers_equal(
+            first.component_key().as_str(),
+            second.component_key().as_str(),
+        )
+}
+
+/// Validates the actual definitions' declared keys and deprecation targets at compile time.
 ///
 /// # Panics
 ///
-/// Panics when a declared version is zero or two definitions declare the same key.
-const fn validate_definitions(mut definitions: &[&BuiltInComponentDefinition]) {
+/// Panics when a declared version is zero, two definitions declare the same key,
+/// or a deprecation notice suggests itself or an unregistered replacement.
+const fn validate_definitions(all_definitions: &[&BuiltInComponentDefinition]) {
+    let mut definitions = all_definitions;
     while let [definition, remaining @ ..] = definitions {
         let key = definition.key();
         assert!(
@@ -181,17 +211,29 @@ const fn validate_definitions(mut definitions: &[&BuiltInComponentDefinition]) {
         );
         let mut candidates = remaining;
         while let [candidate, rest @ ..] = candidates {
-            let other = candidate.key();
             assert!(
-                key.version() != other.version()
-                    || !identifiers_equal(key.plugin().as_str(), other.plugin().as_str())
-                    || !identifiers_equal(
-                        key.component_key().as_str(),
-                        other.component_key().as_str()
-                    ),
+                !keys_equal(key, candidate.key()),
                 "built-in component keys must be unique"
             );
             candidates = rest;
+        }
+        if let Some(notice) = definition.deprecation()
+            && let Some(replacement) = notice.suggested_component()
+        {
+            assert!(
+                !keys_equal(key, replacement),
+                "deprecated component cannot suggest itself as a replacement"
+            );
+            let mut targets = all_definitions;
+            let mut found = false;
+            while let [target, rest @ ..] = targets {
+                if keys_equal(target.key(), replacement) {
+                    found = true;
+                    break;
+                }
+                targets = rest;
+            }
+            assert!(found, "deprecation suggested component must be registered");
         }
         definitions = remaining;
     }
@@ -286,6 +328,7 @@ pub fn latest(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ComponentDeprecation;
     use crate::definitions::built_in_component_definition::built_in_component_definition;
     use crate::definitions::icon_definition::icon_definition;
     use hrafnix_keys::builtin_component_key;
@@ -793,5 +836,99 @@ mod tests {
     fn initialization_does_not_silently_replace_duplicate_definitions() {
         let definition = &crate::components::signal::gain_v1::DEFINITION;
         let _registry = Registry::new(&[definition, definition]);
+    }
+
+    #[test]
+    #[should_panic(expected = "deprecated component cannot suggest itself as a replacement")]
+    fn deprecation_rejects_self_replacement() {
+        use crate::definitions::component_deprecation::DeprecationScope;
+        use hrafnix_domain::minimum_version::MinimumVersion;
+
+        static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", 1),
+            "Example",
+            "An example built-in component.",
+            category = "math",
+            MinimumVersion::new(0, 1),
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+            deprecation = ComponentDeprecation::new(
+                DeprecationScope::Version,
+                "Superseded.",
+                MinimumVersion::new(0, 2),
+                "Use the replacement.",
+                Some(builtin_component_key!("example_plugin", "example", 1)),
+            ),
+        );
+        validate_definitions(&[&DEFINITION]);
+    }
+
+    #[test]
+    #[should_panic(expected = "deprecation suggested component must be registered")]
+    fn deprecation_rejects_unregistered_replacement() {
+        use crate::definitions::component_deprecation::DeprecationScope;
+        use hrafnix_domain::minimum_version::MinimumVersion;
+
+        static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", 1),
+            "Example",
+            "An example built-in component.",
+            category = "math",
+            MinimumVersion::new(0, 1),
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+            deprecation = ComponentDeprecation::new(
+                DeprecationScope::Version,
+                "Superseded.",
+                MinimumVersion::new(0, 2),
+                "Upgrade to version 2.",
+                Some(builtin_component_key!("example_plugin", "example", 2)),
+            ),
+        );
+        validate_definitions(&[&DEFINITION]);
+    }
+
+    #[test]
+    fn deprecation_accepts_registered_replacement() {
+        use crate::definitions::component_deprecation::DeprecationScope;
+        use hrafnix_domain::minimum_version::MinimumVersion;
+
+        static OLD: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", 1),
+            "Example",
+            "An example built-in component.",
+            category = "math",
+            MinimumVersion::new(0, 1),
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+            deprecation = ComponentDeprecation::new(
+                DeprecationScope::Version,
+                "Superseded.",
+                MinimumVersion::new(0, 2),
+                "Upgrade to version 2.",
+                Some(builtin_component_key!("example_plugin", "example", 2)),
+            ),
+        );
+        static NEW: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("example_plugin", "example", 2),
+            "Example",
+            "An example built-in component.",
+            category = "math",
+            MinimumVersion::new(0, 1),
+            hrafnix_datastore::const_parameter_object!([]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+        );
+        const { validate_definitions(&[&OLD, &NEW]) };
+        let registry = Registry::new(&[&OLD, &NEW]);
+        assert!(registry.get(&OLD.key().into()).is_some());
+        assert!(registry.get(&NEW.key().into()).is_some());
     }
 }

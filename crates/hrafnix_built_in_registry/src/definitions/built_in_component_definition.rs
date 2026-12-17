@@ -1,4 +1,4 @@
-use crate::definitions::{IconDefinition, PortDefinition};
+use crate::definitions::{ComponentDeprecation, IconDefinition, PortDefinition};
 use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
@@ -32,6 +32,8 @@ pub struct BuiltInComponentDefinition {
     ports: &'static [PortDefinition],
     /// Translation catalog keys for additional palette search terms.
     search_terms: &'static [&'static str],
+    /// Advisory removal notice for the component or this version.
+    deprecation: Option<ComponentDeprecation>,
     /// Optional cross-item constraint validator for evaluated parameters and variables.
     check_constraints: Option<ConstraintCheckFn>,
 }
@@ -51,8 +53,15 @@ impl BuiltInComponentDefinition {
         icon: IconDefinition,
         ports: &'static [PortDefinition],
         search_terms: &'static [&'static str],
+        deprecation: Option<ComponentDeprecation>,
         check_constraints: Option<ConstraintCheckFn>,
     ) -> Self {
+        if let Some(notice) = deprecation {
+            assert!(
+                notice.removal_version().is_newer_than(minimum_version),
+                "planned removal must be newer than the component's minimum Hrafnix version"
+            );
+        }
         Self {
             key,
             display_name,
@@ -64,6 +73,7 @@ impl BuiltInComponentDefinition {
             icon,
             ports,
             search_terms,
+            deprecation,
             check_constraints,
         }
     }
@@ -84,6 +94,14 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn search_terms(&self) -> &'static [&'static str] {
         self.search_terms
+    }
+
+    /// Returns the advisory notice declared on this definition, if any.
+    ///
+    /// Notices are not inherited from other versions and do not change lookup, search, or execution.
+    #[must_use]
+    pub const fn deprecation(&self) -> Option<ComponentDeprecation> {
+        self.deprecation
     }
 
     /// Returns the translation catalog keys for the palette path: plugin first, then category.
@@ -174,6 +192,13 @@ impl BuiltInComponentDefinition {
 ///     ports,
 ///     // Optional:
 ///     search_terms = ["palette_search_example"],
+///     deprecation = ComponentDeprecation::new(
+///         DeprecationScope::Version,
+///         "The newer version fixes rounding errors.",
+///         MinimumVersion::new(0, 3),
+///         "Upgrade to version 2.",
+///         Some(builtin_component_key!("example", "component", 2)),
+///     ),
 ///     check_constraints = validator_fn,
 /// )
 /// ```
@@ -195,6 +220,8 @@ impl BuiltInComponentDefinition {
 ///   fit within `icon.dimensions()`.
 /// - `search_terms = [...]` (optional): translation keys for additional search terms.
 ///   Defaults to an empty array.
+/// - `deprecation = ...` (optional): a [`ComponentDeprecation`] notice for the component
+///   or this version. The removal release must be newer than `minimum_version`.
 /// - `check_constraints = ...` (optional): [`ConstraintCheckFn`] validating cross-item
 ///   relationships between evaluated parameters and variables.
 ///
@@ -235,6 +262,7 @@ macro_rules! built_in_component_definition {
         $icon:expr,
         [$($port:expr),* $(,)?]
         $(, search_terms = [$($search_term:expr),* $(,)?])?
+        $(, deprecation = $deprecation:expr)?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         built_in_component_definition!(
@@ -248,6 +276,7 @@ macro_rules! built_in_component_definition {
             $icon,
             &[$($port),*]
             $(, search_terms = [$($search_term),*])?
+            $(, deprecation = $deprecation)?
             $(, check_constraints = $check_constraints)?,
         )
     };
@@ -262,6 +291,7 @@ macro_rules! built_in_component_definition {
         $icon:expr,
         $ports:expr
         $(, search_terms = [$($search_term:expr),* $(,)?])?
+        $(, deprecation = $deprecation:expr)?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         const {
@@ -273,6 +303,14 @@ macro_rules! built_in_component_definition {
             let icon: $crate::IconDefinition = $icon;
             let dimensions = icon.dimensions();
             let ports: &'static [$crate::PortDefinition] = $ports;
+            let deprecation = {
+                let value: Option<$crate::ComponentDeprecation> = None;
+                $(
+                    let _ = value;
+                    let value = Some($deprecation);
+                )?
+                value
+            };
             let check_constraints: Option<$crate::ConstraintCheckFn> = {
                 let value: Option<$crate::ConstraintCheckFn> = None;
                 $(
@@ -327,6 +365,7 @@ macro_rules! built_in_component_definition {
                 icon,
                 ports,
                 &[$($($search_term),*)?],
+                deprecation,
                 check_constraints,
             )
         }
@@ -390,6 +429,69 @@ mod tests {
         assert_eq!(definition.variables().count(), 0);
         assert_eq!(definition.icon().svg_image(), "<svg></svg>");
         assert_eq!(definition.ports().len(), 2);
+        assert_eq!(definition.deprecation(), None);
+    }
+
+    #[test]
+    fn deprecation_records_migration_guidance_and_stays_local_to_the_definition() {
+        use crate::DeprecationScope;
+
+        const REPLACEMENT: ConstBuiltinComponentKey =
+            builtin_component_key!("builtin", "example", 1);
+
+        macro_rules! example_definition {
+            ($version:expr, $notice:expr) => {
+                built_in_component_definition!(
+                    builtin_component_key!("builtin", "example", $version),
+                    "Example",
+                    "An example with a planned removal.",
+                    category = "math",
+                    MinimumVersion::new(0, 1),
+                    hrafnix_datastore::const_parameter_object!([]),
+                    hrafnix_datastore::const_variable_object!([]),
+                    icon_definition!("<svg></svg>", (32, 32)),
+                    [],
+                    deprecation = $notice,
+                )
+            };
+        }
+
+        let version = example_definition!(
+            2,
+            ComponentDeprecation::new(
+                DeprecationScope::Version,
+                "This version was superseded.",
+                MinimumVersion::new(0, 3),
+                "Switch to the supported version.",
+                Some(REPLACEMENT),
+            )
+        );
+        let notice = version.deprecation().unwrap();
+        assert_eq!(notice.scope(), DeprecationScope::Version);
+        assert_eq!(notice.reason(), "This version was superseded.");
+        assert_eq!(notice.removal_version(), MinimumVersion::new(0, 3));
+        assert_eq!(
+            notice.suggested_action(),
+            "Switch to the supported version."
+        );
+        assert_eq!(notice.suggested_component(), Some(REPLACEMENT));
+
+        let component = example_definition!(
+            3,
+            ComponentDeprecation::new(
+                DeprecationScope::Component,
+                "The component is no longer maintained.",
+                MinimumVersion::new(1, 0),
+                "Remove it from the model.",
+                None,
+            )
+        );
+        let notice = component.deprecation().unwrap();
+        assert_eq!(notice.scope(), DeprecationScope::Component);
+        assert_eq!(notice.removal_version(), MinimumVersion::new(1, 0));
+        assert_eq!(notice.suggested_component(), None);
+        assert_eq!(V1_DEFINITION.key(), REPLACEMENT);
+        assert_eq!(V1_DEFINITION.deprecation(), None);
     }
 
     #[test]

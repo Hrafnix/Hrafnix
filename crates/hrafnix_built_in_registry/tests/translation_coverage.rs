@@ -168,6 +168,10 @@ fn every_built_in_label_has_a_translation() {
 
     for definition in definitions() {
         let mut labels = BTreeSet::from([definition.display_name(), definition.description()]);
+        if let Some(deprecation) = definition.deprecation() {
+            labels.insert(deprecation.reason());
+            labels.insert(deprecation.suggested_action());
+        }
         labels.extend(
             definition
                 .ports()
