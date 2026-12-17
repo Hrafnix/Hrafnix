@@ -3546,6 +3546,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Logical threshold",
+        HashMap::from([
+            ("en", "Logical threshold"),
+            ("zh", "逻辑阈值"),
+            ("de", "Logikschwelle"),
+            ("es", "Umbral lógico"),
+            ("fr", "Seuil logique"),
+            ("ja", "論理しきい値"),
+            ("ko", "논리 임계값"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Lookup table",
         HashMap::from([
             ("en", "Lookup table"),

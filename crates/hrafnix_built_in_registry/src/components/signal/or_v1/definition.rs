@@ -2,6 +2,7 @@ use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
+use hrafnix_datastore::{const_item, const_number};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
@@ -15,7 +16,10 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     "Or",
     "Outputs true when at least one scalar input is true.",
     MinimumVersion::new(0, 1),
-    hrafnix_datastore::const_parameter_object!([]),
+    hrafnix_datastore::const_parameter_object!([(
+        "p_threshold",
+        const_item!(number = const_number!("Logical threshold", default = "0.5")),
+    ),]),
     hrafnix_datastore::const_variable_object!([]),
     icon_definition!(include_str!("or.svg"), (32, 32)),
     [

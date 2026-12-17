@@ -263,7 +263,7 @@ const TRANSLATION_KEYS: [&str; 254] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 645] = [
+const TRANSLATION_TEXTS: [&str; 646] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -582,6 +582,7 @@ const TRANSLATION_TEXTS: [&str; 645] = [
     "Load-sensing port",
     "Logged variables",
     "Logging interval",
+    "Logical threshold",
     "Logs connected input signals to a file at the configured interval.",
     "Lookup table",
     "Lossless T-connector",

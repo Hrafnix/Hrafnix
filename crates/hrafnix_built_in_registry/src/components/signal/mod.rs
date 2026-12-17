@@ -4,6 +4,8 @@
 //! sources and sinks, filters and transfer functions, non-linearities, and a
 //! PID controller. Ports carry scalar signals. Parameters use dimensionless
 //! values unless they carry a physical unit such as time or frequency.
+//! AND, OR, XOR, NOT, and Counter expose a Logical threshold (`p_threshold`, default `0.5`).
+//! The intended logic convention is that only inputs strictly above the threshold are true.
 //! Expression-variable schemas are empty; simulation state and results do not
 //! belong in them. No dynamics are implemented in these static definitions.
 

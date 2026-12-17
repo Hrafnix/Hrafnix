@@ -2,7 +2,7 @@ use crate::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
-use hrafnix_datastore::{const_boolean, const_item};
+use hrafnix_datastore::{const_boolean, const_item, const_number};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
@@ -24,6 +24,10 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         (
             "p_count_falling_edges",
             const_item!(boolean = const_boolean!("Count falling edges", default = true))
+        ),
+        (
+            "p_threshold",
+            const_item!(number = const_number!("Logical threshold", default = "0.5")),
         ),
     ]),
     hrafnix_datastore::const_variable_object!([]),
