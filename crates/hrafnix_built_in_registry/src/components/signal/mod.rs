@@ -9,164 +9,49 @@
 //! Expression-variable schemas are empty; simulation state and results do not
 //! belong in them. No dynamics are implemented in these static definitions.
 
-/// Built-in `absolute_value_v1` signal component.
-pub mod absolute_value_v1;
-/// Built-in `acos_v1` signal component.
-pub mod acos_v1;
-/// Built-in `add_v1` signal component.
-pub mod add_v1;
-/// Built-in `additive_noise_v1` signal component.
-pub mod additive_noise_v1;
-/// Built-in `and_v1` signal component.
-pub mod and_v1;
-/// Built-in `asin_v1` signal component.
-pub mod asin_v1;
-/// Built-in `atan2_v1` signal component.
-pub mod atan2_v1;
-/// Built-in `atan_v1` signal component.
-pub mod atan_v1;
-/// Built-in `ceil_v1` signal component.
-pub mod ceil_v1;
-/// Built-in `constant_v1` signal component.
-pub mod constant_v1;
-/// Built-in `cos_v1` signal component.
-pub mod cos_v1;
-/// Built-in `cosh_v1` signal component.
-pub mod cosh_v1;
-/// Built-in `counter_v1` signal component.
-pub mod counter_v1;
-/// Built-in `dead_zone_v1` signal component.
-pub mod dead_zone_v1;
-/// Built-in `divide_v1` signal component.
-pub mod divide_v1;
-/// Built-in `dual_route_v1` signal component.
-pub mod dual_route_v1;
-/// Built-in `exp_v1` signal component.
-pub mod exp_v1;
-/// Built-in `first_order_transfer_function_v1` signal component.
-pub mod first_order_transfer_function_v1;
-/// Built-in `floor_v1` signal component.
-pub mod floor_v1;
-/// Built-in `gain_v1` signal component.
-pub mod gain_v1;
-/// Built-in `greater_than_v1` signal component.
-pub mod greater_than_v1;
-/// Built-in `hp1_filter_v1` signal component.
-pub mod hp1_filter_v1;
-/// Built-in `hp2_filter_v1` signal component.
-pub mod hp2_filter_v1;
-/// Built-in `hysteresis_v1` signal component.
-pub mod hysteresis_v1;
-/// Built-in `integrator_v1` signal component.
-pub mod integrator_v1;
-/// Built-in `jk_latch_v1` signal component.
-pub mod jk_latch_v1;
-/// Built-in `log10_v1` signal component.
-pub mod log10_v1;
-/// Built-in `log_v1` signal component.
-pub mod log_v1;
-/// Built-in `logger_v1` signal component.
-pub mod logger_v1;
-/// Built-in `lookup_table_1d_v1` signal component.
-pub mod lookup_table_1d_v1;
-/// Built-in `lookup_table_2d_v1` signal component.
-pub mod lookup_table_2d_v1;
-/// Built-in `lookup_table_3d_v1` signal component.
-pub mod lookup_table_3d_v1;
-/// Built-in `lp1_filter_v1` signal component.
-pub mod lp1_filter_v1;
-/// Built-in `lp2_filter_v1` signal component.
-pub mod lp2_filter_v1;
-/// Built-in `max_v1` signal component.
-pub mod max_v1;
-/// Built-in `min_v1` signal component.
-pub mod min_v1;
-/// Built-in `multiply_v1` signal component.
-pub mod multiply_v1;
-/// Built-in `noise_generator_v1` signal component.
-pub mod noise_generator_v1;
-/// Built-in `not_v1` signal component.
-pub mod not_v1;
-/// Built-in `or_v1` signal component.
-pub mod or_v1;
-/// Built-in `pi_lead_v1` signal component.
-pub mod pi_lead_v1;
-/// Built-in `pid_v1` signal component.
-pub mod pid_v1;
-/// Built-in `power_v1` signal component.
-pub mod power_v1;
-/// Built-in `pulse_v1` signal component.
-pub mod pulse_v1;
-/// Built-in `pulse_wave_v1` signal component.
-pub mod pulse_wave_v1;
-/// Built-in `quad_route_v1` signal component.
-pub mod quad_route_v1;
-/// Built-in `ramp_v1` signal component.
-pub mod ramp_v1;
-/// Built-in `rate_limiter_v1` signal component.
-pub mod rate_limiter_v1;
-/// Built-in `round_v1` signal component.
-pub mod round_v1;
-/// Built-in `sample_and_hold_v1` signal component.
-pub mod sample_and_hold_v1;
-/// Built-in `saturation_v1` signal component.
-pub mod saturation_v1;
-/// Built-in `second_order_transfer_function_v1` signal component.
-pub mod second_order_transfer_function_v1;
-/// Built-in `sign_v1` signal component.
-pub mod sign_v1;
-/// Built-in `sin_v1` signal component.
-pub mod sin_v1;
-/// Built-in `sine_wave_v1` signal component.
-pub mod sine_wave_v1;
-/// Built-in `sinh_v1` signal component.
-pub mod sinh_v1;
-/// Built-in `sink_v1` signal component.
-pub mod sink_v1;
-/// Built-in `smaller_than_v1` signal component.
-pub mod smaller_than_v1;
-/// Built-in `soft_step_v1` signal component.
-pub mod soft_step_v1;
-/// Built-in `square_root_v1` signal component.
-pub mod square_root_v1;
-/// Built-in `square_v1` signal component.
-pub mod square_v1;
-/// Built-in `square_wave_v1` signal component.
-pub mod square_wave_v1;
-/// Built-in `sr_latch_v1` signal component.
-pub mod sr_latch_v1;
-/// Built-in `staircase_v1` signal component.
-pub mod staircase_v1;
-/// Built-in `steady_state_identifier_v1` signal component.
-pub mod steady_state_identifier_v1;
-/// Built-in `step_exponential_delay_v1` signal component.
-pub mod step_exponential_delay_v1;
-/// Built-in `step_v1` signal component.
-pub mod step_v1;
-/// Built-in `stop_simulation_v1` signal component.
-pub mod stop_simulation_v1;
-/// Built-in `subtract_v1` signal component.
-pub mod subtract_v1;
-/// Built-in `sum_v1` signal component.
-pub mod sum_v1;
-/// Built-in `tan_v1` signal component.
-pub mod tan_v1;
-/// Built-in `tanh_v1` signal component.
-pub mod tanh_v1;
-/// Built-in `time_delay_v1` signal component.
-pub mod time_delay_v1;
-/// Built-in `time_v1` signal component.
-pub mod time_v1;
-/// Built-in `timestep_v1` signal component.
-pub mod timestep_v1;
-/// Built-in `triple_route_v1` signal component.
-pub mod triple_route_v1;
-/// Built-in `unit_delay_v1` signal component.
-pub mod unit_delay_v1;
-/// Built-in `variable_time_delay_v1` signal component.
-pub mod variable_time_delay_v1;
-/// Built-in `xor_v1` signal component.
-pub mod xor_v1;
+/// Filters, transfer functions, and controllers.
+pub mod filters_and_control;
+/// Logical gates, comparators, counters, and latches.
+pub mod logic;
+/// Arithmetic and mathematical functions.
+pub mod math;
+/// Monitoring, logging, and simulation termination.
+pub mod monitoring;
+/// Nonlinear shaping, lookup tables, and noise injection.
+pub mod signal_shaping;
+/// Signal sources, waveforms, and simulation clocks.
+pub mod sources;
+/// Signal delays, sampling, and routing.
+pub mod timing_and_routing;
+
+// Keep the original flat Rust import paths available.
+pub use filters_and_control::{
+    first_order_transfer_function_v1, hp1_filter_v1, hp2_filter_v1, integrator_v1, lp1_filter_v1,
+    lp2_filter_v1, pi_lead_v1, pid_v1, second_order_transfer_function_v1,
+};
+pub use logic::{
+    and_v1, counter_v1, greater_than_v1, jk_latch_v1, not_v1, or_v1, smaller_than_v1, sr_latch_v1,
+    xor_v1,
+};
+pub use math::{
+    absolute_value_v1, acos_v1, add_v1, asin_v1, atan_v1, atan2_v1, ceil_v1, cos_v1, cosh_v1,
+    divide_v1, exp_v1, floor_v1, gain_v1, log_v1, log10_v1, max_v1, min_v1, multiply_v1, power_v1,
+    round_v1, sign_v1, sin_v1, sinh_v1, square_root_v1, square_v1, subtract_v1, sum_v1, tan_v1,
+    tanh_v1,
+};
+pub use monitoring::{logger_v1, sink_v1, steady_state_identifier_v1, stop_simulation_v1};
+pub use signal_shaping::{
+    additive_noise_v1, dead_zone_v1, hysteresis_v1, lookup_table_1d_v1, lookup_table_2d_v1,
+    lookup_table_3d_v1, rate_limiter_v1, saturation_v1,
+};
+pub use sources::{
+    constant_v1, noise_generator_v1, pulse_v1, pulse_wave_v1, ramp_v1, sine_wave_v1, soft_step_v1,
+    square_wave_v1, staircase_v1, step_exponential_delay_v1, step_v1, time_v1, timestep_v1,
+};
+pub use timing_and_routing::{
+    dual_route_v1, quad_route_v1, sample_and_hold_v1, time_delay_v1, triple_route_v1,
+    unit_delay_v1, variable_time_delay_v1,
+};
 
 #[cfg(test)]
 mod tests {
