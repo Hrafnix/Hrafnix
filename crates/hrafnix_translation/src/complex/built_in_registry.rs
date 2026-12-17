@@ -234,6 +234,18 @@ pub(crate) fn add_built_in_registry_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "built_in_registry_lookup_table_3d_invalid_grid",
+        HashMap::from([
+            ("en", "The 3D lookup table needs at least two coordinates on each axis and exactly one finite value for each coordinate triple"),
+            ("zh", "三维查找表的每个轴至少需要两个坐标，每组三个坐标必须恰好对应一个有限值"),
+            ("de", "Die 3D-Nachschlagetabelle benötigt mindestens zwei Koordinaten pro Achse und genau einen endlichen Wert pro Koordinatentripel"),
+            ("es", "La tabla de consulta 3D necesita al menos dos coordenadas por eje y exactamente un valor finito por cada terna de coordenadas"),
+            ("fr", "La table de correspondance 3D exige au moins deux coordonnées par axe et exactement une valeur finie par triplet de coordonnées"),
+            ("ja", "3次元ルックアップテーブルには、各軸に少なくとも2つの座標と、各座標の組に対してちょうど1つの有限値が必要です"),
+            ("ko", "3차원 조회 테이블에는 축마다 두 개 이상의 좌표와 각 좌표 삼중항에 정확히 하나의 유한한 값이 필요합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "built_in_registry_transfer_function_zero_denominator",
         HashMap::from([
             (

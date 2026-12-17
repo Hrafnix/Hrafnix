@@ -447,6 +447,7 @@ mod tests {
                 "log10",
                 "lookup_table_1d",
                 "lookup_table_2d",
+                "lookup_table_3d",
                 "lp1_filter",
                 "lp2_filter",
                 "max",

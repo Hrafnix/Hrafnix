@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 253] = [
+const TRANSLATION_KEYS: [&str; 254] = [
     "built_in_registry_lower_limit_exceeds_upper_limit",
     "built_in_registry_minimum_output_exceeds_maximum_output",
     "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
@@ -20,6 +20,7 @@ const TRANSLATION_KEYS: [&str; 253] = [
     "built_in_registry_transfer_function_zero_denominator",
     "built_in_registry_ball_screw_zero_lead",
     "built_in_registry_lookup_table_2d_invalid_grid",
+    "built_in_registry_lookup_table_3d_invalid_grid",
     "datastore_index_not_found",
     "datastore_key_conflict",
     "datastore_key_not_found",
@@ -262,7 +263,7 @@ const TRANSLATION_KEYS: [&str; 253] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 606] = [
+const TRANSLATION_TEXTS: [&str; 610] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -270,6 +271,7 @@ const TRANSLATION_TEXTS: [&str; 606] = [
     "2D lookup table",
     "3/2 directional valve",
     "3/3 proportional valve",
+    "3D lookup table",
     "4/2 directional valve",
     "4/2 proportional valve",
     "4/3 load-sensing valve",
@@ -540,6 +542,7 @@ const TRANSLATION_TEXTS: [&str; 606] = [
     "Integrates a scalar input signal over time.",
     "Integrator",
     "Interpolates a scalar output from a one-dimensional lookup table.",
+    "Interpolates a scalar output from a three-dimensional lookup table.",
     "Interpolates a scalar output from a two-dimensional lookup table.",
     "Inverts a scalar input.",
     "J input",
@@ -828,6 +831,7 @@ const TRANSLATION_TEXTS: [&str; 606] = [
     "Temperature sensor",
     "Terminates a Petri-net token when the event input triggers.",
     "The electric reference potential.",
+    "Third input",
     "Threshold between inputs 1 and 2",
     "Threshold between inputs 2 and 3",
     "Threshold between inputs 3 and 4",
@@ -862,6 +866,7 @@ const TRANSLATION_TEXTS: [&str; 606] = [
     "Voltage sensor",
     "Voltage source",
     "Volume",
+    "W",
     "Work port A",
     "Work port B",
     "Worm drive",

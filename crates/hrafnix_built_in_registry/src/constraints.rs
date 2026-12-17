@@ -237,39 +237,57 @@ pub(crate) fn check_lookup_table_2d_grid(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
 ) -> Result<(), MessageCollector> {
+    check_lookup_table_grid::<2>(parameters, "built_in_registry_lookup_table_2d_invalid_grid")
+}
+
+/// Rejects tables that cannot be interpolated on a three-dimensional grid.
+pub(crate) fn check_lookup_table_3d_grid(
+    parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<(), MessageCollector> {
+    check_lookup_table_grid::<3>(parameters, "built_in_registry_lookup_table_3d_invalid_grid")
+}
+
+/// Reports `message_key` when `p_table` is not a complete `N`-dimensional grid.
+fn check_lookup_table_grid<const N: usize>(
+    parameters: &ParameterObjectComputedData,
+    message_key: &'static str,
+) -> Result<(), MessageCollector> {
     if let Some(ComputedItem::Table(table)) = parameters.get("p_table")
-        && !is_complete_grid(table.rows())
+        && !is_complete_grid::<N>(table.rows())
     {
-        return Err(Message::error(
-            MessageCategory::Component,
-            "built_in_registry_lookup_table_2d_invalid_grid",
-        )
-        .into());
+        return Err(Message::error(MessageCategory::Component, message_key).into());
     }
     Ok(())
 }
 
-/// Checks that every coordinate pair appears exactly once with a finite value.
-fn is_complete_grid(rows: &[Vec<f64>]) -> bool {
-    let mut xs = HashSet::new();
-    let mut ys = HashSet::new();
+/// Checks that every coordinate tuple appears exactly once with a finite value.
+fn is_complete_grid<const N: usize>(rows: &[Vec<f64>]) -> bool {
+    let mut axes: [HashSet<u64>; N] = std::array::from_fn(|_| HashSet::new());
     let mut points = HashSet::new();
     for row in rows {
-        let [x, y, z] = row.as_slice() else {
+        let Some((value, coordinates)) = row.split_last() else {
             return false;
         };
-        if !x.is_finite() || !y.is_finite() || !z.is_finite() {
+        let Ok(coordinates) = <[f64; N]>::try_from(coordinates) else {
+            return false;
+        };
+        if !value.is_finite() || coordinates.iter().any(|coordinate| !coordinate.is_finite()) {
             return false;
         }
-        let coordinate_key = |value: f64| if value == 0.0 { 0 } else { value.to_bits() };
-        let (x, y) = (coordinate_key(*x), coordinate_key(*y));
-        if !points.insert((x, y)) {
+        let point = coordinates.map(|value| if value == 0.0 { 0 } else { value.to_bits() });
+        if !points.insert(point) {
             return false;
         }
-        xs.insert(x);
-        ys.insert(y);
+        for (axis, coordinate) in axes.iter_mut().zip(point) {
+            axis.insert(coordinate);
+        }
     }
-    xs.len() >= 2 && ys.len() >= 2 && xs.len().checked_mul(ys.len()) == Some(points.len())
+    axes.iter().all(|axis| axis.len() >= 2)
+        && axes
+            .iter()
+            .try_fold(1_usize, |size, axis| size.checked_mul(axis.len()))
+            == Some(points.len())
 }
 
 #[cfg(test)]
@@ -284,39 +302,51 @@ mod tests {
 
     #[test]
     fn lookup_table_rejects_missing_and_duplicate_points() {
-        let definition = &signal::lookup_table_2d_v1::DEFINITION;
-        assert!(evaluate(definition, &[]).is_ok());
-        for duplicate in [false, true] {
-            let mut parameters =
-                ParameterObjectFrozen::new(definition.parameters().into_definition()).thaw();
-            parameters
-                .edit_item("p_table", |item| {
-                    let ItemEditable::Table(table) = item else {
-                        panic!("expected a table");
-                    };
-                    if duplicate {
-                        table.set_cell(3, "x", "0.0").unwrap();
-                    } else {
-                        table.remove_row(3);
-                    }
-                    Ok(())
-                })
-                .unwrap();
-            let engine = ExpressionEngine::new();
-            let parameters = engine
-                .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
-                .unwrap();
-            let variables = VariableObjectFrozen::new(definition.variables().into_definition());
-            let variables = engine
-                .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
-                .unwrap();
-            let errors = definition
-                .check_constraints(&parameters, &variables)
-                .unwrap_err();
-            assert_eq!(
-                errors.first().unwrap().translate_data().message_key(),
-                "built_in_registry_lookup_table_2d_invalid_grid"
-            );
+        for (definition, last_row, message_key) in [
+            (
+                &signal::lookup_table_2d_v1::DEFINITION,
+                3,
+                "built_in_registry_lookup_table_2d_invalid_grid",
+            ),
+            (
+                &signal::lookup_table_3d_v1::DEFINITION,
+                7,
+                "built_in_registry_lookup_table_3d_invalid_grid",
+            ),
+        ] {
+            assert!(evaluate(definition, &[]).is_ok());
+            for duplicate in [false, true] {
+                let mut parameters =
+                    ParameterObjectFrozen::new(definition.parameters().into_definition()).thaw();
+                parameters
+                    .edit_item("p_table", |item| {
+                        let ItemEditable::Table(table) = item else {
+                            panic!("expected a table");
+                        };
+                        if duplicate {
+                            table.set_cell(last_row, "x", "0.0").unwrap();
+                        } else {
+                            table.remove_row(last_row);
+                        }
+                        Ok(())
+                    })
+                    .unwrap();
+                let engine = ExpressionEngine::new();
+                let parameters = engine
+                    .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
+                    .unwrap();
+                let variables = VariableObjectFrozen::new(definition.variables().into_definition());
+                let variables = engine
+                    .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
+                    .unwrap();
+                let errors = definition
+                    .check_constraints(&parameters, &variables)
+                    .unwrap_err();
+                assert_eq!(
+                    errors.first().unwrap().translate_data().message_key(),
+                    message_key
+                );
+            }
         }
     }
 

@@ -3118,6 +3118,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Interpolates a scalar output from a three-dimensional lookup table.",
+        HashMap::from([
+            ("en", "Interpolates a scalar output from a three-dimensional lookup table."),
+            ("zh", "从三维查找表插值标量输出。"),
+            ("de", "Interpoliert einen Skalarausgang aus einer dreidimensionalen Nachschlagetabelle."),
+            ("es", "Interpola una salida escalar a partir de una tabla de búsqueda tridimensional."),
+            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance tridimensionnelle."),
+            ("ja", "3次元ルックアップテーブルからスカラー出力を補間する。"),
+            ("ko", "3차원 룩업 테이블에서 스칼라 출력을 보간한다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Interpolates a scalar output from a two-dimensional lookup table.",
         HashMap::from([
             ("en", "Interpolates a scalar output from a two-dimensional lookup table."),
@@ -6070,6 +6082,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Third input",
+        HashMap::from([
+            ("en", "Third input"),
+            ("zh", "第三输入"),
+            ("de", "Dritter Eingang"),
+            ("es", "Tercera entrada"),
+            ("fr", "Troisième entrée"),
+            ("ja", "第3入力"),
+            ("ko", "세 번째 입력"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Threshold between inputs 1 and 2",
         HashMap::from([
             ("en", "Threshold between inputs 1 and 2"),
@@ -6235,6 +6259,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Tension"),
             ("ja", "電圧"),
             ("ko", "전압"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "W",
+        HashMap::from([
+            ("en", "W"),
+            ("zh", "W"),
+            ("de", "W"),
+            ("es", "W"),
+            ("fr", "W"),
+            ("ja", "W"),
+            ("ko", "W"),
         ]),
     );
     translation_map.set_translation_key(

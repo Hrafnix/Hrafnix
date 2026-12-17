@@ -93,6 +93,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "3D lookup table",
+        HashMap::from([
+            ("en", "3D lookup table"),
+            ("zh", "三维查找表"),
+            ("de", "3D-Nachschlagetabelle"),
+            ("es", "Tabla de búsqueda 3D"),
+            ("fr", "Table de correspondance 3D"),
+            ("ja", "3次元ルックアップテーブル"),
+            ("ko", "3차원 룩업 테이블"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "4/2 directional valve",
         HashMap::from([
             ("en", "4/2 directional valve"),

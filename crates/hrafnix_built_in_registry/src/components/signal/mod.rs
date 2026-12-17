@@ -67,6 +67,8 @@ pub mod log_v1;
 pub mod lookup_table_1d_v1;
 /// Built-in `lookup_table_2d_v1` signal component.
 pub mod lookup_table_2d_v1;
+/// Built-in `lookup_table_3d_v1` signal component.
+pub mod lookup_table_3d_v1;
 /// Built-in `lp1_filter_v1` signal component.
 pub mod lp1_filter_v1;
 /// Built-in `lp2_filter_v1` signal component.
@@ -193,7 +195,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 74);
+        assert_eq!(count, 75);
     }
 
     #[test]
