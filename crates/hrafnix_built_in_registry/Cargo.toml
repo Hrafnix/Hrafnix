@@ -24,6 +24,8 @@ glob.workspace = true
 [dev-dependencies]
 camino.workspace = true
 glob.workspace = true
+hrafnix_shareable_string.workspace = true
+hrafnix_translation.workspace = true
 
 [lints]
 workspace = true

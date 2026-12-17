@@ -1,0 +1,42 @@
+use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::icon_definition::icon_definition;
+use crate::definitions::port_definition::port_definition;
+use hrafnix_datastore::{const_boolean, const_item};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
+
+/// Registry key of this component version.
+pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("petri_net", "merge_multi", 1);
+
+/// Version 1 definition of the Multi-port merge node component.
+pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+    KEY,
+    "Multi-port merge node",
+    "Merges multiple alternative Petri-net branches into a single output flow.",
+    MinimumVersion::new(0, 1),
+    hrafnix_datastore::const_parameter_object!([(
+        "p_edge_triggered",
+        const_item!(boolean = const_boolean!("Edge triggered", default = false)),
+    ),]),
+    hrafnix_datastore::const_variable_object!([]),
+    icon_definition!(include_str!("merge_multi.svg"), (32, 32)),
+    [
+        port_definition!(
+            "branches",
+            "Branches",
+            PortType::PetriNetMulti,
+            (0, 16),
+            true
+        ),
+        port_definition!("out_port", "Output", PortType::PetriNet, (32, 16), true),
+        port_definition!(
+            "event",
+            "Event",
+            PortType::Input(SignalKind::Scalar),
+            (16, 0),
+            false
+        ),
+    ],
+);

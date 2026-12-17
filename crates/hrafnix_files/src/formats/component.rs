@@ -59,7 +59,7 @@ fn ensure_source_matches_destination(
     Err(Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_component_source_mismatch".into(),
+        "files_component_source_mismatch",
         HashMap::from([
             ("path".into(), path.as_str().into()),
             ("expected".into(), file_name.as_str().into()),

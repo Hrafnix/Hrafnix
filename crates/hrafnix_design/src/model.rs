@@ -841,7 +841,7 @@ impl ModelData {
                 Message::new_with_params(
                     MessageLevel::Error,
                     MessageCategory::File,
-                    "files_io_error".into(),
+                    "files_io_error",
                     [("path".into(), models_dir.as_str().into())].into(),
                     Some(error.to_string().into()),
                 )
@@ -1599,8 +1599,8 @@ impl Model {
 
     /// Removes and returns the first connection matching the directed endpoints.
     ///
-    /// Repeated connections are removed one at a time, in list order, matching
-    /// Hopsan's first-match removal behavior. Other connections retain their order.
+    /// Repeated connections are removed one at a time, in list order. Other
+    /// connections retain their order.
     ///
     /// # Errors
     ///

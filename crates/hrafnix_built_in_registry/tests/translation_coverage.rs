@@ -1,0 +1,137 @@
+//! Ensures every user-facing built-in registry label has a catalog translation.
+
+use hrafnix_built_in_registry::registry::definitions;
+use hrafnix_datastore::compile_time::{ItemCompileTime, MapItemCompileTime};
+use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_translation::generate_translation_map;
+use std::collections::BTreeSet;
+
+/// Collects the labels of a map entry, which shares most item kinds with top-level items.
+fn collect_map_item_labels(item: &MapItemCompileTime, labels: &mut BTreeSet<&'static str>) {
+    match item {
+        MapItemCompileTime::Boolean(value) => {
+            labels.insert(value.description());
+            labels.extend(value.descriptions());
+        }
+        MapItemCompileTime::Choice(value) => {
+            labels.insert(value.description());
+            labels.extend(value.descriptions());
+        }
+        MapItemCompileTime::File(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::Folder(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::Integer(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::Number(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::NumberWithUnits(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::String(value) => {
+            labels.insert(value.description());
+        }
+        MapItemCompileTime::Table(value) => {
+            labels.insert(value.description());
+            labels.extend(value.iter().map(|(_, column)| column.description()));
+        }
+        MapItemCompileTime::TableWithUnits(value) => {
+            labels.insert(value.description());
+            labels.extend(value.iter().map(|(_, column)| column.description()));
+        }
+        MapItemCompileTime::Unit(value) => {
+            labels.insert(value.description());
+        }
+    }
+}
+
+/// Collects every label of a parameter or variable item, including nested choices and columns.
+fn collect_item_labels(item: &ItemCompileTime, labels: &mut BTreeSet<&'static str>) {
+    match item {
+        ItemCompileTime::Boolean(value) => {
+            labels.insert(value.description());
+            labels.extend(value.descriptions());
+        }
+        ItemCompileTime::Choice(value) => {
+            labels.insert(value.description());
+            labels.extend(value.descriptions());
+        }
+        ItemCompileTime::File(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Folder(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Integer(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Map(value) => {
+            labels.insert(value.description());
+            for (_, entry) in value.iter() {
+                collect_map_item_labels(entry, labels);
+            }
+        }
+        ItemCompileTime::Number(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::NumberWithUnits(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::String(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Table(value) => {
+            labels.insert(value.description());
+            labels.extend(value.iter().map(|(_, column)| column.description()));
+        }
+        ItemCompileTime::TableWithUnits(value) => {
+            labels.insert(value.description());
+            labels.extend(value.iter().map(|(_, column)| column.description()));
+        }
+        ItemCompileTime::Unit(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Tab(value) => {
+            labels.insert(value.description());
+        }
+        ItemCompileTime::Separator(value) => {
+            labels.insert(value.description());
+        }
+    }
+}
+
+#[test]
+fn every_built_in_label_has_a_translation() {
+    let map = generate_translation_map(&SharedStringStore::new());
+    let mut missing = BTreeSet::new();
+
+    for definition in definitions() {
+        let mut labels = BTreeSet::from([definition.display_name(), definition.description()]);
+        labels.extend(
+            definition
+                .ports()
+                .iter()
+                .map(hrafnix_built_in_registry::PortDefinition::display_name),
+        );
+        for (_, item) in definition.parameters().iter() {
+            collect_item_labels(item, &mut labels);
+        }
+        for (_, item) in definition.variables().iter() {
+            collect_item_labels(item, &mut labels);
+        }
+        missing.extend(
+            labels
+                .into_iter()
+                .filter(|label| !label.is_empty() && !map.contains_key(label)),
+        );
+    }
+
+    assert!(
+        missing.is_empty(),
+        "built-in labels missing translations: {missing:#?}"
+    );
+}

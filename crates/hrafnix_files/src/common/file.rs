@@ -45,7 +45,7 @@ pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_path_not_absolute".into(),
+            "files_io_path_not_absolute",
             HashMap::from([("path".into(), path.as_str().into())]),
             None,
         ));
@@ -105,7 +105,7 @@ pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_invalid_file_name".into(),
+            "files_invalid_file_name",
             HashMap::from([
                 ("path".into(), raw.into()),
                 ("extension".into(), extension.into()),
@@ -143,7 +143,7 @@ fn ensure_regular_file(path: &Utf8Path, metadata: &fs::Metadata) -> Result<(), M
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_not_a_file".into(),
+            "files_io_not_a_file",
             HashMap::from([("path".into(), path.as_str().into())]),
             None,
         ));
@@ -179,7 +179,7 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_file_too_large".into(),
+            "files_io_file_too_large",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
         ));
@@ -193,7 +193,7 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_file_too_large".into(),
+            "files_io_file_too_large",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
         ));
@@ -216,7 +216,7 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
         Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            key.into(),
+            key,
             params,
             Some(error.to_string().into()),
         )
@@ -258,7 +258,7 @@ pub(crate) fn write_string_to_file(
         return Err(WriteFailure::from(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_file_too_large".into(),
+            "files_io_file_too_large",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
         )));
@@ -308,7 +308,7 @@ fn reject_read_only_destination(path: &Utf8Path) -> Result<(), Message> {
         return Err(Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_permission_denied".into(),
+            "files_io_permission_denied",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some("destination file is read-only".into()),
         ));
@@ -359,7 +359,7 @@ fn create_temporary_file(path: &Utf8Path) -> Result<(Utf8PathBuf, File), Message
     Err(Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        "files_io_error".into(),
+        "files_io_error",
         HashMap::from([("path".into(), path.as_str().into())]),
         Some(
             format!(
@@ -465,7 +465,7 @@ fn sync_parent_directory(path: &Utf8Path, directory: &File) -> Result<(), Messag
         Message::new_with_params(
             MessageLevel::Error,
             MessageCategory::File,
-            "files_io_replaced_sync_failed".into(),
+            "files_io_replaced_sync_failed",
             HashMap::from([("path".into(), path.as_str().into())]),
             Some(error.to_string().into()),
         )

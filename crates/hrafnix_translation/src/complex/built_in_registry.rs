@@ -1,0 +1,260 @@
+use hrafnix_shareable_string::SharedStringTranslationMap;
+use std::collections::HashMap;
+
+/// Adds translations for built-in registry validation messages to the provided translation map.
+pub(crate) fn add_built_in_registry_translation_map(
+    translation_map: &mut SharedStringTranslationMap,
+) {
+    translation_map.set_translation_key(
+        "built_in_registry_lower_limit_exceeds_upper_limit",
+        HashMap::from([
+            ("en", "Lower limit must not exceed upper limit"),
+            ("zh", "下限不能大于上限"),
+            (
+                "de",
+                "Die untere Grenze darf die obere Grenze nicht überschreiten",
+            ),
+            (
+                "es",
+                "El límite inferior no debe superar el límite superior",
+            ),
+            (
+                "fr",
+                "La limite inférieure ne doit pas dépasser la limite supérieure",
+            ),
+            ("ja", "下限値は上限値を超えてはなりません"),
+            ("ko", "하한은 상한을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_output_exceeds_maximum_output",
+        HashMap::from([
+            ("en", "Minimum output must not exceed maximum output"),
+            ("zh", "最小输出不能大于最大输出"),
+            (
+                "de",
+                "Die minimale Ausgabe darf die maximale Ausgabe nicht überschreiten",
+            ),
+            ("es", "La salida mínima no debe superar la salida máxima"),
+            (
+                "fr",
+                "La sortie minimale ne doit pas dépasser la sortie maximale",
+            ),
+            ("ja", "最小出力は最大出力を超えてはなりません"),
+            ("ko", "최소 출력은 최대 출력을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
+        HashMap::from([
+            ("en", "Dead zone start must not exceed dead zone end"),
+            ("zh", "死区起点不能大于死区终点"),
+            (
+                "de",
+                "Der Totzonenbeginn darf das Totzonenende nicht überschreiten",
+            ),
+            (
+                "es",
+                "El inicio de la zona muerta no debe superar el fin de la zona muerta",
+            ),
+            (
+                "fr",
+                "Le début de la zone morte ne doit pas dépasser la fin de la zone morte",
+            ),
+            (
+                "ja",
+                "デッドゾーン開始はデッドゾーン終了を超えてはなりません",
+            ),
+            ("ko", "데드존 시작은 데드존 끝을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_start_time_exceeds_stop_time",
+        HashMap::from([
+            ("en", "Start time must not exceed stop time"),
+            ("zh", "开始时间不能晚于停止时间"),
+            ("de", "Die Startzeit darf die Stoppzeit nicht überschreiten"),
+            (
+                "es",
+                "El tiempo de inicio no debe superar el tiempo de finalización",
+            ),
+            (
+                "fr",
+                "L'instant de début ne doit pas dépasser l'instant de fin",
+            ),
+            ("ja", "開始時刻は停止時刻を超えてはなりません"),
+            ("ko", "시작 시각은 종료 시각을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_decrease_rate_exceeds_increase_rate",
+        HashMap::from([
+            (
+                "en",
+                "Maximum decrease rate must not exceed maximum increase rate",
+            ),
+            ("zh", "最大减小率不能大于最大增长率"),
+            (
+                "de",
+                "Die maximale Abfallrate darf die maximale Anstiegsrate nicht überschreiten",
+            ),
+            (
+                "es",
+                "La tasa máxima de disminución no debe superar la tasa máxima de aumento",
+            ),
+            (
+                "fr",
+                "Le taux de diminution maximal ne doit pas dépasser le taux d'augmentation maximal",
+            ),
+            ("ja", "最大下降率は最大上昇率を超えてはなりません"),
+            ("ko", "최대 감소율은 최대 증가율을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_angle_exceeds_maximum_angle",
+        HashMap::from([
+            ("en", "Minimum angle must not exceed maximum angle"),
+            ("zh", "最小角度不能大于最大角度"),
+            (
+                "de",
+                "Der minimale Winkel darf den maximalen Winkel nicht überschreiten",
+            ),
+            ("es", "El ángulo mínimo no debe superar el ángulo máximo"),
+            ("fr", "L'angle minimal ne doit pas dépasser l'angle maximal"),
+            ("ja", "最小角度は最大角度を超えてはなりません"),
+            ("ko", "최소 각도는 최대 각도를 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_position_exceeds_maximum_position",
+        HashMap::from([
+            ("en", "Minimum position must not exceed maximum position"),
+            ("zh", "最小位置不能大于最大位置"),
+            (
+                "de",
+                "Die minimale Position darf die maximale Position nicht überschreiten",
+            ),
+            (
+                "es",
+                "La posición mínima no debe superar la posición máxima",
+            ),
+            (
+                "fr",
+                "La position minimale ne doit pas dépasser la position maximale",
+            ),
+            ("ja", "最小位置は最大位置を超えてはなりません"),
+            ("ko", "최소 위치는 최대 위치를 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_lower_threshold_exceeds_upper_threshold",
+        HashMap::from([
+            ("en", "Lower threshold must not exceed upper threshold"),
+            ("zh", "下阈值不能大于上阈值"),
+            (
+                "de",
+                "Der untere Schwellenwert darf den oberen Schwellenwert nicht überschreiten",
+            ),
+            (
+                "es",
+                "El umbral inferior no debe superar el umbral superior",
+            ),
+            (
+                "fr",
+                "Le seuil inférieur ne doit pas dépasser le seuil supérieur",
+            ),
+            ("ja", "下限しきい値は上限しきい値を超えてはなりません"),
+            ("ko", "하한 임계값은 상한 임계값을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
+        HashMap::from([
+            ("en", "Minimum voltage must not exceed maximum voltage"),
+            ("zh", "最小电压不能大于最大电压"),
+            (
+                "de",
+                "Die minimale Spannung darf die maximale Spannung nicht überschreiten",
+            ),
+            ("es", "La tensión mínima no debe superar la tensión máxima"),
+            (
+                "fr",
+                "La tension minimale ne doit pas dépasser la tension maximale",
+            ),
+            ("ja", "最小電圧は最大電圧を超えてはなりません"),
+            ("ko", "최소 전압은 최대 전압을 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_minimum_current_exceeds_maximum_current",
+        HashMap::from([
+            ("en", "Minimum current must not exceed maximum current"),
+            ("zh", "最小电流不能大于最大电流"),
+            (
+                "de",
+                "Der minimale Strom darf den maximalen Strom nicht überschreiten",
+            ),
+            (
+                "es",
+                "La corriente mínima no debe superar la corriente máxima",
+            ),
+            (
+                "fr",
+                "Le courant minimal ne doit pas dépasser le courant maximal",
+            ),
+            ("ja", "最小電流は最大電流を超えてはなりません"),
+            ("ko", "최소 전류는 최대 전류를 초과할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_ball_screw_zero_lead",
+        HashMap::from([
+            ("en", "Ball screw lead must not be zero"),
+            ("zh", "滚珠丝杠导程不得为零"),
+            (
+                "de",
+                "Die Steigung des Kugelgewindetriebs darf nicht null sein",
+            ),
+            ("es", "El avance del husillo de bolas no puede ser cero"),
+            ("fr", "L'avance de la vis à billes ne doit pas être nulle"),
+            ("ja", "ボールねじのリードをゼロにすることはできません"),
+            ("ko", "볼 스크루의 리드는 0일 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_lookup_table_2d_invalid_grid",
+        HashMap::from([
+            ("en", "The 2D lookup table needs at least two coordinates on each axis and exactly one finite value for each pair"),
+            ("zh", "二维查找表的每个轴至少需要两个坐标，每对坐标必须恰好对应一个有限值"),
+            ("de", "Die 2D-Nachschlagetabelle benötigt mindestens zwei Koordinaten pro Achse und genau einen endlichen Wert pro Koordinatenpaar"),
+            ("es", "La tabla de consulta 2D necesita al menos dos coordenadas por eje y exactamente un valor finito por par"),
+            ("fr", "La table de correspondance 2D exige au moins deux coordonnées par axe et exactement une valeur finie par paire"),
+            ("ja", "2次元ルックアップテーブルには、各軸に少なくとも2つの座標と、各座標の組に対してちょうど1つの有限値が必要です"),
+            ("ko", "2차원 조회 테이블에는 축마다 두 개 이상의 좌표와 각 좌표 쌍에 정확히 하나의 유한한 값이 필요합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_transfer_function_zero_denominator",
+        HashMap::from([
+            (
+                "en",
+                "At least one transfer function denominator coefficient must be non-zero",
+            ),
+            ("zh", "传递函数分母系数中至少有一个必须非零"),
+            (
+                "de",
+                "Mindestens ein Nennerkoeffizient der Übertragungsfunktion muss ungleich null sein",
+            ),
+            (
+                "es",
+                "Al menos un coeficiente del denominador de la función de transferencia debe ser distinto de cero",
+            ),
+            (
+                "fr",
+                "Au moins un coefficient du dénominateur de la fonction de transfert doit être non nul",
+            ),
+            ("ja", "伝達関数の分母係数のうち少なくとも1つは0以外である必要があります"),
+            ("ko", "전달 함수의 분모 계수 중 적어도 하나는 0이 아니어야 합니다"),
+        ]),
+    );
+}

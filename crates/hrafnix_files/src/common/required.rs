@@ -684,7 +684,7 @@ fn requirement_message<'a>(
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::File,
-        key.into(),
+        key,
         params,
         None,
     )

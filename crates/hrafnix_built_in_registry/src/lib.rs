@@ -53,6 +53,8 @@
 
 /// Registry of built-in component definitions.
 pub mod components;
+/// Shared cross-parameter constraint validators for built-in components.
+pub(crate) mod constraints;
 /// Component definitions.
 pub mod definitions;
 /// Built-in definitions and typed lookups.

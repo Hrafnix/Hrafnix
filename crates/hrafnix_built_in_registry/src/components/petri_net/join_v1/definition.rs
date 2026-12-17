@@ -1,0 +1,37 @@
+use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::icon_definition::icon_definition;
+use crate::definitions::port_definition::port_definition;
+use hrafnix_datastore::{const_boolean, const_item};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
+
+/// Registry key of this component version.
+pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("petri_net", "join", 1);
+
+/// Version 1 definition of the Join node component.
+pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+    KEY,
+    "Join node",
+    "Synchronizes two concurrent Petri-net branches into a single output token.",
+    MinimumVersion::new(0, 1),
+    hrafnix_datastore::const_parameter_object!([(
+        "p_edge_triggered",
+        const_item!(boolean = const_boolean!("Edge triggered", default = false)),
+    ),]),
+    hrafnix_datastore::const_variable_object!([]),
+    icon_definition!(include_str!("join.svg"), (32, 32)),
+    [
+        port_definition!("branch_1", "Branch 1", PortType::PetriNet, (0, 12), true),
+        port_definition!("branch_2", "Branch 2", PortType::PetriNet, (0, 20), true),
+        port_definition!("out_port", "Output", PortType::PetriNet, (32, 16), true),
+        port_definition!(
+            "event",
+            "Event",
+            PortType::Input(SignalKind::Scalar),
+            (16, 0),
+            false
+        ),
+    ],
+);

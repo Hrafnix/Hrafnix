@@ -235,19 +235,264 @@ mod tests {
     #[test]
     fn registry_iterators_expose_plugins_components_and_versions() {
         let plugins: Vec<_> = plugins().collect();
-        assert_eq!(plugins, vec!["mechanical", "registry_test", "signal"]);
+        assert_eq!(
+            plugins,
+            vec![
+                "electric",
+                "hydraulic",
+                "mechanical",
+                "petri_net",
+                "pneumatic",
+                "registry_test",
+                "signal",
+            ]
+        );
+
+        let electric_key: BuiltinComponentKey =
+            builtin_component_key!("electric", "resistor", 1).into();
+        let electric_components: Vec<_> = components(electric_key.plugin()).unwrap().collect();
+        assert_eq!(
+            electric_components,
+            vec![
+                "ac_machine",
+                "battery",
+                "capacitance",
+                "capacitance_multi_port",
+                "current_controller",
+                "current_sensor",
+                "current_source",
+                "ground",
+                "inductance",
+                "motor",
+                "motor_gear",
+                "node_sensor",
+                "pwm_dc_converter",
+                "resistor",
+                "switch",
+                "variable_resistor",
+                "voltage_sensor",
+                "voltage_source",
+                "voltage_source_multi_port",
+            ]
+        );
+
+        let hydraulic_key: BuiltinComponentKey =
+            builtin_component_key!("hydraulic", "tank", 1).into();
+        let hydraulic_components: Vec<_> = components(hydraulic_key.plugin()).unwrap().collect();
+        assert_eq!(
+            hydraulic_components,
+            vec![
+                "accumulator",
+                "centrifugal_pump",
+                "check_valve",
+                "check_valve_preloaded",
+                "cylinder",
+                "differential_pressure_sensor",
+                "directional_valve_22",
+                "directional_valve_32",
+                "directional_valve_42",
+                "fixed_displacement_motor",
+                "fixed_displacement_pump",
+                "flow_sensor",
+                "flow_source",
+                "hose",
+                "laminar_orifice",
+                "lossless_connector",
+                "lossless_t_connector",
+                "open_center_valve",
+                "over_center_valve",
+                "pilot_controlled_check_valve",
+                "piston_accumulator",
+                "plug",
+                "poppet_valve_22",
+                "power_sensor",
+                "pressure_compensating_valve",
+                "pressure_controlled_pump",
+                "pressure_reducing_valve",
+                "pressure_relief_valve",
+                "pressure_sensor",
+                "pressure_source",
+                "shuttle_valve",
+                "symmetric_cylinder",
+                "tank",
+                "turbulent_orifice",
+                "valve_22",
+                "valve_33",
+                "valve_42",
+                "valve_43",
+                "valve_43_load_sensing",
+                "variable_displacement_motor",
+                "variable_displacement_pump",
+                "volume",
+                "volume_multi_port",
+            ]
+        );
 
         let mechanical_key: BuiltinComponentKey =
             builtin_component_key!("mechanical", "mass", 1).into();
         let mechanical_components: Vec<_> = components(mechanical_key.plugin()).unwrap().collect();
         assert_eq!(
             mechanical_components,
-            vec!["fixed_support", "linear_spring", "mass"]
+            vec![
+                "angle_sensor",
+                "angular_velocity_sensor",
+                "angular_velocity_source",
+                "ball_screw",
+                "fixed_support",
+                "fixed_support_multi_port",
+                "force_sensor",
+                "force_source",
+                "free_length_wall",
+                "gear_clutch",
+                "gear_shaft",
+                "linear_spring",
+                "lossless_connector",
+                "mass",
+                "mass_multi_port",
+                "mass_with_coulomb_friction",
+                "mass_with_lever",
+                "motor",
+                "position_sensor",
+                "pulley",
+                "rack_and_pinion",
+                "rotational_inertia",
+                "rotational_inertia_multi_port",
+                "rotational_inertia_with_coulomb_friction",
+                "rotational_inertia_with_gear_ratio",
+                "rotational_shaft",
+                "speed_sensor",
+                "spring_with_slack",
+                "theta_source",
+                "torque_sensor",
+                "torque_source",
+                "torsional_spring",
+                "velocity_source",
+                "worm_drive",
+            ]
+        );
+
+        let petri_net_key: BuiltinComponentKey =
+            builtin_component_key!("petri_net", "action", 1).into();
+        let petri_net_components: Vec<_> = components(petri_net_key.plugin()).unwrap().collect();
+        assert_eq!(
+            petri_net_components,
+            vec![
+                "action",
+                "action_multi",
+                "connector",
+                "decision",
+                "edge",
+                "final_node",
+                "final_transition",
+                "fork",
+                "fork_multi",
+                "initiate_state",
+                "join",
+                "join_multi",
+                "merge",
+                "merge_multi",
+            ]
+        );
+
+        let pneumatic_key: BuiltinComponentKey =
+            builtin_component_key!("pneumatic", "orifice", 1).into();
+        let pneumatic_components: Vec<_> = components(pneumatic_key.plugin()).unwrap().collect();
+        assert_eq!(
+            pneumatic_components,
+            vec![
+                "energy_flow_sensor",
+                "machine",
+                "mass_flow_sensor",
+                "mass_flow_source",
+                "orifice",
+                "pressure_sensor",
+                "pt_source",
+                "temperature_sensor",
+                "volume",
+            ]
         );
 
         let signal_key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
         let signal_components: Vec<_> = components(signal_key.plugin()).unwrap().collect();
-        assert_eq!(signal_components, vec!["gain"]);
+        assert_eq!(
+            signal_components,
+            vec![
+                "absolute_value",
+                "acos",
+                "add",
+                "additive_noise",
+                "and",
+                "asin",
+                "atan",
+                "atan2",
+                "ceil",
+                "constant",
+                "cos",
+                "cosh",
+                "counter",
+                "dead_zone",
+                "divide",
+                "dual_route",
+                "exp",
+                "first_order_transfer_function",
+                "floor",
+                "gain",
+                "greater_than",
+                "hp1_filter",
+                "hp2_filter",
+                "hysteresis",
+                "integrator",
+                "jk_latch",
+                "log",
+                "log10",
+                "lookup_table_1d",
+                "lookup_table_2d",
+                "lp1_filter",
+                "lp2_filter",
+                "max",
+                "min",
+                "multiply",
+                "noise_generator",
+                "not",
+                "or",
+                "pi_lead",
+                "pid",
+                "power",
+                "pulse",
+                "pulse_wave",
+                "quad_route",
+                "ramp",
+                "rate_limiter",
+                "round",
+                "sample_and_hold",
+                "saturation",
+                "second_order_transfer_function",
+                "sign",
+                "sin",
+                "sine_wave",
+                "sinh",
+                "sink",
+                "smaller_than",
+                "soft_step",
+                "square",
+                "square_root",
+                "square_wave",
+                "sr_latch",
+                "staircase",
+                "step",
+                "subtract",
+                "sum",
+                "tan",
+                "tanh",
+                "time",
+                "time_delay",
+                "timestep",
+                "triple_route",
+                "unit_delay",
+                "variable_time_delay",
+                "xor",
+            ]
+        );
     }
 
     #[test]

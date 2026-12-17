@@ -52,20 +52,20 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         ),
     ]),
     hrafnix_datastore::const_variable_object!([]),
-    icon_definition!(include_str!("mass.svg"), (32, 32)),
+    icon_definition!(include_str!("mass.svg"), (32, 24)),
     [
         port_definition!(
             "a",
             "Left attachment",
             PortType::Power(PowerKind::TranslationalMechanical),
-            (0, 16),
+            (0, 12),
             true
         ),
         port_definition!(
             "b",
             "Right attachment",
             PortType::Power(PowerKind::TranslationalMechanical),
-            (32, 16),
+            (32, 12),
             false
         ),
     ],

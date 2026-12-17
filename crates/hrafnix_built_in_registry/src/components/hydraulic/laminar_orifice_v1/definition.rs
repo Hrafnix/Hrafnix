@@ -1,0 +1,50 @@
+use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::icon_definition::icon_definition;
+use crate::definitions::port_definition::port_definition;
+use hrafnix_datastore::compile_time::NumberConstraint;
+use hrafnix_datastore::{const_item, const_number_with_units};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, PowerKind};
+use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
+use hrafnix_units::UnitId;
+
+/// Registry key of this component version.
+pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("hydraulic", "laminar_orifice", 1);
+
+/// Version 1 definition of the Laminar orifice component.
+pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+    KEY,
+    "Laminar orifice",
+    "A laminar flow restrictor with a pressure-flow coefficient.",
+    MinimumVersion::new(0, 1),
+    hrafnix_datastore::const_parameter_object!([(
+        "p_pressure_flow_coefficient",
+        const_item!(
+            number_with_units = const_number_with_units!(
+                "Pressure-flow coefficient",
+                UnitId::HydraulicLeakageCoefficient_CubicMeterPerSecondPerPascal,
+                constraint = NumberConstraint::min(0.0, true),
+                default = "1.0e-11"
+            )
+        ),
+    ),]),
+    hrafnix_datastore::const_variable_object!([]),
+    icon_definition!(include_str!("laminar_orifice.svg"), (32, 16)),
+    [
+        port_definition!(
+            "a",
+            "Left end",
+            PortType::Power(PowerKind::Hydraulic),
+            (0, 8),
+            true
+        ),
+        port_definition!(
+            "b",
+            "Right end",
+            PortType::Power(PowerKind::Hydraulic),
+            (32, 8),
+            true
+        ),
+    ],
+);

@@ -274,7 +274,7 @@ fn connection_port_not_found(component: &ComponentKey, port: &PortKey) -> Messag
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::Component,
-        "files_connection_unknown_port".into(),
+        "files_connection_unknown_port",
         [
             ("component".into(), component.as_str().into()),
             ("port".into(), port.as_str().into()),
@@ -455,7 +455,7 @@ pub(super) fn connection_endpoint_error(
     Message::new_with_params(
         MessageLevel::Error,
         MessageCategory::Component,
-        message_key.into(),
+        message_key,
         [
             ("from_component".into(), from.component().as_str().into()),
             ("from_port".into(), from.port().as_str().into()),
