@@ -14,6 +14,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Two-argument arctangent",
     "Outputs the two-argument arctangent of two scalar inputs.",
+    category = "math",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),

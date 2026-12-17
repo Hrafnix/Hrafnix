@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Mass with lever",
     "A translating mass coupled through a lever with two configured arm lengths.",
+    category = "inertia",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -14,6 +14,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Integrator",
     "Integrates a scalar input signal over time.",
+    category = "filters_and_control",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),

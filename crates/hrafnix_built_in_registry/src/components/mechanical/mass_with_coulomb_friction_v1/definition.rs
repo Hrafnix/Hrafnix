@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Mass with Coulomb friction",
     "A translating mass with static and kinetic Coulomb friction.",
+    category = "inertia",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

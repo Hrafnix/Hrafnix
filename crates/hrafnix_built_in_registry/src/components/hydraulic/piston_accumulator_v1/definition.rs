@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Piston accumulator",
     "A gas-charged hydraulic accumulator with a moving piston.",
+    category = "storage",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Gear clutch",
     "Couples two rotational mechanical attachment points through a geared friction clutch.",
+    category = "transmissions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

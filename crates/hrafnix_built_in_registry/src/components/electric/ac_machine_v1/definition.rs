@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "AC machine",
     "An AC machine converting between electric and rotational mechanical power.",
+    category = "actuators",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

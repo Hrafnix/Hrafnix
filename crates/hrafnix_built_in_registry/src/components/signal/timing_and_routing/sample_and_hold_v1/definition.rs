@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Sample and hold",
     "Samples a scalar input signal at a configured sampling period and holds the value.",
+    category = "timing_and_routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_sample_period",

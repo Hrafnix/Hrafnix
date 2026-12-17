@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Volume",
     "A hydraulic volume with compressibility and numerical damping.",
+    category = "storage",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

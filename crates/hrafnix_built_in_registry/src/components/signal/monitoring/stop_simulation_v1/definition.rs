@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Stop simulation",
     "Stops the simulation when the input satisfies the selected comparison with the threshold.",
+    category = "monitoring",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

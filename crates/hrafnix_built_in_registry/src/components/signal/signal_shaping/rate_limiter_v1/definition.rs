@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Rate limiter",
     "Limits the rate of change of a scalar input.",
+    category = "signal_shaping",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

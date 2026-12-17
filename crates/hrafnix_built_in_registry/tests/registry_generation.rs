@@ -6,6 +6,89 @@
 mod generation;
 
 #[test]
+fn palette_categories_are_ordered_and_cover_every_current_component_once() {
+    use hrafnix_built_in_registry::{BuiltInComponentDefinition, registry};
+    use hrafnix_keys::palette_category_key;
+    use std::collections::BTreeSet;
+
+    let categories = registry::categories().collect::<Vec<_>>();
+    assert!(
+        categories
+            .windows(2)
+            .all(|pair| matches!(pair, [a, b] if a < b))
+    );
+    assert!(categories.contains(&palette_category_key!("electric", "sources")));
+    assert!(categories.contains(&palette_category_key!("signal", "sources")));
+    assert!(
+        registry::definitions_in_category(&palette_category_key!("electric", "logic").into())
+            .is_none()
+    );
+
+    let mut found = BTreeSet::new();
+    for category in categories {
+        let definitions = registry::definitions_in_category(&category.into()).unwrap();
+        assert_ne!(definitions.len(), 0);
+        let mut previous = None;
+        for definition in definitions {
+            let key = definition.key();
+            assert_eq!(definition.category_key(), category);
+            assert!(previous.is_none_or(|previous| previous < key));
+            assert!(found.insert(key), "duplicate palette entry: {key}");
+            previous = Some(key);
+        }
+    }
+    assert_eq!(
+        found,
+        registry::definitions()
+            .filter(|definition| {
+                let key: hrafnix_keys::BuiltinComponentKey = definition.key().into();
+                registry::latest(key.plugin(), key.component_key())
+                    .is_some_and(|latest| std::ptr::eq(latest, *definition))
+            })
+            .map(BuiltInComponentDefinition::key)
+            .collect()
+    );
+}
+
+#[test]
+fn palette_categories_are_available_through_unchanged_lookup_keys() {
+    use hrafnix_built_in_registry::registry;
+    use hrafnix_keys::{BuiltinComponentKey, builtin_component_key, palette_category_key};
+
+    for (key, category) in [
+        (
+            builtin_component_key!("electric", "resistor", 1),
+            palette_category_key!("electric", "passive_elements"),
+        ),
+        (
+            builtin_component_key!("hydraulic", "check_valve", 1),
+            palette_category_key!("hydraulic", "valves"),
+        ),
+        (
+            builtin_component_key!("mechanical", "mass", 1),
+            palette_category_key!("mechanical", "inertia"),
+        ),
+        (
+            builtin_component_key!("petri_net", "fork", 1),
+            palette_category_key!("petri_net", "routing"),
+        ),
+        (
+            builtin_component_key!("pneumatic", "pressure_sensor", 1),
+            palette_category_key!("pneumatic", "sensors"),
+        ),
+        (
+            builtin_component_key!("signal", "not", 1),
+            palette_category_key!("signal", "logic"),
+        ),
+    ] {
+        let lookup_key: BuiltinComponentKey = key.into();
+        let definition = registry::get(&lookup_key).unwrap();
+        assert_eq!(definition.key(), key);
+        assert_eq!(definition.category_key(), category);
+    }
+}
+
+#[test]
 fn converted_interfaces_preserve_legacy_control_and_monitoring_ports() {
     use hrafnix_built_in_registry::components::{hydraulic, petri_net, pneumatic, signal};
     use hrafnix_datastore::compile_time::ItemCompileTime;

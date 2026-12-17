@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Cylinder",
     "A hydraulic cylinder with two chambers and a mechanical rod attachment.",
+    category = "actuators",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

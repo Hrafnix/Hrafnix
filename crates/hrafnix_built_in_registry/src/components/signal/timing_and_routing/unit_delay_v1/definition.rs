@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Unit delay",
     "Delays a scalar input signal by one simulation time step.",
+    category = "timing_and_routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_initial_value",

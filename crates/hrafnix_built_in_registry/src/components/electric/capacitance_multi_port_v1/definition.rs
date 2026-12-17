@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Multi-port capacitance",
     "A multi-port capacitor with configured capacitance and numerical damping.",
+    category = "passive_elements",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pilot-controlled check valve",
     "A check valve that can be opened in reverse flow by a hydraulic pilot signal.",
+    category = "valves",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

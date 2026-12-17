@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Rack and pinion",
     "Converts between translational and rotational motion with a rack and pinion.",
+    category = "transmissions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

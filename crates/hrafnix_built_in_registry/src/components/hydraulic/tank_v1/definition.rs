@@ -16,6 +16,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Tank",
     "A hydraulic tank at a configured pressure.",
+    category = "storage",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_pressure",

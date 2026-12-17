@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "3D lookup table",
     "Interpolates a scalar output from a three-dimensional lookup table.",
+    category = "signal_shaping",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_table",

@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Current controller",
     "Controls current between two electric ports with configured voltage and current limits.",
+    category = "control_and_conversion",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

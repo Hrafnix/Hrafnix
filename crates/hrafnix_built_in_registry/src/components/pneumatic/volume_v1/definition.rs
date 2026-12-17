@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Volume",
     "A pneumatic volume with gas properties and heat conduction.",
+    category = "storage",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

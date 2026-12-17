@@ -11,7 +11,8 @@
 //! Plugin keys are standalone types with the same validation rules as component keys.
 //! Built-in component keys combine a plugin key, a component key, and an
 //! unsigned 32-bit version.
-//! Use `plugin_key!` and `builtin_component_key!` for compile-time identifiers.
+//! Palette category keys combine a plugin key and a category identifier, without a version.
+//! Use `plugin_key!`, `builtin_component_key!`, and `palette_category_key!` for compile-time identifiers.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -43,6 +44,8 @@ pub(crate) mod common;
 pub mod component_key;
 /// Keys for global objects.
 pub mod global_key;
+/// Composite keys for palette categories.
+pub mod palette_category_key;
 /// Keys for parameters.
 pub mod parameter_key;
 /// Keys for plugins.
@@ -61,6 +64,7 @@ pub mod variable_key;
 pub use builtin_component_key::*;
 pub use component_key::*;
 pub use global_key::*;
+pub use palette_category_key::*;
 pub use parameter_key::*;
 pub use plugin_key::*;
 pub use port_key::*;

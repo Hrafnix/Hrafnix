@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pressure relief valve",
     "Limits upstream hydraulic pressure by relieving flow above the configured threshold.",
+    category = "valves",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

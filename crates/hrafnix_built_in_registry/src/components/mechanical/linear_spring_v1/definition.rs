@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Linear spring",
     "A linear spring connecting two translational mechanical attachment points.",
+    category = "springs",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pre-loaded check valve",
     "A check valve that opens only when the differential pressure exceeds the cracking pressure.",
+    category = "valves",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

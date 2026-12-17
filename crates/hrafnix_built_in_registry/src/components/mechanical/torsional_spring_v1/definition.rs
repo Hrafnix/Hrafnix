@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Torsional spring",
     "A torsional spring connecting two rotational mechanical attachment points.",
+    category = "springs",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_stiffness",

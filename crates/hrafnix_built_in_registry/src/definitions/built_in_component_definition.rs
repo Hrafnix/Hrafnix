@@ -2,7 +2,7 @@ use crate::definitions::{IconDefinition, PortDefinition};
 use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
-use hrafnix_keys::ConstBuiltinComponentKey;
+use hrafnix_keys::{ConstBuiltinComponentKey, ConstPaletteCategoryKey};
 use hrafnix_message::message_collector::MessageCollector;
 
 /// Function that validates relationships between evaluated parameters and variables.
@@ -18,6 +18,8 @@ pub struct BuiltInComponentDefinition {
     display_name: &'static str,
     /// Human-readable description of this component version.
     description: &'static str,
+    /// Functional category for browsing and search.
+    category_key: ConstPaletteCategoryKey,
     /// Minimum Hrafnix version required to use this component.
     minimum_version: MinimumVersion,
     /// Compile-time parameter schema.
@@ -40,6 +42,7 @@ impl BuiltInComponentDefinition {
         key: ConstBuiltinComponentKey,
         display_name: &'static str,
         description: &'static str,
+        category_key: ConstPaletteCategoryKey,
         minimum_version: MinimumVersion,
         parameters: ParameterObjectCompileTime,
         variables: VariableObjectCompileTime,
@@ -51,6 +54,7 @@ impl BuiltInComponentDefinition {
             key,
             display_name,
             description,
+            category_key,
             minimum_version,
             parameters,
             variables,
@@ -64,6 +68,21 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn key(&self) -> ConstBuiltinComponentKey {
         self.key
+    }
+
+    /// Returns the functional category, independent of the component's registry key.
+    #[must_use]
+    pub const fn category_key(&self) -> ConstPaletteCategoryKey {
+        self.category_key
+    }
+
+    /// Returns the translation catalog keys for the palette path: plugin first, then category.
+    #[must_use]
+    pub fn palette_translation_keys(&self) -> (String, String) {
+        (
+            self.key.plugin().translation_key(),
+            self.category_key.translation_key(),
+        )
     }
 
     /// Returns the component display name.
@@ -137,6 +156,7 @@ impl BuiltInComponentDefinition {
 ///     key,
 ///     display_name,
 ///     description,
+///     category = category_identifier,
 ///     minimum_version,
 ///     parameters,
 ///     variables,
@@ -152,6 +172,7 @@ impl BuiltInComponentDefinition {
 ///   and `u32` version, constructed with `hrafnix_keys::builtin_component_key!`.
 /// - `display_name`: `&'static str` human-readable display name of this version.
 /// - `description`: `&'static str` describing this component version.
+/// - `category = ...`: a validated category identifier scoped to the component's plugin.
 /// - `minimum_version`: [`MinimumVersion`] required to use this component,
 ///   independent of its registry key's version.
 /// - `parameters`: [`ParameterObjectCompileTime`] schema for user-configurable values.
@@ -170,6 +191,7 @@ impl BuiltInComponentDefinition {
 ///     builtin_component_key!("builtin", "adder", 1),
 ///     "Adder",
 ///     "Adds two scalar input values.",
+///     category = "math",
 ///     MinimumVersion::new(0, 1),
 ///     const_parameter_object!(&[]),
 ///     const_variable_object!([]),
@@ -193,6 +215,7 @@ macro_rules! built_in_component_definition {
         $key:expr,
         $display_name:expr,
         $description:expr,
+        category = $category:expr,
         $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
@@ -204,6 +227,7 @@ macro_rules! built_in_component_definition {
             $key,
             $display_name,
             $description,
+            category = $category,
             $minimum_version,
             $parameters,
             $variables,
@@ -216,6 +240,7 @@ macro_rules! built_in_component_definition {
         $key:expr,
         $display_name:expr,
         $description:expr,
+        category = $category:expr,
         $minimum_version:expr,
         $parameters:expr,
         $variables:expr,
@@ -224,6 +249,11 @@ macro_rules! built_in_component_definition {
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         const {
+            let key: ::hrafnix_keys::ConstBuiltinComponentKey = $key;
+            let category_key = ::hrafnix_keys::ConstPaletteCategoryKey::new(
+                key.plugin(),
+                ::hrafnix_keys::component_key!($category),
+            );
             let icon: $crate::IconDefinition = $icon;
             let dimensions = icon.dimensions();
             let ports: &'static [$crate::PortDefinition] = $ports;
@@ -271,9 +301,10 @@ macro_rules! built_in_component_definition {
 
             #[allow(clippy::disallowed_methods)]
             $crate::BuiltInComponentDefinition::__new(
-                $key,
+                key,
                 $display_name,
                 $description,
+                category_key,
                 $minimum_version,
                 $parameters,
                 $variables,
@@ -315,6 +346,7 @@ mod tests {
         builtin_component_key!("builtin", "example", 1),
         "Version one",
         "An example built-in component.",
+        category = "math",
         MinimumVersion::new(0, 1),
         hrafnix_datastore::const_parameter_object!(&[]),
         hrafnix_datastore::const_variable_object!([]),
@@ -331,6 +363,10 @@ mod tests {
             builtin_component_key!("builtin", "example", 1)
         );
         assert_eq!(definition.display_name(), "Version one");
+        assert_eq!(
+            definition.category_key(),
+            hrafnix_keys::palette_category_key!("builtin", "math")
+        );
         assert_eq!(definition.description(), "An example built-in component.");
         assert_eq!(definition.minimum_version(), MinimumVersion::new(0, 1));
         assert_eq!(definition.parameters().count(), 0);
@@ -345,6 +381,7 @@ mod tests {
             builtin_component_key!("example_plugin", "example", u32::MAX),
             "Latest",
             "A component with a full-width version.",
+            category = "math",
             MinimumVersion::new(u16::MAX, u16::MAX),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),
@@ -408,6 +445,7 @@ mod tests {
             builtin_component_key!("builtin", "checked", 1),
             "Checked",
             "Checks relationships between evaluated values.",
+            category = "math",
             MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([
                 (

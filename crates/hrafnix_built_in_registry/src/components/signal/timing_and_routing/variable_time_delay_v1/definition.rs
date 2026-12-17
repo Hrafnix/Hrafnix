@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Variable time delay",
     "Delays a scalar input signal by a time duration given on a second input.",
+    category = "timing_and_routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_maximum_delay",
