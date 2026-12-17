@@ -5487,6 +5487,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Random seed",
+        HashMap::from([
+            ("en", "Random seed"),
+            ("zh", "随机种子"),
+            ("de", "Zufallsstartwert"),
+            ("es", "Semilla aleatoria"),
+            ("fr", "Graine aléatoire"),
+            ("ja", "乱数シード"),
+            ("ko", "난수 시드"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Reduces downstream hydraulic pressure to the configured reference pressure.",
         HashMap::from([
             ("en", "Reduces downstream hydraulic pressure to the configured reference pressure."),

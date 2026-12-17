@@ -567,7 +567,8 @@ mod tests {
     }
 
     #[test]
-    fn every_component_accepts_its_evaluated_defaults() {
+    fn every_component_accepts_evaluated_defaults_and_required_inputs() {
+        use hrafnix_datastore::editable::ItemEditable;
         use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
         use hrafnix_expression_engine::prelude::{
             ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
@@ -575,13 +576,32 @@ mod tests {
 
         let engine = ExpressionEngine::new();
         for definition in definitions() {
-            let parameters = ParameterObjectInputData::new(&ParameterObjectFrozen::new(
-                definition.parameters().into_definition(),
-            ));
+            let mut parameters =
+                ParameterObjectFrozen::new(definition.parameters().into_definition());
+            if definition.key() == crate::components::signal::additive_noise_v1::KEY {
+                assert!(
+                    engine
+                        .evaluate_parameters(&ParameterObjectInputData::new(&parameters))
+                        .is_err()
+                );
+                let mut editable = parameters.thaw();
+                editable
+                    .edit_item("p_seed", |item| {
+                        let ItemEditable::Integer(seed) = item else {
+                            panic!("expected an integer seed");
+                        };
+                        seed.set("42");
+                        Ok(())
+                    })
+                    .unwrap();
+                parameters = editable.freeze();
+            }
             let variables = VariableObjectInputData::new(&VariableObjectFrozen::new(
                 definition.variables().into_definition(),
             ));
-            let parameters = engine.evaluate_parameters(&parameters).unwrap();
+            let parameters = engine
+                .evaluate_parameters(&ParameterObjectInputData::new(&parameters))
+                .unwrap();
             let variables = engine.evaluate_variables(&parameters, &variables).unwrap();
             definition
                 .check_constraints(&parameters, &variables)

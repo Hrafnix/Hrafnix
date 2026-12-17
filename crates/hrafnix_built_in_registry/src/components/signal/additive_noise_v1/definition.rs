@@ -3,7 +3,7 @@ use crate::definitions::built_in_component_definition::built_in_component_defini
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::compile_time::NumberConstraint;
-use hrafnix_datastore::{const_item, const_number};
+use hrafnix_datastore::{const_integer, const_item, const_number};
 use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
@@ -17,16 +17,22 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     "Additive noise",
     "Adds zero-mean random noise to a scalar input signal.",
     MinimumVersion::new(0, 1),
-    hrafnix_datastore::const_parameter_object!([(
-        "p_standard_deviation",
-        const_item!(
-            number = const_number!(
-                "Standard deviation",
-                constraint = NumberConstraint::min(0.0, true),
-                default = "0.1"
-            )
+    hrafnix_datastore::const_parameter_object!([
+        (
+            "p_seed",
+            const_item!(integer = const_integer!("Random seed")),
         ),
-    ),]),
+        (
+            "p_standard_deviation",
+            const_item!(
+                number = const_number!(
+                    "Standard deviation",
+                    constraint = NumberConstraint::min(0.0, true),
+                    default = "0.1"
+                )
+            ),
+        ),
+    ]),
     hrafnix_datastore::const_variable_object!([]),
     icon_definition!(include_str!("additive_noise.svg"), (32, 32)),
     [

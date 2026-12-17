@@ -263,7 +263,7 @@ const TRANSLATION_KEYS: [&str; 254] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 644] = [
+const TRANSLATION_TEXTS: [&str; 645] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -757,6 +757,7 @@ const TRANSLATION_TEXTS: [&str; 644] = [
     "Rack and pinion",
     "Raises the first scalar input to the power of the second.",
     "Ramp",
+    "Random seed",
     "Rate limiter",
     "Rectangular sliding window",
     "Reduces downstream hydraulic pressure to the configured reference pressure.",
