@@ -1809,6 +1809,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Signal logger",
+        HashMap::from([
+            ("en", "Signal logger"),
+            ("zh", "信号记录器"),
+            ("de", "Signal-Logger"),
+            ("es", "Registrador de señales"),
+            ("fr", "Enregistreur de signaux"),
+            ("ja", "信号ロガー"),
+            ("ko", "신호 로거"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Signal sink",
         HashMap::from([
             ("en", "Signal sink"),

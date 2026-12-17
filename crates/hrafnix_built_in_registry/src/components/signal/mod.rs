@@ -63,6 +63,8 @@ pub mod jk_latch_v1;
 pub mod log10_v1;
 /// Built-in `log_v1` signal component.
 pub mod log_v1;
+/// Built-in `logger_v1` signal component.
+pub mod logger_v1;
 /// Built-in `lookup_table_1d_v1` signal component.
 pub mod lookup_table_1d_v1;
 /// Built-in `lookup_table_2d_v1` signal component.
@@ -195,7 +197,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 75);
+        assert_eq!(count, 76);
     }
 
     #[test]

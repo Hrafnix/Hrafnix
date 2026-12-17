@@ -445,6 +445,7 @@ mod tests {
                 "jk_latch",
                 "log",
                 "log10",
+                "logger",
                 "lookup_table_1d",
                 "lookup_table_2d",
                 "lookup_table_3d",
@@ -582,7 +583,19 @@ mod tests {
             definition
                 .check_constraints(&parameters, &variables)
                 .unwrap();
-            assert_eq!(parameters.data().len(), definition.parameters().count());
+            // Map items flatten into one entry per field of each map entry, so
+            // built-in maps without default entries contribute nothing.
+            let expected_parameters = definition
+                .parameters()
+                .iter()
+                .filter(|(_, item)| {
+                    !matches!(
+                        item,
+                        hrafnix_datastore::compile_time::ItemCompileTime::Map(_)
+                    )
+                })
+                .count();
+            assert_eq!(parameters.data().len(), expected_parameters);
             assert_eq!(variables.data().len(), definition.variables().count());
         }
     }

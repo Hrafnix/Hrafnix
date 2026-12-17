@@ -2365,6 +2365,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "File type",
+        HashMap::from([
+            ("en", "File type"),
+            ("zh", "文件类型"),
+            ("de", "Dateityp"),
+            ("es", "Tipo de archivo"),
+            ("fr", "Type de fichier"),
+            ("ja", "ファイル形式"),
+            ("ko", "파일 형식"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Filters a scalar input with a first-order high-pass filter.",
         HashMap::from([
             (
@@ -3397,6 +3409,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Logged variables",
+        HashMap::from([
+            ("en", "Logged variables"),
+            ("zh", "记录的变量"),
+            ("de", "Protokollierte Variablen"),
+            ("es", "Variables registradas"),
+            ("fr", "Variables enregistrées"),
+            ("ja", "記録する変数"),
+            ("ko", "기록 변수"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Logging interval",
+        HashMap::from([
+            ("en", "Logging interval"),
+            ("zh", "记录间隔"),
+            ("de", "Aufzeichnungsintervall"),
+            ("es", "Intervalo de registro"),
+            ("fr", "Intervalle d'enregistrement"),
+            ("ja", "記録間隔"),
+            ("ko", "기록 간격"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Logs connected input signals to a file at the configured interval.",
+        HashMap::from([
+            ("en", "Logs connected input signals to a file at the configured interval."),
+            ("zh", "以配置的间隔将连接的输入信号记录到文件。"),
+            ("de", "Zeichnet angeschlossene Eingangssignale im konfigurierten Intervall in eine Datei auf."),
+            ("es", "Registra las señales de entrada conectadas en un archivo con el intervalo configurado."),
+            ("fr", "Enregistre les signaux d'entrée connectés dans un fichier à l'intervalle configuré."),
+            ("ja", "接続された入力信号を設定された間隔でファイルに記録する。"),
+            ("ko", "연결된 입력 신호를 설정된 간격으로 파일에 기록한다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Lookup table",
         HashMap::from([
             ("en", "Lookup table"),
@@ -4360,6 +4408,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Output log file",
+        HashMap::from([
+            ("en", "Output log file"),
+            ("zh", "输出日志文件"),
+            ("de", "Ausgabedatei für das Protokoll"),
+            ("es", "Archivo de registro de salida"),
+            ("fr", "Fichier journal de sortie"),
+            ("ja", "出力ログファイル"),
+            ("ko", "출력 로그 파일"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
         HashMap::from([
             ("en", "Outputs a base value that ramps by the amplitude between the start time and the stop time."),
@@ -5128,6 +5188,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Surface du piston 2"),
             ("ja", "ピストン面積2"),
             ("ko", "피스톤 면적 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Plain column-wise CSV",
+        HashMap::from([
+            ("en", "Plain column-wise CSV"),
+            ("zh", "普通按列CSV"),
+            ("de", "Einfaches spaltenweises CSV"),
+            ("es", "CSV columnar simple"),
+            ("fr", "CSV simple par colonnes"),
+            ("ja", "単純列方向CSV"),
+            ("ko", "일반 열방향 CSV"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Plain row-wise CSV",
+        HashMap::from([
+            ("en", "Plain row-wise CSV"),
+            ("zh", "普通按行CSV"),
+            ("de", "Einfaches zeilenweises CSV"),
+            ("es", "CSV filar simple"),
+            ("fr", "CSV simple par lignes"),
+            ("ja", "単純行方向CSV"),
+            ("ko", "일반 행방향 CSV"),
         ]),
     );
     translation_map.set_translation_key(
@@ -6223,6 +6307,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Valeur"),
             ("ja", "値"),
             ("ko", "값"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Variable alias",
+        HashMap::from([
+            ("en", "Variable alias"),
+            ("zh", "变量别名"),
+            ("de", "Variablenalias"),
+            ("es", "Alias de variable"),
+            ("fr", "Alias de variable"),
+            ("ja", "変数の別名"),
+            ("ko", "변수 별칭"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Variable name",
+        HashMap::from([
+            ("en", "Variable name"),
+            ("zh", "变量名"),
+            ("de", "Variablenname"),
+            ("es", "Nombre de variable"),
+            ("fr", "Nom de variable"),
+            ("ja", "変数名"),
+            ("ko", "변수 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Variable unit",
+        HashMap::from([
+            ("en", "Variable unit"),
+            ("zh", "变量单位"),
+            ("de", "Variableneinheit"),
+            ("es", "Unidad de variable"),
+            ("fr", "Unité de variable"),
+            ("ja", "変数の単位"),
+            ("ko", "변수 단위"),
         ]),
     );
     translation_map.set_translation_key(
