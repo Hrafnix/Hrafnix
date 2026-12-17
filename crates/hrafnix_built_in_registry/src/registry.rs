@@ -481,6 +481,7 @@ mod tests {
                 "square_wave",
                 "sr_latch",
                 "staircase",
+                "steady_state_identifier",
                 "step",
                 "subtract",
                 "sum",

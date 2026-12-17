@@ -2317,6 +2317,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Estimation method",
+        HashMap::from([
+            ("en", "Estimation method"),
+            ("zh", "估算方法"),
+            ("de", "Schätzverfahren"),
+            ("es", "Método de estimación"),
+            ("fr", "Méthode d'estimation"),
+            ("ja", "推定手法"),
+            ("ko", "추정 방법"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Event",
         HashMap::from([
             ("en", "Event"),
@@ -2353,6 +2365,21 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Exponentially weighted moving average (R-test)",
+        HashMap::from([
+            ("en", "Exponentially weighted moving average (R-test)"),
+            ("zh", "指数加权移动平均（R检验）"),
+            (
+                "de",
+                "Exponentiell gewichteter gleitender Mittelwert (R-Test)",
+            ),
+            ("es", "Media móvil ponderada exponencialmente (prueba R)"),
+            ("fr", "Moyenne mobile exponentiellement pondérée (test R)"),
+            ("ja", "指数加重移動平均（R検定）"),
+            ("ko", "지수 가중 이동 평균(R 검정)"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "False",
         HashMap::from([
             ("en", "False"),
@@ -2374,6 +2401,42 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Type de fichier"),
             ("ja", "ファイル形式"),
             ("ko", "파일 형식"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filter factor 1",
+        HashMap::from([
+            ("en", "Filter factor 1"),
+            ("zh", "滤波因子1"),
+            ("de", "Filterfaktor 1"),
+            ("es", "Factor de filtro 1"),
+            ("fr", "Facteur de filtre 1"),
+            ("ja", "フィルタ係数1"),
+            ("ko", "필터 계수 1"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filter factor 2",
+        HashMap::from([
+            ("en", "Filter factor 2"),
+            ("zh", "滤波因子2"),
+            ("de", "Filterfaktor 2"),
+            ("es", "Factor de filtro 2"),
+            ("fr", "Facteur de filtre 2"),
+            ("ja", "フィルタ係数2"),
+            ("ko", "필터 계수 2"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Filter factor 3",
+        HashMap::from([
+            ("en", "Filter factor 3"),
+            ("zh", "滤波因子3"),
+            ("de", "Filterfaktor 3"),
+            ("es", "Factor de filtro 3"),
+            ("fr", "Facteur de filtre 3"),
+            ("ja", "フィルタ係数3"),
+            ("ko", "필터 계수 3"),
         ]),
     );
     translation_map.set_translation_key(
@@ -4228,6 +4291,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Noise standard deviation",
+        HashMap::from([
+            ("en", "Noise standard deviation"),
+            ("zh", "噪声标准差"),
+            ("de", "Rauschstandardabweichung"),
+            ("es", "Desviación estándar del ruido"),
+            ("fr", "Écart-type du bruit"),
+            ("ja", "ノイズ標準偏差"),
+            ("ko", "노이즈 표준 편차"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Nominal flow",
         HashMap::from([
             ("en", "Nominal flow"),
@@ -4417,6 +4492,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Fichier journal de sortie"),
             ("ja", "出力ログファイル"),
             ("ko", "출력 로그 파일"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Outputs 1 when the input signal has reached steady state, otherwise 0.",
+        HashMap::from([
+            ("en", "Outputs 1 when the input signal has reached steady state, otherwise 0."),
+            ("zh", "当输入信号达到稳态时输出1，否则输出0。"),
+            ("de", "Gibt 1 aus, wenn das Eingangssignal den Stationärzustand erreicht hat, sonst 0."),
+            ("es", "Emite 1 cuando la señal de entrada ha alcanzado el estado estacionario; en caso contrario, 0."),
+            ("fr", "Sort 1 lorsque le signal d'entrée a atteint l'état permanent, sinon 0."),
+            ("ja", "入力信号が定常状態に達した場合1、それ以外は0を出力する。"),
+            ("ko", "입력 신호가 정상 상태에 도달하면 1을, 그렇지 않으면 0을 출력한다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -5350,6 +5437,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Rectangular sliding window",
+        HashMap::from([
+            ("en", "Rectangular sliding window"),
+            ("zh", "矩形滑动窗口"),
+            ("de", "Rechteckiges gleitendes Fenster"),
+            ("es", "Ventana deslizante rectangular"),
+            ("fr", "Fenêtre glissante rectangulaire"),
+            ("ja", "長方形スライディングウィンドウ"),
+            ("ko", "직사각형 슬라이딩 창"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Reduces downstream hydraulic pressure to the configured reference pressure.",
         HashMap::from([
             ("en", "Reduces downstream hydraulic pressure to the configured reference pressure."),
@@ -6226,6 +6325,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Tolerance",
+        HashMap::from([
+            ("en", "Tolerance"),
+            ("zh", "容差"),
+            ("de", "Toleranz"),
+            ("es", "Tolerancia"),
+            ("fr", "Tolérance"),
+            ("ja", "許容差"),
+            ("ko", "공차"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Torque",
         HashMap::from([
             ("en", "Torque"),
@@ -6346,6 +6457,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Variance ratio test (F-test)",
+        HashMap::from([
+            ("en", "Variance ratio test (F-test)"),
+            ("zh", "方差比检验（F检验）"),
+            ("de", "Varianzverhältnis-Test (F-Test)"),
+            ("es", "Prueba de razón de varianzas (prueba F)"),
+            ("fr", "Test de rapport de variance (test F)"),
+            ("ja", "分散比検定（F検定）"),
+            ("ko", "분산비 검정(F 검정)"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Velocity",
         HashMap::from([
             ("en", "Velocity"),
@@ -6391,6 +6514,18 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "W"),
             ("ja", "W"),
             ("ko", "W"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Window length",
+        HashMap::from([
+            ("en", "Window length"),
+            ("zh", "窗口长度"),
+            ("de", "Fensterlänge"),
+            ("es", "Longitud de ventana"),
+            ("fr", "Longueur de fenêtre"),
+            ("ja", "ウィンドウ長"),
+            ("ko", "창 길이"),
         ]),
     );
     translation_map.set_translation_key(

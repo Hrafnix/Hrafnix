@@ -1953,6 +1953,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Steady-state identifier",
+        HashMap::from([
+            ("en", "Steady-state identifier"),
+            ("zh", "稳态辨识器"),
+            ("de", "Stationärzustands-Identifikator"),
+            ("es", "Identificador de estado estacionario"),
+            ("fr", "Identificateur d'état permanent"),
+            ("ja", "定常状態識別子"),
+            ("ko", "정상 상태 식별자"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Step",
         HashMap::from([
             ("en", "Step"),
