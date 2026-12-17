@@ -61,6 +61,8 @@ pub(crate) mod constraints;
 pub mod definitions;
 /// Built-in definitions and typed lookups.
 pub mod registry;
+/// Localized search over the built-in component palette.
+pub mod search;
 
 pub use components::*;
 pub use definitions::*;

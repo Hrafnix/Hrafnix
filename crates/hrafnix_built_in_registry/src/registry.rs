@@ -259,6 +259,15 @@ pub fn definitions()
     REGISTRY.definitions.iter().copied()
 }
 
+/// Iterates over current definitions, with each component in exactly one palette category.
+pub(crate) fn palette_definitions() -> impl Iterator<Item = &'static BuiltInComponentDefinition> {
+    REGISTRY
+        .categories
+        .values()
+        .flat_map(BTreeMap::values)
+        .flat_map(|category| category.definitions.iter().copied())
+}
+
 /// Returns the definition for an exact plugin, component, and version.
 #[must_use]
 pub fn get(key: &BuiltinComponentKey) -> Option<&'static BuiltInComponentDefinition> {
