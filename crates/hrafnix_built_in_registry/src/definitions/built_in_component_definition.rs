@@ -30,6 +30,8 @@ pub struct BuiltInComponentDefinition {
     icon: IconDefinition,
     /// Ports of the component.
     ports: &'static [PortDefinition],
+    /// Translation catalog keys for additional palette search terms.
+    search_terms: &'static [&'static str],
     /// Optional cross-item constraint validator for evaluated parameters and variables.
     check_constraints: Option<ConstraintCheckFn>,
 }
@@ -48,6 +50,7 @@ impl BuiltInComponentDefinition {
         variables: VariableObjectCompileTime,
         icon: IconDefinition,
         ports: &'static [PortDefinition],
+        search_terms: &'static [&'static str],
         check_constraints: Option<ConstraintCheckFn>,
     ) -> Self {
         Self {
@@ -60,6 +63,7 @@ impl BuiltInComponentDefinition {
             variables,
             icon,
             ports,
+            search_terms,
             check_constraints,
         }
     }
@@ -74,6 +78,12 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn category_key(&self) -> ConstPaletteCategoryKey {
         self.category_key
+    }
+
+    /// Returns translation catalog keys for additional palette search terms.
+    #[must_use]
+    pub const fn search_terms(&self) -> &'static [&'static str] {
+        self.search_terms
     }
 
     /// Returns the translation catalog keys for the palette path: plugin first, then category.
@@ -163,6 +173,7 @@ impl BuiltInComponentDefinition {
 ///     icon,
 ///     ports,
 ///     // Optional:
+///     search_terms = ["palette_search_example"],
 ///     check_constraints = validator_fn,
 /// )
 /// ```
@@ -182,6 +193,8 @@ impl BuiltInComponentDefinition {
 /// - `ports`: an array expression or `&'static [PortDefinition]` containing the
 ///   component's ports. Port identifiers must be unique and port locations must
 ///   fit within `icon.dimensions()`.
+/// - `search_terms = [...]` (optional): translation keys for additional search terms.
+///   Defaults to an empty array.
 /// - `check_constraints = ...` (optional): [`ConstraintCheckFn`] validating cross-item
 ///   relationships between evaluated parameters and variables.
 ///
@@ -221,6 +234,7 @@ macro_rules! built_in_component_definition {
         $variables:expr,
         $icon:expr,
         [$($port:expr),* $(,)?]
+        $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         built_in_component_definition!(
@@ -233,6 +247,7 @@ macro_rules! built_in_component_definition {
             $variables,
             $icon,
             &[$($port),*]
+            $(, search_terms = [$($search_term),*])?
             $(, check_constraints = $check_constraints)?,
         )
     };
@@ -246,6 +261,7 @@ macro_rules! built_in_component_definition {
         $variables:expr,
         $icon:expr,
         $ports:expr
+        $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         const {
@@ -310,6 +326,7 @@ macro_rules! built_in_component_definition {
                 $variables,
                 icon,
                 ports,
+                &[$($($search_term),*)?],
                 check_constraints,
             )
         }

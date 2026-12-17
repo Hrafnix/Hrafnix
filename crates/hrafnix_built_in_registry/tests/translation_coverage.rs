@@ -142,6 +142,26 @@ fn atan_palette_path_has_separate_plugin_and_category_labels() {
 }
 
 #[test]
+fn component_search_terms_reference_translation_keys() {
+    use hrafnix_built_in_registry::components::signal::math::{add_v1, atan_v1};
+
+    let no_search_terms: &[&str] = &[];
+    assert_eq!(add_v1::DEFINITION.search_terms(), no_search_terms);
+    assert_eq!(
+        atan_v1::DEFINITION.search_terms(),
+        [
+            "palette_search_inverse_tangent",
+            "palette_search_trigonometry"
+        ]
+    );
+
+    let map = generate_translation_map(&SharedStringStore::new());
+    for key in definitions().flat_map(|definition| definition.search_terms().iter().copied()) {
+        assert!(map.contains_key(key), "unregistered search term: {key}");
+    }
+}
+
+#[test]
 fn every_built_in_label_has_a_translation() {
     let map = generate_translation_map(&SharedStringStore::new());
     let mut missing = BTreeSet::new();

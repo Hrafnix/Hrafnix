@@ -39,4 +39,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
+    search_terms = ["palette_search_inverter", "palette_search_negation"],
 );

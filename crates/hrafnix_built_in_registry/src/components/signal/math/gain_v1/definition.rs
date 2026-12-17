@@ -39,6 +39,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
+    search_terms = ["palette_search_amplifier", "palette_search_scaling"],
 );
 
 #[cfg(test)]

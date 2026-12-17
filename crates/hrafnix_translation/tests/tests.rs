@@ -6,7 +6,14 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 282] = [
+const TRANSLATION_KEYS: [&str; 289] = [
+    "palette_search_amplifier",
+    "palette_search_inverse_tangent",
+    "palette_search_inverter",
+    "palette_search_negation",
+    "palette_search_proportional_integral_derivative",
+    "palette_search_scaling",
+    "palette_search_trigonometry",
     "palette_plugin_electric",
     "palette_plugin_hydraulic",
     "palette_plugin_mechanical",
