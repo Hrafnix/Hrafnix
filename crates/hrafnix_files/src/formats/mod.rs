@@ -549,10 +549,10 @@ mod tests {
             "component-and-snapshot",
             "model-snapshot",
         ] {
-            let expected_occurrence_count = if target == "component-and-snapshot" {
-                2
-            } else {
-                1
+            let expected_objects: &[&str] = match target {
+                "component" => &["flow"],
+                "component-and-snapshot" => &["flow", "example"],
+                _ => &["example"],
             };
             let subdir = if target == "model-snapshot" {
                 "models"
@@ -631,13 +631,18 @@ mod tests {
                 )
             };
             assert_eq!(validation_errors, write_errors);
-            assert_eq!(write_errors.len(), 1);
-            let error = write_errors.first().unwrap();
-            assert_eq!(error.occurrence_count(), expected_occurrence_count);
-            assert_eq!(error.level(), MessageLevel::Error);
-            assert_eq!(error.category(), MessageCategory::File);
-            assert_eq!(error.translate_data().message_key().as_str(), message_key);
-            assert_eq!(error.translate_data().message_params()["key"], "flow");
+            assert_eq!(write_errors.len(), expected_objects.len());
+            for (error, expected_object) in write_errors.iter().zip(expected_objects) {
+                assert_eq!(error.occurrence_count(), 1);
+                assert_eq!(
+                    error.object_path().unwrap().object_key().as_str(),
+                    *expected_object
+                );
+                assert_eq!(error.level(), MessageLevel::Error);
+                assert_eq!(error.category(), MessageCategory::File);
+                assert_eq!(error.translate_data().message_key().as_str(), message_key);
+                assert_eq!(error.translate_data().message_params()["key"], "flow");
+            }
             assert_eq!(fs::read(&path).unwrap(), original);
             assert_eq!(
                 fs::read_dir(directory.path.join(subdir)).unwrap().count(),

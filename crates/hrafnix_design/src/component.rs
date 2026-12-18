@@ -17,7 +17,7 @@ use hrafnix_domain::{
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::component_file_exists;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
@@ -984,7 +984,12 @@ impl ComponentData {
         let _edits = self.edits.lock();
         let baseline = self.saved_snapshot.read();
         let saved = baseline.as_deref().ok_or_else(|| {
-            Message::error(MessageCategory::File, "design_component_no_saved_snapshot")
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "design_component_no_saved_snapshot",
+            )
+            .build()
         })?;
         self.apply_snapshot(saved);
         Ok(())
@@ -1061,13 +1066,10 @@ impl ComponentData {
         if !directory.exists() {
             file.validate_for_write()?;
             std::fs::create_dir_all(&directory).map_err(|error| {
-                Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_io_error",
-                    [("path".into(), directory.as_str().into())].into(),
-                    Some(error.to_string().into()),
-                )
+                MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
+                    .with_params([("path".into(), directory.as_str().into())].into())
+                    .with_extra_detail(Some(error.to_string().into()))
+                    .build()
             })?;
         }
         let file_hash = file.file_hash();
@@ -1287,12 +1289,13 @@ impl ComponentData {
 
     /// Builds a localized duplicate-interface diagnostic.
     fn duplicate_port_binding(port: &PortKey) -> Message {
-        Message::error_with_param(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "files_duplicate_interface_component_port",
-            "key",
-            port.as_str(),
         )
+        .with_param("key", port.as_str())
+        .build()
     }
 
     /// Resolves a port's optional interface node without accepting duplicate bindings.
@@ -1314,17 +1317,19 @@ impl ComponentData {
             port.port_type(),
             PortType::PowerMulti(_) | PortType::InputMulti(_) | PortType::PetriNetMulti
         ) {
-            return Err(Message::new_with_params(
+            return Err(MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::Component,
                 "files_component_multi_port",
+            )
+            .with_params(
                 [
                     ("port".into(), port.id().as_str().into()),
                     ("type".into(), port.port_type().as_str().into()),
                 ]
                 .into(),
-                None,
-            ));
+            )
+            .build());
         }
         Ok(())
     }

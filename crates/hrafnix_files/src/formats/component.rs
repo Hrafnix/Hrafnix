@@ -13,7 +13,7 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use std::collections::HashMap;
 
@@ -56,16 +56,16 @@ fn ensure_source_matches_destination(
     if matches {
         return Ok(());
     }
-    Err(Message::new_with_params(
+    Err(MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_component_source_mismatch",
-        HashMap::from([
-            ("path".into(), path.as_str().into()),
-            ("expected".into(), file_name.as_str().into()),
-        ]),
-        None,
-    ))
+    )
+    .with_params(HashMap::from([
+        ("path".into(), path.as_str().into()),
+        ("expected".into(), file_name.as_str().into()),
+    ]))
+    .build())
 }
 
 /// Reads a component file from `<root>/components/<file_name>` using an absolute

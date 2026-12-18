@@ -15,7 +15,7 @@ use hrafnix_domain::minimum_version::MinimumVersion;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_files::formats::model::{model_file_exists, validate_file_name};
 use hrafnix_keys::ComponentKey;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
@@ -779,7 +779,12 @@ impl ModelData {
         let _mutation = self.mutation_lock.lock();
         let baseline = self.saved_snapshot.read();
         let saved = baseline.as_deref().ok_or_else(|| {
-            Message::error(MessageCategory::File, "design_model_no_saved_snapshot")
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "design_model_no_saved_snapshot",
+            )
+            .build()
         })?;
         self.apply_snapshot(saved);
         Ok(())
@@ -843,13 +848,10 @@ impl ModelData {
         if !models_dir.exists() {
             file.validate_for_write()?;
             std::fs::create_dir_all(&models_dir).map_err(|error| {
-                Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_io_error",
-                    [("path".into(), models_dir.as_str().into())].into(),
-                    Some(error.to_string().into()),
-                )
+                MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
+                    .with_params([("path".into(), models_dir.as_str().into())].into())
+                    .with_extra_detail(Some(error.to_string().into()))
+                    .build()
             })?;
         }
         let file_hash = file.file_hash();

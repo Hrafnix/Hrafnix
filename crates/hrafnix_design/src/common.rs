@@ -4,7 +4,7 @@ use hrafnix_domain::constant::{
 };
 use hrafnix_domain::editable;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// Operations shared by foreground and background decorations during single-item edits.
@@ -116,17 +116,20 @@ pub(super) fn remove_dangling_connections(
 
 /// Creates a missing-decoration diagnostic for the containing document.
 pub(super) fn decoration_not_found(id: &str, message_key: &'static str) -> Message {
-    Message::error_with_param(MessageCategory::Component, message_key, "id", id)
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::Component, message_key)
+        .with_param("id", id)
+        .build()
 }
 
 /// Creates a diagnostic for a duplicate document object identifier.
 fn duplicate_document_id(id: &str) -> Message {
-    Message::error_with_param(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::Component,
         "files_duplicate_document_id",
-        "key",
-        id,
     )
+    .with_param("key", id)
+    .build()
 }
 
 /// Resolves one decoration without selecting an ambiguous identifier.
@@ -176,7 +179,9 @@ pub(super) fn remove_decoration<T: DecorationItem>(
 
 /// Creates a missing-instance diagnostic for the containing document.
 pub(super) fn component_not_found(id: &ComponentKey, message_key: &'static str) -> Message {
-    Message::error_with_param(MessageCategory::Component, message_key, "id", id.as_str())
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::Component, message_key)
+        .with_param("id", id.as_str())
+        .build()
 }
 
 /// Creates a missing-interface diagnostic.
@@ -186,22 +191,24 @@ pub(super) fn interface_component_not_found(id: &ComponentKey) -> Message {
 
 /// Creates a missing-exposed-port diagnostic.
 pub(super) fn port_not_found(id: &PortKey) -> Message {
-    Message::error_with_param(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::Component,
         "design_component_port_not_found",
-        "id",
-        id.as_str(),
     )
+    .with_param("id", id.as_str())
+    .build()
 }
 
 /// Creates a diagnostic for an ambiguous internal component identifier.
 fn duplicate_component_id(id: &ComponentKey) -> Message {
-    Message::error_with_param(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::Component,
         "files_duplicate_component_id",
-        "key",
-        id.as_str(),
     )
+    .with_param("key", id.as_str())
+    .build()
 }
 
 /// Resolves one nested instance without selecting an ambiguous identifier.
@@ -261,27 +268,30 @@ pub(super) fn ensure_port_id_available(ports: &[Port], id: &PortKey) -> Result<(
 
 /// Builds a localized duplicate-port diagnostic.
 fn duplicate_port_id(id: &PortKey) -> Message {
-    Message::error_with_param(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::Component,
         "files_duplicate_port_id",
-        "key",
-        id.as_str(),
     )
+    .with_param("key", id.as_str())
+    .build()
 }
 
 /// Creates a diagnostic for an unknown port on an internal endpoint.
 fn connection_port_not_found(component: &ComponentKey, port: &PortKey) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::Component,
         "files_connection_unknown_port",
+    )
+    .with_params(
         [
             ("component".into(), component.as_str().into()),
             ("port".into(), port.as_str().into()),
         ]
         .into(),
-        None,
     )
+    .build()
 }
 
 /// Checks that an endpoint identifies exactly one node and one of its ports.
@@ -318,12 +328,13 @@ pub(super) fn validate_connection_endpoint(
         return Err(connection_port_not_found(component, port));
     }
     if matches.next().is_some() {
-        return Err(Message::error_with_param(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "files_duplicate_port_id",
-            "key",
-            port.as_str(),
-        ));
+        )
+        .with_param("key", port.as_str())
+        .build());
     }
     Ok(())
 }
@@ -458,28 +469,26 @@ pub(super) fn connection_endpoint_error(
     destination: &ConnectionEndpoint,
     message_key: &'static str,
 ) -> Message {
-    Message::new_with_params(
-        MessageLevel::Error,
-        MessageCategory::Component,
-        message_key,
-        [
-            (
-                "source_component".into(),
-                source.component().as_str().into(),
-            ),
-            ("source_port".into(), source.port().as_str().into()),
-            (
-                "destination_component".into(),
-                destination.component().as_str().into(),
-            ),
-            (
-                "destination_port".into(),
-                destination.port().as_str().into(),
-            ),
-        ]
-        .into(),
-        None,
-    )
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::Component, message_key)
+        .with_params(
+            [
+                (
+                    "source_component".into(),
+                    source.component().as_str().into(),
+                ),
+                ("source_port".into(), source.port().as_str().into()),
+                (
+                    "destination_component".into(),
+                    destination.component().as_str().into(),
+                ),
+                (
+                    "destination_port".into(),
+                    destination.port().as_str().into(),
+                ),
+            ]
+            .into(),
+        )
+        .build()
 }
 
 /// Edits and interns metadata while the owning data object holds its write lock.

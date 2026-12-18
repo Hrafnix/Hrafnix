@@ -1,5 +1,5 @@
 use hrafnix_keys::ProjectKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::SharedStringStore;
 use std::fmt::{self, Display};
 use std::str::FromStr;
@@ -119,12 +119,13 @@ impl FromStr for PackageVersion {
 
     fn from_str(version: &str) -> Result<Self, Self::Err> {
         let invalid_version = || {
-            Message::error_with_param(
+            MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Project,
                 "design_project_version_invalid_format",
-                "version",
-                version,
             )
+            .with_param("version", version)
+            .build()
         };
         let mut parts = version.split('.');
         let mut parse_part = || {

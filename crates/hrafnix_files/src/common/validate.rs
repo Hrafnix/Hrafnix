@@ -12,8 +12,9 @@ use hrafnix_domain::port::PortType;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_domain::{Icon, MINIMUM_COMPONENT_SIZE};
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Display;
 
@@ -61,17 +62,24 @@ pub(crate) fn collect_component_errors(
     let mut errors = MessageCollector::new();
     collect_component_dimension_errors(component.gui_metadata().dimensions(), &mut errors);
     match component.gui_metadata().icon() {
-        Icon::Builtin => errors.push(Message::error(
-            MessageCategory::File,
-            "files_component_builtin_icon",
-        )),
-        Icon::File(path) if !is_valid_icon_file_name(path) => {
-            errors.push(Message::error_with_param(
+        Icon::Builtin => errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::File,
-                "files_invalid_component_icon_path",
-                "path",
-                path.as_str(),
-            ));
+                "files_component_builtin_icon",
+            )
+            .build(),
+        ),
+        Icon::File(path) if !is_valid_icon_file_name(path) => {
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_invalid_component_icon_path",
+                )
+                .with_param("path", path.as_str())
+                .build(),
+            );
         }
         Icon::File(_) => {}
     }
@@ -173,7 +181,12 @@ fn collect_decoration_id_errors<'a>(
         .chain(background.iter().map(|decoration| decoration.id().as_str()))
     {
         if !used.insert(id) {
-            errors.push(duplicate_key_error("files_duplicate_document_id", &id));
+            errors.push(
+                duplicate_key_error("files_duplicate_document_id", &id)
+                    .into_builder()
+                    .with_object_path(Path::new(id))
+                    .build(),
+            );
         }
     }
 }
@@ -188,7 +201,7 @@ fn collect_component_interface_errors(
 ) {
     collect_port_errors(ports, errors);
     for component in components {
-        collect_port_errors(component.ports(), errors);
+        collect_instance_port_errors(component, errors);
     }
     collect_duplicate_keys(
         components
@@ -201,12 +214,16 @@ fn collect_component_interface_errors(
     let declared_ports: BTreeSet<_> = ports.iter().map(Port::id).collect();
     for interface in interfaces {
         if !declared_ports.contains(interface.port()) {
-            errors.push(Message::error_with_param(
-                MessageCategory::File,
-                "files_interface_component_unknown_port",
-                "key",
-                interface.port().as_str(),
-            ));
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_interface_component_unknown_port",
+                )
+                .with_param("key", interface.port().as_str())
+                .with_object_path(Path::new(interface.id().as_str()))
+                .build(),
+            );
         }
     }
     collect_duplicate_keys(
@@ -231,7 +248,7 @@ fn collect_component_instance_errors(components: &[ComponentInstance]) -> Messag
         &mut errors,
     );
     for component in components {
-        collect_port_errors(component.ports(), &mut errors);
+        collect_instance_port_errors(component, &mut errors);
     }
     collect_component_source_path_errors(components, &mut errors);
     collect_component_instance_icon_errors(components, &mut errors);
@@ -249,24 +266,31 @@ fn collect_component_instance_icon_errors(
     for component in components {
         match component.gui_metadata().icon() {
             Icon::Builtin if !matches!(component.source(), ComponentSource::Builtin { .. }) => {
-                errors.push(Message::error_with_param(
-                    MessageCategory::File,
-                    "files_component_instance_builtin_icon",
-                    "component",
-                    component.id().as_str(),
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "files_component_instance_builtin_icon",
+                    )
+                    .with_param("component", component.id().as_str())
+                    .with_object_path(Path::new(component.id().as_str()))
+                    .build(),
+                );
             }
             Icon::File(path) if !is_valid_icon_file_name(path) => {
-                errors.push(Message::new_with_params(
-                    MessageLevel::Error,
-                    MessageCategory::File,
-                    "files_invalid_component_instance_icon_path",
-                    HashMap::from([
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "files_invalid_component_instance_icon_path",
+                    )
+                    .with_params(HashMap::from([
                         ("component".into(), component.id().as_str().into()),
                         ("path".into(), path.as_str().into()),
-                    ]),
-                    None,
-                ));
+                    ]))
+                    .with_object_path(Path::new(component.id().as_str()))
+                    .build(),
+                );
             }
             Icon::Builtin | Icon::File(_) => {}
         }
@@ -282,31 +306,44 @@ fn collect_port_errors(ports: &[Port], errors: &mut MessageCollector) {
     );
     for port in ports {
         if port.port_type() == PortType::Unknown {
-            errors.push(Message::error_with_param(
-                MessageCategory::File,
-                "files_unknown_port_type",
-                "key",
-                port.id().as_str(),
-            ));
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_unknown_port_type",
+                )
+                .with_param("key", port.id().as_str())
+                .with_object_path(Path::new(port.id().as_str()))
+                .build(),
+            );
         }
     }
+}
+
+/// Reports nested port diagnostics relative to their component instance.
+fn collect_instance_port_errors(component: &ComponentInstance, errors: &mut MessageCollector) {
+    let mut port_errors = MessageCollector::new();
+    collect_port_errors(component.ports(), &mut port_errors);
+    errors.extend_with_object_path_prefix(&Path::new(component.id().as_str()), port_errors);
 }
 
 /// Appends a validation error if a component definition's dimensions are smaller
 /// than [`MINIMUM_COMPONENT_SIZE`] on either axis.
 fn collect_component_dimension_errors(dimensions: Dimension, errors: &mut MessageCollector) {
     if dimensions.width() < MINIMUM_COMPONENT_SIZE || dimensions.height() < MINIMUM_COMPONENT_SIZE {
-        errors.push(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_component_dimensions_too_small",
-            HashMap::from([
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_dimensions_too_small",
+            )
+            .with_params(HashMap::from([
                 ("width".into(), dimensions.width().to_string().into()),
                 ("height".into(), dimensions.height().to_string().into()),
                 ("minimum".into(), MINIMUM_COMPONENT_SIZE.to_string().into()),
-            ]),
-            None,
-        ));
+            ]))
+            .build(),
+        );
     }
 }
 
@@ -321,18 +358,21 @@ fn collect_component_instance_dimension_errors(
         if dimensions.width() < MINIMUM_COMPONENT_SIZE
             || dimensions.height() < MINIMUM_COMPONENT_SIZE
         {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_component_instance_dimensions_too_small",
-                HashMap::from([
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_component_instance_dimensions_too_small",
+                )
+                .with_params(HashMap::from([
                     ("component".into(), component.id().as_str().into()),
                     ("width".into(), dimensions.width().to_string().into()),
                     ("height".into(), dimensions.height().to_string().into()),
                     ("minimum".into(), MINIMUM_COMPONENT_SIZE.to_string().into()),
-                ]),
-                None,
-            ));
+                ]))
+                .with_object_path(Path::new(component.id().as_str()))
+                .build(),
+            );
         }
     }
 }
@@ -349,16 +389,19 @@ fn collect_component_source_path_errors(
             ComponentSource::Builtin { .. } => continue,
         };
         if ensure_file_name(path, COMPONENT_EXTENSION).is_err() {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_invalid_component_source_path",
-                HashMap::from([
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_invalid_component_source_path",
+                )
+                .with_params(HashMap::from([
                     ("component".into(), component.id().as_str().into()),
                     ("path".into(), path.as_str().into()),
-                ]),
-                None,
-            ));
+                ]))
+                .with_object_path(Path::new(component.id().as_str()))
+                .build(),
+            );
         }
     }
 }
@@ -449,16 +492,19 @@ pub(super) const fn is_multi_port(port_type: PortType) -> bool {
 fn collect_component_multi_port_errors(ports: &[Port], errors: &mut MessageCollector) {
     for port in ports {
         if is_multi_port(port.port_type()) {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_component_multi_port",
-                HashMap::from([
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_component_multi_port",
+                )
+                .with_params(HashMap::from([
                     ("port".into(), port.id().as_str().into()),
                     ("type".into(), port.port_type().as_str().into()),
-                ]),
-                None,
-            ));
+                ]))
+                .with_object_path(Path::new(port.id().as_str()))
+                .build(),
+            );
         }
     }
 }
@@ -489,20 +535,24 @@ fn collect_connection_endpoint_errors(
         if connection.source_component() == connection.destination_component()
             && connection.source_port() == connection.destination_port()
         {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_connection_self",
-                [
-                    (
-                        "component".into(),
-                        connection.source_component().as_str().into(),
-                    ),
-                    ("port".into(), connection.source_port().as_str().into()),
-                ]
-                .into(),
-                None,
-            ));
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_connection_self",
+                )
+                .with_params(
+                    [
+                        (
+                            "component".into(),
+                            connection.source_component().as_str().into(),
+                        ),
+                        ("port".into(), connection.source_port().as_str().into()),
+                    ]
+                    .into(),
+                )
+                .build(),
+            );
             continue;
         }
         // Missing interface definitions and unknown types already have declaration errors.
@@ -516,31 +566,35 @@ fn collect_connection_endpoint_errors(
         }
         let compatible = source.compatible_with(destination);
         if !compatible {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_connection_incompatible_ports",
-                [
-                    (
-                        "source_component".into(),
-                        connection.source_component().as_str().into(),
-                    ),
-                    (
-                        "source_port".into(),
-                        connection.source_port().as_str().into(),
-                    ),
-                    (
-                        "destination_component".into(),
-                        connection.destination_component().as_str().into(),
-                    ),
-                    (
-                        "destination_port".into(),
-                        connection.destination_port().as_str().into(),
-                    ),
-                ]
-                .into(),
-                None,
-            ));
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_connection_incompatible_ports",
+                )
+                .with_params(
+                    [
+                        (
+                            "source_component".into(),
+                            connection.source_component().as_str().into(),
+                        ),
+                        (
+                            "source_port".into(),
+                            connection.source_port().as_str().into(),
+                        ),
+                        (
+                            "destination_component".into(),
+                            connection.destination_component().as_str().into(),
+                        ),
+                        (
+                            "destination_port".into(),
+                            connection.destination_port().as_str().into(),
+                        ),
+                    ]
+                    .into(),
+                )
+                .build(),
+            );
             continue;
         }
         let source_endpoint = (connection.source_component(), connection.source_port());
@@ -554,31 +608,35 @@ fn collect_connection_endpoint_errors(
             (destination_endpoint, source_endpoint)
         };
         if !seen_connections.insert(pair) {
-            errors.push(Message::new_with_params(
-                MessageLevel::Error,
-                MessageCategory::File,
-                "files_connection_duplicate",
-                [
-                    (
-                        "source_component".into(),
-                        connection.source_component().as_str().into(),
-                    ),
-                    (
-                        "source_port".into(),
-                        connection.source_port().as_str().into(),
-                    ),
-                    (
-                        "destination_component".into(),
-                        connection.destination_component().as_str().into(),
-                    ),
-                    (
-                        "destination_port".into(),
-                        connection.destination_port().as_str().into(),
-                    ),
-                ]
-                .into(),
-                None,
-            ));
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::File,
+                    "files_connection_duplicate",
+                )
+                .with_params(
+                    [
+                        (
+                            "source_component".into(),
+                            connection.source_component().as_str().into(),
+                        ),
+                        (
+                            "source_port".into(),
+                            connection.source_port().as_str().into(),
+                        ),
+                        (
+                            "destination_component".into(),
+                            connection.destination_component().as_str().into(),
+                        ),
+                        (
+                            "destination_port".into(),
+                            connection.destination_port().as_str().into(),
+                        ),
+                    ]
+                    .into(),
+                )
+                .build(),
+            );
         }
     }
 }
@@ -591,26 +649,35 @@ fn resolve_connection_endpoint(
     errors: &mut MessageCollector,
 ) -> Option<ConnectionPort> {
     let Some(ports) = endpoints.get(component) else {
-        errors.push(Message::error_with_param(
-            MessageCategory::File,
-            "files_connection_unknown_component",
-            "component",
-            component.as_str(),
-        ));
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_connection_unknown_component",
+            )
+            .with_param("component", component.as_str())
+            .with_object_path(Path::new(component.as_str()))
+            .build(),
+        );
         return None;
     };
     let Some(info) = ports.get(port) else {
-        errors.push(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_connection_unknown_port",
-            [
-                ("component".into(), component.as_str().into()),
-                ("port".into(), port.as_str().into()),
-            ]
-            .into(),
-            None,
-        ));
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_connection_unknown_port",
+            )
+            .with_params(
+                [
+                    ("component".into(), component.as_str().into()),
+                    ("port".into(), port.as_str().into()),
+                ]
+                .into(),
+            )
+            .with_object_path(Path::from((component.as_str(), port.as_str())))
+            .build(),
+        );
         return None;
     };
     Some(*info)
@@ -780,17 +847,19 @@ fn collect_canvas_overlap_errors(
     let (Some((first, _)), Some((second, _))) = (items.get(first), items.get(second)) else {
         return;
     };
-    let mut error = Message::new_with_params(
+    let mut error = MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_canvas_overlap",
+    )
+    .with_params(
         [
             ("first".into(), first.label().into()),
             ("second".into(), second.label().into()),
         ]
         .into(),
-        None,
-    );
+    )
+    .build();
     error.override_occurrence_count(count);
     errors.push(error);
 }
@@ -987,7 +1056,13 @@ fn collect_duplicate_keys<'a, K: Ord + Display + 'a>(
     let mut seen = BTreeSet::new();
     for key in keys {
         if !seen.insert(key) {
-            errors.push(duplicate_key_error(message_key, key));
+            let key = key.to_string();
+            errors.push(
+                duplicate_key_error(message_key, &key)
+                    .into_builder()
+                    .with_object_path(Path::new(key))
+                    .build(),
+            );
         }
     }
 }
@@ -1025,22 +1100,26 @@ pub(crate) fn unique_entries<K: Ord + Display, T>(
 
 /// Reports a repeated key with the given localized diagnostic.
 fn duplicate_key_error(message_key: &'static str, key: &impl Display) -> Message {
-    Message::error_with_param(MessageCategory::File, message_key, "key", key.to_string())
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::File, message_key)
+        .with_param("key", key.to_string())
+        .build()
 }
 
 /// Reports an incompatible connection role and domain.
 pub(crate) fn invalid_port_kind_error(port_type: &str, kind: &str) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_invalid_port_kind",
+    )
+    .with_params(
         [
             ("type".into(), port_type.into()),
             ("kind".into(), kind.into()),
         ]
         .into(),
-        None,
     )
+    .build()
 }
 
 /// Rejects the first default row whose width differs from the table's column count.
@@ -1052,18 +1131,20 @@ pub(crate) fn validate_default_rows(
         .enumerate()
         .find(|(_, row)| row.len() != column_count)
         .map_or(Ok(()), |(index, row)| {
-            Err(Message::new_with_params(
+            Err(MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::File,
                 "files_table_default_row_width",
+            )
+            .with_params(
                 [
                     ("row".into(), index.to_string().into()),
                     ("values".into(), row.len().to_string().into()),
                     ("columns".into(), column_count.to_string().into()),
                 ]
                 .into(),
-                None,
-            ))
+            )
+            .build())
         })
 }
 
@@ -1072,17 +1153,19 @@ pub(crate) fn validate_unit_count(unit_count: usize, column_count: usize) -> Res
     if unit_count == column_count {
         return Ok(());
     }
-    Err(Message::new_with_params(
+    Err(MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_table_unit_count_mismatch",
+    )
+    .with_params(
         [
             ("units".into(), unit_count.to_string().into()),
             ("columns".into(), column_count.to_string().into()),
         ]
         .into(),
-        None,
-    ))
+    )
+    .build())
 }
 
 #[cfg(test)]
@@ -1131,16 +1214,22 @@ mod tests {
     #[test]
     fn builtin_icon_errors_have_localized_diagnostics() {
         assert_translates_everywhere(
-            &Message::error(MessageCategory::File, "files_component_builtin_icon"),
+            &MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_component_builtin_icon",
+            )
+            .build(),
             "Component file icons must reference a file because component files have no built-in source",
         );
         assert_translates_everywhere(
-            &Message::error_with_param(
+            &MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::File,
                 "files_component_instance_builtin_icon",
-                "component",
-                "pump",
-            ),
+            )
+            .with_param("component", "pump")
+            .build(),
             "Component 'pump' uses a built-in icon, but its source is not a built-in component",
         );
     }
@@ -1148,25 +1237,26 @@ mod tests {
     #[test]
     fn invalid_icon_path_errors_have_localized_diagnostics() {
         assert_translates_everywhere(
-            &Message::error_with_param(
+            &MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::File,
                 "files_invalid_component_icon_path",
-                "path",
-                "../pump.svg",
-            ),
+            )
+            .with_param("path", "../pump.svg")
+            .build(),
             "Component icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
         );
         assert_translates_everywhere(
-            &Message::new_with_params(
+            &MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::File,
                 "files_invalid_component_instance_icon_path",
-                HashMap::from([
-                    ("component".into(), "pump".into()),
-                    ("path".into(), "../pump.svg".into()),
-                ]),
-                None,
-            ),
+            )
+            .with_params(HashMap::from([
+                ("component".into(), "pump".into()),
+                ("path".into(), "../pump.svg".into()),
+            ]))
+            .build(),
             "Component 'pump' icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
         );
     }
@@ -1201,16 +1291,16 @@ mod tests {
     #[test]
     fn component_multi_port_has_localized_diagnostic() {
         assert_translates_everywhere(
-            &Message::new_with_params(
+            &MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::File,
                 "files_component_multi_port",
-                HashMap::from([
-                    ("port".into(), "flow".into()),
-                    ("type".into(), "power-multi".into()),
-                ]),
-                None,
-            ),
+            )
+            .with_params(HashMap::from([
+                ("port".into(), "flow".into()),
+                ("type".into(), "power-multi".into()),
+            ]))
+            .build(),
             "Component port 'flow' cannot be a multiport (power-multi); expose a single port and connect it to a nested multiport instead",
         );
     }
@@ -1218,43 +1308,47 @@ mod tests {
     #[test]
     fn exposed_type_mismatch_has_localized_diagnostic() {
         assert_translates_everywhere(
-            &Message::new_with_params(
+            &MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::File,
                 "files_required_ports_exposed_type_mismatch",
-                HashMap::from([
-                    ("component".into(), "pump".into()),
-                    ("ports".into(), "inlet".into()),
-                    ("exposed".into(), "flow".into()),
-                ]),
-                None,
-            ),
+            )
+            .with_params(HashMap::from([
+                ("component".into(), "pump".into()),
+                ("ports".into(), "inlet".into()),
+                ("exposed".into(), "flow".into()),
+            ]))
+            .build(),
             "Component 'pump' requires a connection to at least one of these ports: inlet. They reach only exposed ports of an incompatible type (flow); requirements are inherited only through exposed ports of the same role and domain",
         );
     }
 
     #[test]
     fn self_connection_has_localized_diagnostic() {
-        let message = Message::new_with_params(
+        let message = MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_connection_self",
+        )
+        .with_params(
             [
                 ("component".into(), "pump".into()),
                 ("port".into(), "flow".into()),
             ]
             .into(),
-            None,
-        );
+        )
+        .build();
         assert_translates_everywhere(&message, "Port 'pump.flow' cannot connect to itself");
     }
 
     #[test]
     fn duplicate_connection_has_localized_diagnostic() {
-        let message = Message::new_with_params(
+        let message = MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_connection_duplicate",
+        )
+        .with_params(
             [
                 ("source_component".into(), "pump".into()),
                 ("source_port".into(), "out".into()),
@@ -1262,8 +1356,8 @@ mod tests {
                 ("destination_port".into(), "in".into()),
             ]
             .into(),
-            None,
-        );
+        )
+        .build();
         assert_translates_everywhere(
             &message,
             "Duplicate connection between 'pump.out' and 'valve.in'",

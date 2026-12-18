@@ -9,7 +9,7 @@ use hrafnix_files::cache::FileCache;
 use hrafnix_files::data::project::ProjectFile;
 use hrafnix_files::formats::{component, model};
 use hrafnix_keys::ProjectKey;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_translation::generate_translation_map;
 use parking_lot::{Mutex, RwLock};
@@ -22,24 +22,26 @@ fn resolve_working_directory(path: Utf8PathBuf) -> Result<Utf8PathBuf, Message> 
     std::path::absolute(path)
         .and_then(|path| Utf8PathBuf::try_from(path).map_err(io::Error::other))
         .map_err(|error| {
-            Message::error_with_param(
+            MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Project,
                 "design_project_working_directory_resolve_failed",
-                "error",
-                error.to_string(),
             )
+            .with_param("error", error.to_string())
+            .build()
         })
 }
 
 /// Creates the project root and any missing parent directories.
 fn ensure_working_directory(path: &Utf8Path) -> Result<(), Message> {
     std::fs::create_dir_all(path).map_err(|error| {
-        Message::error_with_param(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Project,
             "design_project_create_working_directory_failed",
-            "error",
-            error.to_string(),
         )
+        .with_param("error", error.to_string())
+        .build()
     })
 }
 
@@ -49,13 +51,10 @@ fn list_document_files(
     validate_file_name: fn(&Utf8Path) -> Result<(), Message>,
 ) -> Result<Vec<Utf8PathBuf>, Message> {
     let io_error = |path: &Utf8Path, error: io::Error| {
-        Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_error",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(error.to_string().into()),
-        )
+        MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
+            .with_params(HashMap::from([("path".into(), path.as_str().into())]))
+            .with_extra_detail(Some(error.to_string().into()))
+            .build()
     };
     let entries = match std::fs::read_dir(directory) {
         Ok(entries) => entries,
@@ -177,12 +176,13 @@ impl ProjectData {
     pub(crate) fn set_name<S: Into<ShareableString>>(&self, name: S) -> Result<(), Message> {
         let mut name = ProjectKey::new(name.into())?;
         if self.dependencies.contains_key(&name) {
-            return Err(Message::error_with_param(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Project,
                 "design_project_self_dependency",
-                "key",
-                name.as_str(),
-            ));
+            )
+            .with_param("key", name.as_str())
+            .build());
         }
         name.launder(self.shared_string_store());
         self.metadata.write().set_name(name);
@@ -273,25 +273,26 @@ impl Project {
         let manifest_path = get_manifest_file(&working_directory);
         match std::fs::symlink_metadata(&manifest_path) {
             Ok(_) => {
-                return Err(Message::error_with_param(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Project,
                     "design_project_create_manifest_exists",
-                    "path",
-                    manifest_path.as_str(),
-                ));
+                )
+                .with_param("path", manifest_path.as_str())
+                .build());
             }
             Err(error) if error.kind() == ErrorKind::NotFound => {}
             Err(error) => {
-                return Err(Message::new_with_params(
+                return Err(MessageBuilder::new(
                     MessageLevel::Error,
                     MessageCategory::Project,
                     "design_project_create_manifest_check_failed",
-                    HashMap::from([
-                        ("path".into(), manifest_path.as_str().into()),
-                        ("error".into(), error.to_string().into()),
-                    ]),
-                    None,
-                ));
+                )
+                .with_params(HashMap::from([
+                    ("path".into(), manifest_path.as_str().into()),
+                    ("error".into(), error.to_string().into()),
+                ]))
+                .build());
             }
         }
 

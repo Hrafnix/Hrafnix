@@ -1,12 +1,17 @@
 use crate::editable::{ItemEditable, MapEntryEditable, MapItemEditable};
 use crate::traits::ObjectEditable;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::ShareableString;
 use std::collections::BTreeMap;
 
 /// Reports an edit that would change a container's schema.
 pub(crate) fn schema_mismatch() -> Message {
-    Message::error(MessageCategory::Datastore, "datastore_schema_mismatch")
+    MessageBuilder::new(
+        MessageLevel::Error,
+        MessageCategory::Datastore,
+        "datastore_schema_mismatch",
+    )
+    .build()
 }
 
 /// Stages an edit on a single value so errors leave the original value untouched.
@@ -75,10 +80,12 @@ pub fn editable_set_value<
                 integer.set(value);
             }
             ItemEditable::Map(_) => {
-                return Err(Message::error(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Datastore,
                     "datastore_map_value_set_not_supported",
-                ));
+                )
+                .build());
             }
             ItemEditable::Number(number) => {
                 number.set(value);
@@ -99,10 +106,12 @@ pub fn editable_set_value<
                 unit.set(value);
             }
             ItemEditable::Tab(_) | ItemEditable::Separator(_) => {
-                return Err(Message::error(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Datastore,
                     "datastore_tab_or_separator_value_set_not_supported",
-                ));
+                )
+                .build());
             }
         }
 

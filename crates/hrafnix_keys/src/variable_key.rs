@@ -1,5 +1,5 @@
 use crate::common::is_valid_key_with_prefix;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt::Display;
 
@@ -20,26 +20,30 @@ pub const fn is_valid_variable_key(s: &str) -> bool {
 fn validate_variable_key(key: &ShareableString) -> Result<(), Message> {
     let s = key.as_str();
     if s.is_empty() {
-        Err(Message::error(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Datastore,
             "keys_identifier_empty",
-        ))
+        )
+        .build())
     } else if !s.starts_with("v_") {
-        Err(Message::error_with_param(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Datastore,
             "keys_identifier_invalid_prefix",
-            "key",
-            s,
-        ))
+        )
+        .with_param("key", s)
+        .build())
     } else if is_valid_variable_key(s) {
         Ok(())
     } else {
-        Err(Message::error_with_param(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Datastore,
             "keys_identifier_invalid_character",
-            "key",
-            s,
-        ))
+        )
+        .with_param("key", s)
+        .build())
     }
 }
 

@@ -1,6 +1,6 @@
 use crate::common::error::file_io_error;
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions, metadata};
 use std::io::{ErrorKind, Read, Write};
@@ -42,13 +42,13 @@ impl<E> From<E> for WriteFailure<E> {
 /// Rejects relative paths before filesystem access.
 pub(crate) fn ensure_absolute_path(path: &Utf8Path) -> Result<(), Message> {
     if !path.is_absolute() {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_path_not_absolute",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
+        )
+        .with_param("path", path.as_str())
+        .build());
     }
     Ok(())
 }
@@ -102,16 +102,16 @@ pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<
         .and_then(|name| name.strip_suffix('.'))
         .is_some_and(is_valid_file_stem);
     if !valid {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_invalid_file_name",
-            HashMap::from([
-                ("path".into(), raw.into()),
-                ("extension".into(), extension.into()),
-            ]),
-            None,
-        ));
+        )
+        .with_params(HashMap::from([
+            ("path".into(), raw.into()),
+            ("extension".into(), extension.into()),
+        ]))
+        .build());
     }
     Ok(())
 }
@@ -140,13 +140,13 @@ pub(crate) fn regular_file_exists(path: &Utf8Path) -> Result<bool, Message> {
 /// Rejects directories and special files with the same diagnostic for probes and reads.
 fn ensure_regular_file(path: &Utf8Path, metadata: &fs::Metadata) -> Result<(), Message> {
     if !metadata.is_file() {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_not_a_file",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            None,
-        ));
+        )
+        .with_param("path", path.as_str())
+        .build());
     }
     Ok(())
 }
@@ -176,13 +176,16 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
     ensure_regular_file(path, &metadata)?;
 
     if metadata.len() > MAX_FILE_SIZE {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_file_too_large",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
+        )
+        .with_param("path", path.as_str())
+        .with_extra_detail(Some(
+            format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into(),
+        ))
+        .build());
     }
 
     let mut bytes = Vec::with_capacity(usize::try_from(metadata.len()).unwrap_or(0));
@@ -190,13 +193,16 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
         .read_to_end(&mut bytes)
         .map_err(|error| file_io_error(path, &error))?;
     if u64::try_from(bytes.len()).map_or(true, |read| read > MAX_FILE_SIZE) {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_file_too_large",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        ));
+        )
+        .with_param("path", path.as_str())
+        .with_extra_detail(Some(
+            format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into(),
+        ))
+        .build());
     }
 
     let mut contents = String::from_utf8(bytes).map_err(|error| {
@@ -213,13 +219,10 @@ pub(crate) fn read_file_to_string(path: &Utf8Path) -> Result<String, Message> {
             None => "files_incomplete_utf8",
         };
 
-        Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            key,
-            params,
-            Some(error.to_string().into()),
-        )
+        MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+            .with_params(params)
+            .with_extra_detail(Some(error.to_string().into()))
+            .build()
     })?;
 
     if contents.starts_with('\u{feff}') {
@@ -255,13 +258,18 @@ pub(crate) fn write_string_to_file(
     path: &Utf8Path,
 ) -> Result<(), WriteFailure<Message>> {
     if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
-        return Err(WriteFailure::from(Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "files_io_file_too_large",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into()),
-        )));
+        return Err(WriteFailure::from(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::File,
+                "files_io_file_too_large",
+            )
+            .with_param("path", path.as_str())
+            .with_extra_detail(Some(
+                format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into(),
+            ))
+            .build(),
+        ));
     }
 
     reject_read_only_destination(path)?;
@@ -305,13 +313,14 @@ fn reject_read_only_destination(path: &Utf8Path) -> Result<(), Message> {
         && metadata.is_file()
         && metadata.permissions().readonly()
     {
-        return Err(Message::new_with_params(
+        return Err(MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_permission_denied",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some("destination file is read-only".into()),
-        ));
+        )
+        .with_param("path", path.as_str())
+        .with_extra_detail(Some("destination file is read-only".into()))
+        .build());
     }
 
     Ok(())
@@ -356,18 +365,17 @@ fn create_temporary_file(path: &Utf8Path) -> Result<(Utf8PathBuf, File), Message
         }
     }
 
-    Err(Message::new_with_params(
-        MessageLevel::Error,
-        MessageCategory::File,
-        "files_io_error",
-        HashMap::from([("path".into(), path.as_str().into())]),
-        Some(
-            format!(
-                "could not create a unique temporary file after {TEMPORARY_FILE_ATTEMPTS} attempts"
-            )
-            .into(),
-        ),
-    ))
+    Err(
+        MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
+            .with_param("path", path.as_str())
+            .with_extra_detail(Some(
+                format!(
+                    "could not create a unique temporary file after {TEMPORARY_FILE_ATTEMPTS} attempts"
+                )
+                .into(),
+            ))
+            .build(),
+    )
 }
 
 /// Keeps replacement temporary files owner-only until permissions are copied.
@@ -462,13 +470,14 @@ fn open_parent_directory(path: &Utf8Path) -> io::Result<File> {
 #[cfg(unix)]
 fn sync_parent_directory(path: &Utf8Path, directory: &File) -> Result<(), Message> {
     sync_best_effort(directory).map_err(|error| {
-        Message::new_with_params(
+        MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::File,
             "files_io_replaced_sync_failed",
-            HashMap::from([("path".into(), path.as_str().into())]),
-            Some(error.to_string().into()),
         )
+        .with_param("path", path.as_str())
+        .with_extra_detail(Some(error.to_string().into()))
+        .build()
     })
 }
 

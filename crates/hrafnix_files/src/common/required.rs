@@ -8,8 +8,9 @@ use hrafnix_domain::{
     port::PortType,
 };
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 
@@ -592,12 +593,13 @@ pub(crate) fn derive_required_port_groups(
 /// Reserves expansion entries before allocating aliases or cloning output keys.
 fn reserve_expansion(remaining: &mut usize, entries: usize) -> Result<(), Message> {
     *remaining = remaining.checked_sub(entries).ok_or_else(|| {
-        Message::error_with_param(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::File,
             "files_required_port_expansion_limit",
-            "limit",
-            MAX_REQUIRED_PORT_GROUP_ENTRIES.to_string(),
         )
+        .with_param("limit", MAX_REQUIRED_PORT_GROUP_ENTRIES.to_string())
+        .build()
     })?;
     Ok(())
 }
@@ -684,13 +686,10 @@ fn requirement_message<'a>(
     if let Some(exposed) = exposed {
         params.insert("exposed".into(), join_keys(exposed.iter().copied()).into());
     }
-    Message::new_with_params(
-        MessageLevel::Error,
-        MessageCategory::File,
-        key,
-        params,
-        None,
-    )
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+        .with_params(params)
+        .with_object_path(Path::new(component.as_str()))
+        .build()
 }
 
 /// Joins port identifiers with commas for diagnostics, using `[]` for an empty group.

@@ -5,7 +5,7 @@ use crate::frozen::{
 };
 use crate::traits::{ObjectFrozen, TreePrint};
 use hrafnix_keys::variable_key::VariableKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
@@ -139,10 +139,12 @@ impl VariableObjectFrozen {
                     .is_some_and(|item| item.definition() == *item_definition)
             });
         if !matches {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_schema_mismatch",
-            ));
+            )
+            .build());
         }
         let mut s = Self {
             definition,

@@ -3,7 +3,7 @@ use hrafnix_domain::constant::ComponentInstance;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance as FileInstance;
 use hrafnix_files::formats::component::read_component_file;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use std::collections::BTreeMap;
@@ -22,42 +22,61 @@ pub(crate) fn check_component_sources(
                     read_component_file(root, path, None).map(|file| file.interface_hash())
                 }) {
                     Ok(hash) if *hash == FileInstance::from(instance).interface_hash() => None,
-                    Ok(_) => Some(Message::error_with_param(
-                        MessageCategory::Component,
-                        "design_instance_source_stale",
-                        "source",
-                        path.as_str(),
-                    )),
+                    Ok(_) => Some(
+                        MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::Component,
+                            "design_instance_source_stale",
+                        )
+                        .with_param("source", path.as_str())
+                        .build(),
+                    ),
                     Err(error) => Some(error.clone()),
                 }
             }
             ComponentSource::Builtin { key } => {
                 match FileInstance::matches_registered_interface(instance) {
                     Some(true) => None,
-                    Some(false) => Some(Message::error_with_param(
-                        MessageCategory::Component,
-                        "design_instance_source_stale",
-                        "source",
-                        key.to_string(),
-                    )),
-                    None => Some(Message::error_with_param(
-                        MessageCategory::Component,
-                        "design_instance_builtin_source_missing",
-                        "source",
-                        key.to_string(),
-                    )),
+                    Some(false) => Some(
+                        MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::Component,
+                            "design_instance_source_stale",
+                        )
+                        .with_param("source", key.to_string())
+                        .build(),
+                    ),
+                    None => Some(
+                        MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::Component,
+                            "design_instance_builtin_source_missing",
+                        )
+                        .with_param("source", key.to_string())
+                        .build(),
+                    ),
                 }
             }
-            ComponentSource::ExternalFile { package, path } => Some(Message::error_with_param(
-                MessageCategory::Component,
-                "design_instance_external_source_unresolved",
-                "source",
-                format!("{}@{}: {path}", package.name().as_str(), package.version()),
-            )),
+            ComponentSource::ExternalFile { package, path } => Some(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "design_instance_external_source_unresolved",
+                )
+                .with_param(
+                    "source",
+                    format!("{}@{}: {path}", package.name().as_str(), package.version()),
+                )
+                .build(),
+            ),
         };
-        if let Some(mut issue) = issue {
-            issue.override_object_path(Some(Path::new(instance.id().as_str())));
-            diagnostics.push(issue);
+        if let Some(issue) = issue {
+            diagnostics.push(
+                issue
+                    .into_builder()
+                    .with_object_path(Path::new(instance.id().as_str()))
+                    .build(),
+            );
         }
     }
     if diagnostics.is_empty() {

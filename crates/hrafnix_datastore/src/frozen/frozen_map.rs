@@ -6,7 +6,7 @@ use crate::frozen::{
 };
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
@@ -758,10 +758,12 @@ impl MapFrozen {
             .values()
             .any(|entry| entry.definition() != *definition.item_type())
         {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_schema_mismatch",
-            ));
+            )
+            .build());
         }
         let mut s = Self {
             definition,
