@@ -96,7 +96,7 @@ pub mod volume_v1;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::PortDefinition;
+    use crate::prelude::PortDefinition;
     use hrafnix_datastore::compile_time::ItemCompileTime;
     use hrafnix_domain::connections::can_connect;
     use hrafnix_domain::minimum_version::MinimumVersion;
@@ -260,7 +260,7 @@ mod tests {
         assert!(!can_connect(hydraulic_port, rotational_port));
         assert!(can_connect(
             rotational_port,
-            crate::mechanical::torsional_spring_v1::DEFINITION.ports()[0].port_type()
+            crate::components::mechanical::torsional_spring_v1::DEFINITION.ports()[0].port_type()
         ));
     }
 

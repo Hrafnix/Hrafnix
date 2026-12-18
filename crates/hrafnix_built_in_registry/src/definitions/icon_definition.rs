@@ -75,7 +75,7 @@ macro_rules! icon_definition {
                 "icon width and height must be at least 10 canvas units"
             );
             #[allow(clippy::disallowed_methods)]
-            $crate::IconDefinition::__new(
+            $crate::definitions::icon_definition::IconDefinition::__new(
                 $svg_image,
                 $crate::definitions::icon_definition::__Dimension::new(width, height),
             )

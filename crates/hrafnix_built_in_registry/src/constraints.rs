@@ -292,8 +292,8 @@ fn is_complete_grid<const N: usize>(rows: &[Vec<f64>]) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use crate::BuiltInComponentDefinition;
     use crate::components::{electric, mechanical, signal};
+    use crate::prelude::BuiltInComponentDefinition;
     use hrafnix_datastore::editable::ItemEditable;
     use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
     use hrafnix_expression_engine::prelude::{

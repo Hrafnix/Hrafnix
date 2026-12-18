@@ -132,7 +132,7 @@ macro_rules! port_definition {
             let y: u16 = $y;
 
             #[allow(clippy::disallowed_methods)]
-            $crate::PortDefinition::__new(
+            $crate::definitions::port_definition::PortDefinition::__new(
                 $crate::definitions::port_definition::__port_key!($id),
                 $display_name,
                 $port_type,

@@ -85,7 +85,7 @@ pub mod worm_drive_v1;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{BuiltInComponentDefinition, PortDefinition};
+    use crate::prelude::{BuiltInComponentDefinition, PortDefinition};
     use hrafnix_datastore::compile_time::{ItemCompileTime, NumberConstraintEnum};
     use hrafnix_domain::connections::can_connect;
     use hrafnix_domain::constant::PortLocation;

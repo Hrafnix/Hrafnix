@@ -70,7 +70,7 @@ fn generate_registry_source(definitions: &[DiscoveredDefinition]) -> io::Result<
     writeln!(
         buffer,
         "/// Discovered definitions; each definition supplies its complete key.\n\
-         static COMPONENTS: &[&crate::BuiltInComponentDefinition] = &["
+         static COMPONENTS: &[&crate::definitions::built_in_component_definition::BuiltInComponentDefinition] = &["
     )?;
     for definition in definitions {
         if definition.test_only {
@@ -256,7 +256,7 @@ mod tests {
             generate_registry_source(&definitions).unwrap(),
             concat!(
                 "/// Discovered definitions; each definition supplies its complete key.\n",
-                "static COMPONENTS: &[&crate::BuiltInComponentDefinition] = &[\n",
+                "static COMPONENTS: &[&crate::definitions::built_in_component_definition::BuiltInComponentDefinition] = &[\n",
                 "    &crate::components::signal::gain_v1::DEFINITION,\n",
                 "    #[cfg(test)]\n",
                 "    &crate::components::test::version_a::DEFINITION,\n",

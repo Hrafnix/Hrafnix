@@ -1,4 +1,4 @@
-use crate::BuiltInComponentDefinition;
+use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
 use crate::definitions::built_in_component_definition::built_in_component_definition;
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
