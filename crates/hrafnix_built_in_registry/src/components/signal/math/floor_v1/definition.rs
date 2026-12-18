@@ -14,6 +14,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Floor",
     "Rounds a scalar input signal down to the nearest integer.",
+    category = "math",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),

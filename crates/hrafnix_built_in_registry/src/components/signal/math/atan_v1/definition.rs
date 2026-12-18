@@ -14,6 +14,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Arctangent",
     "Outputs the inverse tangent of a scalar input signal.",
+    category = "math",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),
@@ -33,5 +34,9 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             (32, 16),
             false
         ),
+    ],
+    search_terms = [
+        "palette_search_inverse_tangent",
+        "palette_search_trigonometry"
     ],
 );

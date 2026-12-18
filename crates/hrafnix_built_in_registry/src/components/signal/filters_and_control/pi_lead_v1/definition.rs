@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "PI-lead controller",
     "A proportional-integral controller with a lead compensator.",
+    category = "filters_and_control",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

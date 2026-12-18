@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Symmetric cylinder",
     "A hydraulic cylinder with equal piston areas in both chambers.",
+    category = "actuators",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

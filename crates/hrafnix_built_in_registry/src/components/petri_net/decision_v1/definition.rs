@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Decision node",
     "Routes a Petri-net token to one of two branches based on scalar event inputs.",
+    category = "routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_edge_triggered",

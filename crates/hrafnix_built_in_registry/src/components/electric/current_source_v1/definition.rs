@@ -16,6 +16,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Current source",
     "Imposes a configured current on an electric connection point.",
+    category = "sources",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_current",

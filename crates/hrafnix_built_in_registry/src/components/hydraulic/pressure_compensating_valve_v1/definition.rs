@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pressure compensating valve",
     "Maintains a constant pressure differential across a hydraulic orifice.",
+    category = "valves",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

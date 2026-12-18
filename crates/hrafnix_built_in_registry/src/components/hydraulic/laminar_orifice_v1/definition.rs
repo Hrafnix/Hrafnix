@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Laminar orifice",
     "A laminar flow restrictor with a pressure-flow coefficient.",
+    category = "flow_paths",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_pressure_flow_coefficient",

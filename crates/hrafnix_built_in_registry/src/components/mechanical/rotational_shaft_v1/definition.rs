@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Rotational shaft",
     "A flexible shaft connecting two rotational mechanical attachment points.",
+    category = "transmissions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

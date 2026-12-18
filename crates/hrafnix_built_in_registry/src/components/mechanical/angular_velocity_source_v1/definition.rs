@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Angular velocity source",
     "Imposes a configured angular velocity on a rotational mechanical attachment point.",
+    category = "sources",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_angular_velocity",

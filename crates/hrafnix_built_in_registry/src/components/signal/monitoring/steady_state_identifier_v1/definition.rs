@@ -20,6 +20,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Steady-state identifier",
     "Outputs 1 when the input signal has reached steady state, otherwise 0.",
+    category = "monitoring",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

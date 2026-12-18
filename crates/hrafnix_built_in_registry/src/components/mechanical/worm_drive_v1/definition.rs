@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Worm drive",
     "Couples two rotational mechanical attachment points through a worm gear drive.",
+    category = "transmissions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -16,6 +16,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Noise generator",
     "Outputs a random scalar noise signal with configured mean and standard deviation.",
+    category = "sources",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Triple route",
     "Selects one of three scalar inputs using a route signal.",
+    category = "timing_and_routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Velocity source",
     "Imposes a configured velocity on a translational mechanical attachment point.",
+    category = "sources",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_velocity",

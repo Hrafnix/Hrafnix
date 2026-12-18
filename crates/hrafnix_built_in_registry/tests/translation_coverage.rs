@@ -105,6 +105,63 @@ fn collect_item_labels(item: &ItemCompileTime, labels: &mut BTreeSet<&'static st
 }
 
 #[test]
+fn every_builtin_palette_path_has_translated_labels() {
+    let map = generate_translation_map(&SharedStringStore::new());
+    let keys: BTreeSet<_> = definitions()
+        .flat_map(|definition| {
+            let (plugin, category) = definition.palette_translation_keys();
+            [plugin, category]
+        })
+        .collect();
+    for key in keys {
+        for language in ["en", "zh", "de", "es", "fr", "ja", "ko"] {
+            assert!(
+                map.get_translation(key.as_str(), language, None)
+                    .is_some_and(|label| !label.as_str().is_empty()),
+                "missing {language} label for {key}"
+            );
+        }
+    }
+}
+
+#[test]
+fn atan_palette_path_has_separate_plugin_and_category_labels() {
+    use hrafnix_built_in_registry::components::signal::math::atan_v1::DEFINITION;
+
+    let (plugin, category) = DEFINITION.palette_translation_keys();
+    assert_eq!(plugin, "palette_plugin_signal");
+    assert_eq!(category, "palette_category_math");
+
+    let map = generate_translation_map(&SharedStringStore::new());
+    for (key, label) in [(plugin, "Signal"), (category, "Math")] {
+        assert!(
+            map.get_translation(key.as_str(), "en", None)
+                .is_some_and(|value| value.as_str() == label)
+        );
+    }
+}
+
+#[test]
+fn component_search_terms_reference_translation_keys() {
+    use hrafnix_built_in_registry::components::signal::math::{add_v1, atan_v1};
+
+    let no_search_terms: &[&str] = &[];
+    assert_eq!(add_v1::DEFINITION.search_terms(), no_search_terms);
+    assert_eq!(
+        atan_v1::DEFINITION.search_terms(),
+        [
+            "palette_search_inverse_tangent",
+            "palette_search_trigonometry"
+        ]
+    );
+
+    let map = generate_translation_map(&SharedStringStore::new());
+    for key in definitions().flat_map(|definition| definition.search_terms().iter().copied()) {
+        assert!(map.contains_key(key), "unregistered search term: {key}");
+    }
+}
+
+#[test]
 fn every_built_in_label_has_a_translation() {
     let map = generate_translation_map(&SharedStringStore::new());
     let mut missing = BTreeSet::new();

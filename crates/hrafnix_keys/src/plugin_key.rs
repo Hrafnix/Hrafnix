@@ -3,6 +3,11 @@ use hrafnix_message::message::{Message, MessageCategory};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt::Display;
 
+/// Builds the catalog key for a plugin label.
+fn plugin_translation_key(plugin: &str) -> String {
+    format!("palette_plugin_{plugin}")
+}
+
 /// Compile-time assertion helper that panics with a message if the condition is false.
 macro_rules! const_assert {
     ($x:expr, $msg:expr $(,)?) => {
@@ -87,6 +92,12 @@ impl ConstPluginKey {
     #[must_use]
     pub const fn as_str(&self) -> &'static str {
         self.0
+    }
+
+    /// Returns the translation catalog key for the plugin's palette label.
+    #[must_use]
+    pub fn translation_key(&self) -> String {
+        plugin_translation_key(self.as_str())
     }
 }
 
@@ -256,6 +267,12 @@ impl PluginKey {
     #[must_use]
     pub fn as_str(&self) -> &str {
         self.key.as_str()
+    }
+
+    /// Returns the translation catalog key for the plugin's palette label.
+    #[must_use]
+    pub fn translation_key(&self) -> String {
+        plugin_translation_key(self.as_str())
     }
 
     /// Returns the underlying `ShareableString`.

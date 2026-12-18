@@ -22,10 +22,16 @@
 //!     vec![1]
 //! );
 //! assert!(registry::definitions().any(|entry| std::ptr::eq(entry, definition)));
+//! let category = definition.category_key();
+//! assert!(registry::categories().any(|entry| entry == category));
+//! assert!(registry::definitions_in_category(&category.into())
+//!     .unwrap().any(|entry| std::ptr::eq(entry, definition)));
 //! ```
 
 use crate::BuiltInComponentDefinition;
-use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey};
+use hrafnix_keys::{
+    BuiltinComponentKey, ComponentKey, ConstPaletteCategoryKey, PaletteCategoryKey, PluginKey,
+};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -38,10 +44,23 @@ type ComponentMap = BTreeMap<&'static str, VersionMap>;
 /// Map from plugin key to its components, ordered by plugin key.
 type PluginMap = BTreeMap<&'static str, ComponentMap>;
 
+/// Palette categories ordered first by plugin, then by category identifier.
+type CategoryMap = BTreeMap<&'static str, BTreeMap<&'static str, Category>>;
+
+/// A nonempty category of current component definitions.
+struct Category {
+    /// Plugin-scoped palette identifier.
+    key: ConstPaletteCategoryKey,
+    /// Latest component definitions ordered by component identifier.
+    definitions: Vec<&'static BuiltInComponentDefinition>,
+}
+
 /// Private ordered storage for registered definitions.
 struct Registry {
     /// Definitions grouped by plugin, component, and ascending version.
     plugins: PluginMap,
+    /// Latest component versions grouped by plugin and palette category.
+    categories: CategoryMap,
     /// Definitions sorted by their complete declared keys for ordered browsing.
     definitions: Vec<&'static BuiltInComponentDefinition>,
 }
@@ -70,8 +89,27 @@ impl Registry {
                 .insert(key.version(), definition);
             assert!(previous.is_none(), "built-in component keys must be unique");
         }
+        let mut categories = CategoryMap::new();
+        for components in plugins.values() {
+            for versions in components.values() {
+                if let Some((_, &definition)) = versions.last_key_value() {
+                    let key = definition.category_key();
+                    categories
+                        .entry(key.plugin().as_str())
+                        .or_default()
+                        .entry(key.category())
+                        .or_insert_with(|| Category {
+                            key,
+                            definitions: Vec::new(),
+                        })
+                        .definitions
+                        .push(definition);
+                }
+            }
+        }
         Self {
             plugins,
+            categories,
             definitions,
         }
     }
@@ -164,6 +202,32 @@ pub fn plugins() -> impl DoubleEndedIterator<Item = &'static str> + ExactSizeIte
     REGISTRY.plugins.keys().copied()
 }
 
+/// Iterates over nonempty palette categories in plugin and category identifier order.
+///
+/// Only the latest version of each component contributes a category.
+pub fn categories() -> impl DoubleEndedIterator<Item = ConstPaletteCategoryKey> {
+    REGISTRY
+        .categories
+        .values()
+        .flat_map(|categories| categories.values().map(|category| category.key))
+}
+
+/// Returns the latest component definitions in a palette category, ordered by component identifier.
+///
+/// Returns `None` for an unknown category or one with no current components.
+#[must_use]
+pub fn definitions_in_category(
+    key: &PaletteCategoryKey,
+) -> Option<
+    impl DoubleEndedIterator<Item = &'static BuiltInComponentDefinition> + ExactSizeIterator + use<>,
+> {
+    let category = REGISTRY
+        .categories
+        .get(key.plugin().as_str())?
+        .get(key.category())?;
+    Some(category.definitions.iter().copied())
+}
+
 /// Iterates over a plugin's component identifiers in ascending lexical order.
 ///
 /// Returns `None` when the plugin is not registered.
@@ -230,6 +294,28 @@ mod tests {
             let key = definition.key();
             assert!(std::ptr::eq(get(&key.into()).unwrap(), definition));
         }
+    }
+
+    #[test]
+    fn category_lookup_only_lists_the_latest_version() {
+        let current = hrafnix_keys::palette_category_key!("registry_test", "math");
+        let former = hrafnix_keys::palette_category_key!("registry_test", "former");
+        let definitions = definitions_in_category(&current.into()).unwrap();
+        assert_eq!(
+            definitions
+                .map(BuiltInComponentDefinition::key)
+                .collect::<Vec<_>>(),
+            [builtin_component_key!("registry_test", "dummy", 10)]
+        );
+        assert!(categories().any(|key| key == current));
+        assert!(!categories().any(|key| key == former));
+        assert!(definitions_in_category(&former.into()).is_none());
+        assert_eq!(
+            get(&builtin_component_key!("registry_test", "dummy", 1).into())
+                .unwrap()
+                .category_key(),
+            former
+        );
     }
 
     #[test]
@@ -637,6 +723,7 @@ mod tests {
             builtin_component_key!("example_plugin", "example", 0),
             "Example",
             "An example built-in component.",
+            category = "math",
             hrafnix_domain::minimum_version::MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),
@@ -652,6 +739,7 @@ mod tests {
             builtin_component_key!("example_plugin", "example", u32::MAX),
             "Example",
             "An example built-in component.",
+            category = "math",
             hrafnix_domain::minimum_version::MinimumVersion::new(0, 1),
             hrafnix_datastore::const_parameter_object!([]),
             hrafnix_datastore::const_variable_object!([]),

@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Hose",
     "A hydraulic hose with fluid properties and wall viscosity.",
+    category = "flow_paths",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Counter",
     "Counts enabled rising and falling edges on the input signal until reset.",
+    category = "logic",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

@@ -16,6 +16,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Final transition",
     "Terminates a Petri-net token when the event input triggers.",
+    category = "transitions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_edge_triggered",

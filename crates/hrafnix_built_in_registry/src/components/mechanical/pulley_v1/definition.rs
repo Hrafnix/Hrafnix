@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pulley",
     "Couples two translational mechanical attachment points through a pulley with viscous friction.",
+    category = "transmissions",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

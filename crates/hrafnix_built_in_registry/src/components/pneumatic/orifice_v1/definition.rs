@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pneumatic orifice",
     "A pneumatic orifice with area, discharge coefficient, and gas properties.",
+    category = "flow_paths",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

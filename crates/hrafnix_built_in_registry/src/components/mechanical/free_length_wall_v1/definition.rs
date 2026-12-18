@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Free-length wall",
     "A stationary wall with a stop position and viscous friction.",
+    category = "connections_and_boundaries",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

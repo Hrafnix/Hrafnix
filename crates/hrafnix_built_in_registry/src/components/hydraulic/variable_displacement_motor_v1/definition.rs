@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Variable-displacement motor",
     "A variable-displacement motor converting hydraulic power to rotational mechanical power.",
+    category = "actuators",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

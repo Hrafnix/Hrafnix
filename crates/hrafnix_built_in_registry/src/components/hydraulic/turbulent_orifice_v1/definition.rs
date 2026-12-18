@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Turbulent orifice",
     "A turbulent flow restrictor defined by area, discharge coefficient, and oil density.",
+    category = "flow_paths",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

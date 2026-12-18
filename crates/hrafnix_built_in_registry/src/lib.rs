@@ -9,6 +9,8 @@
 //! versions support arbitrary `u32` const expressions.
 //! Each definition provides an English display name and description, used as
 //! translation keys by the built-in translation catalog.
+//! Its [`ConstPaletteCategoryKey`](hrafnix_keys::ConstPaletteCategoryKey) is declared separately for browsing and search;
+//! it is not used for component lookup or saved references.
 //!
 //! Nested ordered maps are initialized once on first access with
 //! [`std::sync::LazyLock`]. Browsing is ordered by plugin, component identifier,

@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Variable-displacement pump",
     "A variable-displacement pump with a configurable displacement setting.",
+    category = "pumps",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

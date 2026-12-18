@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Time delay",
     "Delays a scalar input signal by a configured time duration.",
+    category = "timing_and_routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_delay_time",

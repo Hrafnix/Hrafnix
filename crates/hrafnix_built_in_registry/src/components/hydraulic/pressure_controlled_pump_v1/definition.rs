@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Pressure-controlled pump",
     "A variable-displacement hydraulic pump regulated by a reference pressure port.",
+    category = "pumps",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

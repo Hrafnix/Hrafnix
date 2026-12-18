@@ -17,6 +17,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "PWM DC converter",
     "Models an averaged PWM DC-to-DC converter controlled by a duty-cycle input.",
+    category = "control_and_conversion",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

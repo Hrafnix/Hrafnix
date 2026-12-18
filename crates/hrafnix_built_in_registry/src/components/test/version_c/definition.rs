@@ -13,6 +13,7 @@ pub(crate) static DEFINITION: BuiltInComponentDefinition = built_in_component_de
     KEY,
     "Dummy",
     "A dummy component used by registry tests.",
+    category = "former",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),

@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "2/2 directional valve",
     "A two-port, two-position hydraulic directional valve.",
+    category = "valves",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

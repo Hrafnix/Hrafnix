@@ -18,6 +18,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Spring with slack",
     "A linear spring that becomes slack when its attachment points separate beyond the free length.",
+    category = "springs",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([
         (

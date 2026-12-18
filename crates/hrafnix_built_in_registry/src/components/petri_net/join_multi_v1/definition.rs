@@ -15,6 +15,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     KEY,
     "Multi-port join node",
     "Synchronizes multiple concurrent Petri-net branches into a single output token.",
+    category = "routing",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([(
         "p_edge_triggered",
