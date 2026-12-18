@@ -272,31 +272,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "Duplicate connection between '%{from_component}.%{from_port}' and '%{to_component}.%{to_port}'",
+                "Duplicate connection between '%{source_component}.%{source_port}' and '%{destination_component}.%{destination_port}'",
             ),
             (
                 "zh",
-                "“%{from_component}.%{from_port}”与“%{to_component}.%{to_port}”之间存在重复连接",
+                "“%{source_component}.%{source_port}”与“%{destination_component}.%{destination_port}”之间存在重复连接",
             ),
             (
                 "de",
-                "Doppelte Verbindung zwischen '%{from_component}.%{from_port}' und '%{to_component}.%{to_port}'",
+                "Doppelte Verbindung zwischen '%{source_component}.%{source_port}' und '%{destination_component}.%{destination_port}'",
             ),
             (
                 "es",
-                "Conexión duplicada entre '%{from_component}.%{from_port}' y '%{to_component}.%{to_port}'",
+                "Conexión duplicada entre '%{source_component}.%{source_port}' y '%{destination_component}.%{destination_port}'",
             ),
             (
                 "fr",
-                "Connexion en double entre '%{from_component}.%{from_port}' et '%{to_component}.%{to_port}'",
+                "Connexion en double entre '%{source_component}.%{source_port}' et '%{destination_component}.%{destination_port}'",
             ),
             (
                 "ja",
-                "'%{from_component}.%{from_port}' と '%{to_component}.%{to_port}' の間に重複した接続があります",
+                "'%{source_component}.%{source_port}' と '%{destination_component}.%{destination_port}' の間に重複した接続があります",
             ),
             (
                 "ko",
-                "'%{from_component}.%{from_port}'와(과) '%{to_component}.%{to_port}' 사이에 중복된 연결이 있습니다",
+                "'%{source_component}.%{source_port}'와(과) '%{destination_component}.%{destination_port}' 사이에 중복된 연결이 있습니다",
             ),
         ]),
     );
@@ -305,31 +305,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "Ports '%{from_component}.%{from_port}' and '%{to_component}.%{to_port}' have incompatible types",
+                "Ports '%{source_component}.%{source_port}' and '%{destination_component}.%{destination_port}' have incompatible types",
             ),
             (
                 "zh",
-                "端口“%{from_component}.%{from_port}”与“%{to_component}.%{to_port}”的类型不兼容",
+                "端口“%{source_component}.%{source_port}”与“%{destination_component}.%{destination_port}”的类型不兼容",
             ),
             (
                 "de",
-                "Ports '%{from_component}.%{from_port}' und '%{to_component}.%{to_port}' haben inkompatible Typen",
+                "Ports '%{source_component}.%{source_port}' und '%{destination_component}.%{destination_port}' haben inkompatible Typen",
             ),
             (
                 "es",
-                "Los puertos '%{from_component}.%{from_port}' y '%{to_component}.%{to_port}' tienen tipos incompatibles",
+                "Los puertos '%{source_component}.%{source_port}' y '%{destination_component}.%{destination_port}' tienen tipos incompatibles",
             ),
             (
                 "fr",
-                "Les ports '%{from_component}.%{from_port}' et '%{to_component}.%{to_port}' ont des types incompatibles",
+                "Les ports '%{source_component}.%{source_port}' et '%{destination_component}.%{destination_port}' ont des types incompatibles",
             ),
             (
                 "ja",
-                "ポート '%{from_component}.%{from_port}' と '%{to_component}.%{to_port}' のタイプに互換性がありません",
+                "ポート '%{source_component}.%{source_port}' と '%{destination_component}.%{destination_port}' のタイプに互換性がありません",
             ),
             (
                 "ko",
-                "포트 '%{from_component}.%{from_port}'와(과) '%{to_component}.%{to_port}'의 유형이 호환되지 않습니다",
+                "포트 '%{source_component}.%{source_port}'와(과) '%{destination_component}.%{destination_port}'의 유형이 호환되지 않습니다",
             ),
         ]),
     );

@@ -29,8 +29,8 @@ fn requirement_document() -> Value {
         {"id":"alternate","port":"alternative","position":{"x":-200,"y":25},"rotation":0}
     ]);
     component["connections"] = json!([
-        {"from_component":"inlet","from_port":"setpoint","to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}},
-        {"from_component":"alternate","from_port":"alternative","to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}}
+        {"source_component":"inlet","source_port":"setpoint","destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}},
+        {"source_component":"alternate","source_port":"alternative","destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}}
     ]);
     value
 }
@@ -64,8 +64,8 @@ fn grouped_requirement_document(groups: &[Vec<String>]) -> Value {
         keys.iter()
             .enumerate()
             .map(|(index, key)| json!({
-                "from_component":format!("interface_{index}"),"from_port":key,
-                "to_component":"heater","to_port":key,"line":{"midpoints":[]}
+                "source_component":format!("interface_{index}"),"source_port":key,
+                "destination_component":"heater","destination_port":key,"line":{"midpoints":[]}
             }))
             .collect::<Vec<_>>()
     );
@@ -157,8 +157,8 @@ fn boundary_aliases_inherit_requirements_and_any_one_connection_satisfies_them()
             connected
                 .iter()
                 .map(|port| json!({
-                    "from_component":"temperature_sensor","from_port":"temperature",
-                    "to_component":"composite","to_port":port,"line":{"midpoints":[]}
+                    "source_component":"temperature_sensor","source_port":"temperature",
+                    "destination_component":"composite","destination_port":port,"line":{"midpoints":[]}
                 }))
                 .collect::<Vec<_>>()
         );
@@ -203,8 +203,8 @@ fn internally_satisfied_requirements_do_not_require_external_connections() {
         .as_array_mut()
         .unwrap()
         .push(json!({
-            "from_component":"temperature_sensor","from_port":"temperature",
-            "to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}
+            "source_component":"temperature_sensor","source_port":"temperature",
+            "destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}
         }));
     set_component_ports_required(&mut value, &[false, false]);
     let component = load_component(&directory, &value);
@@ -221,8 +221,8 @@ fn signal_output_boundaries_do_not_inherit_input_requirements() {
     value["component"]["ports"][1]["type"] = json!("output");
     set_component_ports_required(&mut value, &[true, false]);
     value["component"]["connections"] = json!([
-        {"from_component":"inlet","from_port":"setpoint","to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}},
-        {"from_component":"inlet","from_port":"setpoint","to_component":"alternate","to_port":"alternative","line":{"midpoints":[]}}
+        {"source_component":"inlet","source_port":"setpoint","destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}},
+        {"source_component":"inlet","source_port":"setpoint","destination_component":"alternate","destination_port":"alternative","line":{"midpoints":[]}}
     ]);
     let component = load_component(&directory, &value);
     assert_eq!(component.validate(), Ok(()));
@@ -252,8 +252,8 @@ fn nested_snapshots_propagate_requirements_through_aliases_without_resolving_fil
         "id":"inlet","port":"outer","position":{"x":-100,"y":0},"rotation":0
     }]);
     outer["component"]["connections"] = json!([{
-        "from_component":"inlet","from_port":"outer","to_component":"composite",
-        "to_port":"alternative","line":{"midpoints":[]}
+        "source_component":"inlet","source_port":"outer","destination_component":"composite",
+        "destination_port":"alternative","line":{"midpoints":[]}
     }]);
     let outer = load_component(&directory, &outer);
     assert_eq!(outer.validate(), Ok(()));
@@ -277,8 +277,8 @@ fn invalid_connections_and_alias_only_loops_cannot_satisfy_requirements() {
         let mut value = original.clone();
         value["model"]["components"][1]["ports"][0]["kind"] = json!(kind);
         value["model"]["connections"] = json!([{
-            "from_component":component,"from_port":port,
-            "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+            "source_component":component,"source_port":port,
+            "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
         }]);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let file = read_model_file(&directory.path, Utf8Path::new("invalid.hxm")).unwrap();
@@ -295,8 +295,8 @@ fn invalid_connections_and_alias_only_loops_cannot_satisfy_requirements() {
         port["kind"] = json!("translational_mechanical");
     }
     value["model"]["connections"] = json!([{
-        "from_component":"composite","from_port":"alternative",
-        "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+        "source_component":"composite","source_port":"alternative",
+        "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
     }]);
     fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
     let errors = read_model_file(&directory.path, Utf8Path::new("invalid.hxm"))
@@ -399,9 +399,9 @@ fn requirements_sharing_one_network_inherit_one_alias_group_at_scale() {
     // Joins every exposed alias and every nested requirement into one network.
     let connection = |interface: usize, port: usize| {
         json!({
-            "from_component":format!("interface_{interface}"),
-            "from_port":format!("port_{interface:05}"),
-            "to_component":"heater","to_port":format!("port_{port:05}"),"line":{"midpoints":[]}
+            "source_component":format!("interface_{interface}"),
+            "source_port":format!("port_{interface:05}"),
+            "destination_component":"heater","destination_port":format!("port_{port:05}"),"line":{"midpoints":[]}
         })
     };
     value["component"]["connections"] = json!(
@@ -431,7 +431,7 @@ fn requirements_with_disconnected_alternatives_share_inherited_aliases_at_scale(
             port["type"] = json!(role);
         }
         for connection in value["component"]["connections"].as_array_mut().unwrap() {
-            connection["to_port"] = json!("shared");
+            connection["destination_port"] = json!("shared");
         }
         let component = load_component(&directory, &value);
         assert_eq!(component.required_port_groups().len(), 1);
@@ -483,8 +483,8 @@ fn shared_alias_expansion_is_rejected_before_it_exhausts_memory() {
             .as_array_mut()
             .unwrap()
             .push(json!({
-                "from_component":interface,"from_port":id,"to_component":"heater",
-                "to_port":"shared","line":{"midpoints":[]}
+                "source_component":interface,"source_port":id,"destination_component":"heater",
+                "destination_port":"shared","line":{"midpoints":[]}
             }));
     }
     let path = directory
@@ -761,8 +761,8 @@ fn cyclic_interface_connections_do_not_satisfy_their_own_internal_requirement() 
         .as_array_mut()
         .unwrap()
         .push(json!({
-            "from_component":"inlet","from_port":"setpoint",
-            "to_component":"alternate","to_port":"alternative","line":{"midpoints":[]}
+            "source_component":"inlet","source_port":"setpoint",
+            "destination_component":"alternate","destination_port":"alternative","line":{"midpoints":[]}
         }));
     let component = load_component(&directory, &value);
     assert_eq!(component.validate(), Ok(()));
@@ -780,8 +780,8 @@ fn redundant_or_duplicate_groups_are_rejected_without_partial_alias_links() {
     instance["required_port_groups"] = json!([["setpoint", "alternative"], ["alternative"]]);
     value["component"]["components"] = json!([instance]);
     value["component"]["connections"] = json!([{
-        "from_component":"inlet","from_port":"setpoint",
-        "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+        "source_component":"inlet","source_port":"setpoint",
+        "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
     }]);
     set_component_ports_required(&mut value, &[true, false]);
     let component = load_component(&directory, &value);
@@ -827,8 +827,8 @@ fn saved_component_port_flags_are_replaced_by_derived_requirements() {
                 .as_array_mut()
                 .unwrap()
                 .push(json!({
-                    "from_component":"temperature_sensor","from_port":"temperature",
-                    "to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}
+                    "source_component":"temperature_sensor","source_port":"temperature",
+                    "destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}
                 }));
         }
         set_component_ports_required(&mut value, &saved);
@@ -948,16 +948,16 @@ fn child_alternative_groups_do_not_bridge_signals_to_unrelated_components() {
     }]);
     outer["component"]["connections"] = json!([
         {
-            "from_component":"temperature_sensor","from_port":"temperature",
-            "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+            "source_component":"temperature_sensor","source_port":"temperature",
+            "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
         },
         {
-            "from_component":"inlet","from_port":"shared_in",
-            "to_component":"composite","to_port":"alternative","line":{"midpoints":[]}
+            "source_component":"inlet","source_port":"shared_in",
+            "destination_component":"composite","destination_port":"alternative","line":{"midpoints":[]}
         },
         {
-            "from_component":"inlet","from_port":"shared_in",
-            "to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}
+            "source_component":"inlet","source_port":"shared_in",
+            "destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}
         }
     ]);
     let component = load_component(&directory, &outer);
@@ -1000,16 +1000,16 @@ fn child_alternative_groups_do_not_weaken_stricter_exposed_requirements() {
     ]);
     outer["component"]["connections"] = json!([
         {
-            "from_component":"inlet_one","from_port":"first_in",
-            "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+            "source_component":"inlet_one","source_port":"first_in",
+            "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
         },
         {
-            "from_component":"inlet_two","from_port":"second_in",
-            "to_component":"composite","to_port":"alternative","line":{"midpoints":[]}
+            "source_component":"inlet_two","source_port":"second_in",
+            "destination_component":"composite","destination_port":"alternative","line":{"midpoints":[]}
         },
         {
-            "from_component":"inlet_two","from_port":"second_in",
-            "to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}
+            "source_component":"inlet_two","source_port":"second_in",
+            "destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}
         }
     ]);
     let component = load_component(&directory, &outer);
@@ -1058,20 +1058,20 @@ fn overlapping_non_subset_derived_groups_round_trip_through_parent_snapshots() {
     ]);
     outer["component"]["connections"] = json!([
         {
-            "from_component":"if1","from_port":"p1",
-            "to_component":"first","to_port":"setpoint","line":{"midpoints":[]}
+            "source_component":"if1","source_port":"p1",
+            "destination_component":"first","destination_port":"setpoint","line":{"midpoints":[]}
         },
         {
-            "from_component":"if2","from_port":"p2",
-            "to_component":"first","to_port":"alternative","line":{"midpoints":[]}
+            "source_component":"if2","source_port":"p2",
+            "destination_component":"first","destination_port":"alternative","line":{"midpoints":[]}
         },
         {
-            "from_component":"if2","from_port":"p2",
-            "to_component":"second","to_port":"setpoint","line":{"midpoints":[]}
+            "source_component":"if2","source_port":"p2",
+            "destination_component":"second","destination_port":"setpoint","line":{"midpoints":[]}
         },
         {
-            "from_component":"if3","from_port":"p3",
-            "to_component":"second","to_port":"alternative","line":{"midpoints":[]}
+            "source_component":"if3","source_port":"p3",
+            "destination_component":"second","destination_port":"alternative","line":{"midpoints":[]}
         }
     ]);
     let component = load_component(&directory, &outer);
@@ -1090,8 +1090,8 @@ fn overlapping_non_subset_derived_groups_round_trip_through_parent_snapshots() {
 
     // Connecting the shared port `p2` alone satisfies both overlapping groups.
     model["model"]["connections"] = json!([{
-        "from_component":"temperature_sensor","from_port":"temperature",
-        "to_component":"composite","to_port":"p2","line":{"midpoints":[]}
+        "source_component":"temperature_sensor","source_port":"temperature",
+        "destination_component":"composite","destination_port":"p2","line":{"midpoints":[]}
     }]);
     fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
     let loaded = read_model_file(&directory.path, Utf8Path::new("overlapping.hxm")).unwrap();
@@ -1100,12 +1100,12 @@ fn overlapping_non_subset_derived_groups_round_trip_through_parent_snapshots() {
     // Connecting `p1` and `p3` without `p2` also satisfies both groups.
     model["model"]["connections"] = json!([
         {
-            "from_component":"temperature_sensor","from_port":"temperature",
-            "to_component":"composite","to_port":"p1","line":{"midpoints":[]}
+            "source_component":"temperature_sensor","source_port":"temperature",
+            "destination_component":"composite","destination_port":"p1","line":{"midpoints":[]}
         },
         {
-            "from_component":"temperature_sensor","from_port":"temperature",
-            "to_component":"composite","to_port":"p3","line":{"midpoints":[]}
+            "source_component":"temperature_sensor","source_port":"temperature",
+            "destination_component":"composite","destination_port":"p3","line":{"midpoints":[]}
         }
     ]);
     fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
@@ -1114,8 +1114,8 @@ fn overlapping_non_subset_derived_groups_round_trip_through_parent_snapshots() {
 
     // Connecting only `p1` satisfies `["p1", "p2"]` but leaves `["p2", "p3"]` unsatisfied.
     model["model"]["connections"] = json!([{
-        "from_component":"temperature_sensor","from_port":"temperature",
-        "to_component":"composite","to_port":"p1","line":{"midpoints":[]}
+        "source_component":"temperature_sensor","source_port":"temperature",
+        "destination_component":"composite","destination_port":"p1","line":{"midpoints":[]}
     }]);
     fs::write(&path, serde_json::to_string(&model).unwrap()).unwrap();
     let loaded = read_model_file(&directory.path, Utf8Path::new("overlapping.hxm")).unwrap();
@@ -1170,8 +1170,8 @@ fn loopback_wiring_on_one_instance_does_not_satisfy_its_requirements() {
     composite["ports"][1]["required"] = json!(false);
     composite["required_port_groups"] = json!([["setpoint"]]);
     value["model"]["connections"] = json!([{
-        "from_component":"composite","from_port":"alternative",
-        "to_component":"composite","to_port":"setpoint","line":{"midpoints":[]}
+        "source_component":"composite","source_port":"alternative",
+        "destination_component":"composite","destination_port":"setpoint","line":{"midpoints":[]}
     }]);
     let path = directory.create_subdir("models").join("loopback.hxm");
     fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
@@ -1315,8 +1315,8 @@ fn requirements_reaching_only_differently_typed_exposed_ports_name_those_ports()
         {"id":"outlet","port":"result","position":{"x":-100,"y":25},"rotation":0}
     ]);
     component["connections"] = json!([
-        {"from_component":"heater","from_port":"output","to_component":"heater","to_port":"input","line":{"midpoints":[]}},
-        {"from_component":"heater","from_port":"output","to_component":"outlet","to_port":"result","line":{"midpoints":[]}}
+        {"source_component":"heater","source_port":"output","destination_component":"heater","destination_port":"input","line":{"midpoints":[]}},
+        {"source_component":"heater","source_port":"output","destination_component":"outlet","destination_port":"result","line":{"midpoints":[]}}
     ]);
     let component = load_component(&directory, &value);
     assert_eq!(component.required_port_groups(), Vec::<Vec<PortKey>>::new());
@@ -1372,8 +1372,8 @@ fn multiport_requirements_are_inherited_unless_an_attachment_is_internally_satis
             .as_array_mut()
             .unwrap()
             .push(json!({
-                "from_component":"temperature_sensor","from_port":"temperature",
-                "to_component":"heater","to_port":"temperature_input","line":{"midpoints":[]}
+                "source_component":"temperature_sensor","source_port":"temperature",
+                "destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}
             }));
         set_component_ports_required(&mut value, &[false, false]);
         let satisfied = load_component(&directory, &value);
@@ -1422,15 +1422,15 @@ fn multiport_attachments_do_not_bridge_an_internal_source_to_an_unrelated_requir
             value["component"]["connections"] = json!(
                 pairs
                     .into_iter()
-                    .map(|(from_component, from_port, to_component, to_port)| {
-                        let (from_component, from_port, to_component, to_port) = if reverse {
-                            (to_component, to_port, from_component, from_port)
+                    .map(|(source_component, source_port, destination_component, destination_port)| {
+                        let (source_component, source_port, destination_component, destination_port) = if reverse {
+                            (destination_component, destination_port, source_component, source_port)
                         } else {
-                            (from_component, from_port, to_component, to_port)
+                            (source_component, source_port, destination_component, destination_port)
                         };
                         json!({
-                            "from_component":from_component,"from_port":from_port,
-                            "to_component":to_component,"to_port":to_port,"line":{"midpoints":[]}
+                            "source_component":source_component,"source_port":source_port,
+                            "destination_component":destination_component,"destination_port":destination_port,"line":{"midpoints":[]}
                         })
                     })
                     .collect::<Vec<_>>()
@@ -1481,9 +1481,9 @@ fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
         collector["required"] = json!(false);
         value["component"]["components"][0]["ports"] = json!([nested, collector]);
         value["component"]["connections"] = json!([
-            {"from_component":"heater","from_port":"temperature_input","to_component":"heater","to_port":"collector","line":{"midpoints":[]}},
-            {"from_component":"inlet","from_port":"setpoint","to_component":"heater","to_port":"collector","line":{"midpoints":[]}},
-            {"from_component":"alternate","from_port":"alternative","to_component":"heater","to_port":"collector","line":{"midpoints":[]}}
+            {"source_component":"heater","source_port":"temperature_input","destination_component":"heater","destination_port":"collector","line":{"midpoints":[]}},
+            {"source_component":"inlet","source_port":"setpoint","destination_component":"heater","destination_port":"collector","line":{"midpoints":[]}},
+            {"source_component":"alternate","source_port":"alternative","destination_component":"heater","destination_port":"collector","line":{"midpoints":[]}}
         ]);
         let component = load_component(&directory, &value);
         assert_eq!(component.required_port_groups(), Vec::<Vec<PortKey>>::new());
@@ -1513,8 +1513,8 @@ fn multiport_to_multiport_connections_satisfy_both_requirements() {
         second["position"] = json!({"x":500,"y":0});
         let mut value = document("model", json!([first, second]));
         value["model"]["connections"] = json!([{
-            "from_component":"heater","from_port":"temperature_input",
-            "to_component":"partner","to_port":"temperature_input","line":{"midpoints":[]}
+            "source_component":"heater","source_port":"temperature_input",
+            "destination_component":"partner","destination_port":"temperature_input","line":{"midpoints":[]}
         }]);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let model = read_model_file(&directory.path, Utf8Path::new("multiports.hxm")).unwrap();

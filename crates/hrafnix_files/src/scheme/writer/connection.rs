@@ -10,16 +10,16 @@ use serde::Serialize;
 pub(crate) struct ConnectionWriter {
     /// Validated source component identifier, represented by a plain string.
     #[serde(serialize_with = "serialize_component_key")]
-    from_component: ComponentKey,
+    source_component: ComponentKey,
     /// Validated source port identifier, represented by a plain string.
     #[serde(serialize_with = "serialize_port_key")]
-    from_port: PortKey,
+    source_port: PortKey,
     /// Validated destination component identifier, represented by a plain string.
     #[serde(serialize_with = "serialize_component_key")]
-    to_component: ComponentKey,
+    destination_component: ComponentKey,
     /// Validated destination port identifier, represented by a plain string.
     #[serde(serialize_with = "serialize_port_key")]
-    to_port: PortKey,
+    destination_port: PortKey,
     /// Drawing path between the connected ports.
     line: ConnectionLineWriter,
 }
@@ -27,10 +27,10 @@ pub(crate) struct ConnectionWriter {
 impl From<&Connection> for ConnectionWriter {
     fn from(connection: &Connection) -> Self {
         Self {
-            from_component: connection.from_component().clone(),
-            from_port: connection.from_port().clone(),
-            to_component: connection.to_component().clone(),
-            to_port: connection.to_port().clone(),
+            source_component: connection.source_component().clone(),
+            source_port: connection.source_port().clone(),
+            destination_component: connection.destination_component().clone(),
+            destination_port: connection.destination_port().clone(),
             line: ConnectionLineWriter::from(connection.line()),
         }
     }
@@ -85,10 +85,10 @@ mod tests {
             assert_eq!(
                 written,
                 json!({
-                    "from_component": "simulation_clock",
-                    "from_port": "time",
-                    "to_component": "heater",
-                    "to_port": "temperature_input",
+                    "source_component": "simulation_clock",
+                    "source_port": "time",
+                    "destination_component": "heater",
+                    "destination_port": "temperature_input",
                     "line": {
                         "midpoints": connection.line().midpoints().iter()
                             .map(|point| json!({"x": point.x(), "y": point.y()}))

@@ -109,8 +109,8 @@ pub(super) fn remove_dangling_connections(
 ) {
     let has_port = |port: &PortKey| instance.ports().iter().any(|value| value.id() == port);
     connections.retain(|wire| {
-        (wire.from_component() != instance.id() || has_port(wire.from_port()))
-            && (wire.to_component() != instance.id() || has_port(wire.to_port()))
+        (wire.source_component() != instance.id() || has_port(wire.source_port()))
+            && (wire.destination_component() != instance.id() || has_port(wire.destination_port()))
     });
 }
 
@@ -331,10 +331,10 @@ pub(super) fn validate_connection_endpoint(
 /// Checks a connection's directed endpoint pair.
 pub(super) fn connection_matches(
     connection: &Connection,
-    from: &ConnectionEndpoint,
-    to: &ConnectionEndpoint,
+    source: &ConnectionEndpoint,
+    destination: &ConnectionEndpoint,
 ) -> bool {
-    connection.from_endpoint() == from && connection.to_endpoint() == to
+    connection.source_endpoint() == source && connection.destination_endpoint() == destination
 }
 
 /// Checks duplicate rules, interns a constant connection, and appends it.
@@ -345,8 +345,8 @@ pub(super) fn add_connection(
 ) -> Result<(), Message> {
     ensure_connection_pair_available(
         connections.iter(),
-        connection.from_endpoint(),
-        connection.to_endpoint(),
+        connection.source_endpoint(),
+        connection.destination_endpoint(),
     )?;
     connection.launder(store);
     connections.push(connection);
@@ -356,15 +356,16 @@ pub(super) fn add_connection(
 /// Rejects an existing connection between the two endpoints in either direction.
 fn ensure_connection_pair_available<'a>(
     mut connections: impl Iterator<Item = &'a Connection>,
-    from: &ConnectionEndpoint,
-    to: &ConnectionEndpoint,
+    source: &ConnectionEndpoint,
+    destination: &ConnectionEndpoint,
 ) -> Result<(), Message> {
-    if connections
-        .any(|value| connection_matches(value, from, to) || connection_matches(value, to, from))
-    {
+    if connections.any(|value| {
+        connection_matches(value, source, destination)
+            || connection_matches(value, destination, source)
+    }) {
         return Err(connection_endpoint_error(
-            from,
-            to,
+            source,
+            destination,
             "files_connection_duplicate",
         ));
     }
@@ -374,27 +375,32 @@ fn ensure_connection_pair_available<'a>(
 /// Replaces the first directed match in place after checking the new pair.
 pub(super) fn set_connection_endpoints(
     connections: &mut [Connection],
-    original_from: &ConnectionEndpoint,
-    original_to: &ConnectionEndpoint,
-    new_from: ConnectionEndpoint,
-    new_to: ConnectionEndpoint,
+    original_source: &ConnectionEndpoint,
+    original_destination: &ConnectionEndpoint,
+    new_source: ConnectionEndpoint,
+    new_destination: ConnectionEndpoint,
     missing_message_key: &'static str,
     store: &SharedStringStore,
 ) -> Result<(), Message> {
-    let index =
-        first_connection_index(connections, original_from, original_to, missing_message_key)?;
+    let index = first_connection_index(
+        connections,
+        original_source,
+        original_destination,
+        missing_message_key,
+    )?;
     ensure_connection_pair_available(
         connections
             .iter()
             .enumerate()
             .filter_map(|(other, connection)| (other != index).then_some(connection)),
-        &new_from,
-        &new_to,
+        &new_source,
+        &new_destination,
     )?;
     let connection = connections.get_mut(index).ok_or_else(|| {
-        connection_endpoint_error(original_from, original_to, missing_message_key)
+        connection_endpoint_error(original_source, original_destination, missing_message_key)
     })?;
-    let mut updated = Connection::from_endpoints(new_from, new_to, connection.line().clone());
+    let mut updated =
+        Connection::from_endpoints(new_source, new_destination, connection.line().clone());
     updated.launder(store);
     *connection = updated;
     Ok(())
@@ -403,25 +409,25 @@ pub(super) fn set_connection_endpoints(
 /// Removes the first directed match, preserving the remaining entries' order.
 pub(super) fn remove_connection(
     connections: &mut Vec<Connection>,
-    from: &ConnectionEndpoint,
-    to: &ConnectionEndpoint,
+    source: &ConnectionEndpoint,
+    destination: &ConnectionEndpoint,
     missing_message_key: &'static str,
 ) -> Result<Connection, Message> {
-    let index = first_connection_index(connections, from, to, missing_message_key)?;
+    let index = first_connection_index(connections, source, destination, missing_message_key)?;
     Ok(connections.remove(index))
 }
 
 /// Resolves the first connection matching the directed endpoints.
 pub(super) fn first_connection_index(
     connections: &[Connection],
-    from: &ConnectionEndpoint,
-    to: &ConnectionEndpoint,
+    source: &ConnectionEndpoint,
+    destination: &ConnectionEndpoint,
     missing_message_key: &'static str,
 ) -> Result<usize, Message> {
     connections
         .iter()
-        .position(|connection| connection_matches(connection, from, to))
-        .ok_or_else(|| connection_endpoint_error(from, to, missing_message_key))
+        .position(|connection| connection_matches(connection, source, destination))
+        .ok_or_else(|| connection_endpoint_error(source, destination, missing_message_key))
 }
 
 /// Rewrites both directed endpoints referencing the renamed internal node.
@@ -431,15 +437,15 @@ pub(super) fn rename_connection_node(
     new_id: &ComponentKey,
 ) {
     for wire in connections {
-        let rename_from = wire.from_component() == id;
-        let rename_to = wire.to_component() == id;
-        if rename_from || rename_to {
+        let rename_source = wire.source_component() == id;
+        let rename_destination = wire.destination_component() == id;
+        if rename_source || rename_destination {
             let mut edited: editable::Connection = wire.clone().into();
-            if rename_from {
-                edited.set_from_component(new_id.clone());
+            if rename_source {
+                edited.set_source_component(new_id.clone());
             }
-            if rename_to {
-                edited.set_to_component(new_id.clone());
+            if rename_destination {
+                edited.set_destination_component(new_id.clone());
             }
             *wire = edited.into();
         }
@@ -448,8 +454,8 @@ pub(super) fn rename_connection_node(
 
 /// Builds a localized diagnostic identifying a directed endpoint pair.
 pub(super) fn connection_endpoint_error(
-    from: &ConnectionEndpoint,
-    to: &ConnectionEndpoint,
+    source: &ConnectionEndpoint,
+    destination: &ConnectionEndpoint,
     message_key: &'static str,
 ) -> Message {
     Message::new_with_params(
@@ -457,10 +463,19 @@ pub(super) fn connection_endpoint_error(
         MessageCategory::Component,
         message_key,
         [
-            ("from_component".into(), from.component().as_str().into()),
-            ("from_port".into(), from.port().as_str().into()),
-            ("to_component".into(), to.component().as_str().into()),
-            ("to_port".into(), to.port().as_str().into()),
+            (
+                "source_component".into(),
+                source.component().as_str().into(),
+            ),
+            ("source_port".into(), source.port().as_str().into()),
+            (
+                "destination_component".into(),
+                destination.component().as_str().into(),
+            ),
+            (
+                "destination_port".into(),
+                destination.port().as_str().into(),
+            ),
         ]
         .into(),
         None,

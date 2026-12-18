@@ -951,8 +951,8 @@ fn invalid_snapshots_are_cached_for_explicit_validation() {
             .join(file_name);
         let mut contents: Value = serde_json::from_str(&common::contents(kind)).unwrap();
         contents["connections"] = json!([{
-            "from_component": "missing", "from_port": "output",
-            "to_component": "missing", "to_port": "input",
+            "source_component": "missing", "source_port": "output",
+            "destination_component": "missing", "destination_port": "input",
             "line": {"midpoints": [{"x": -10, "y": -10}, {"x": -20, "y": -20}, {"x": -10, "y": -10}]}
         }]);
         fs::write(
@@ -1616,8 +1616,8 @@ fn write_through_rejects_relative_roots_invalid_file_names_and_preserves_cache_o
     ] {
         let mut contents: Value = serde_json::from_str(&common::contents(kind)).unwrap();
         contents["connections"] = json!([{
-            "from_component": "missing", "from_port": "output",
-            "to_component": "missing", "to_port": "input",
+            "source_component": "missing", "source_port": "output",
+            "destination_component": "missing", "destination_port": "input",
             "line": {"midpoints": []}
         }]);
         fs::write(

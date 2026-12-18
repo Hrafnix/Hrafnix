@@ -99,31 +99,31 @@ fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
         HashMap::from([
             (
                 "en",
-                "Connection '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' was not found in the model",
+                "Connection '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' was not found in the model",
             ),
             (
                 "zh",
-                "模型中未找到连接“%{from_component}.%{from_port}” -> “%{to_component}.%{to_port}”",
+                "模型中未找到连接“%{source_component}.%{source_port}” -> “%{destination_component}.%{destination_port}”",
             ),
             (
                 "de",
-                "Verbindung '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' wurde im Modell nicht gefunden",
+                "Verbindung '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' wurde im Modell nicht gefunden",
             ),
             (
                 "es",
-                "No se encontró la conexión '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' en el modelo",
+                "No se encontró la conexión '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' en el modelo",
             ),
             (
                 "fr",
-                "La connexion '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' est introuvable dans le modèle",
+                "La connexion '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' est introuvable dans le modèle",
             ),
             (
                 "ja",
-                "モデル内に接続 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' が見つかりません",
+                "モデル内に接続 '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' が見つかりません",
             ),
             (
                 "ko",
-                "모델에서 연결 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}'을(를) 찾을 수 없습니다",
+                "모델에서 연결 '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}'을(를) 찾을 수 없습니다",
             ),
         ]),
     );
@@ -314,13 +314,13 @@ fn add_component_translation_map(translation_map: &mut SharedStringTranslationMa
     translation_map.set_translation_key(
         "design_component_connection_not_found",
         HashMap::from([
-            ("en", "Connection '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' was not found in the component"),
-            ("zh", "组件中未找到连接“%{from_component}.%{from_port}” -> “%{to_component}.%{to_port}”"),
-            ("de", "Verbindung '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' wurde in der Komponente nicht gefunden"),
-            ("es", "No se encontró la conexión '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' en el componente"),
-            ("fr", "La connexion '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' est introuvable dans le composant"),
-            ("ja", "コンポーネント内に接続 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}' が見つかりません"),
-            ("ko", "구성 요소에서 연결 '%{from_component}.%{from_port}' -> '%{to_component}.%{to_port}'을(를) 찾을 수 없습니다"),
+            ("en", "Connection '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' was not found in the component"),
+            ("zh", "组件中未找到连接“%{source_component}.%{source_port}” -> “%{destination_component}.%{destination_port}”"),
+            ("de", "Verbindung '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' wurde in der Komponente nicht gefunden"),
+            ("es", "No se encontró la conexión '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' en el componente"),
+            ("fr", "La connexion '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' est introuvable dans le composant"),
+            ("ja", "コンポーネント内に接続 '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}' が見つかりません"),
+            ("ko", "구성 요소에서 연결 '%{source_component}.%{source_port}' -> '%{destination_component}.%{destination_port}'을(를) 찾을 수 없습니다"),
         ]),
     );
 }

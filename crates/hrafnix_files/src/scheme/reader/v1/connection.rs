@@ -11,13 +11,13 @@ use serde::Deserialize;
 #[serde(deny_unknown_fields)]
 pub(crate) struct ConnectionReaderV1 {
     /// Plain-string source component identifier, validated during conversion.
-    from_component: String,
+    source_component: String,
     /// Plain-string source port identifier, validated during conversion.
-    from_port: String,
+    source_port: String,
     /// Plain-string destination component identifier, validated during conversion.
-    to_component: String,
+    destination_component: String,
     /// Plain-string destination port identifier, validated during conversion.
-    to_port: String,
+    destination_port: String,
     /// Drawing path between the connected ports.
     #[serde(deserialize_with = "deserialize_object")]
     line: ConnectionLineReaderV1,
@@ -28,10 +28,10 @@ impl TryFrom<ConnectionReaderV1> for Connection {
 
     fn try_from(connection: ConnectionReaderV1) -> Result<Self, Self::Error> {
         Ok(Self::new(
-            ComponentKey::new(connection.from_component.into())?,
-            PortKey::new(connection.from_port.into())?,
-            ComponentKey::new(connection.to_component.into())?,
-            PortKey::new(connection.to_port.into())?,
+            ComponentKey::new(connection.source_component.into())?,
+            PortKey::new(connection.source_port.into())?,
+            ComponentKey::new(connection.destination_component.into())?,
+            PortKey::new(connection.destination_port.into())?,
             connection.line.into(),
         ))
     }
@@ -69,10 +69,10 @@ mod tests {
     /// Creates a connection from the simulation clock to the heater.
     fn connection_json() -> Value {
         json!({
-            "from_component": "simulation_clock",
-            "from_port": "time",
-            "to_component": "heater",
-            "to_port": "temperature_input",
+            "source_component": "simulation_clock",
+            "source_port": "time",
+            "destination_component": "heater",
+            "destination_port": "temperature_input",
             "line": {"midpoints": [{"x": 210, "y": 25}]},
         })
     }
@@ -87,10 +87,10 @@ mod tests {
             {"x": 210, "y": 25},
         ]);
         let connection = read(&value).unwrap();
-        assert_eq!(connection.from_component().as_str(), "simulation_clock");
-        assert_eq!(connection.from_port().as_str(), "time");
-        assert_eq!(connection.to_component().as_str(), "heater");
-        assert_eq!(connection.to_port().as_str(), "temperature_input");
+        assert_eq!(connection.source_component().as_str(), "simulation_clock");
+        assert_eq!(connection.source_port().as_str(), "time");
+        assert_eq!(connection.destination_component().as_str(), "heater");
+        assert_eq!(connection.destination_port().as_str(), "temperature_input");
         assert_eq!(
             connection.line().midpoints(),
             &[
@@ -166,8 +166,29 @@ mod tests {
     }
 
     #[test]
+    fn legacy_endpoint_keys_are_rejected() {
+        for (current, legacy) in [
+            ("source_component", "from_component"),
+            ("source_port", "from_port"),
+            ("destination_component", "to_component"),
+            ("destination_port", "to_port"),
+        ] {
+            let mut value = connection_json();
+            let fields = value.as_object_mut().unwrap();
+            let endpoint = fields.remove(current).unwrap();
+            fields.insert(legacy.into(), endpoint);
+            assert!(read(&value).is_err(), "{value}");
+        }
+    }
+
+    #[test]
     fn endpoints_require_validated_plain_string_keys() {
-        for field in ["from_component", "from_port", "to_component", "to_port"] {
+        for field in [
+            "source_component",
+            "source_port",
+            "destination_component",
+            "destination_port",
+        ] {
             for key in ["a", "sensor2", "temperature_out1"] {
                 let mut value = connection_json();
                 value[field] = json!(key);

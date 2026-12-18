@@ -471,23 +471,23 @@ fn collect_connection_endpoint_errors(
 ) {
     let mut seen_connections = BTreeSet::new();
     for connection in connections {
-        let from = resolve_connection_endpoint(
-            connection.from_component(),
-            connection.from_port(),
+        let source = resolve_connection_endpoint(
+            connection.source_component(),
+            connection.source_port(),
             endpoints,
             errors,
         );
-        let to = resolve_connection_endpoint(
-            connection.to_component(),
-            connection.to_port(),
+        let destination = resolve_connection_endpoint(
+            connection.destination_component(),
+            connection.destination_port(),
             endpoints,
             errors,
         );
-        let (Some(from), Some(to)) = (from, to) else {
+        let (Some(source), Some(destination)) = (source, destination) else {
             continue;
         };
-        if connection.from_component() == connection.to_component()
-            && connection.from_port() == connection.to_port()
+        if connection.source_component() == connection.destination_component()
+            && connection.source_port() == connection.destination_port()
         {
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
@@ -496,9 +496,9 @@ fn collect_connection_endpoint_errors(
                 [
                     (
                         "component".into(),
-                        connection.from_component().as_str().into(),
+                        connection.source_component().as_str().into(),
                     ),
-                    ("port".into(), connection.from_port().as_str().into()),
+                    ("port".into(), connection.source_port().as_str().into()),
                 ]
                 .into(),
                 None,
@@ -506,13 +506,15 @@ fn collect_connection_endpoint_errors(
             continue;
         }
         // Missing interface definitions and unknown types already have declaration errors.
-        let (Some(from_type), Some(to_type)) = (from.port_type, to.port_type) else {
+        let (Some(source_type), Some(destination_type)) = (source.port_type, destination.port_type)
+        else {
             continue;
         };
-        if matches!(from_type, PortType::Unknown) || matches!(to_type, PortType::Unknown) {
+        if matches!(source_type, PortType::Unknown) || matches!(destination_type, PortType::Unknown)
+        {
             continue;
         }
-        let compatible = from.compatible_with(to);
+        let compatible = source.compatible_with(destination);
         if !compatible {
             errors.push(Message::new_with_params(
                 MessageLevel::Error,
@@ -520,27 +522,36 @@ fn collect_connection_endpoint_errors(
                 "files_connection_incompatible_ports",
                 [
                     (
-                        "from_component".into(),
-                        connection.from_component().as_str().into(),
+                        "source_component".into(),
+                        connection.source_component().as_str().into(),
                     ),
-                    ("from_port".into(), connection.from_port().as_str().into()),
                     (
-                        "to_component".into(),
-                        connection.to_component().as_str().into(),
+                        "source_port".into(),
+                        connection.source_port().as_str().into(),
                     ),
-                    ("to_port".into(), connection.to_port().as_str().into()),
+                    (
+                        "destination_component".into(),
+                        connection.destination_component().as_str().into(),
+                    ),
+                    (
+                        "destination_port".into(),
+                        connection.destination_port().as_str().into(),
+                    ),
                 ]
                 .into(),
                 None,
             ));
             continue;
         }
-        let from_endpoint = (connection.from_component(), connection.from_port());
-        let to_endpoint = (connection.to_component(), connection.to_port());
-        let pair = if from_endpoint <= to_endpoint {
-            (from_endpoint, to_endpoint)
+        let source_endpoint = (connection.source_component(), connection.source_port());
+        let destination_endpoint = (
+            connection.destination_component(),
+            connection.destination_port(),
+        );
+        let pair = if source_endpoint <= destination_endpoint {
+            (source_endpoint, destination_endpoint)
         } else {
-            (to_endpoint, from_endpoint)
+            (destination_endpoint, source_endpoint)
         };
         if !seen_connections.insert(pair) {
             errors.push(Message::new_with_params(
@@ -549,15 +560,21 @@ fn collect_connection_endpoint_errors(
                 "files_connection_duplicate",
                 [
                     (
-                        "from_component".into(),
-                        connection.from_component().as_str().into(),
+                        "source_component".into(),
+                        connection.source_component().as_str().into(),
                     ),
-                    ("from_port".into(), connection.from_port().as_str().into()),
                     (
-                        "to_component".into(),
-                        connection.to_component().as_str().into(),
+                        "source_port".into(),
+                        connection.source_port().as_str().into(),
                     ),
-                    ("to_port".into(), connection.to_port().as_str().into()),
+                    (
+                        "destination_component".into(),
+                        connection.destination_component().as_str().into(),
+                    ),
+                    (
+                        "destination_port".into(),
+                        connection.destination_port().as_str().into(),
+                    ),
                 ]
                 .into(),
                 None,
@@ -699,10 +716,10 @@ impl CanvasElement<'_> {
             }
             Self::ConnectionMidpoint(connection, index) => format!(
                 "connection:{}.{}-{}.{}[{index}]",
-                connection.from_component(),
-                connection.from_port(),
-                connection.to_component(),
-                connection.to_port(),
+                connection.source_component(),
+                connection.source_port(),
+                connection.destination_component(),
+                connection.destination_port(),
             ),
         }
     }
@@ -1239,10 +1256,10 @@ mod tests {
             MessageCategory::File,
             "files_connection_duplicate",
             [
-                ("from_component".into(), "pump".into()),
-                ("from_port".into(), "out".into()),
-                ("to_component".into(), "valve".into()),
-                ("to_port".into(), "in".into()),
+                ("source_component".into(), "pump".into()),
+                ("source_port".into(), "out".into()),
+                ("destination_component".into(), "valve".into()),
+                ("destination_port".into(), "in".into()),
             ]
             .into(),
             None,

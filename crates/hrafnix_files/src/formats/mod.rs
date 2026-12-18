@@ -65,8 +65,8 @@
 //! ## Connections
 //!
 //! Model and component contents also require a `connections` array, including
-//! when empty. Each connection has plain-string `from_component`, `from_port`,
-//! `to_component`, and `to_port` identifiers validated as component and port
+//! when empty. Each connection has plain-string `source_component`, `source_port`,
+//! `destination_component`, and `destination_port` identifiers validated as component and port
 //! keys, and a `line` object with a required `midpoints` array. Midpoints use
 //! signed 32-bit integer `x` and `y` drawing coordinates and retain their order;
 //! consecutive repeats of the same midpoint are collapsed into one.
@@ -143,8 +143,8 @@
 //! internal connection point using its `port` identifier. Its connection role
 //! and node domain come from the referenced port definition; neither is saved separately.
 //! For example, `{"id":"inlet","port":"flow","position":{"x":0,"y":20},"rotation":0}`
-//! can be connected with `from_component: "inlet"` and `from_port: "flow"`
-//! (or the corresponding `to_` fields). Interface placement affects only the file
+//! can be connected with `source_component: "inlet"` and `source_port: "flow"`
+//! (or the corresponding `destination_` fields). Interface placement affects only the file
 //! hash. Wiring also affects the external interface hash when it changes derived
 //! connection requirements. Models have no interface components.
 //! Interface-to-instance connections require the same role and domain. Component

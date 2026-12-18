@@ -6,13 +6,13 @@ use hrafnix_shareable_string::SharedStringStore;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Connection {
     /// Validated identifier of the source component.
-    from_component: ComponentKey,
+    source_component: ComponentKey,
     /// Validated identifier of the source port.
-    from_port: PortKey,
+    source_port: PortKey,
     /// Validated identifier of the destination component.
-    to_component: ComponentKey,
+    destination_component: ComponentKey,
     /// Validated identifier of the destination port.
-    to_port: PortKey,
+    destination_port: PortKey,
     /// Drawing path between the connected ports.
     line: ConnectionLine,
 }
@@ -21,43 +21,43 @@ impl Connection {
     /// Creates a new directed connection between two component ports.
     #[must_use]
     pub(crate) const fn new(
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        source_component: ComponentKey,
+        source_port: PortKey,
+        destination_component: ComponentKey,
+        destination_port: PortKey,
         line: ConnectionLine,
     ) -> Self {
         Self {
-            from_component,
-            from_port,
-            to_component,
-            to_port,
+            source_component,
+            source_port,
+            destination_component,
+            destination_port,
             line,
         }
     }
 
     /// Returns the validated identifier of the source component.
     #[must_use]
-    pub const fn from_component(&self) -> &ComponentKey {
-        &self.from_component
+    pub const fn source_component(&self) -> &ComponentKey {
+        &self.source_component
     }
 
     /// Returns the validated identifier of the source port.
     #[must_use]
-    pub const fn from_port(&self) -> &PortKey {
-        &self.from_port
+    pub const fn source_port(&self) -> &PortKey {
+        &self.source_port
     }
 
     /// Returns the validated identifier of the destination component.
     #[must_use]
-    pub const fn to_component(&self) -> &ComponentKey {
-        &self.to_component
+    pub const fn destination_component(&self) -> &ComponentKey {
+        &self.destination_component
     }
 
     /// Returns the validated identifier of the destination port.
     #[must_use]
-    pub const fn to_port(&self) -> &PortKey {
-        &self.to_port
+    pub const fn destination_port(&self) -> &PortKey {
+        &self.destination_port
     }
 
     /// Returns the drawing path between the connected ports.
@@ -68,9 +68,9 @@ impl Connection {
 
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
-        self.from_component.launder(store);
-        self.from_port.launder(store);
-        self.to_component.launder(store);
-        self.to_port.launder(store);
+        self.source_component.launder(store);
+        self.source_port.launder(store);
+        self.destination_component.launder(store);
+        self.destination_port.launder(store);
     }
 }

@@ -112,21 +112,24 @@ impl<'a> Graph<'a> {
             .map(|(&endpoint, _)| ((endpoint, None), BTreeSet::new()))
             .collect();
         for (index, connection) in connections.iter().enumerate() {
-            let from = (connection.from_component(), connection.from_port());
-            let to = (connection.to_component(), connection.to_port());
-            if from != to
-                && let (Some(first), Some(second)) = (nodes.get(&from), nodes.get(&to))
+            let source = (connection.source_component(), connection.source_port());
+            let destination = (
+                connection.destination_component(),
+                connection.destination_port(),
+            );
+            if source != destination
+                && let (Some(first), Some(second)) = (nodes.get(&source), nodes.get(&destination))
                 && first.compatible_with(*second)
             {
-                let from = (
-                    from,
+                let source = (
+                    source,
                     first.port_type.is_some_and(is_multi_port).then_some(index),
                 );
-                let to = (
-                    to,
+                let destination = (
+                    destination,
                     second.port_type.is_some_and(is_multi_port).then_some(index),
                 );
-                link(&mut edges, from, to);
+                link(&mut edges, source, destination);
             }
         }
         let mut graph = Self {
