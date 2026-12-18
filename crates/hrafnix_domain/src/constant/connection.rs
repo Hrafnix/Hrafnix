@@ -41,9 +41,9 @@ impl ConnectionEndpoint {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Connection {
     /// Source endpoint.
-    from: ConnectionEndpoint,
+    source: ConnectionEndpoint,
     /// Destination endpoint.
-    to: ConnectionEndpoint,
+    destination: ConnectionEndpoint,
     /// Drawing path.
     line: ConnectionLine,
 }
@@ -52,15 +52,15 @@ impl Connection {
     /// Creates an immutable directed connection.
     #[must_use]
     pub const fn new(
-        from_component: ComponentKey,
-        from_port: PortKey,
-        to_component: ComponentKey,
-        to_port: PortKey,
+        source_component: ComponentKey,
+        source_port: PortKey,
+        destination_component: ComponentKey,
+        destination_port: PortKey,
         line: ConnectionLine,
     ) -> Self {
         Self::from_endpoints(
-            ConnectionEndpoint::new(from_component, from_port),
-            ConnectionEndpoint::new(to_component, to_port),
+            ConnectionEndpoint::new(source_component, source_port),
+            ConnectionEndpoint::new(destination_component, destination_port),
             line,
         )
     }
@@ -68,47 +68,51 @@ impl Connection {
     /// Creates an immutable directed connection from two endpoints.
     #[must_use]
     pub const fn from_endpoints(
-        from: ConnectionEndpoint,
-        to: ConnectionEndpoint,
+        source: ConnectionEndpoint,
+        destination: ConnectionEndpoint,
         line: ConnectionLine,
     ) -> Self {
-        Self { from, to, line }
+        Self {
+            source,
+            destination,
+            line,
+        }
     }
 
     /// Returns the source endpoint.
     #[must_use]
-    pub const fn from_endpoint(&self) -> &ConnectionEndpoint {
-        &self.from
+    pub const fn source_endpoint(&self) -> &ConnectionEndpoint {
+        &self.source
     }
 
     /// Returns the destination endpoint.
     #[must_use]
-    pub const fn to_endpoint(&self) -> &ConnectionEndpoint {
-        &self.to
+    pub const fn destination_endpoint(&self) -> &ConnectionEndpoint {
+        &self.destination
     }
 
     /// Returns the source component identifier.
     #[must_use]
-    pub const fn from_component(&self) -> &ComponentKey {
-        self.from.component()
+    pub const fn source_component(&self) -> &ComponentKey {
+        self.source.component()
     }
 
     /// Returns the source port identifier.
     #[must_use]
-    pub const fn from_port(&self) -> &PortKey {
-        self.from.port()
+    pub const fn source_port(&self) -> &PortKey {
+        self.source.port()
     }
 
     /// Returns the destination component identifier.
     #[must_use]
-    pub const fn to_component(&self) -> &ComponentKey {
-        self.to.component()
+    pub const fn destination_component(&self) -> &ComponentKey {
+        self.destination.component()
     }
 
     /// Returns the destination port identifier.
     #[must_use]
-    pub const fn to_port(&self) -> &PortKey {
-        self.to.port()
+    pub const fn destination_port(&self) -> &PortKey {
+        self.destination.port()
     }
 
     /// Returns the drawing path.
@@ -119,18 +123,18 @@ impl Connection {
 
     /// Interns this value's strings without changing its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
-        self.from.launder(store);
-        self.to.launder(store);
+        self.source.launder(store);
+        self.destination.launder(store);
     }
 }
 
 impl From<Connection> for crate::editable::Connection {
     fn from(connection: Connection) -> Self {
         Self::new(
-            connection.from.component,
-            connection.from.port,
-            connection.to.component,
-            connection.to.port,
+            connection.source.component,
+            connection.source.port,
+            connection.destination.component,
+            connection.destination.port,
             connection.line.into(),
         )
     }

@@ -54,8 +54,8 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
             } else {
                 let mut value = document(root, instances_json());
                 value[root]["connections"] = json!([{
-                    "from_component": "temperature_sensor", "from_port": "temperature",
-                    "to_component": "heater", "to_port": "temperature_input",
+                    "source_component": "temperature_sensor", "source_port": "temperature",
+                    "destination_component": "heater", "destination_port": "temperature_input",
                     "line": {"midpoints": []}
                 }]);
                 value
@@ -236,10 +236,10 @@ pub(super) fn interface_document() -> Value {
         {"id": "outlet", "port": "temperature", "position": {"x": 500, "y": -25}, "rotation": 180}
     ]);
     component["connections"] = json!([
-        {"from_component": "inlet", "from_port": "setpoint",
-         "to_component": "heater", "to_port": "temperature_input", "line": {"midpoints": []}},
-        {"from_component": "temperature_sensor", "from_port": "temperature",
-         "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
+        {"source_component": "inlet", "source_port": "setpoint",
+         "destination_component": "heater", "destination_port": "temperature_input", "line": {"midpoints": []}},
+        {"source_component": "temperature_sensor", "source_port": "temperature",
+         "destination_component": "outlet", "destination_port": "temperature", "line": {"midpoints": []}}
     ]);
     document
 }
@@ -341,12 +341,21 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(interfaces[1].id().as_str(), "outlet");
     assert_eq!(interfaces[1].port().as_str(), "temperature");
     assert_eq!(
-        original.connections()[0].from_component(),
+        original.connections()[0].source_component(),
         interfaces[0].id()
     );
-    assert_eq!(original.connections()[0].from_port(), interfaces[0].port());
-    assert_eq!(original.connections()[1].to_component(), interfaces[1].id());
-    assert_eq!(original.connections()[1].to_port(), interfaces[1].port());
+    assert_eq!(
+        original.connections()[0].source_port(),
+        interfaces[0].port()
+    );
+    assert_eq!(
+        original.connections()[1].destination_component(),
+        interfaces[1].id()
+    );
+    assert_eq!(
+        original.connections()[1].destination_port(),
+        interfaces[1].port()
+    );
 
     write_component_file(&original.clone(), &directory.path, file_name).unwrap();
     let reloaded = read_component_file(&directory.path, file_name, None).unwrap();
@@ -518,8 +527,8 @@ fn canvas_overlaps_are_reported_by_validate_and_rejected_on_write() {
         // Connection midpoint strictly inside a component fails; on its edge succeeds.
         let mut midpoint_edge = document(root, instances_json());
         midpoint_edge[root]["connections"] = json!([{
-            "from_component": "simulation_clock", "from_port": "time",
-            "to_component": "heater", "to_port": "temperature_input",
+            "source_component": "simulation_clock", "source_port": "time",
+            "destination_component": "heater", "destination_port": "temperature_input",
             "line": {"midpoints": [{"x": 100, "y": 25}]}
         }]);
         fs::write(&path, serde_json::to_string(&midpoint_edge).unwrap()).unwrap();
@@ -575,17 +584,17 @@ fn connections_must_reference_existing_components_and_ports() {
 
         for (pointer, value, expected) in [
             (
-                "/connections/0/from_component",
+                "/connections/0/source_component",
                 json!("missing"),
                 ("files_connection_unknown_component", "missing", None),
             ),
             (
-                "/connections/1/to_component",
+                "/connections/1/destination_component",
                 json!("missing"),
                 ("files_connection_unknown_component", "missing", None),
             ),
             (
-                "/connections/0/from_port",
+                "/connections/0/source_port",
                 json!("missing"),
                 (
                     "files_connection_unknown_port",
@@ -595,7 +604,7 @@ fn connections_must_reference_existing_components_and_ports() {
             ),
             // A port that exists, but on a different component.
             (
-                "/connections/1/to_port",
+                "/connections/1/destination_port",
                 json!("time"),
                 ("files_connection_unknown_port", "heater", Some("time")),
             ),
@@ -625,8 +634,8 @@ fn connections_must_reference_existing_components_and_ports() {
 
         // Both endpoints of one connection are reported independently.
         let mut both = valid.clone();
-        both[root]["connections"][0]["from_component"] = json!("missing");
-        both[root]["connections"][0]["to_port"] = json!("missing");
+        both[root]["connections"][0]["source_component"] = json!("missing");
+        both[root]["connections"][0]["destination_port"] = json!("missing");
         assert_loaded_with_errors(
             root,
             &directory,
@@ -641,7 +650,7 @@ fn connections_must_reference_existing_components_and_ports() {
 
     // Interface components expose only their own port, and only in component files.
     let mut wrong_interface_port = interface_document();
-    wrong_interface_port["component"]["connections"][0]["from_port"] = json!("temperature");
+    wrong_interface_port["component"]["connections"][0]["source_port"] = json!("temperature");
     assert_loaded_with_error(
         "component",
         &directory,
@@ -662,8 +671,8 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
             .join(file_name);
         let mut document = document(root, instances_json());
         document[root]["connections"] = json!([{
-            "from_component": "simulation_clock", "from_port": "time",
-            "to_component": "heater", "to_port": "temperature_input",
+            "source_component": "simulation_clock", "source_port": "time",
+            "destination_component": "heater", "destination_port": "temperature_input",
             // Alternating repeats survive consecutive-duplicate filtering.
             "line": {"midpoints": (0..500)
                 .map(|index| json!({"x": -100, "y": if index % 2 == 0 { -100 } else { -90 }}))
@@ -1102,8 +1111,8 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
             value[root]["components"][1]["ports"][0]["type"] = json!(to_role);
             value[root]["components"][1]["ports"][0]["kind"] = json!(to_kind);
             value[root]["connections"] = json!([{
-                "from_component": "temperature_sensor", "from_port": "temperature",
-                "to_component": "heater", "to_port": "temperature_input",
+                "source_component": "temperature_sensor", "source_port": "temperature",
+                "destination_component": "heater", "destination_port": "temperature_input",
                 "line": {"midpoints": []}
             }]);
             assert_connection_document(
@@ -1131,10 +1140,10 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
                 };
                 let params = errors.first().unwrap().translate_data().message_params();
                 assert_eq!(params.len(), 4);
-                assert_eq!(params["from_component"], "temperature_sensor");
-                assert_eq!(params["from_port"], "temperature");
-                assert_eq!(params["to_component"], "heater");
-                assert_eq!(params["to_port"], "temperature_input");
+                assert_eq!(params["source_component"], "temperature_sensor");
+                assert_eq!(params["source_port"], "temperature");
+                assert_eq!(params["destination_component"], "heater");
+                assert_eq!(params["destination_port"], "temperature_input");
             }
         }
     }
@@ -1215,8 +1224,8 @@ fn interface_passthrough_connections_use_compatible_port_pairs() {
     let file_name = Utf8Path::new("interface_passthrough.hxc");
     let mut value = interface_document();
     value["component"]["connections"] = json!([{
-        "from_component": "inlet", "from_port": "setpoint",
-        "to_component": "outlet", "to_port": "temperature",
+        "source_component": "inlet", "source_port": "setpoint",
+        "destination_component": "outlet", "destination_port": "temperature",
         "line": {"midpoints": []}
     }]);
     assert_connection_document("component", &directory, file_name, &value, None);
@@ -1276,10 +1285,10 @@ fn exposed_single_ports_attach_to_nested_multiports_using_one_subport_each() {
         value["component"]["components"][1]["ports"][0]["type"] = json!(multi);
         value["component"]["components"][1]["ports"][0]["kind"] = json!(kind);
         value["component"]["connections"] = json!([
-            {"from_component": "inlet", "from_port": "setpoint",
-             "to_component": "heater", "to_port": "temperature_input", "line": {"midpoints": []}},
-            {"from_component": "heater", "from_port": "temperature_input",
-             "to_component": "outlet", "to_port": "temperature", "line": {"midpoints": []}}
+            {"source_component": "inlet", "source_port": "setpoint",
+             "destination_component": "heater", "destination_port": "temperature_input", "line": {"midpoints": []}},
+            {"source_component": "heater", "source_port": "temperature_input",
+             "destination_component": "outlet", "destination_port": "temperature", "line": {"midpoints": []}}
         ]);
         assert_connection_document("component", &directory, file_name, &value, None);
     }
@@ -1302,8 +1311,8 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
                 "gui_metadata": {"location": {"x": 0, "y": 0}}
             }]);
             value[root]["connections"] = json!([{
-                "from_component": "temperature_sensor", "from_port": "port_a",
-                "to_component": "temperature_sensor", "to_port": "port_a",
+                "source_component": "temperature_sensor", "source_port": "port_a",
+                "destination_component": "temperature_sensor", "destination_port": "port_a",
                 "line": {"midpoints": []}
             }]);
             assert_connection_document(
@@ -1327,8 +1336,8 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
             }
         ]);
         feedback[root]["connections"] = json!([{
-            "from_component": "temperature_sensor", "from_port": "out_port",
-            "to_component": "temperature_sensor", "to_port": "in_port",
+            "source_component": "temperature_sensor", "source_port": "out_port",
+            "destination_component": "temperature_sensor", "destination_port": "in_port",
             "line": {"midpoints": []}
         }]);
         assert_connection_document(root, &directory, &file_name, &feedback, None);
@@ -1339,8 +1348,8 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
     interface_self["component"]["ports"][0]["type"] = json!("power");
     interface_self["component"]["ports"][0]["kind"] = json!("hydraulic");
     interface_self["component"]["connections"] = json!([{
-        "from_component": "inlet", "from_port": "setpoint",
-        "to_component": "inlet", "to_port": "setpoint",
+        "source_component": "inlet", "source_port": "setpoint",
+        "destination_component": "inlet", "destination_port": "setpoint",
         "line": {"midpoints": []}
     }]);
     assert_connection_document(
@@ -1384,14 +1393,14 @@ fn duplicate_connections_are_rejected_for_all_compatible_port_pairs() {
                     "gui_metadata": {"location": {"x": 0, "y": 0}}
                 }]);
                 let first = json!({
-                    "from_component": "temperature_sensor", "from_port": "port_a",
-                    "to_component": "heater", "to_port": "port_b",
+                    "source_component": "temperature_sensor", "source_port": "port_a",
+                    "destination_component": "heater", "destination_port": "port_b",
                     "line": {"midpoints": []}
                 });
                 let second = if reversed {
                     json!({
-                        "from_component": "heater", "from_port": "port_b",
-                        "to_component": "temperature_sensor", "to_port": "port_a",
+                        "source_component": "heater", "source_port": "port_b",
+                        "destination_component": "temperature_sensor", "destination_port": "port_a",
                         "line": {"midpoints": []}
                     })
                 } else {
@@ -1428,18 +1437,18 @@ fn file_connection_checks_remain_pairwise_without_graph_limits() {
         ]);
         value[root]["connections"] = json!([
             {
-                "from_component": "simulation_clock", "from_port": "time",
-                "to_component": "heater", "to_port": "temperature_input",
+                "source_component": "simulation_clock", "source_port": "time",
+                "destination_component": "heater", "destination_port": "temperature_input",
                 "line": {"midpoints": []}
             },
             {
-                "from_component": "temperature_sensor", "from_port": "temperature",
-                "to_component": "heater", "to_port": "temperature_input",
+                "source_component": "temperature_sensor", "source_port": "temperature",
+                "destination_component": "heater", "destination_port": "temperature_input",
                 "line": {"midpoints": []}
             },
             {
-                "from_component": "simulation_clock", "from_port": "time",
-                "to_component": "temperature_sensor", "to_port": "second_in",
+                "source_component": "simulation_clock", "source_port": "time",
+                "destination_component": "temperature_sensor", "destination_port": "second_in",
                 "line": {"midpoints": []}
             }
         ]);
@@ -2011,8 +2020,8 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                     builtin_partner_connections(definition)
                 } else {
                     json!([{
-                        "from_component": "partner", "from_port": "output",
-                        "to_component": "simulation_clock", "to_port": "input",
+                        "source_component": "partner", "source_port": "output",
+                        "destination_component": "simulation_clock", "destination_port": "input",
                         "line": {"midpoints": []}
                     }])
                 };
@@ -2104,14 +2113,14 @@ fn builtin_partner_connections(
                 .id()
         }
     };
-    let mut pairs = std::collections::BTreeSet::new();
+    let mut pairs = BTreeSet::new();
     for port in ports.iter().filter(|port| port.required()) {
         let other = partner(port);
-        for (from, to) in [
+        for (source, destination) in [
             ("simulation_clock", "partner"),
             ("partner", "simulation_clock"),
         ] {
-            let mut pair = [(from, port.id().as_str()), (to, other.as_str())];
+            let mut pair = [(source, port.id().as_str()), (destination, other.as_str())];
             pair.sort_unstable();
             pairs.insert(pair);
         }
@@ -2119,10 +2128,10 @@ fn builtin_partner_connections(
     Value::Array(
         pairs
             .into_iter()
-            .map(|[(from_component, from_port), (to_component, to_port)]| {
+            .map(|[(source_component, source_port), (destination_component, destination_port)]| {
                 json!({
-                    "from_component": from_component, "from_port": from_port,
-                    "to_component": to_component, "to_port": to_port,
+                    "source_component": source_component, "source_port": source_port,
+                    "destination_component": destination_component, "destination_port": destination_port,
                     "line": {"midpoints": []}
                 })
             })

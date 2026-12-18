@@ -16,7 +16,7 @@ impl PortGuiMetadata {
 
     /// Returns the location within the icon's drawing dimensions.
     #[must_use]
-    pub const fn location(&self) -> PortLocation {
+    pub const fn location(self) -> PortLocation {
         self.location
     }
 

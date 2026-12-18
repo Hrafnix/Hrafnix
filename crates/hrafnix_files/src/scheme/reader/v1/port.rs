@@ -574,7 +574,7 @@ mod tests {
         );
         assert_eq!(
             convert_ports(Vec::new(), Dimension::new(0, 0)).unwrap(),
-            [] as [Port; 0]
+            Vec::new()
         );
         let duplicates = convert_ports(
             vec![parse(port_json()), parse(port_json())],

@@ -99,7 +99,7 @@ fn document(root: &str) -> Value {
          "parameters": []}
     ]);
     data["connections"] = json!([
-        {"from_component": "first", "from_port": "time", "to_component": "second", "to_port": "input",
+        {"source_component": "first", "source_port": "time", "destination_component": "second", "destination_port": "input",
          "line": {"midpoints": [{"x": 310, "y": 12}, {"x": 350, "y": 14}]}}
     ]);
     data["translations"] = json!({"language": "en", "translations": {
@@ -182,10 +182,13 @@ fn assert_interned_sections(
         }
     }
     for connection in connections {
-        assert_interned(connection.from_component().as_shareable_string(), store);
-        assert_interned(connection.to_component().as_shareable_string(), store);
-        assert_interned(connection.from_port().as_shareable_string(), store);
-        assert_interned(connection.to_port().as_shareable_string(), store);
+        assert_interned(connection.source_component().as_shareable_string(), store);
+        assert_interned(
+            connection.destination_component().as_shareable_string(),
+            store,
+        );
+        assert_interned(connection.source_port().as_shareable_string(), store);
+        assert_interned(connection.destination_port().as_shareable_string(), store);
     }
     assert_interned(translations.language(), store);
     for (text, translations) in translations.translations() {
@@ -519,10 +522,10 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/components/1/source/package/version/major", json!(2)),
             ("/components/1/source/package/version/minor", json!(3)),
             ("/components/1/source/package/version/patch", json!(4)),
-            ("/connections/0/from_component", json!("other")),
-            ("/connections/0/from_port", json!("other")),
-            ("/connections/0/to_component", json!("other")),
-            ("/connections/0/to_port", json!("other")),
+            ("/connections/0/source_component", json!("other")),
+            ("/connections/0/source_port", json!("other")),
+            ("/connections/0/destination_component", json!("other")),
+            ("/connections/0/destination_port", json!("other")),
             ("/connections/0/line/midpoints/0/x", json!(311)),
             ("/connections/0/line/midpoints/0/y", json!(13)),
             ("/translations/language", json!("de")),

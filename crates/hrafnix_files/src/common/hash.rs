@@ -261,10 +261,10 @@ fn update_interface_components_hash(
 fn update_connections_hash(hasher: &mut blake3::Hasher, connections: &[Connection]) {
     update_length_hash(hasher, connections.len());
     for connection in connections {
-        update_string_hash(hasher, connection.from_component().as_str());
-        update_string_hash(hasher, connection.from_port().as_str());
-        update_string_hash(hasher, connection.to_component().as_str());
-        update_string_hash(hasher, connection.to_port().as_str());
+        update_string_hash(hasher, connection.source_component().as_str());
+        update_string_hash(hasher, connection.source_port().as_str());
+        update_string_hash(hasher, connection.destination_component().as_str());
+        update_string_hash(hasher, connection.destination_port().as_str());
         update_length_hash(hasher, connection.line().midpoints().len());
         for midpoint in connection.line().midpoints() {
             update_position_hash(hasher, *midpoint);

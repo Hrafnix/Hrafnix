@@ -18,13 +18,13 @@ impl Position {
 
     /// Returns the horizontal position.
     #[must_use]
-    pub const fn x(&self) -> i32 {
+    pub const fn x(self) -> i32 {
         self.x
     }
 
     /// Returns the vertical position.
     #[must_use]
-    pub const fn y(&self) -> i32 {
+    pub const fn y(self) -> i32 {
         self.y
     }
 

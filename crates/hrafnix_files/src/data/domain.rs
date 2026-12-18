@@ -168,10 +168,10 @@ impl From<constant::Port> for Port {
 impl From<&Connection> for constant::Connection {
     fn from(connection: &Connection) -> Self {
         Self::new(
-            connection.from_component().clone(),
-            connection.from_port().clone(),
-            connection.to_component().clone(),
-            connection.to_port().clone(),
+            connection.source_component().clone(),
+            connection.source_port().clone(),
+            connection.destination_component().clone(),
+            connection.destination_port().clone(),
             connection.line().clone(),
         )
     }
@@ -180,10 +180,10 @@ impl From<&Connection> for constant::Connection {
 impl From<&constant::Connection> for Connection {
     fn from(connection: &constant::Connection) -> Self {
         Self::new(
-            connection.from_component().clone(),
-            connection.from_port().clone(),
-            connection.to_component().clone(),
-            connection.to_port().clone(),
+            connection.source_component().clone(),
+            connection.source_port().clone(),
+            connection.destination_component().clone(),
+            connection.destination_port().clone(),
             connection.line().clone(),
         )
     }
@@ -609,17 +609,17 @@ mod tests {
             Connection::from(constant::Connection::from(edited.clone())),
             original
         );
-        edited.set_from_component(component_key!("source").into());
-        edited.set_from_port(port_key!("outlet").into());
-        edited.set_to_component(component_key!("target").into());
-        edited.set_to_port(port_key!("inlet").into());
+        edited.set_source_component(component_key!("source").into());
+        edited.set_source_port(port_key!("outlet").into());
+        edited.set_destination_component(component_key!("target").into());
+        edited.set_destination_port(port_key!("inlet").into());
         let point = editable::Position::new(3, 4);
         edited.line_mut().set_midpoints(vec![point, point]);
         let updated = Connection::from(constant::Connection::from(edited));
-        assert_eq!(updated.from_component().as_str(), "source");
-        assert_eq!(updated.from_port().as_str(), "outlet");
-        assert_eq!(updated.to_component().as_str(), "target");
-        assert_eq!(updated.to_port().as_str(), "inlet");
+        assert_eq!(updated.source_component().as_str(), "source");
+        assert_eq!(updated.source_port().as_str(), "outlet");
+        assert_eq!(updated.destination_component().as_str(), "target");
+        assert_eq!(updated.destination_port().as_str(), "inlet");
         assert_eq!(updated.line().midpoints(), &[Position::new(3, 4)]);
         assert_eq!(original.line().midpoints(), &[Position::new(-1, 2)]);
     }

@@ -54,7 +54,7 @@ macro_rules! define_units {
 
             /// Returns the u8 value corresponding to the given `UnitFamilyId`.
             #[must_use]
-            pub const fn to_u8(&self) -> u8 {
+            pub const fn to_u8(self) -> u8 {
                 match self {
                     $(
                         Self::$family => $family_value,
@@ -127,7 +127,7 @@ macro_rules! define_units {
             }
 
             /// Returns the u16 value corresponding to the given `UnitId`.
-            pub const fn to_u16(&self) -> u16 {
+            pub const fn to_u16(self) -> u16 {
                 match self {
                     $($(
                         Self::$unit => $value,

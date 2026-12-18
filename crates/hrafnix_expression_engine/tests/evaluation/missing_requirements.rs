@@ -91,8 +91,7 @@ fn no_missing_requirements_when_everything_is_present() {
 
     let expression = ShareableString::from("sqrt(g_a) + p_b");
 
-    let result =
-        engine.check_missing_requirements(&Some(parameter_data), &None, &None, &expression);
+    let result = engine.check_missing_requirements(Some(&parameter_data), None, None, &expression);
 
     assert!(result.is_ok());
 }
@@ -104,7 +103,7 @@ fn reports_missing_global() {
     let expression = ShareableString::from("g_missing + 1");
 
     let errors = engine
-        .check_missing_requirements(&None, &None, &None, &expression)
+        .check_missing_requirements(None, None, None, &expression)
         .expect_err("missing global should be reported");
 
     assert_eq!(errors.len(), 1);
@@ -123,7 +122,7 @@ fn reports_missing_parameter_when_none_supplied() {
     let expression = ShareableString::from("p_missing * 2");
 
     let errors = engine
-        .check_missing_requirements(&None, &None, &None, &expression)
+        .check_missing_requirements(None, None, None, &expression)
         .expect_err("missing parameter should be reported");
 
     assert_eq!(errors.len(), 1);
@@ -142,7 +141,7 @@ fn reports_missing_variable_when_none_supplied() {
     let expression = ShareableString::from("v_missing - 1");
 
     let errors = engine
-        .check_missing_requirements(&None, &None, &None, &expression)
+        .check_missing_requirements(None, None, None, &expression)
         .expect_err("missing variable should be reported");
 
     assert_eq!(errors.len(), 1);
@@ -161,7 +160,7 @@ fn reports_missing_function() {
     let expression = ShareableString::from("not_a_real_function(1, 2)");
 
     let errors = engine
-        .check_missing_requirements(&None, &None, &None, &expression)
+        .check_missing_requirements(None, None, None, &expression)
         .expect_err("missing function should be reported");
 
     assert_eq!(errors.len(), 1);
@@ -181,7 +180,7 @@ fn reports_all_missing_requirement_kinds_at_once() {
         ShareableString::from("g_missing + p_missing + v_missing + not_a_real_function(1)");
 
     let errors = engine
-        .check_missing_requirements(&None, &None, &None, &expression)
+        .check_missing_requirements(None, None, None, &expression)
         .expect_err("all missing requirement kinds should be reported");
 
     assert!(has_message_parameter(
@@ -246,7 +245,12 @@ fn provided_parameters_variables_and_globals_satisfy_requirements() {
 
     let expression = ShareableString::from("g_a + p_b + v_c");
 
-    let result = engine.check_missing_requirements(&parameters, &variables, &globals, &expression);
+    let result = engine.check_missing_requirements(
+        parameters.as_ref(),
+        variables.as_ref(),
+        globals.as_ref(),
+        &expression,
+    );
 
     assert!(result.is_ok());
 }
@@ -257,7 +261,7 @@ fn invalid_expression_syntax_returns_an_error() {
     let engine = ExpressionEngine::new();
     let expression = ShareableString::from("1 +");
 
-    let result = engine.check_missing_requirements(&None, &None, &None, &expression);
+    let result = engine.check_missing_requirements(None, None, None, &expression);
 
     assert!(result.is_err());
 }
@@ -269,7 +273,7 @@ fn indexed_map_reference_is_satisfied_by_flattened_entries() {
     let expression = ShareableString::from("p_map[entry][field] + 1.0");
 
     let result =
-        engine.check_missing_requirements(&Some(map_parameters()), &None, &None, &expression);
+        engine.check_missing_requirements(Some(&map_parameters()), None, None, &expression);
 
     assert!(result.is_ok());
 }
@@ -281,7 +285,7 @@ fn bare_map_reference_is_satisfied_by_the_parent_name() {
 
     assert!(
         engine
-            .check_missing_requirements(&Some(map_parameters()), &None, &None, &expression,)
+            .check_missing_requirements(Some(&map_parameters()), None, None, &expression)
             .is_ok()
     );
 }
@@ -301,7 +305,7 @@ fn missing_indexed_reference_is_reported() {
     let expression = ShareableString::from("p_table[0][a]");
 
     let errors = engine
-        .check_missing_requirements(&Some(parameters), &None, &None, &expression)
+        .check_missing_requirements(Some(&parameters), None, None, &expression)
         .expect_err("missing indexed parameter should be reported");
 
     assert_eq!(errors.len(), 1);
@@ -327,9 +331,9 @@ fn map_requirements_check_only_the_parent_name() {
         assert!(
             engine
                 .check_missing_requirements(
-                    &Some(map_parameters()),
-                    &None,
-                    &None,
+                    Some(&map_parameters()),
+                    None,
+                    None,
                     &ShareableString::from(expression),
                 )
                 .is_ok(),
@@ -343,9 +347,9 @@ fn requirements_inside_index_expressions_are_still_checked() {
     let engine = ExpressionEngine::new();
     let errors = engine
         .check_missing_requirements(
-            &Some(map_parameters()),
-            &None,
-            &None,
+            Some(&map_parameters()),
+            None,
+            None,
             &ShareableString::from(
                 "p_map[unknown_function(g_missing + p_missing + v_missing)][field]",
             ),
@@ -372,9 +376,9 @@ fn bare_index_identifiers_are_checked_and_deduplicated() {
     let engine = ExpressionEngine::new();
     let errors = engine
         .check_missing_requirements(
-            &Some(map_parameters()),
-            &None,
-            &None,
+            Some(&map_parameters()),
+            None,
+            None,
             &ShareableString::from("p_map[g_index][p_index] + p_map[v_index][g_index]"),
         )
         .expect_err("bare index dependencies are missing");
@@ -438,9 +442,9 @@ fn supplied_bare_index_dependencies_are_not_evaluated() {
     assert!(
         engine
             .check_missing_requirements(
-                &Some(ParameterObjectInputData::new(&parameters)),
-                &Some(VariableObjectInputData::new(&variables)),
-                &Some(GlobalObjectInputData::new(&globals)),
+                Some(&ParameterObjectInputData::new(&parameters)),
+                Some(&VariableObjectInputData::new(&variables)),
+                Some(&GlobalObjectInputData::new(&globals)),
                 &ShareableString::from("p_map[g_index][p_index] + p_map[v_index][field]"),
             )
             .is_ok()
@@ -458,9 +462,9 @@ fn unprefixed_and_quoted_index_names_are_literals() {
         assert!(
             engine
                 .check_missing_requirements(
-                    &Some(map_parameters()),
-                    &None,
-                    &None,
+                    Some(&map_parameters()),
+                    None,
+                    None,
                     &ShareableString::from(expression),
                 )
                 .is_ok(),
@@ -493,9 +497,9 @@ fn parent_name_checks_apply_to_globals_and_variables() {
     assert!(
         engine
             .check_missing_requirements(
-                &None,
-                &variables,
-                &globals,
+                None,
+                variables.as_ref(),
+                globals.as_ref(),
                 &ShareableString::from("g_map[other][field] + v_map[entry][other] + g_map + v_map"),
             )
             .is_ok()
@@ -503,9 +507,9 @@ fn parent_name_checks_apply_to_globals_and_variables() {
 
     let errors = engine
         .check_missing_requirements(
-            &None,
-            &variables,
-            &globals,
+            None,
+            variables.as_ref(),
+            globals.as_ref(),
             &ShareableString::from("g_missing[other][field] + v_missing[entry][other]"),
         )
         .expect_err("both parent names are missing");
@@ -585,9 +589,9 @@ fn nested_index_operands_and_base_tables_are_supported() {
         assert!(
             engine
                 .check_missing_requirements(
-                    &Some(ParameterObjectInputData::new(&parameters)),
-                    &None,
-                    &Some(GlobalObjectInputData::new(&globals)),
+                    Some(&ParameterObjectInputData::new(&parameters)),
+                    None,
+                    Some(&GlobalObjectInputData::new(&globals)),
                     &ShareableString::from(expression),
                 )
                 .is_ok(),
@@ -640,9 +644,9 @@ fn checking_requirements_does_not_invoke_index_functions() {
     assert!(
         engine
             .check_missing_requirements(
-                &parameters,
-                &None,
-                &None,
+                parameters.as_ref(),
+                None,
+                None,
                 &ShareableString::from("p_map[entry_for(p_choice + 1)][field]"),
             )
             .is_ok()
@@ -650,9 +654,9 @@ fn checking_requirements_does_not_invoke_index_functions() {
     assert!(
         engine
             .check_missing_requirements(
-                &parameters,
-                &None,
-                &None,
+                parameters.as_ref(),
+                None,
+                None,
                 &ShareableString::from("p_map[entry_for(p_choice + 2)][field]"),
             )
             .is_ok()

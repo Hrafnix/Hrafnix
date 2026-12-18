@@ -216,7 +216,7 @@ impl ChoiceDefinition {
             def.choices
                 .iter()
                 .map(ChoiceItemDefinition::id)
-                .collect::<std::collections::BTreeSet<_>>()
+                .collect::<BTreeSet<_>>()
         };
         ids(self) == ids(other)
     }

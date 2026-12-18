@@ -100,6 +100,10 @@ impl BooleanDefinition {
 
     /// Returns a vector of IDs for the choices.
     #[must_use]
+    #[expect(
+        clippy::unused_self,
+        reason = "Keep the same instance method as ChoiceDefinition and UnitDefinition"
+    )]
     pub fn ids(&self) -> Vec<ShareableString> {
         vec![ShareableString::new("true"), ShareableString::new("false")]
     }

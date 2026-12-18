@@ -29,10 +29,10 @@ fn function_argument_error(key: impl Into<ShareableString>, function_name: &str)
 
 /// The largest integer that can be represented exactly as an `f64` (2^53).
 const MAX_EXACT_INTEGER_IN_F64: i64 = 9_007_199_254_740_992;
-/// The minimum `i64` value expressed as an `f64` literal, used for range checks before casting.
-const I64_MIN_F64: f64 = -9_223_372_036_854_775_808.0;
-/// The maximum `i64` value expressed as an `f64` literal, used for range checks before casting.
-const I64_MAX_F64: f64 = 9_223_372_036_854_775_807.0;
+/// Exactly -2^63, the inclusive lower bound for converting an `f64` to `i64`.
+const I64_LOWER_BOUND_F64: f64 = f64::from_bits(0xc3e0_0000_0000_0000);
+/// Exactly 2^63, the exclusive upper bound for converting an `f64` to `i64`.
+const I64_UPPER_BOUND_F64: f64 = f64::from_bits(0x43e0_0000_0000_0000);
 
 /// Truncates `value` to an `i64` via `trunc()`, returning an error if `value` is non-finite
 /// or outside the representable `i64` range.
@@ -45,7 +45,7 @@ fn truncated_f64_to_i64(value: f64, function_name: &str) -> Result<i64, Message>
     }
 
     let truncated = libm::trunc(value);
-    if !(I64_MIN_F64..=I64_MAX_F64).contains(&truncated) {
+    if !(I64_LOWER_BOUND_F64..I64_UPPER_BOUND_F64).contains(&truncated) {
         return Err(function_argument_error(
             "expression_engine_function_argument_out_of_integer_range",
             function_name,
@@ -1220,6 +1220,20 @@ mod tests {
     }
 
     #[test]
+    fn to_int_accepts_representable_floats_at_integer_bounds() {
+        assert_integer_eq(
+            "to_int",
+            &[ComputedItem::Float(I64_LOWER_BOUND_F64)],
+            i64::MIN,
+        );
+        assert_integer_eq(
+            "to_int",
+            &[ComputedItem::Float(I64_UPPER_BOUND_F64.next_down())],
+            9_223_372_036_854_774_784,
+        );
+    }
+
+    #[test]
     fn to_int_reports_structured_conversion_errors() {
         assert_error(
             "to_int",
@@ -1229,14 +1243,14 @@ mod tests {
         );
         assert_error(
             "to_int",
-            &[ComputedItem::Float(I64_MAX_F64 * 2.0)],
+            &[ComputedItem::Float(I64_LOWER_BOUND_F64.next_down())],
             "expression_engine_function_argument_out_of_integer_range",
             Some("to_int"),
         );
         assert_error(
             "to_int",
-            &[ComputedItem::Float(I64_MAX_F64)],
-            "expression_engine_function_argument_integer_conversion_failed",
+            &[ComputedItem::Float(I64_UPPER_BOUND_F64)],
+            "expression_engine_function_argument_out_of_integer_range",
             Some("to_int"),
         );
     }

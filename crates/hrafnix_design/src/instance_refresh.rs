@@ -45,9 +45,9 @@ pub(crate) fn connection_removals(
         .iter()
         .enumerate()
         .filter_map(|(index, wire)| {
-            let from = wire.from_endpoint();
-            let to = wire.to_endpoint();
-            let mut incident = [from, to]
+            let source = wire.source_endpoint();
+            let destination = wire.destination_endpoint();
+            let mut incident = [source, destination]
                 .into_iter()
                 .filter(|endpoint| endpoint.component() == original.id())
                 .peekable();
@@ -63,8 +63,8 @@ pub(crate) fn connection_removals(
             });
             let compatible = |refreshed_ports| {
                 compatible_endpoints(
-                    resolve_endpoint(endpoints, refreshed_ports, from),
-                    resolve_endpoint(endpoints, refreshed_ports, to),
+                    resolve_endpoint(endpoints, refreshed_ports, source),
+                    resolve_endpoint(endpoints, refreshed_ports, destination),
                 )
             };
             (compatible(&original_ports) && !compatible(&replacement_ports)).then_some(index)
@@ -73,11 +73,18 @@ pub(crate) fn connection_removals(
 }
 
 /// Checks resolved port types, using exposed-interface rules when exactly one endpoint is exposed.
-fn compatible_endpoints(from: Option<(PortType, bool)>, to: Option<(PortType, bool)>) -> bool {
-    match (from, to) {
-        (Some((from, true)), Some((to, false))) => interface_matches(from, to),
-        (Some((from, false)), Some((to, true))) => interface_matches(to, from),
-        (Some((from, _)), Some((to, _))) => can_connect(from, to),
+fn compatible_endpoints(
+    source: Option<(PortType, bool)>,
+    destination: Option<(PortType, bool)>,
+) -> bool {
+    match (source, destination) {
+        (Some((source, true)), Some((destination, false))) => {
+            interface_matches(source, destination)
+        }
+        (Some((source, false)), Some((destination, true))) => {
+            interface_matches(destination, source)
+        }
+        (Some((source, _)), Some((destination, _))) => can_connect(source, destination),
         _ => false,
     }
 }

@@ -16,13 +16,13 @@ impl FontSize {
 
     /// Returns the size.
     #[must_use]
-    pub const fn size(&self) -> u16 {
+    pub const fn size(self) -> u16 {
         self.size
     }
 
     /// Returns the size as a decimal value.
     #[must_use]
-    pub fn to_float(&self) -> f32 {
+    pub fn to_float(self) -> f32 {
         Div::div(f32::from(self.size), 100.0)
     }
 }

@@ -592,12 +592,13 @@ impl ModelData {
     /// pair. Does not modify state on error.
     pub(crate) fn add_connection(
         &self,
-        from: ConnectionEndpoint,
-        to: ConnectionEndpoint,
+        source: ConnectionEndpoint,
+        destination: ConnectionEndpoint,
     ) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
-        self.validate_connection_endpoints(&from, &to)?;
-        let connection = Connection::from_endpoints(from, to, ConnectionLine::new(Vec::new()));
+        self.validate_connection_endpoints(&source, &destination)?;
+        let connection =
+            Connection::from_endpoints(source, destination, ConnectionLine::new(Vec::new()));
         common::add_connection(
             &mut self.connections.write(),
             connection,
@@ -608,11 +609,11 @@ impl ModelData {
     /// Resolves both endpoints while the caller holds the model's mutation lock.
     fn validate_connection_endpoints(
         &self,
-        from: &ConnectionEndpoint,
-        to: &ConnectionEndpoint,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
     ) -> Result<(), Message> {
         let components = self.components.read();
-        for endpoint in [from, to] {
+        for endpoint in [source, destination] {
             common::validate_connection_endpoint(
                 &components,
                 &[],
@@ -628,19 +629,19 @@ impl ModelData {
     /// Validates and reconnects a wire under a single mutation lock.
     fn set_connection_endpoints(
         &self,
-        original_from: &ConnectionEndpoint,
-        original_to: &ConnectionEndpoint,
-        new_from: ConnectionEndpoint,
-        new_to: ConnectionEndpoint,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        new_source: ConnectionEndpoint,
+        new_destination: ConnectionEndpoint,
     ) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
-        self.validate_connection_endpoints(&new_from, &new_to)?;
+        self.validate_connection_endpoints(&new_source, &new_destination)?;
         common::set_connection_endpoints(
             &mut self.connections.write(),
-            original_from,
-            original_to,
-            new_from,
-            new_to,
+            original_source,
+            original_destination,
+            new_source,
+            new_destination,
             "design_model_connection_not_found",
             self.shared_string_store(),
         )
@@ -649,21 +650,25 @@ impl ModelData {
     /// Updates a route while holding the model's mutation lock.
     fn set_connection_midpoints(
         &self,
-        from: &ConnectionEndpoint,
-        to: &ConnectionEndpoint,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
         midpoints: Vec<constant::Position>,
     ) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
         let mut connections = self.connections.write();
         let connection = connections
             .iter_mut()
-            .find(|connection| common::connection_matches(connection, from, to))
+            .find(|connection| common::connection_matches(connection, source, destination))
             .ok_or_else(|| {
-                common::connection_endpoint_error(from, to, "design_model_connection_not_found")
+                common::connection_endpoint_error(
+                    source,
+                    destination,
+                    "design_model_connection_not_found",
+                )
             })?;
         *connection = Connection::from_endpoints(
-            connection.from_endpoint().clone(),
-            connection.to_endpoint().clone(),
+            connection.source_endpoint().clone(),
+            connection.destination_endpoint().clone(),
             ConnectionLine::new(midpoints),
         );
         Ok(())
@@ -676,14 +681,14 @@ impl ModelData {
     /// Returns a localized error if no match exists, without modifying state.
     pub(crate) fn remove_connection(
         &self,
-        from: &ConnectionEndpoint,
-        to: &ConnectionEndpoint,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
         let _mutation = self.mutation_lock.lock();
         common::remove_connection(
             &mut self.connections.write(),
-            from,
-            to,
+            source,
+            destination,
             "design_model_connection_not_found",
         )
     }
@@ -951,7 +956,8 @@ impl ModelData {
 
     /// Removes all incoming and outgoing connections of an instance.
     fn remove_incident_connections(connections: &mut Vec<Connection>, id: &ComponentKey) {
-        connections.retain(|wire| wire.from_component() != id && wire.to_component() != id);
+        connections
+            .retain(|wire| wire.source_component() != id && wire.destination_component() != id);
     }
 }
 
@@ -1537,11 +1543,11 @@ impl Model {
     /// use hrafnix_message::message::Message;
     ///
     /// fn connect_then_disconnect(model: &Model) -> Result<(), Message> {
-    ///     let from = ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into());
-    ///     let to = ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into());
-    ///     model.add_connection(from.clone(), to.clone())?;
-    ///     let removed = model.remove_connection(&from, &to)?;
-    ///     assert_eq!(removed.from_endpoint(), &from);
+    ///     let source = ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into());
+    ///     let destination = ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into());
+    ///     model.add_connection(source.clone(), destination.clone())?;
+    ///     let removed = model.remove_connection(&source, &destination)?;
+    ///     assert_eq!(removed.source_endpoint(), &source);
     ///     assert_eq!(removed.line().midpoints(), &[]);
     ///     Ok(())
     /// }
@@ -1553,13 +1559,13 @@ impl Model {
     /// pair. Does not modify state on error.
     pub fn add_connection(
         &self,
-        from: ConnectionEndpoint,
-        to: ConnectionEndpoint,
+        source: ConnectionEndpoint,
+        destination: ConnectionEndpoint,
     ) -> Result<(), Message> {
-        self.data.add_connection(from, to)
+        self.data.add_connection(source, destination)
     }
 
-    /// Reconnects the first wire directed from `original_from` to `original_to`.
+    /// Reconnects the first wire directed from `original_source` to `original_destination`.
     ///
     /// The wire keeps its list position and bend points, even when both endpoints change.
     /// Connection semantics such as port compatibility are checked by
@@ -1572,13 +1578,17 @@ impl Model {
     /// endpoints in either direction. On error nothing changes.
     pub fn set_connection_endpoints(
         &self,
-        original_from: &ConnectionEndpoint,
-        original_to: &ConnectionEndpoint,
-        new_from: ConnectionEndpoint,
-        new_to: ConnectionEndpoint,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        new_source: ConnectionEndpoint,
+        new_destination: ConnectionEndpoint,
     ) -> Result<(), Message> {
-        self.data
-            .set_connection_endpoints(original_from, original_to, new_from, new_to)
+        self.data.set_connection_endpoints(
+            original_source,
+            original_destination,
+            new_source,
+            new_destination,
+        )
     }
 
     /// Replaces the midpoint list of the first connection matching the directed endpoints.
@@ -1590,11 +1600,12 @@ impl Model {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn set_connection_midpoints(
         &self,
-        from: &ConnectionEndpoint,
-        to: &ConnectionEndpoint,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
         midpoints: Vec<constant::Position>,
     ) -> Result<(), Message> {
-        self.data.set_connection_midpoints(from, to, midpoints)
+        self.data
+            .set_connection_midpoints(source, destination, midpoints)
     }
 
     /// Removes and returns the first connection matching the directed endpoints.
@@ -1607,10 +1618,10 @@ impl Model {
     /// Returns a localized error if no match exists, without modifying state.
     pub fn remove_connection(
         &self,
-        from: &ConnectionEndpoint,
-        to: &ConnectionEndpoint,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
     ) -> Result<Connection, Message> {
-        self.data.remove_connection(from, to)
+        self.data.remove_connection(source, destination)
     }
 
     /// Replaces connections with constant snapshots.
@@ -1945,9 +1956,9 @@ mod tests {
             )
             .unwrap();
         model.set_components(vec![original.clone(), peer.clone()]);
-        let from = ConnectionEndpoint::new(original.id().clone(), old_out.id().clone());
-        let to = ConnectionEndpoint::new(peer.id().clone(), kept_in.id().clone());
-        model.add_connection(from, to).unwrap();
+        let source = ConnectionEndpoint::new(original.id().clone(), old_out.id().clone());
+        let destination = ConnectionEndpoint::new(peer.id().clone(), kept_in.id().clone());
+        model.add_connection(source, destination).unwrap();
         model
             .add_connection(
                 ConnectionEndpoint::new(peer.id().clone(), old_out.id().clone()),
@@ -2146,64 +2157,72 @@ mod tests {
             .unwrap();
         let before = model.connections();
         let other = &before[1];
-        let from = original.from_endpoint();
-        let to = original.to_endpoint();
+        let source = original.source_endpoint();
+        let destination = original.destination_endpoint();
 
-        for (original_from, original_to, new_from, new_to, key) in [
+        for (original_source, original_destination, new_source, new_destination, key) in [
             (
-                from,
-                to,
-                other.to_endpoint().clone(),
-                other.from_endpoint().clone(),
+                source,
+                destination,
+                other.destination_endpoint().clone(),
+                other.source_endpoint().clone(),
                 "files_connection_duplicate",
             ),
             (
-                from,
-                to,
-                ConnectionEndpoint::new(from.component().clone(), port_key!("missing").into()),
-                to.clone(),
+                source,
+                destination,
+                ConnectionEndpoint::new(source.component().clone(), port_key!("missing").into()),
+                destination.clone(),
                 "files_connection_unknown_port",
             ),
             (
-                to,
-                from,
-                from.clone(),
-                to.clone(),
+                destination,
+                source,
+                source.clone(),
+                destination.clone(),
                 "design_model_connection_not_found",
             ),
         ] {
             let error = model
-                .set_connection_endpoints(original_from, original_to, new_from, new_to)
+                .set_connection_endpoints(
+                    original_source,
+                    original_destination,
+                    new_source,
+                    new_destination,
+                )
                 .unwrap_err();
             assert_eq!(error.translate_data().message_key().as_str(), key);
             assert_eq!(model.connections(), before);
         }
 
         model
-            .set_connection_endpoints(from, to, from.clone(), to.clone())
+            .set_connection_endpoints(source, destination, source.clone(), destination.clone())
             .unwrap();
         assert_eq!(model.connections(), before);
         let latest_bend = Position::new(30, 40);
         model
             .set_connection_midpoints(
-                &ConnectionEndpoint::new(from.component().clone(), from.port().clone()),
-                &ConnectionEndpoint::new(to.component().clone(), to.port().clone()),
+                &ConnectionEndpoint::new(source.component().clone(), source.port().clone()),
+                &ConnectionEndpoint::new(
+                    destination.component().clone(),
+                    destination.port().clone(),
+                ),
                 vec![latest_bend],
             )
             .unwrap();
         let updated = model.clone();
         model
             .set_connection_endpoints(
-                from,
-                to,
+                source,
+                destination,
                 ConnectionEndpoint::new(component_key!("fifth").into(), port_key!("out").into()),
                 ConnectionEndpoint::new(component_key!("sixth").into(), port_key!("in").into()),
             )
             .unwrap();
         let connections = updated.connections();
         let wire = &connections[0];
-        assert_eq!(wire.from_component().as_str(), "fifth");
-        assert_eq!(wire.to_component().as_str(), "sixth");
+        assert_eq!(wire.source_component().as_str(), "fifth");
+        assert_eq!(wire.destination_component().as_str(), "sixth");
         assert_eq!(wire.line().midpoints(), &[latest_bend]);
         assert_eq!(&connections[1], other);
     }
@@ -2303,11 +2322,11 @@ mod tests {
         connection
             .line_mut()
             .set_midpoints(vec![editable::Position::new(80, 80)]);
-        connection.set_to_component(component_key!("third").into());
+        connection.set_destination_component(component_key!("third").into());
         assert_eq!(clone.connections()[1], second);
         let edited: Connection = connection.into();
         assert_eq!(edited.line().midpoints(), &[Position::new(80, 80)]);
-        assert_eq!(edited.to_component().as_str(), "third");
+        assert_eq!(edited.destination_component().as_str(), "third");
         assert_eq!(clone.connections(), vec![first, second.clone()]);
         assert_eq!(snapshot, second);
     }
@@ -2321,8 +2340,8 @@ mod tests {
         let duplicate = test_connection(Position::new(3, 4));
         let update = |midpoints| {
             model.set_connection_midpoints(
-                original.from_endpoint(),
-                original.to_endpoint(),
+                original.source_endpoint(),
+                original.destination_endpoint(),
                 midpoints,
             )
         };
@@ -2333,17 +2352,24 @@ mod tests {
         let connections = model.connections();
         let updated = &connections[0];
         assert_eq!(updated.line().midpoints(), midpoints);
-        assert_eq!(updated.from_component(), original.from_component());
-        assert_eq!(updated.from_port(), original.from_port());
-        assert_eq!(updated.to_component(), original.to_component());
-        assert_eq!(updated.to_port(), original.to_port());
+        assert_eq!(updated.source_component(), original.source_component());
+        assert_eq!(updated.source_port(), original.source_port());
+        assert_eq!(
+            updated.destination_component(),
+            original.destination_component()
+        );
+        assert_eq!(updated.destination_port(), original.destination_port());
         assert_eq!(connections[1], duplicate);
 
         update(Vec::new()).unwrap();
         assert_eq!(model.connections()[0].line().midpoints(), &[]);
         let before = model.connections();
         let error = model
-            .set_connection_midpoints(original.to_endpoint(), original.from_endpoint(), midpoints)
+            .set_connection_midpoints(
+                original.destination_endpoint(),
+                original.source_endpoint(),
+                midpoints,
+            )
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key(),
@@ -2381,10 +2407,13 @@ mod tests {
             .unwrap();
         let added = model.connections()[1].clone();
         for (key, text) in [
-            (added.from_component().as_shareable_string(), "first"),
-            (added.from_port().as_shareable_string(), "out"),
-            (added.to_component().as_shareable_string(), "second"),
-            (added.to_port().as_shareable_string(), "in"),
+            (added.source_component().as_shareable_string(), "first"),
+            (added.source_port().as_shareable_string(), "out"),
+            (
+                added.destination_component().as_shareable_string(),
+                "second",
+            ),
+            (added.destination_port().as_shareable_string(), "in"),
         ] {
             assert_eq!(key.as_str(), text);
             assert!(key.ptr_eq(&project.shared_string_store().get(text)));
@@ -2401,24 +2430,27 @@ mod tests {
         set_connection_components(&model);
         let original = test_connection(Position::new(10, 10));
         model.set_connections(vec![original.clone()]);
-        for (from_component, from_port, to_component, to_port) in [
+        for (source_component, source_port, destination_component, destination_port) in [
             (
-                original.from_component(),
-                original.from_port(),
-                original.to_component(),
-                original.to_port(),
+                original.source_component(),
+                original.source_port(),
+                original.destination_component(),
+                original.destination_port(),
             ),
             (
-                original.to_component(),
-                original.to_port(),
-                original.from_component(),
-                original.from_port(),
+                original.destination_component(),
+                original.destination_port(),
+                original.source_component(),
+                original.source_port(),
             ),
         ] {
             let error = model
                 .add_connection(
-                    ConnectionEndpoint::new(from_component.clone(), from_port.clone()),
-                    ConnectionEndpoint::new(to_component.clone(), to_port.clone()),
+                    ConnectionEndpoint::new(source_component.clone(), source_port.clone()),
+                    ConnectionEndpoint::new(
+                        destination_component.clone(),
+                        destination_port.clone(),
+                    ),
                 )
                 .unwrap_err();
             assert_eq!(
@@ -2448,36 +2480,40 @@ mod tests {
         model
             .add_connection(
                 ConnectionEndpoint::new(
-                    endpoints.from_component().clone(),
-                    endpoints.from_port().clone(),
+                    endpoints.source_component().clone(),
+                    endpoints.source_port().clone(),
                 ),
                 ConnectionEndpoint::new(
-                    endpoints.to_component().clone(),
-                    endpoints.to_port().clone(),
+                    endpoints.destination_component().clone(),
+                    endpoints.destination_port().clone(),
                 ),
             )
             .unwrap();
         let original = model.connections()[0].clone();
         for reverse in [false, true] {
-            let (from_component, from_port, to_component, to_port) = if reverse {
-                (
-                    endpoints.to_component(),
-                    endpoints.to_port(),
-                    endpoints.from_component(),
-                    endpoints.from_port(),
-                )
-            } else {
-                (
-                    endpoints.from_component(),
-                    endpoints.from_port(),
-                    endpoints.to_component(),
-                    endpoints.to_port(),
-                )
-            };
+            let (source_component, source_port, destination_component, destination_port) =
+                if reverse {
+                    (
+                        endpoints.destination_component(),
+                        endpoints.destination_port(),
+                        endpoints.source_component(),
+                        endpoints.source_port(),
+                    )
+                } else {
+                    (
+                        endpoints.source_component(),
+                        endpoints.source_port(),
+                        endpoints.destination_component(),
+                        endpoints.destination_port(),
+                    )
+                };
             let error = model
                 .add_connection(
-                    ConnectionEndpoint::new(from_component.clone(), from_port.clone()),
-                    ConnectionEndpoint::new(to_component.clone(), to_port.clone()),
+                    ConnectionEndpoint::new(source_component.clone(), source_port.clone()),
+                    ConnectionEndpoint::new(
+                        destination_component.clone(),
+                        destination_port.clone(),
+                    ),
                 )
                 .unwrap_err();
             assert_eq!(
@@ -2494,7 +2530,7 @@ mod tests {
         let project = directory.project();
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
         set_connection_components(&model);
-        for (from_component, from_port, to_component, to_port, key) in [
+        for (source_component, source_port, destination_component, destination_port, key) in [
             (
                 component_key!("missing"),
                 port_key!("out"),
@@ -2526,8 +2562,8 @@ mod tests {
         ] {
             let error = model
                 .add_connection(
-                    ConnectionEndpoint::new(from_component.into(), from_port.into()),
-                    ConnectionEndpoint::new(to_component.into(), to_port.into()),
+                    ConnectionEndpoint::new(source_component.into(), source_port.into()),
+                    ConnectionEndpoint::new(destination_component.into(), destination_port.into()),
                 )
                 .unwrap_err();
             assert_eq!(error.translate_data().message_key().as_str(), key);
@@ -2619,7 +2655,7 @@ mod tests {
         let second = test_connection(Position::new(20, 20));
         let third = test_connection(Position::new(30, 30));
         let mut unrelated: editable::Connection = test_connection(Position::new(40, 40)).into();
-        unrelated.set_to_port(port_key!("other").into());
+        unrelated.set_destination_port(port_key!("other").into());
         let unrelated: Connection = unrelated.into();
         model.set_connections(vec![
             unrelated.clone(),
@@ -2630,7 +2666,7 @@ mod tests {
         ]);
 
         let removed = clone
-            .remove_connection(first.from_endpoint(), first.to_endpoint())
+            .remove_connection(first.source_endpoint(), first.destination_endpoint())
             .unwrap();
         assert_eq!(removed, first);
         assert_eq!(
@@ -2646,14 +2682,14 @@ mod tests {
 
         for expected in [&second, &third] {
             let removed = model
-                .remove_connection(expected.from_endpoint(), expected.to_endpoint())
+                .remove_connection(expected.source_endpoint(), expected.destination_endpoint())
                 .unwrap();
             assert_eq!(&removed, expected);
         }
         let remaining = vec![unrelated.clone(), unrelated];
         assert_eq!(clone.connections(), remaining);
         let error = model
-            .remove_connection(first.from_endpoint(), first.to_endpoint())
+            .remove_connection(first.source_endpoint(), first.destination_endpoint())
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
@@ -2669,7 +2705,7 @@ mod tests {
         let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
         let original = test_connection(Position::new(10, 10));
         let error = model
-            .remove_connection(original.from_endpoint(), original.to_endpoint())
+            .remove_connection(original.source_endpoint(), original.destination_endpoint())
             .unwrap_err();
         assert_eq!(
             error.translate_data().message_key().as_str(),
@@ -2680,42 +2716,42 @@ mod tests {
         model.set_connections(vec![original.clone()]);
         let other_component: ComponentKey = component_key!("other").into();
         let other_port: PortKey = port_key!("other").into();
-        for (from_component, from_port, to_component, to_port) in [
+        for (source_component, source_port, destination_component, destination_port) in [
             (
                 other_component.clone(),
-                original.from_port().clone(),
-                original.to_component().clone(),
-                original.to_port().clone(),
+                original.source_port().clone(),
+                original.destination_component().clone(),
+                original.destination_port().clone(),
             ),
             (
-                original.from_component().clone(),
+                original.source_component().clone(),
                 other_port.clone(),
-                original.to_component().clone(),
-                original.to_port().clone(),
+                original.destination_component().clone(),
+                original.destination_port().clone(),
             ),
             (
-                original.from_component().clone(),
-                original.from_port().clone(),
+                original.source_component().clone(),
+                original.source_port().clone(),
                 other_component,
-                original.to_port().clone(),
+                original.destination_port().clone(),
             ),
             (
-                original.from_component().clone(),
-                original.from_port().clone(),
-                original.to_component().clone(),
+                original.source_component().clone(),
+                original.source_port().clone(),
+                original.destination_component().clone(),
                 other_port,
             ),
             (
-                original.to_component().clone(),
-                original.to_port().clone(),
-                original.from_component().clone(),
-                original.from_port().clone(),
+                original.destination_component().clone(),
+                original.destination_port().clone(),
+                original.source_component().clone(),
+                original.source_port().clone(),
             ),
         ] {
             let error = model
                 .remove_connection(
-                    &ConnectionEndpoint::new(from_component, from_port),
-                    &ConnectionEndpoint::new(to_component, to_port),
+                    &ConnectionEndpoint::new(source_component, source_port),
+                    &ConnectionEndpoint::new(destination_component, destination_port),
                 )
                 .unwrap_err();
             assert_eq!(
@@ -2737,8 +2773,8 @@ mod tests {
         let first = test_connection(Position::new(10, 10));
         let second = test_connection(Position::new(20, 20));
         let mut unrelated: editable::Connection = test_connection(Position::new(30, 30)).into();
-        unrelated.set_from_component(component_key!("third").into());
-        unrelated.set_to_component(component_key!("fourth").into());
+        unrelated.set_source_component(component_key!("third").into());
+        unrelated.set_destination_component(component_key!("fourth").into());
         let unrelated: Connection = unrelated.into();
         let addition = Connection::new(
             component_key!("fifth").into(),
@@ -2758,7 +2794,10 @@ mod tests {
                 removals.push(scope.spawn(move || {
                     barrier.wait();
                     model
-                        .remove_connection(endpoints.from_endpoint(), endpoints.to_endpoint())
+                        .remove_connection(
+                            endpoints.source_endpoint(),
+                            endpoints.destination_endpoint(),
+                        )
                         .unwrap()
                 }));
             }
@@ -2769,12 +2808,12 @@ mod tests {
                 add_barrier.wait();
                 add_model.add_connection(
                     ConnectionEndpoint::new(
-                        addition.from_component().clone(),
-                        addition.from_port().clone(),
+                        addition.source_component().clone(),
+                        addition.source_port().clone(),
                     ),
                     ConnectionEndpoint::new(
-                        addition.to_component().clone(),
-                        addition.to_port().clone(),
+                        addition.destination_component().clone(),
+                        addition.destination_port().clone(),
                     ),
                 )
             });
@@ -3328,7 +3367,7 @@ mod tests {
         assert_eq!(model.connections(), vec![wire]);
         model.rename_component(&first, renamed.clone()).unwrap();
         let wire = model.connections()[0].clone();
-        assert_eq!(wire.from_component(), &renamed);
+        assert_eq!(wire.source_component(), &renamed);
         assert_eq!(wire.line().midpoints(), &[position]);
         assert!(model.component(&first).is_err());
 
@@ -3499,7 +3538,7 @@ mod tests {
             vec![updated.clone(), second.clone()]
         );
         assert_eq!(snapshot, first);
-        if let hrafnix_domain::constant::ForegroundDecorationKind::Text(text) = updated.kind() {
+        if let constant::ForegroundDecorationKind::Text(text) = updated.kind() {
             assert!(
                 text.text()
                     .ptr_eq(&project.shared_string_store().get("Updated title"))

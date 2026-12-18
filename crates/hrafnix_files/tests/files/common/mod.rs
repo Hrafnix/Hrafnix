@@ -163,17 +163,17 @@ pub(super) fn instances_json() -> Value {
 pub(super) fn connections_json() -> Value {
     json!([
         {
-            "from_component": "simulation_clock",
-            "from_port": "time",
-            "to_component": "heater",
-            "to_port": "temperature_input",
+            "source_component": "simulation_clock",
+            "source_port": "time",
+            "destination_component": "heater",
+            "destination_port": "temperature_input",
             "line": {"midpoints": [{"x": 125, "y": 25}]},
         },
         {
-            "from_component": "temperature_sensor",
-            "from_port": "temperature",
-            "to_component": "heater",
-            "to_port": "temperature_input",
+            "source_component": "temperature_sensor",
+            "source_port": "temperature",
+            "destination_component": "heater",
+            "destination_port": "temperature_input",
             "line": {"midpoints": [{"x": 295, "y": 30}]},
         },
     ])

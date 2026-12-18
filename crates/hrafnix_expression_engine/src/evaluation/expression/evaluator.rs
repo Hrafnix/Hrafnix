@@ -2512,19 +2512,13 @@ mod tests {
         let functions = FunctionDefinitions::new();
         let computed_data = BTreeMap::new();
 
-        let bare_unit = BasicInputData::new(
-            BasicDefinition::Unit(definition.clone()),
-            "u_length_meter".into(),
-        );
+        let bare_unit = BasicInputData::new(Unit(definition.clone()), "u_length_meter".into());
         assert_eq!(
             evaluate_basic_expression(&computed_data, &functions, &bare_unit),
             Ok(ComputedItem::Unit(UnitId::Length_Meter))
         );
 
-        let quoted_unit = BasicInputData::new(
-            BasicDefinition::Unit(definition),
-            "\"u_length_foot\"".into(),
-        );
+        let quoted_unit = BasicInputData::new(Unit(definition), "\"u_length_foot\"".into());
         assert_eq!(
             evaluate_basic_expression(&computed_data, &functions, &quoted_unit),
             Ok(ComputedItem::Unit(UnitId::Length_Foot))

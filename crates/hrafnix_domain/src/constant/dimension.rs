@@ -18,13 +18,13 @@ impl Dimension {
 
     /// Returns the width.
     #[must_use]
-    pub const fn width(&self) -> u16 {
+    pub const fn width(self) -> u16 {
         self.width
     }
 
     /// Returns the height.
     #[must_use]
-    pub const fn height(&self) -> u16 {
+    pub const fn height(self) -> u16 {
         self.height
     }
 }
