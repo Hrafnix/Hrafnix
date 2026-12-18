@@ -441,6 +441,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hrafnix_graph"
+version = "0.1.0"
+
+[[package]]
 name = "hrafnix_keys"
 version = "0.1.0"
 dependencies = [
