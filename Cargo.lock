@@ -390,12 +390,12 @@ dependencies = [
  "hrafnix_common",
  "hrafnix_datastore",
  "hrafnix_domain",
- "hrafnix_expression_engine",
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",
+ "hrafnix_validation",
  "parking_lot",
 ]
 
@@ -448,6 +448,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "hrafnix_graph"
+version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_domain",
+ "hrafnix_files",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
+ "hrafnix_validation",
+ "serde_json",
+]
+
+[[package]]
 name = "hrafnix_keys"
 version = "0.1.0"
 dependencies = [
@@ -489,6 +502,17 @@ dependencies = [
  "hotpath",
  "hrafnix_common",
  "hrafnix_keys",
+]
+
+[[package]]
+name = "hrafnix_validation"
+version = "0.1.0"
+dependencies = [
+ "hrafnix_datastore",
+ "hrafnix_domain",
+ "hrafnix_expression_engine",
+ "hrafnix_files",
+ "hrafnix_message",
 ]
 
 [[package]]

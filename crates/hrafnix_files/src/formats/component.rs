@@ -13,6 +13,7 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
+use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
@@ -112,6 +113,24 @@ pub fn read_component_file(
         .try_into_component_file(source)?;
     ensure_version_supported(&path, component.metadata().minimum_version())?;
     Ok(component)
+}
+
+/// Returns direct child instance IDs and their unresolved component file sources.
+///
+/// Preserves document order and repeated references. Built-in instances are
+/// skipped, and no files are read.
+pub fn child_file_references(
+    component: &ComponentFile,
+) -> impl Iterator<Item = (&ComponentKey, &ComponentSource)> {
+    component
+        .components()
+        .iter()
+        .filter_map(|instance| match instance.source() {
+            source @ (ComponentSource::File { .. } | ComponentSource::ExternalFile { .. }) => {
+                Some((instance.id(), source))
+            }
+            ComponentSource::Builtin { .. } => None,
+        })
 }
 
 /// Writes a component file to `<root>/components/<file_name>` as pretty-printed JSON

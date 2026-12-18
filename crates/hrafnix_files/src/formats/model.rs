@@ -11,6 +11,8 @@ use crate::scheme::reader::model::ModelReader;
 use crate::scheme::writer::model::ModelWriter;
 use camino::Utf8Path;
 use hrafnix_common::paths::get_models_dir;
+use hrafnix_domain::source::ComponentSource;
+use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
@@ -64,6 +66,24 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
     let model = model_deserialized.document.try_into_model_file()?;
     ensure_version_supported(&path, model.metadata().minimum_version())?;
     Ok(model)
+}
+
+/// Returns direct child instance IDs and their unresolved component file sources.
+///
+/// Preserves document order and repeated references. Built-in instances are
+/// skipped, and no files are read.
+pub fn child_file_references(
+    model: &ModelFile,
+) -> impl Iterator<Item = (&ComponentKey, &ComponentSource)> {
+    model
+        .components()
+        .iter()
+        .filter_map(|instance| match instance.source() {
+            source @ (ComponentSource::File { .. } | ComponentSource::ExternalFile { .. }) => {
+                Some((instance.id(), source))
+            }
+            ComponentSource::Builtin { .. } => None,
+        })
 }
 
 /// Writes a model file to `<root>/models/<file_name>` as pretty-printed JSON without

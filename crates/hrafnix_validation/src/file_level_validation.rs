@@ -11,7 +11,7 @@ use hrafnix_message::path::Path;
 
 /// Selects which checks to run against a model or component snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ValidationMode {
+pub enum FileValidationMode {
     /// Checks save-time invariants, allowing missing required connections.
     Save,
     /// Checks semantic and canvas invariants, including required connections.
@@ -23,15 +23,19 @@ pub enum ValidationMode {
 }
 
 /// Runs the requested checks on a model snapshot.
-pub(crate) fn validate_model(
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_model_file(
     snapshot: &Model,
-    mode: ValidationMode,
+    mode: FileValidationMode,
 ) -> Result<(), MessageCollector> {
     let mut diagnostics = match mode {
-        ValidationMode::Save => return ModelFile::from(snapshot).validate_for_write(),
-        ValidationMode::Structure => return ModelFile::from(snapshot).validate(),
-        ValidationMode::Expression => MessageCollector::default(),
-        ValidationMode::Full => ModelFile::from(snapshot)
+        FileValidationMode::Save => return ModelFile::from(snapshot).validate_for_write(),
+        FileValidationMode::Structure => return ModelFile::from(snapshot).validate(),
+        FileValidationMode::Expression => MessageCollector::default(),
+        FileValidationMode::Full => ModelFile::from(snapshot)
             .validate()
             .err()
             .unwrap_or_default(),
@@ -51,15 +55,19 @@ pub(crate) fn validate_model(
 }
 
 /// Runs the requested checks on a component snapshot.
-pub(crate) fn validate_component(
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_component_file(
     snapshot: &Component,
-    mode: ValidationMode,
+    mode: FileValidationMode,
 ) -> Result<(), MessageCollector> {
     let mut diagnostics = match mode {
-        ValidationMode::Save => return ComponentFile::try_from(snapshot)?.validate_for_write(),
-        ValidationMode::Structure => return ComponentFile::try_from(snapshot)?.validate(),
-        ValidationMode::Expression => MessageCollector::default(),
-        ValidationMode::Full => ComponentFile::try_from(snapshot)
+        FileValidationMode::Save => return ComponentFile::try_from(snapshot)?.validate_for_write(),
+        FileValidationMode::Structure => return ComponentFile::try_from(snapshot)?.validate(),
+        FileValidationMode::Expression => MessageCollector::default(),
+        FileValidationMode::Full => ComponentFile::try_from(snapshot)
             .map_err(MessageCollector::from)
             .and_then(|file| file.validate())
             .err()
