@@ -13,8 +13,13 @@ use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
 use hrafnix_domain::project::{PackageVersion, ProjectPackage};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance;
-use hrafnix_files::formats::component::{read_component_file, write_component_file};
-use hrafnix_files::formats::model::{read_model_file, write_model_file};
+use hrafnix_files::formats::component::{
+    child_file_references as component_child_file_references, read_component_file,
+    write_component_file,
+};
+use hrafnix_files::formats::model::{
+    child_file_references as model_child_file_references, read_model_file, write_model_file,
+};
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
@@ -35,6 +40,70 @@ pub(super) fn document(root: &str, instances: Value) -> Value {
     .unwrap();
     document[root]["components"] = instances;
     document
+}
+
+#[test]
+fn child_file_references_preserve_order_and_provenance_without_reading_children() {
+    let directory = TestDirectory::new();
+    let mut instances = instances_json().as_array().unwrap().clone();
+    let mut repeated = instances[1].clone();
+    repeated["id"] = json!("another_heater");
+    instances.push(repeated);
+
+    let package = ProjectPackage::new(
+        project_key!("@hrafnix/sensors").into(),
+        PackageVersion::from_parts(1, 2, 3),
+    );
+    let expected = [
+        (
+            "temperature_sensor",
+            ComponentSource::ExternalFile {
+                package,
+                path: "temperature_sensor.hxc".into(),
+            },
+        ),
+        (
+            "heater",
+            ComponentSource::File {
+                path: "heater.hxc".into(),
+            },
+        ),
+        (
+            "another_heater",
+            ComponentSource::File {
+                path: "heater.hxc".into(),
+            },
+        ),
+    ];
+    for root in ["model", "component"] {
+        let file_name = file_name_for(root, "child_references");
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(&file_name);
+        fs::write(
+            path,
+            serde_json::to_string(&document(root, json!(instances))).unwrap(),
+        )
+        .unwrap();
+        let actual: Vec<_> = if root == "model" {
+            let model = read_model_file(&directory.path, &file_name).unwrap();
+            model_child_file_references(&model)
+                .map(|(id, source)| (id.as_str().to_owned(), source.clone()))
+                .collect()
+        } else {
+            let component = read_component_file(&directory.path, &file_name, None).unwrap();
+            component_child_file_references(&component)
+                .map(|(id, source)| (id.as_str().to_owned(), source.clone()))
+                .collect()
+        };
+        assert!(
+            actual
+                .iter()
+                .map(|(id, source)| (id.as_str(), source))
+                .eq(expected.iter().map(|(id, source)| (*id, source))),
+            "{actual:?}"
+        );
+    }
 }
 
 #[test]
