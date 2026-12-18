@@ -297,7 +297,7 @@ impl ComponentInstance {
     /// Returns the BLAKE3 hash of the external interface: child metadata, GUI
     /// metadata, ports, parameter definitions, and required-port groups.
     ///
-    /// Equals the child [`ComponentFile::interface_hash`](crate::data::component::ComponentFile::interface_hash)
+    /// Equals the child [`ComponentFile::interface_hash`](ComponentFile::interface_hash)
     /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {

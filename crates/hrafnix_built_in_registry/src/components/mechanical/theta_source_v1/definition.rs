@@ -13,7 +13,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("mechanical", "
 
 /// Version 1 definition of the Angle source component.
 ///
-/// The angle input overrides the integrated angle when connected. Otherwise
+/// The angle input overrides the integrated angle when connected. Otherwise,
 /// `p_angle` is the initial angle, and the source integrates the angular
 /// velocity input or falls back to `p_angular_velocity`.
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
