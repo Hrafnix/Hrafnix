@@ -2104,7 +2104,7 @@ fn builtin_partner_connections(
                 .id()
         }
     };
-    let mut pairs = std::collections::BTreeSet::new();
+    let mut pairs = BTreeSet::new();
     for port in ports.iter().filter(|port| port.required()) {
         let other = partner(port);
         for (from, to) in [

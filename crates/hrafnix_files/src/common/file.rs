@@ -617,7 +617,7 @@ mod tests {
         use hrafnix_translation::generate_translation_map;
 
         let map = generate_translation_map(&SharedStringStore::new());
-        assert!(fs::metadata("Cargo.toml").unwrap().is_file());
+        assert!(metadata("Cargo.toml").unwrap().is_file());
         for path in [
             "",
             ".",
@@ -758,12 +758,12 @@ mod tests {
         let directory = TestDirectory::new();
         let path = directory.path.join("document.txt");
         fs::write(&path, "original").unwrap();
-        let mut permissions = fs::metadata(&path).unwrap().permissions();
+        let mut permissions = metadata(&path).unwrap().permissions();
         permissions.set_readonly(true);
         fs::set_permissions(&path, permissions).unwrap();
 
         let result = write_string_to_file("replacement", &path);
-        let still_read_only = fs::metadata(&path).unwrap().permissions().readonly();
+        let still_read_only = metadata(&path).unwrap().permissions().readonly();
         #[cfg(windows)]
         {
             let mut permissions = fs::metadata(&path).unwrap().permissions();
@@ -844,7 +844,7 @@ mod tests {
         assert_eq!(fs::read_to_string(&path).unwrap(), "original");
         assert_eq!(directory.entries(), ["document.txt"]);
 
-        fs::OpenOptions::new()
+        OpenOptions::new()
             .write(true)
             .open(&path)
             .unwrap()
@@ -859,7 +859,7 @@ mod tests {
 
         contents.truncate(limit);
         write_string_to_file(&contents, &path).unwrap();
-        assert_eq!(fs::metadata(&path).unwrap().len(), MAX_FILE_SIZE);
+        assert_eq!(metadata(&path).unwrap().len(), MAX_FILE_SIZE);
         let result = read_file_to_string(&path).unwrap();
         assert_eq!(result, contents);
         assert_eq!(directory.entries(), ["document.txt"]);
@@ -963,7 +963,7 @@ mod tests {
 
             write_string_to_file("replacement", &path).unwrap();
             assert_eq!(
-                fs::metadata(&path).unwrap().permissions().mode() & 0o7777,
+                metadata(&path).unwrap().permissions().mode() & 0o7777,
                 mode & 0o777,
                 "{mode:o}"
             );
@@ -991,10 +991,7 @@ mod tests {
                 .file_type()
                 .is_symlink()
         );
-        assert_eq!(
-            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
-            0o640
-        );
+        assert_eq!(metadata(&path).unwrap().permissions().mode() & 0o777, 0o640);
         assert_eq!(fs::read_to_string(&path).unwrap(), "replacement");
         assert_eq!(fs::read_to_string(&target).unwrap(), "original");
         assert_eq!(directory.entries(), ["link.txt", "target.txt"]);

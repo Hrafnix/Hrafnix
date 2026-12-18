@@ -60,7 +60,7 @@ mod tests {
 
     /// Reads GUI metadata from serialized text so JSON errors keep positions.
     fn read(value: &Value) -> Result<GuiMetadata, serde_json::Error> {
-        let text = serde_json::to_string(value).unwrap();
+        let text = serde_json::to_string(value)?;
         serde_json::from_str::<RootObject<GuiMetadataReaderV1>>(&text)
             .map(|reader| reader.document.into())
     }

@@ -1306,10 +1306,8 @@ fn write_through_caches_written_snapshots_and_invalidates_previous_handles() {
         .read_component_file(root, component_name, None)
         .unwrap();
 
-    let updated_project_file = hrafnix_files::data::project::ProjectFile::new(
-        package("example", 4),
-        std::collections::BTreeMap::new(),
-    );
+    let updated_project_file =
+        ProjectFile::new(package("example", 4), std::collections::BTreeMap::new());
     shared
         .write_project_file(updated_project_file, root)
         .unwrap();
@@ -1387,10 +1385,7 @@ fn project_replacements_cannot_alias_model_or_component_snapshots() {
             extension
         );
     }
-    let replacement = hrafnix_files::data::project::ProjectFile::new(
-        package("example", 4),
-        std::collections::BTreeMap::new(),
-    );
+    let replacement = ProjectFile::new(package("example", 4), std::collections::BTreeMap::new());
 
     for project_root in [&model_root, &component_root] {
         shared
@@ -1717,7 +1712,7 @@ fn cache_updates_launder_snapshots_into_shared_string_store() {
     );
 
     // Write-through updates also launder fresh uninterned snapshots into the cache's store.
-    let updated_project = hrafnix_files::data::project::ProjectFile::new(
+    let updated_project = ProjectFile::new(
         ProjectPackage::new(
             project_key!("@scope/updated-project").into(),
             PackageVersion::from_parts(2, 0, 0),

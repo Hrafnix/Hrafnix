@@ -95,8 +95,9 @@ impl Registry {
                 .deprecation()
                 .and_then(|notice| notice.suggested_component())
             {
-                assert!(
-                    replacement != definition.key(),
+                assert_ne!(
+                    replacement,
+                    definition.key(),
                     "deprecated component cannot suggest itself as a replacement"
                 );
                 let exists = plugins
@@ -770,7 +771,7 @@ mod tests {
     #[test]
     #[should_panic(expected = "built-in component versions must be greater than zero")]
     fn zero_declared_versions_are_rejected() {
-        static DEFINITION: crate::prelude::BuiltInComponentDefinition = built_in_component_definition!(
+        static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
             builtin_component_key!("example_plugin", "example", 0),
             "Example",
             "An example built-in component.",

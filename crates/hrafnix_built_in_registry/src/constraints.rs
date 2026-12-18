@@ -399,15 +399,12 @@ mod tests {
             set_numeric_override(&mut parameters, key, expression);
         }
         let variables = VariableObjectFrozen::new(definition.variables().into_definition());
-        let computed_parameters = engine
-            .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
-            .unwrap();
-        let computed_variables = engine
-            .evaluate_variables(
-                &computed_parameters,
-                &VariableObjectInputData::new(&variables),
-            )
-            .unwrap();
+        let computed_parameters =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))?;
+        let computed_variables = engine.evaluate_variables(
+            &computed_parameters,
+            &VariableObjectInputData::new(&variables),
+        )?;
         definition.check_constraints(&computed_parameters, &computed_variables)
     }
 

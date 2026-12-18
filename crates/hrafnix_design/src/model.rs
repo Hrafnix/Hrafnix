@@ -3499,7 +3499,7 @@ mod tests {
             vec![updated.clone(), second.clone()]
         );
         assert_eq!(snapshot, first);
-        if let hrafnix_domain::constant::ForegroundDecorationKind::Text(text) = updated.kind() {
+        if let constant::ForegroundDecorationKind::Text(text) = updated.kind() {
             assert!(
                 text.text()
                     .ptr_eq(&project.shared_string_store().get("Updated title"))

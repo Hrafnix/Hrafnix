@@ -207,16 +207,16 @@ mod tests {
 
     #[test]
     fn newer_hrafnix_requirements_have_localized_diagnostics() {
-        let message = super::newer_hrafnix_required_error(
+        let message = newer_hrafnix_required_error(
             Utf8Path::new("models/example.hxm"),
-            hrafnix_domain::minimum_version::MinimumVersion::new(12, 3),
+            MinimumVersion::new(12, 3),
         );
         assert_eq!(param(&message, "required"), Some("12.3"));
         assert_translates_everywhere(
             &message,
             &format!(
                 "'models/example.hxm' requires Hrafnix 12.3 or newer, but this is Hrafnix {}",
-                hrafnix_domain::minimum_version::MinimumVersion::CURRENT
+                MinimumVersion::CURRENT
             ),
         );
     }

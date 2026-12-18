@@ -20,7 +20,7 @@ use std::sync::Arc;
 /// Anchors a project root to the current directory without requiring it to exist.
 fn resolve_working_directory(path: Utf8PathBuf) -> Result<Utf8PathBuf, Message> {
     std::path::absolute(path)
-        .and_then(|path| Utf8PathBuf::try_from(path).map_err(std::io::Error::other))
+        .and_then(|path| Utf8PathBuf::try_from(path).map_err(io::Error::other))
         .map_err(|error| {
             Message::error_with_param(
                 MessageCategory::Project,
