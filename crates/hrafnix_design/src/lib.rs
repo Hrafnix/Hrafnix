@@ -36,7 +36,3 @@ pub mod prelude;
 pub mod project;
 /// Read-only resolution and comparison of component sources.
 mod source_checks;
-/// Validation of model and component snapshots.
-pub mod validation;
-
-pub use validation::ValidationMode;
