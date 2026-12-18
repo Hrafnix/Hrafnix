@@ -10,12 +10,15 @@ publish.workspace = true
 default = []
 
 [dependencies]
+caseless.workspace = true
 hrafnix_datastore.workspace = true
 hrafnix_domain.workspace = true
 hrafnix_expression_engine.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
+hrafnix_shareable_string.workspace = true
 hrafnix_units.workspace = true
+unicode-normalization.workspace = true
 
 [build-dependencies]
 camino.workspace = true
@@ -24,7 +27,6 @@ glob.workspace = true
 [dev-dependencies]
 camino.workspace = true
 glob.workspace = true
-hrafnix_shareable_string.workspace = true
 hrafnix_translation.workspace = true
 
 [lints]
