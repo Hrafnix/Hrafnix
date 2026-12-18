@@ -522,7 +522,10 @@ fn component_dimensions_must_be_at_least_10x10() {
 
         let write_errors =
             write_component_file(&component, &directory.path, file_name).unwrap_err();
-        assert_eq!(write_errors, errors);
+        assert_eq!(
+            write_errors,
+            errors.with_file_path(&hrafnix_message::path::Path::new(path.as_str()))
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 }
@@ -573,7 +576,7 @@ fn component_file_icon_paths_must_be_direct_icon_files() {
         );
         assert_eq!(
             write_component_file(&component, &directory.path, file_name).unwrap_err(),
-            errors
+            errors.with_file_path(&hrafnix_message::path::Path::new(path.as_str()))
         );
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
@@ -617,7 +620,7 @@ fn component_file_icons_cannot_be_builtin() {
     );
     assert_eq!(
         write_component_file(&component, &directory.path, file_name).unwrap_err(),
-        errors
+        errors.with_file_path(&hrafnix_message::path::Path::new(path.as_str()))
     );
     assert_eq!(fs::read_to_string(&path).unwrap(), original);
 }

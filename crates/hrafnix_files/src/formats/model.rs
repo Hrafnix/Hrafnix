@@ -13,6 +13,7 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_models_dir;
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 
 /// Checks that the name identifies a single local `.hxm` file.
 ///
@@ -58,7 +59,6 @@ pub fn read_model_file(root: &Utf8Path, file_name: &Utf8Path) -> Result<ModelFil
     validate_file_name(file_name)?;
     let path = get_models_dir(root).join(file_name);
     let model_string = read_file_to_string(&path)?;
-
     let model_deserialized: RootObject<ModelReader> =
         serde_json::from_str(&model_string).map_err(|error| json_error(&path, error))?;
     let model = model_deserialized.document.try_into_model_file()?;
@@ -99,7 +99,8 @@ pub(crate) fn write_model(
     ensure_absolute_path(root).map_err(MessageCollector::from)?;
     validate_file_name(file_name).map_err(MessageCollector::from)?;
     let path = get_models_dir(root).join(file_name);
-    validate_model_file(model_file, ValidationScope::Write)?;
+    validate_model_file(model_file, ValidationScope::Write)
+        .map_err(|errors| errors.with_file_path(&Path::new(path.as_str())))?;
     let model_writer = ModelWriter::from(model_file);
 
     let model_serialized: String = serde_json::to_string_pretty(&model_writer)

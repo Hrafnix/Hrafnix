@@ -630,7 +630,10 @@ mod tests {
                         .unwrap_err(),
                 )
             };
-            assert_eq!(validation_errors, write_errors);
+            assert_eq!(
+                validation_errors.with_file_path(&hrafnix_message::path::Path::new(path.as_str())),
+                write_errors
+            );
             assert_eq!(write_errors.len(), expected_objects.len());
             for (error, expected_object) in write_errors.iter().zip(expected_objects) {
                 assert_eq!(error.occurrence_count(), 1);

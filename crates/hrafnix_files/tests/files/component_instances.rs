@@ -18,6 +18,7 @@ use hrafnix_files::formats::model::{read_model_file, write_model_file};
 use hrafnix_keys::{parameter_key, project_key};
 use hrafnix_message::message::Message;
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_units::UnitFamilyId;
 use serde_json::{Value, json};
 use std::{
@@ -478,7 +479,10 @@ fn interface_components_validate_keys_shared_ids_and_exposed_port_references() {
     );
     assert_eq!(file.validate(), Err(errors.clone()));
     let write_errors = write_component_file(&file, &directory.path, file_name).unwrap_err();
-    assert_eq!(write_errors, errors);
+    assert_eq!(
+        write_errors,
+        errors.with_file_path(&Path::new(path.as_str()))
+    );
 }
 
 #[test]
@@ -717,7 +721,10 @@ fn dense_canvas_overlaps_return_one_summary_on_validate_and_write() {
             params["second"],
             "connection:simulation_clock.time-heater.temperature_input[2]"
         );
-        assert_eq!(write_errors, errors);
+        assert_eq!(
+            write_errors,
+            errors.with_file_path(&Path::new(path.as_str()))
+        );
         assert_eq!(fs::read_to_string(&path).unwrap(), original);
     }
 }
@@ -2381,7 +2388,11 @@ fn assert_loaded_with_errors(
         .map(|error| error.translate_data().message_key().as_str())
         .collect();
     assert_eq!(keys, message_keys, "{document}");
-    assert_eq!(write_errors, errors, "{document}");
+    assert_eq!(
+        write_errors,
+        errors.with_file_path(&Path::new(path.as_str())),
+        "{document}"
+    );
 }
 
 /// Verifies JSON-schema failures retain the repository's localized diagnostics.
@@ -3010,7 +3021,11 @@ fn instance_icon_paths_must_be_direct_icon_files() {
             assert_eq!(params["path"].as_str(), invalid);
 
             let errors = write(root, &directory.path, file_name).unwrap_err();
-            assert_eq!(errors, MessageCollector::from(error), "{root}: {invalid}");
+            assert_eq!(
+                errors,
+                MessageCollector::from(error).with_file_path(&Path::new(path.as_str())),
+                "{root}: {invalid}"
+            );
             assert_eq!(fs::read_to_string(&path).unwrap(), original, "{root}");
         }
     }

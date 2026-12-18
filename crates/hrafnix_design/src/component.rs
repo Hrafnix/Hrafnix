@@ -19,6 +19,7 @@ use hrafnix_files::formats::component::component_file_exists;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
@@ -1061,10 +1062,14 @@ impl ComponentData {
     ) -> Result<(), MessageCollector> {
         let _edits = self.edits.lock();
         let snapshot = self.snapshot_locked(source);
-        let file = ComponentFile::try_from(&snapshot)?;
         let directory = self.project_data.components_dir();
+        let scope = |errors: MessageCollector| {
+            errors.with_file_path(&Path::new(directory.join(file_name).as_str()))
+        };
+        let file = ComponentFile::try_from(&snapshot)
+            .map_err(|error| scope(MessageCollector::from(error)))?;
         if !directory.exists() {
-            file.validate_for_write()?;
+            file.validate_for_write().map_err(scope)?;
             std::fs::create_dir_all(&directory).map_err(|error| {
                 MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
                     .with_params([("path".into(), directory.as_str().into())].into())
@@ -1520,9 +1525,10 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// Returns the collected diagnostics for the selected mode.
+    /// Returns the collected diagnostics for the selected mode, attributed to this component's file.
     pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
         crate::validation::validate_component(&self.snapshot(), mode)
+            .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
     /// Checks saved local definitions and registered built-ins against immediate nested instances.
@@ -1531,12 +1537,14 @@ impl Component {
     ///
     /// # Errors
     ///
-    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external
+    /// sources, attributed to this component's file.
     pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
         crate::source_checks::check_component_sources(
             self.data.project_data.working_directory(),
             &self.components(),
         )
+        .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
     /// Atomically writes current state and refreshes the project's cache.
@@ -4330,6 +4338,12 @@ mod tests {
                 == "expression_engine_evaluation_division_by_zero"
         }));
         let diagnostics = component.validate(ValidationMode::Full).unwrap_err();
+        let path = Path::new(component.file_path().as_str());
+        assert!(
+            diagnostics
+                .iter()
+                .all(|message| message.file_path() == Some(&path))
+        );
         assert!(diagnostics.iter().any(|message| {
             message.translate_data().message_key() == "files_component_dimensions_too_small"
         }));
@@ -4447,6 +4461,10 @@ mod tests {
         let message = missing.iter().next().unwrap();
         assert_eq!(message.translate_data().message_key(), "files_io_not_found");
         assert_eq!(
+            message.file_path(),
+            Some(&Path::new(parent.file_path().as_str()))
+        );
+        assert_eq!(
             message.object_path().unwrap().object_key().as_str(),
             "nested"
         );
@@ -4457,9 +4475,14 @@ mod tests {
         definition.set_name("Updated child");
         definition.save().unwrap();
         let stale = parent.check_component_sources().unwrap_err();
+        let stale_message = stale.iter().next().unwrap();
         assert_eq!(
-            stale.iter().next().unwrap().translate_data().message_key(),
+            stale_message.translate_data().message_key(),
             "design_instance_source_stale"
+        );
+        assert_eq!(
+            stale_message.file_path(),
+            Some(&Path::new(parent.file_path().as_str()))
         );
         assert_eq!(parent.snapshot(), before);
     }

@@ -17,6 +17,7 @@ use hrafnix_files::formats::model::{model_file_exists, validate_file_name};
 use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
@@ -846,7 +847,9 @@ impl ModelData {
         let file = ModelFile::from(&snapshot);
         let models_dir = self.project_data.models_dir();
         if !models_dir.exists() {
-            file.validate_for_write()?;
+            file.validate_for_write().map_err(|errors| {
+                errors.with_file_path(&Path::new(models_dir.join(file_name).as_str()))
+            })?;
             std::fs::create_dir_all(&models_dir).map_err(|error| {
                 MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "files_io_error")
                     .with_params([("path".into(), models_dir.as_str().into())].into())
@@ -1057,9 +1060,10 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// Returns the collected diagnostics for the selected mode.
+    /// Returns the collected diagnostics for the selected mode, attributed to this model's file.
     pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
         crate::validation::validate_model(&self.snapshot(), mode)
+            .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
     /// Checks saved local definitions and registered built-ins against immediate instances.
@@ -1068,12 +1072,14 @@ impl Model {
     ///
     /// # Errors
     ///
-    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external sources.
+    /// Reports missing or unreadable definitions, stale interfaces, and unresolved external
+    /// sources, attributed to this model's file.
     pub fn check_component_sources(&self) -> Result<(), MessageCollector> {
         crate::source_checks::check_component_sources(
             self.data.project_data.working_directory(),
             &self.components(),
         )
+        .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
     /// Atomically writes current state to the model's path and refreshes the project's cache.
@@ -4152,6 +4158,64 @@ mod tests {
             .map(|message| message.object_path().unwrap().object_key().as_str())
             .collect();
         assert_eq!(failing_instances, ["first", "second"]);
+    }
+
+    #[test]
+    fn validation_keeps_identical_errors_from_two_files_separate() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let first = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let second = project.open_model(Utf8Path::new("other.hxm")).unwrap();
+        for model in [&first, &second] {
+            model.set_components(vec![
+                test_component(model, component_key!("first").into(), Position::new(0, 0)),
+                test_component(model, component_key!("second").into(), Position::new(0, 0)),
+            ]);
+        }
+
+        let mut combined = first.validate(ValidationMode::Save).unwrap_err();
+        combined.extend(second.validate(ValidationMode::Save).unwrap_err());
+
+        assert_eq!(combined.len(), 2);
+        for (diagnostic, model) in combined.iter().zip([&first, &second]) {
+            assert_eq!(
+                diagnostic.translate_data().message_key(),
+                "files_canvas_overlap"
+            );
+            assert_eq!(
+                diagnostic.file_path(),
+                Some(&Path::new(model.file_path().as_str()))
+            );
+            assert_eq!(diagnostic.occurrence_count(), 1);
+        }
+    }
+
+    #[test]
+    fn check_component_sources_keeps_identical_errors_from_two_files_separate() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let first = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let second = project.open_model(Utf8Path::new("other.hxm")).unwrap();
+        for model in [&first, &second] {
+            model.set_components(vec![test_component(
+                model,
+                component_key!("pump").into(),
+                Position::new(0, 0),
+            )]);
+        }
+
+        let mut combined = first.check_component_sources().unwrap_err();
+        combined.extend(second.check_component_sources().unwrap_err());
+
+        assert_eq!(combined.len(), 2);
+        for (diagnostic, model) in combined.iter().zip([&first, &second]) {
+            assert_eq!(
+                diagnostic.file_path(),
+                Some(&Path::new(model.file_path().as_str()))
+            );
+            assert_eq!(diagnostic.object_path(), Some(&Path::new("pump")));
+            assert_eq!(diagnostic.occurrence_count(), 1);
+        }
     }
 
     #[test]

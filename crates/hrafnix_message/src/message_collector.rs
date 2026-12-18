@@ -142,6 +142,15 @@ impl MessageCollector {
         }));
     }
 
+    /// Attributes diagnostics without a file path to `file_path`, preserving existing file paths
+    /// and all object and item paths.
+    #[must_use]
+    pub fn with_file_path(self, file_path: &Path) -> Self {
+        let mut scoped = Self::new();
+        scoped.extend_with_file_path(file_path, self);
+        scoped
+    }
+
     /// Returns the number of distinct diagnostics.
     #[must_use]
     pub const fn len(&self) -> usize {
