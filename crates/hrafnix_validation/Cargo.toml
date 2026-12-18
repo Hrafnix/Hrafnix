@@ -13,5 +13,8 @@ hrafnix_expression_engine.workspace = true
 hrafnix_files.workspace = true
 hrafnix_message.workspace = true
 
+[dev-dependencies]
+hrafnix_keys.workspace = true
+
 [lints]
 workspace = true

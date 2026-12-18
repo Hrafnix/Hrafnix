@@ -6,6 +6,7 @@ use hrafnix_expression_engine::prelude::{
     VariableObjectComputedData, VariableObjectInputData,
 };
 use hrafnix_files::data::component::ComponentFile;
+use hrafnix_files::data::component_instance::ComponentInstance as FileComponentInstance;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
@@ -21,6 +22,64 @@ pub enum FileValidationMode {
     Expression,
     /// Checks structure and evaluates expressions, reporting diagnostics from both.
     Full,
+}
+
+/// Runs the requested checks on a loaded model file without converting it back to a snapshot.
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_model_file(
+    file: &ModelFile,
+    mode: FileValidationMode,
+) -> Result<(), MessageCollector> {
+    let mut diagnostics = match mode {
+        FileValidationMode::Save => return file.validate_for_write(),
+        FileValidationMode::Structure => return file.validate(),
+        FileValidationMode::Expression => MessageCollector::default(),
+        FileValidationMode::Full => file.validate().err().unwrap_or_default(),
+    };
+    verify_file_expressions(
+        file.parameter_definition(),
+        file.variable_definition(),
+        Some(file.global_settings()),
+        file.components(),
+        &mut diagnostics,
+    );
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        Err(diagnostics)
+    }
+}
+
+/// Runs the requested checks on a loaded component file without converting it back to a snapshot.
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_component_file(
+    file: &ComponentFile,
+    mode: FileValidationMode,
+) -> Result<(), MessageCollector> {
+    let mut diagnostics = match mode {
+        FileValidationMode::Save => return file.validate_for_write(),
+        FileValidationMode::Structure => return file.validate(),
+        FileValidationMode::Expression => MessageCollector::default(),
+        FileValidationMode::Full => file.validate().err().unwrap_or_default(),
+    };
+    verify_file_expressions(
+        file.parameter_definition(),
+        file.variable_definition(),
+        None,
+        file.components(),
+        &mut diagnostics,
+    );
+    if diagnostics.is_empty() {
+        Ok(())
+    } else {
+        Err(diagnostics)
+    }
 }
 
 /// Runs the requested checks on a model snapshot.
@@ -85,6 +144,36 @@ pub fn validate_component_snapshot(
         Ok(())
     } else {
         Err(diagnostics)
+    }
+}
+
+/// Evaluates document defaults and immediate file-backed instance inputs in dependency order.
+fn verify_file_expressions(
+    parameter_definition: &ParameterObjectDefinition,
+    variable_definition: &VariableObjectDefinition,
+    global_settings: Option<&GlobalObjectFrozen>,
+    components: &[FileComponentInstance],
+    diagnostics: &mut MessageCollector,
+) {
+    let Some((engine, parameters, variables)) = verify_document_expressions(
+        parameter_definition,
+        variable_definition,
+        global_settings,
+        diagnostics,
+    ) else {
+        return;
+    };
+
+    for component in components {
+        verify_child_expressions(
+            &engine,
+            &parameters,
+            &variables,
+            component.id().as_str(),
+            component.parameters(),
+            component.variables(),
+            diagnostics,
+        );
     }
 }
 

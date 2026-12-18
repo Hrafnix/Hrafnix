@@ -1,0 +1,574 @@
+//! Integration tests for file-backed model and component validation.
+
+#![allow(clippy::unwrap_used, clippy::expect_used)]
+
+use hrafnix_datastore::definition::{
+    GlobalObjectDefinition, NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
+use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::{
+    Component, ComponentInstance, Dimension, GuiMetadata, Metadata, Model, Port, PortGuiMetadata,
+    PortLocation, Position, Rotation, Translations,
+};
+use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_domain::source::ComponentSource;
+use hrafnix_files::data::component::ComponentFile;
+use hrafnix_files::data::model::ModelFile;
+use hrafnix_keys::{
+    ConstComponentKey, component_key, global_key, parameter_key, port_key, variable_key,
+};
+use hrafnix_message::message::MessageCategory;
+use hrafnix_validation::file_level_validation::{
+    FileValidationMode, validate_component_file, validate_component_snapshot, validate_model_file,
+    validate_model_snapshot,
+};
+use std::collections::BTreeMap;
+
+/// All validation modes in order for exhaustive mode checks.
+const ALL_MODES: [FileValidationMode; 4] = [
+    FileValidationMode::Save,
+    FileValidationMode::Structure,
+    FileValidationMode::Expression,
+    FileValidationMode::Full,
+];
+
+/// Creates minimal valid document metadata.
+fn metadata(name: &str) -> Metadata {
+    Metadata::new(
+        name.into(),
+        "Description".into(),
+        "Author".into(),
+        MinimumVersion::CURRENT,
+    )
+}
+
+/// Creates empty English translations.
+fn translations() -> Translations {
+    Translations::new("en".into(), BTreeMap::new())
+}
+
+/// Creates a file-backed child instance with optional ports, parameters, and variables.
+fn child_instance(
+    id: ConstComponentKey,
+    position: Position,
+    ports: Vec<Port>,
+    parameters: ParameterObjectDefinition,
+    variables: VariableObjectDefinition,
+) -> ComponentInstance {
+    ComponentInstance::new(
+        id.into(),
+        ComponentSource::File {
+            path: "child.hxc".into(),
+        },
+        metadata("Child"),
+        position,
+        Rotation::Degrees0,
+        GuiMetadata::new(Dimension::new(20, 20), Icon::File("child.svg".into())),
+        ports,
+        ParameterObjectFrozen::new(parameters),
+        variables,
+        Vec::new(),
+    )
+}
+
+/// Creates a required scalar input port for testing required-connection validation.
+fn required_input_port() -> Port {
+    Port::new(
+        port_key!("in_1").into(),
+        "Input".into(),
+        PortType::Input(SignalKind::Scalar),
+        PortGuiMetadata::new(PortLocation::new(0, 10)),
+        true,
+    )
+}
+
+/// Creates a model snapshot with the provided definitions, globals, and child instances.
+fn make_model(
+    parameters: ParameterObjectDefinition,
+    variables: VariableObjectDefinition,
+    globals: GlobalObjectDefinition,
+    components: Vec<ComponentInstance>,
+) -> Model {
+    Model::new(
+        metadata("Example Model"),
+        Vec::new(),
+        Vec::new(),
+        GlobalObjectFrozen::new(globals),
+        components,
+        Vec::new(),
+        translations(),
+        parameters,
+        variables,
+    )
+}
+
+/// Creates a component snapshot with the provided dimensions, definitions, and child instances.
+fn make_component(
+    dimension: Dimension,
+    parameters: ParameterObjectDefinition,
+    variables: VariableObjectDefinition,
+    components: Vec<ComponentInstance>,
+) -> Component {
+    Component::new(
+        metadata("Example Component"),
+        ComponentSource::File {
+            path: "example.hxc".into(),
+        },
+        GuiMetadata::new(dimension, Icon::File("example.svg".into())),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        components,
+        Vec::new(),
+        Vec::new(),
+        translations(),
+        parameters,
+        variables,
+    )
+}
+
+#[test]
+fn model_file_modes_separate_and_combine_diagnostics() {
+    let parameters = ParameterObjectDefinition::builder()
+        .with(
+            parameter_key!("p_input"),
+            NumberDefinition::new_with_default("Input", "2.0"),
+        )
+        .finish();
+    let variables = VariableObjectDefinition::builder()
+        .with(
+            variable_key!("v_output"),
+            NumberDefinition::new_with_default("Output", "p_input * 2.0"),
+        )
+        .finish();
+    let globals = GlobalObjectDefinition::builder()
+        .with(
+            global_key!("g_scale"),
+            NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
+        )
+        .finish();
+    let valid_child = child_instance(
+        component_key!("valid"),
+        Position::new(50, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_scale"),
+                NumberDefinition::new_with_default("Scale", "g_scale + v_output + p_input"),
+            )
+            .finish(),
+        VariableObjectDefinition::default(),
+    );
+
+    let valid_file = ModelFile::from(&make_model(
+        parameters.clone(),
+        variables.clone(),
+        globals.clone(),
+        vec![valid_child.clone()],
+    ));
+    for mode in ALL_MODES {
+        assert_eq!(validate_model_file(&valid_file, mode), Ok(()));
+    }
+
+    let failing_child = |id| {
+        child_instance(
+            id,
+            Position::new(0, 0),
+            Vec::new(),
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_scale"),
+                    NumberDefinition::new_with_default("Scale", "g_scale / 0.0"),
+                )
+                .finish(),
+            VariableObjectDefinition::default(),
+        )
+    };
+    let failing_file = ModelFile::from(&make_model(
+        parameters,
+        variables,
+        globals,
+        vec![
+            valid_child,
+            failing_child(component_key!("first")),
+            failing_child(component_key!("second")),
+        ],
+    ));
+
+    let save = validate_model_file(&failing_file, FileValidationMode::Save).unwrap_err();
+    assert!(
+        save.iter()
+            .all(|message| message.translate_data().message_key() == "files_canvas_overlap")
+    );
+
+    let structure = validate_model_file(&failing_file, FileValidationMode::Structure).unwrap_err();
+    assert!(
+        structure
+            .iter()
+            .all(|message| message.translate_data().message_key() == "files_canvas_overlap")
+    );
+
+    let expressions =
+        validate_model_file(&failing_file, FileValidationMode::Expression).unwrap_err();
+    assert!(
+        expressions
+            .iter()
+            .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
+    );
+    let expression_instances: Vec<_> = expressions
+        .iter()
+        .map(|message| message.object_path().unwrap().object_key().as_str())
+        .collect();
+    assert_eq!(expression_instances, ["first", "second"]);
+
+    let full = validate_model_file(&failing_file, FileValidationMode::Full).unwrap_err();
+    assert!(
+        full.iter()
+            .any(|message| message.translate_data().message_key() == "files_canvas_overlap")
+    );
+    let full_instances: Vec<_> = full
+        .iter()
+        .filter(|message| message.category() == MessageCategory::ExpressionEvaluation)
+        .map(|message| message.object_path().unwrap().object_key().as_str())
+        .collect();
+    assert_eq!(full_instances, ["first", "second"]);
+}
+
+#[test]
+fn model_file_save_mode_allows_unconnected_required_ports_and_skips_expressions() {
+    let instance = child_instance(
+        component_key!("first"),
+        Position::new(0, 0),
+        vec![required_input_port()],
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_bad"),
+                NumberDefinition::new_with_default("Bad", "1.0 / 0.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::default(),
+    );
+    let file = ModelFile::from(&make_model(
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        GlobalObjectDefinition::default(),
+        vec![instance],
+    ));
+
+    assert_eq!(validate_model_file(&file, FileValidationMode::Save), Ok(()));
+
+    let structure = validate_model_file(&file, FileValidationMode::Structure).unwrap_err();
+    assert!(
+        structure
+            .iter()
+            .all(|message| message.category() != MessageCategory::ExpressionEvaluation)
+    );
+
+    let expression = validate_model_file(&file, FileValidationMode::Expression).unwrap_err();
+    assert!(
+        expression
+            .iter()
+            .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
+    );
+
+    let full = validate_model_file(&file, FileValidationMode::Full).unwrap_err();
+    let mut expected = structure;
+    expected.extend(expression);
+    assert_eq!(full, expected);
+}
+
+#[test]
+fn model_file_evaluates_child_local_variables_and_stops_after_document_global_error() {
+    let child_with_bad_variable = child_instance(
+        component_key!("first"),
+        Position::new(0, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_divisor"),
+                NumberDefinition::new_with_default("Divisor", "0.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_inverse"),
+                NumberDefinition::new_with_default("Inverse", "1.0 / p_divisor"),
+            )
+            .finish(),
+    );
+    let local_var_file = ModelFile::from(&make_model(
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        GlobalObjectDefinition::default(),
+        vec![child_with_bad_variable.clone()],
+    ));
+
+    let diagnostics =
+        validate_model_file(&local_var_file, FileValidationMode::Expression).unwrap_err();
+    assert_eq!(diagnostics.len(), 1);
+    let message = diagnostics.first().unwrap();
+    assert_eq!(
+        message.translate_data().message_key(),
+        "expression_engine_evaluation_division_by_zero"
+    );
+    assert_eq!(
+        message.object_path().unwrap().object_key().as_str(),
+        "first"
+    );
+
+    let failing_global_file = ModelFile::from(&make_model(
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        GlobalObjectDefinition::builder()
+            .with(
+                global_key!("g_bad"),
+                NumberDefinition::new_with_default("Bad", "1.0 / 0.0"),
+            )
+            .finish(),
+        vec![child_with_bad_variable],
+    ));
+
+    let global_diagnostics =
+        validate_model_file(&failing_global_file, FileValidationMode::Expression).unwrap_err();
+    assert_eq!(global_diagnostics.len(), 1);
+    assert_eq!(
+        global_diagnostics
+            .first()
+            .unwrap()
+            .translate_data()
+            .message_key(),
+        "expression_engine_evaluation_division_by_zero"
+    );
+    assert!(
+        global_diagnostics
+            .iter()
+            .all(|diagnostic| diagnostic.object_path().is_none())
+    );
+}
+
+#[test]
+fn component_file_modes_separate_and_combine_diagnostics() {
+    let parameters = ParameterObjectDefinition::builder()
+        .with(
+            parameter_key!("p_input"),
+            NumberDefinition::new_with_default("Input", "2.0"),
+        )
+        .finish();
+    let valid_variables = VariableObjectDefinition::builder()
+        .with(
+            variable_key!("v_output"),
+            NumberDefinition::new_with_default("Output", "p_input * 2.0"),
+        )
+        .finish();
+    let valid_child = child_instance(
+        component_key!("valid"),
+        Position::new(0, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_child"),
+                NumberDefinition::new_with_default("Child", "v_output + p_input"),
+            )
+            .finish(),
+        VariableObjectDefinition::default(),
+    );
+
+    let valid_file = ComponentFile::try_from(&make_component(
+        Dimension::new(20, 20),
+        parameters.clone(),
+        valid_variables,
+        vec![valid_child],
+    ))
+    .unwrap();
+    for mode in ALL_MODES {
+        assert_eq!(validate_component_file(&valid_file, mode), Ok(()));
+    }
+
+    let failing_file = ComponentFile::try_from(&make_component(
+        Dimension::new(1, 1),
+        parameters,
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_output"),
+                NumberDefinition::new_with_default("Output", "p_input / 0.0"),
+            )
+            .finish(),
+        vec![child_instance(
+            component_key!("required_child"),
+            Position::new(0, 0),
+            vec![required_input_port()],
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+        )],
+    ))
+    .unwrap();
+
+    let save = validate_component_file(&failing_file, FileValidationMode::Save).unwrap_err();
+    assert!(save.iter().all(|message| {
+        message.translate_data().message_key() == "files_component_dimensions_too_small"
+    }));
+
+    let structure =
+        validate_component_file(&failing_file, FileValidationMode::Structure).unwrap_err();
+    assert!(structure.len() > save.len());
+    assert!(
+        structure
+            .iter()
+            .all(|message| message.category() != MessageCategory::ExpressionEvaluation)
+    );
+
+    let expression =
+        validate_component_file(&failing_file, FileValidationMode::Expression).unwrap_err();
+    assert!(expression.iter().all(|message| {
+        message.translate_data().message_key() == "expression_engine_evaluation_division_by_zero"
+    }));
+
+    let full = validate_component_file(&failing_file, FileValidationMode::Full).unwrap_err();
+    let mut expected = structure;
+    expected.extend(expression);
+    assert_eq!(full, expected);
+    assert!(full.iter().any(|message| {
+        message.translate_data().message_key() == "files_component_dimensions_too_small"
+    }));
+    assert!(full.iter().any(|message| {
+        message.translate_data().message_key() == "expression_engine_evaluation_division_by_zero"
+    }));
+}
+
+#[test]
+fn component_file_reports_each_failing_child_parameter_and_variable() {
+    let first = child_instance(
+        component_key!("first"),
+        Position::new(0, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_bad"),
+                NumberDefinition::new_with_default("Bad", "1.0 / 0.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_skipped"),
+                NumberDefinition::new_with_default("Skipped", "1.0 / 0.0"),
+            )
+            .finish(),
+    );
+    let second = child_instance(
+        component_key!("second"),
+        Position::new(40, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_divisor"),
+                NumberDefinition::new_with_default("Divisor", "0.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_inverse"),
+                NumberDefinition::new_with_default("Inverse", "1.0 / p_divisor"),
+            )
+            .finish(),
+    );
+    let file = ComponentFile::try_from(&make_component(
+        Dimension::new(20, 20),
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        vec![first, second],
+    ))
+    .unwrap();
+
+    let diagnostics = validate_component_file(&file, FileValidationMode::Expression).unwrap_err();
+    let failing_instances: Vec<_> = diagnostics
+        .iter()
+        .map(|message| message.object_path().unwrap().object_key().as_str())
+        .collect();
+    assert_eq!(failing_instances, ["first", "second"]);
+}
+
+#[test]
+fn file_and_snapshot_validation_match_across_all_modes() {
+    let model = make_model(
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_input"),
+                NumberDefinition::new_with_default("Input", "2.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_output"),
+                NumberDefinition::new_with_default("Output", "p_input * 2.0"),
+            )
+            .finish(),
+        GlobalObjectDefinition::builder()
+            .with(
+                global_key!("g_scale"),
+                NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
+            )
+            .finish(),
+        vec![
+            child_instance(
+                component_key!("first"),
+                Position::new(0, 0),
+                vec![required_input_port()],
+                ParameterObjectDefinition::builder()
+                    .with(
+                        parameter_key!("p_bad"),
+                        NumberDefinition::new_with_default("Bad", "g_scale / 0.0"),
+                    )
+                    .finish(),
+                VariableObjectDefinition::default(),
+            ),
+            child_instance(
+                component_key!("second"),
+                Position::new(0, 0),
+                Vec::new(),
+                ParameterObjectDefinition::default(),
+                VariableObjectDefinition::default(),
+            ),
+        ],
+    );
+    let model_file = ModelFile::from(&model);
+    for mode in ALL_MODES {
+        assert_eq!(
+            validate_model_file(&model_file, mode),
+            validate_model_snapshot(&model, mode),
+            "model validation mismatch for {mode:?}"
+        );
+    }
+
+    let component = make_component(
+        Dimension::new(1, 1),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_input"),
+                NumberDefinition::new_with_default("Input", "2.0"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_output"),
+                NumberDefinition::new_with_default("Output", "p_input / 0.0"),
+            )
+            .finish(),
+        vec![child_instance(
+            component_key!("required_child"),
+            Position::new(0, 0),
+            vec![required_input_port()],
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+        )],
+    );
+    let component_file = ComponentFile::try_from(&component).unwrap();
+    for mode in ALL_MODES {
+        assert_eq!(
+            validate_component_file(&component_file, mode),
+            validate_component_snapshot(&component, mode),
+            "component validation mismatch for {mode:?}"
+        );
+    }
+}
