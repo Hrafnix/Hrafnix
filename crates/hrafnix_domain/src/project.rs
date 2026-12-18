@@ -85,19 +85,19 @@ impl PackageVersion {
 
     /// Returns the major version component.
     #[must_use]
-    pub const fn major(&self) -> u16 {
+    pub const fn major(self) -> u16 {
         self.major
     }
 
     /// Returns the minor version component.
     #[must_use]
-    pub const fn minor(&self) -> u16 {
+    pub const fn minor(self) -> u16 {
         self.minor
     }
 
     /// Returns the patch version component.
     #[must_use]
-    pub const fn patch(&self) -> u16 {
+    pub const fn patch(self) -> u16 {
         self.patch
     }
 }

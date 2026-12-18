@@ -202,9 +202,9 @@ impl ExpressionEngine {
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn check_missing_requirements(
         &self,
-        parameters: &Option<ParameterObjectInputData>,
-        variables: &Option<VariableObjectInputData>,
-        new_globals: &Option<GlobalObjectInputData>,
+        parameters: Option<&ParameterObjectInputData>,
+        variables: Option<&VariableObjectInputData>,
+        new_globals: Option<&GlobalObjectInputData>,
         expression: &ShareableString,
     ) -> Result<(), MessageCollector> {
         let mut item_keys: HashSet<ShareableString> = self.globals.data().keys().cloned().collect();

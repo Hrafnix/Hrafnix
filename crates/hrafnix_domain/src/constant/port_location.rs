@@ -16,13 +16,13 @@ impl PortLocation {
 
     /// Returns the horizontal coordinate.
     #[must_use]
-    pub const fn x(&self) -> u16 {
+    pub const fn x(self) -> u16 {
         self.x
     }
 
     /// Returns the vertical coordinate.
     #[must_use]
-    pub const fn y(&self) -> u16 {
+    pub const fn y(self) -> u16 {
         self.y
     }
 }
