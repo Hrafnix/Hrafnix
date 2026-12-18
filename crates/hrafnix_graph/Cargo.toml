@@ -12,6 +12,7 @@ camino.workspace = true
 hrafnix_domain.workspace = true
 hrafnix_files.workspace = true
 hrafnix_message.workspace = true
+hrafnix_validation.workspace = true
 
 [dev-dependencies]
 hrafnix_shareable_string.workspace = true

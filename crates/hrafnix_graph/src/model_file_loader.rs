@@ -1,11 +1,18 @@
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_domain::source::ComponentSource;
+use hrafnix_domain::{constant, source::ComponentSource};
 use hrafnix_files::{
     cache::{CachedFile, FileCache},
     data::{component::ComponentFile, model::ModelFile},
     formats::{component, model},
 };
-use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::{
+    message::{Message, MessageBuilder, MessageCategory, MessageLevel},
+    message_collector::MessageCollector,
+    path::Path,
+};
+use hrafnix_validation::file_level_validation::{
+    FileValidationMode, validate_component_file, validate_model_file,
+};
 use std::{collections::HashMap, sync::Arc};
 
 /// Snapshots of a model and the local component files it references transitively.
@@ -13,11 +20,52 @@ use std::{collections::HashMap, sync::Arc};
 pub struct ModelFiles {
     /// The root model snapshot.
     model_file: Arc<CachedFile<ModelFile>>,
+    /// The project-relative path of the root model.
+    model_path: Utf8PathBuf,
     /// Unique component snapshots keyed by project-relative path.
     component_files: HashMap<Utf8PathBuf, Arc<CachedFile<ComponentFile>>>,
 }
 
 impl ModelFiles {
+    /// Checks structure and evaluates expressions for all loaded files.
+    ///
+    /// # Errors
+    ///
+    /// Returns the combined diagnostics from the model and its loaded components.
+    pub fn validate(&self) -> Result<(), MessageCollector> {
+        self.validate_with_mode(FileValidationMode::Full)
+    }
+
+    /// Runs the selected checks on the model and each loaded component without reading disk.
+    ///
+    /// Each diagnostic carries its source file path separately from its file-local paths.
+    ///
+    /// # Errors
+    ///
+    /// Returns the combined diagnostics, with the model checked first and components in path order.
+    pub fn validate_with_mode(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+        let model = constant::Model::from(self.model_file.file());
+        let mut diagnostics = MessageCollector::new();
+        if let Err(errors) = validate_model_file(&model, mode) {
+            diagnostics.extend_with_file_path(&Path::new(self.model_path.as_str()), errors);
+        }
+
+        let mut components: Vec<_> = self.component_files.iter().collect();
+        components.sort_unstable_by_key(|(path, _)| *path);
+        for (path, file) in components {
+            let component = constant::Component::from(file.file());
+            if let Err(errors) = validate_component_file(&component, mode) {
+                diagnostics.extend_with_file_path(&Path::new(path.as_str()), errors);
+            }
+        }
+
+        if diagnostics.is_empty() {
+            Ok(())
+        } else {
+            Err(diagnostics)
+        }
+    }
+
     /// Returns the root model snapshot.
     #[must_use]
     pub const fn model_file(&self) -> &Arc<CachedFile<ModelFile>> {
@@ -58,6 +106,7 @@ impl ModelFileLoader {
         root_path: &Utf8Path,
         model_file: &Utf8Path,
     ) -> Result<ModelFiles, Message> {
+        let model_path = Utf8PathBuf::from(format!("models/{model_file}"));
         let model_file = self.file_cache.read_model_file(root_path, model_file)?;
         let mut component_files = HashMap::new();
         let mut pending = Vec::new();
@@ -107,6 +156,7 @@ impl ModelFileLoader {
 
         Ok(ModelFiles {
             model_file,
+            model_path,
             component_files,
         })
     }

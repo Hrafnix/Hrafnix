@@ -456,6 +456,7 @@ dependencies = [
  "hrafnix_files",
  "hrafnix_message",
  "hrafnix_shareable_string",
+ "hrafnix_validation",
  "serde_json",
 ]
 

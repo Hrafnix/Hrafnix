@@ -1,4 +1,4 @@
-//! Tests dependency discovery through the file cache.
+//! Tests dependency discovery and validation through the file cache.
 
 #![allow(clippy::indexing_slicing, clippy::unwrap_used)]
 
@@ -6,7 +6,9 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_files::cache::FileCache;
 use hrafnix_graph::model_file_loader::ModelFileLoader;
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::path::Path;
 use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_validation::file_level_validation::FileValidationMode;
 use serde_json::{Value, json};
 use std::{
     fs, process,
@@ -77,6 +79,106 @@ fn instance(id: &str, source: Value) -> Value {
 const MODEL: &str = include_str!("../../hrafnix_files/tests/data/minimal.hxm");
 /// Minimal component document used as a fixture.
 const COMPONENT: &str = include_str!("../../hrafnix_files/tests/data/minimal.hxc");
+
+#[test]
+fn validates_both_model_and_component_snapshots() {
+    let directory = ProjectDir::new();
+    let parent = instance("parent", json!({"type": "file", "path": "parent.hxc"}));
+    directory.write("models/valid.hxm", "model", MODEL, json!([parent]));
+    directory.write("components/parent.hxc", "component", COMPONENT, json!([]));
+    let cache = FileCache::new(SharedStringStore::new());
+    let loader = ModelFileLoader::new(cache.clone());
+    assert!(
+        loader
+            .load_model(&directory.0, "valid.hxm".into())
+            .unwrap()
+            .validate()
+            .is_ok()
+    );
+
+    let mut bad_parent = parent;
+    bad_parent["gui_metadata"]["dimensions"]["width"] = json!(9);
+    directory.write("models/invalid.hxm", "model", MODEL, json!([bad_parent]));
+    let mut bad_child = instance("parent", json!({"type": "file", "path": "child.hxc"}));
+    bad_child["gui_metadata"]["dimensions"]["width"] = json!(9);
+    directory.write(
+        "components/parent.hxc",
+        "component",
+        COMPONENT,
+        json!([bad_child]),
+    );
+    let mut child: Value = serde_json::from_str(COMPONENT).unwrap();
+    child["component"]["variable_definition"] = json!([
+        {
+            "key": "v_invalid", "type": "number", "description": "Invalid", "default": "1 / 0",
+            "constraint": {"type": "max", "max": 2.5, "inclusive": false}
+        }
+    ]);
+    directory.write(
+        "components/child.hxc",
+        "component",
+        &child.to_string(),
+        json!([]),
+    );
+    cache.invalidate_component(&directory.0, "parent.hxc".into());
+
+    let files = loader
+        .load_model(&directory.0, "invalid.hxm".into())
+        .unwrap();
+    let model_errors = files.model_file().file().validate().unwrap_err();
+    let parent = files
+        .component_files()
+        .get(Utf8Path::new("components/parent.hxc"))
+        .unwrap();
+    let parent_errors = parent.file().validate().unwrap_err();
+    assert!(model_errors.iter().eq(parent_errors.iter()));
+    assert_eq!(
+        model_errors.first().unwrap().object_path(),
+        Some(&Path::new("parent"))
+    );
+    let structure = files
+        .validate_with_mode(FileValidationMode::Structure)
+        .unwrap_err();
+    assert_eq!(structure.len(), 2);
+    for (actual, (original, path)) in structure.iter().zip([
+        (model_errors.first().unwrap(), "models/invalid.hxm"),
+        (parent_errors.first().unwrap(), "components/parent.hxc"),
+    ]) {
+        let expected = original
+            .clone()
+            .into_builder()
+            .with_file_path(Some(Path::new(path)))
+            .build();
+        assert_eq!(actual, &expected);
+    }
+
+    let expressions = files
+        .validate_with_mode(FileValidationMode::Expression)
+        .unwrap_err();
+    assert_eq!(expressions.len(), 1);
+    let expression = expressions.first().unwrap();
+    assert_eq!(
+        expression.translate_data().message_key(),
+        "expression_engine_evaluation_division_by_zero"
+    );
+    assert_eq!(
+        expression.file_path(),
+        Some(&Path::new("components/child.hxc"))
+    );
+    assert!(expression.object_path().is_none());
+
+    let mut structure = structure.into_iter();
+    let mut expected_full =
+        hrafnix_message::message_collector::MessageCollector::from(structure.next().unwrap());
+    expected_full.extend(expressions);
+    expected_full.extend(structure);
+    let full = files.validate().unwrap_err();
+    assert!(full.iter().eq(expected_full.iter()));
+    assert_eq!(
+        files.validate_with_mode(FileValidationMode::Full),
+        Err(full)
+    );
+}
 
 #[test]
 fn loads_nested_files_once_even_when_referenced_repeatedly_or_cyclically() {
