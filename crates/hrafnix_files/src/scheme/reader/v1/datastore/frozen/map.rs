@@ -8,7 +8,7 @@ use hrafnix_datastore::frozen::{
     TableWithUnitsFrozen, UnitFrozen,
 };
 use hrafnix_keys::StoreKey;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageBuilder, MessageLevel};
 use hrafnix_shareable_string::ShareableString;
 use serde::{Deserialize, Deserializer};
 
@@ -177,10 +177,12 @@ impl TryFrom<MapReaderV1> for MapFrozen {
 
 /// Reports an entry value shape or item count that does not match the definition.
 fn map_value_error() -> Message {
-    Message::error(
+    MessageBuilder::new(
+        MessageLevel::Error,
         hrafnix_message::message::MessageCategory::Datastore,
         "datastore_schema_mismatch",
     )
+    .build()
 }
 
 #[cfg(test)]

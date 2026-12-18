@@ -1,7 +1,7 @@
 use crate::definition::TableDefinition;
 use crate::frozen::TableFrozen;
 use crate::traits::TreePrint;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::ShareableString;
 
 /// Represents a table of data in the editable data.
@@ -93,17 +93,21 @@ impl TableEditable {
         value: S,
     ) -> Result<(), Message> {
         let Some(row_data) = self.rows.get_mut(row) else {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_index_not_found",
-            ));
+            )
+            .build());
         };
         debug_assert_eq!(row_data.len(), self.definition.count());
         let Some(column_data) = row_data.get_mut(column) else {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_index_not_found",
-            ));
+            )
+            .build());
         };
         *column_data = value.into();
         Ok(())
@@ -123,10 +127,12 @@ impl TableEditable {
     ) -> Result<(), Message> {
         let col_name = column_name.into();
         let Some(column_index) = self.definition.get_column_index_by_name(col_name) else {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_key_not_found",
-            ));
+            )
+            .build());
         };
 
         self.set_cell_by_index(row, column_index, value)
@@ -159,10 +165,12 @@ impl TableEditable {
     /// Returns an error message if either index is out of bounds.
     pub fn swap_rows(&mut self, a: usize, b: usize) -> Result<(), Message> {
         if a >= self.rows.len() || b >= self.rows.len() {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_index_not_found",
-            ));
+            )
+            .build());
         }
         self.rows.swap(a, b);
         Ok(())
@@ -175,10 +183,12 @@ impl TableEditable {
     /// Returns an error message if either index is out of bounds.
     pub fn move_row(&mut self, from: usize, to: usize) -> Result<(), Message> {
         if from >= self.rows.len() || to >= self.rows.len() {
-            return Err(Message::error(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Datastore,
                 "datastore_index_not_found",
-            ));
+            )
+            .build());
         }
         if from != to {
             let row = self.rows.remove(from);

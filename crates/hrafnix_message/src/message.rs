@@ -1,7 +1,8 @@
 use crate::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringTranslationMap, TranslateMessage};
-use std::collections::HashMap;
 use std::fmt;
+
+pub use crate::message_builder::MessageBuilder;
 
 /// An enumeration representing the level of message.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -66,6 +67,8 @@ impl fmt::Display for MessageCategory {
 /// matching diagnostics.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Message {
+    /// The path of the file associated with this message.
+    file_path: Option<Box<Path>>,
     /// The path of the object associated with this message.
     object_path: Option<Box<Path>>,
     /// The path of the item associated with this message.
@@ -83,69 +86,43 @@ pub struct Message {
 }
 
 impl Message {
-    /// Creates an error message without parameters.
-    #[must_use]
-    pub fn error<S: Into<ShareableString>>(category: MessageCategory, message_key: S) -> Self {
-        Self::new_with_params(
-            MessageLevel::Error,
-            category,
-            message_key,
-            HashMap::new(),
-            None,
-        )
-    }
-
-    /// Creates an error message with one named parameter.
-    #[must_use]
-    pub fn error_with_param<
-        S1: Into<ShareableString>,
-        S2: Into<ShareableString>,
-        S3: Into<ShareableString>,
-    >(
-        category: MessageCategory,
-        message_key: S1,
-        parameter: S2,
-        value: S3,
-    ) -> Self {
-        Self::new_with_params(
-            MessageLevel::Error,
-            category,
-            message_key,
-            HashMap::from([(parameter.into(), value.into())]),
-            None,
-        )
-    }
-
-    /// Creates a new `Message` with the specified details.
-    #[must_use]
-    pub fn new(
+    /// Constructs a diagnostic from its finalized fields.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Internal constructor for the fluent builder"
+    )]
+    pub(crate) fn new(
         level: MessageLevel,
         category: MessageCategory,
         translate_data: TranslateMessage,
         extra_detail: Option<ShareableString>,
+        occurrence_count: u64,
+        file_path: Option<Path>,
+        object_path: Option<Path>,
+        item_path: Option<Path>,
     ) -> Self {
         Self {
-            object_path: None,
-            item_path: None,
+            file_path: file_path.map(Box::new),
+            object_path: object_path.map(Box::new),
+            item_path: item_path.map(Box::new),
             level,
             category,
-            occurrence_count: 1,
+            occurrence_count,
             translate_data: Box::new(translate_data),
             extra_detail,
         }
     }
 
-    /// Creates a new `Message` with the specified details, using a message key and parameters.
-    #[must_use]
-    pub fn new_with_params<S: Into<ShareableString>>(
-        level: MessageLevel,
-        category: MessageCategory,
-        message_key: S,
-        message_params: HashMap<ShareableString, ShareableString>,
-        extra_detail: Option<ShareableString>,
-    ) -> Self {
-        let translate_data = TranslateMessage::new(message_key.into(), message_params);
-        Self::new(level, category, translate_data, extra_detail)
+    /// Reopens this diagnostic for rebuilding, preserving all its fields.
+    pub fn into_builder(self) -> MessageBuilder {
+        let (message_key, message_params) = self.translate_data.into_parts();
+        MessageBuilder::new(self.level, self.category, message_key)
+            .with_params(message_params)
+            .with_extra_detail(self.extra_detail)
+            .with_occurrence_count(self.occurrence_count)
+            .with_file_path(self.file_path.map(|path| *path))
+            .with_object_path(self.object_path.map(|path| *path))
+            .with_item_path(self.item_path.map(|path| *path))
     }
 
     /// Overrides the number of diagnostic occurrences represented by this message.
@@ -155,14 +132,13 @@ impl Message {
         self.occurrence_count = occurrence_count;
     }
 
-    /// Overrides the object path of the message with a new path.
-    pub fn override_object_path(&mut self, new_object_path: Option<Path>) {
-        self.object_path = new_object_path.map(Box::new);
-    }
-
-    /// Overrides the item path of the message with a new path.
-    pub fn override_item_path(&mut self, new_item_path: Option<Path>) {
-        self.item_path = new_item_path.map(Box::new);
+    /// Returns the source file, if known.
+    #[must_use]
+    pub const fn file_path(&self) -> Option<&Path> {
+        match &self.file_path {
+            Some(path) => Some(path),
+            None => None,
+        }
     }
 
     /// Returns the path of the object associated with this message.
@@ -249,6 +225,9 @@ impl Message {
 
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &hrafnix_shareable_string::SharedStringStore) {
+        if let Some(path) = &mut self.file_path {
+            path.launder(store);
+        }
         if let Some(path) = &mut self.object_path {
             path.launder(store);
         }
@@ -266,25 +245,17 @@ impl Message {
 mod tests {
     use super::*;
     use hrafnix_shareable_string::SharedStringStore;
+    use std::collections::HashMap;
 
     #[test]
     fn all_constructors_default_to_one_occurrence() {
         let messages = [
-            Message::new(
-                MessageLevel::Warning,
-                MessageCategory::File,
-                TranslateMessage::new("message".into(), HashMap::new()),
-                None,
-            ),
-            Message::new_with_params(
-                MessageLevel::Info,
-                MessageCategory::File,
-                "message",
-                HashMap::new(),
-                None,
-            ),
-            Message::error(MessageCategory::File, "message"),
-            Message::error_with_param(MessageCategory::File, "message", "key", "value"),
+            MessageBuilder::new(MessageLevel::Warning, MessageCategory::File, "message").build(),
+            MessageBuilder::new(MessageLevel::Info, MessageCategory::File, "message").build(),
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "message").build(),
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "message")
+                .with_param("key", "value")
+                .build(),
         ];
         for message in messages {
             assert_eq!(message.occurrence_count(), 1);
@@ -296,7 +267,9 @@ mod tests {
         let map = SharedStringTranslationMap::new();
         map.set_translation("message", "en", "Example '%{key}'");
         let mut message =
-            Message::error_with_param(MessageCategory::File, "message", "key", "value");
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "message")
+                .with_param("key", "value")
+                .build();
         let original = message.clone();
         for count in [2, u64::MAX] {
             message.override_occurrence_count(count);
@@ -318,6 +291,46 @@ mod tests {
     }
 
     #[test]
+    fn error_constructor_sets_both_paths_and_params() {
+        let object = Path::from(("gain", "input"));
+        let message = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "test")
+            .with_params(HashMap::from([("component".into(), "gain".into())]))
+            .with_object_path(object.clone())
+            .with_file_path(Some(Path::new("models/demo.hxm")))
+            .build();
+        assert_eq!(message.level(), MessageLevel::Error);
+        assert_eq!(message.category(), MessageCategory::File);
+        assert_eq!(message.translate_data().message_key(), "test");
+        assert_eq!(
+            message.translate_data().message_params()["component"],
+            "gain"
+        );
+        assert_eq!(message.file_path(), Some(&Path::new("models/demo.hxm")));
+        assert_eq!(message.object_path(), Some(&object));
+        assert!(message.item_path().is_none());
+    }
+
+    #[test]
+    fn file_path_can_be_bound_without_changing_the_diagnostic() {
+        let file = Path::new("models/demo.hxm");
+        let object = Path::new("gain");
+        let item = Path::new("value");
+        let builder = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "test")
+            .with_object_path(object.clone())
+            .with_item_path(item.clone());
+        let without_file = builder.clone().build();
+        let message = builder.with_file_path(Some(file.clone())).build();
+        assert_eq!(message.file_path(), Some(&file));
+        assert_eq!(message.object_path(), Some(&object));
+        assert_eq!(message.item_path(), Some(&item));
+
+        assert_eq!(
+            message.into_builder().with_file_path(None).build(),
+            without_file
+        );
+    }
+
+    #[test]
     fn laundering_interns_message_paths_parameters_and_detail_in_place() {
         let store = SharedStringStore::new();
         for text in [
@@ -325,25 +338,28 @@ mod tests {
             "parameter",
             "value",
             "detail",
+            "file",
             "object",
             "item",
             "segment",
         ] {
             store.get(text);
         }
-        let mut message = Message::new_with_params(
+        let mut message = MessageBuilder::new(
             MessageLevel::Error,
             MessageCategory::Datastore,
             ShareableString::new("message"),
-            HashMap::from([(
-                ShareableString::new("parameter"),
-                ShareableString::new("value"),
-            )]),
-            Some(ShareableString::new("detail")),
-        );
+        )
+        .with_params(HashMap::from([(
+            ShareableString::new("parameter"),
+            ShareableString::new("value"),
+        )]))
+        .with_extra_detail(Some(ShareableString::new("detail")))
+        .with_file_path(Path::new("file").with_segment("segment"))
+        .with_object_path(Path::new("object").with_segment("segment"))
+        .with_item_path(Path::new("item").with_segment("segment"))
+        .build();
         message.override_occurrence_count(37);
-        message.override_object_path(Some(Path::new("object").with_segment("segment")));
-        message.override_item_path(Some(Path::new("item").with_segment("segment")));
         let original = message.clone();
         message.launder(&store);
         assert_eq!(message, original);
@@ -359,7 +375,11 @@ mod tests {
             assert!(value.ptr_eq(&store.get("value")));
         }
         assert!(message.extra_detail().unwrap().ptr_eq(&store.get("detail")));
-        for path in [message.object_path().unwrap(), message.item_path().unwrap()] {
+        for path in [
+            message.file_path().unwrap(),
+            message.object_path().unwrap(),
+            message.item_path().unwrap(),
+        ] {
             assert!(path.object_key().ptr_eq(&store.get(path.object_key())));
             for segment in path.segments() {
                 assert!(segment.ptr_eq(&store.get("segment")));
@@ -374,7 +394,8 @@ mod tests {
         message.launder(&store);
         assert_eq!(message, original);
 
-        let mut empty = Message::error(MessageCategory::File, "message");
+        let mut empty =
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "message").build();
         let original = empty.clone();
         empty.launder(&store);
         assert_eq!(empty, original);

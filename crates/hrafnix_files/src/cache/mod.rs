@@ -563,6 +563,7 @@ impl FileCache {
 mod tests {
     use super::*;
     use hrafnix_message::message::MessageCategory;
+    use hrafnix_message::message::{MessageBuilder, MessageLevel};
     use std::fs;
     use std::sync::atomic::AtomicUsize;
 
@@ -578,12 +579,13 @@ mod tests {
             (path.clone(), Arc::clone(&previous)),
             (sibling_path.clone(), Arc::clone(&sibling)),
         ]);
-        let before_replacement = Message::error_with_param(
+        let before_replacement = MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::File,
             "files_io_permission_denied",
-            "path",
-            path.as_str(),
-        );
+        )
+        .with_param("path", path.as_str())
+        .build();
         assert_eq!(
             finish_write(
                 &mut projects,
@@ -595,12 +597,13 @@ mod tests {
         assert!(previous.is_current());
         assert!(Arc::ptr_eq(projects.get(&path).unwrap(), &previous));
 
-        let after_replacement = Message::error_with_param(
+        let after_replacement = MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::File,
             "files_io_replaced_sync_failed",
-            "path",
-            path.as_str(),
-        );
+        )
+        .with_param("path", path.as_str())
+        .build();
         assert_eq!(
             finish_write(
                 &mut projects,

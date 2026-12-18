@@ -1,16 +1,16 @@
 use hrafnix_datastore::prelude::*;
 use hrafnix_expression_engine::prelude::*;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use std::ops::{Mul, Sub};
 
 fn evaluation_message(actual: impl Into<ShareableString>) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
         "expression_engine_evaluation_custom_function_failed",
-        [("actual".into(), actual.into())].into_iter().collect(),
-        None,
     )
+    .with_params([("actual".into(), actual.into())].into_iter().collect())
+    .build()
 }
 
 /// A function that sums its integer arguments.

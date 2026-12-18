@@ -1,5 +1,5 @@
 use crate::common::is_valid_key_characters;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt::Display;
 
@@ -58,19 +58,22 @@ const fn is_valid_project_segment(bytes: &[u8]) -> bool {
 fn validate_key(key: &ShareableString) -> Result<(), Message> {
     let s = key.as_str();
     if s.is_empty() {
-        Err(Message::error(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Project,
             "keys_project_key_empty",
-        ))
+        )
+        .build())
     } else if is_valid_project_key(s) {
         Ok(())
     } else {
-        Err(Message::error_with_param(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Project,
             "keys_project_key_invalid_format",
-            "key",
-            s,
-        ))
+        )
+        .with_param("key", s)
+        .build())
     }
 }
 

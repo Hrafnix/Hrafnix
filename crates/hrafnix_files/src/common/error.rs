@@ -1,23 +1,23 @@
 use camino::Utf8Path;
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use serde_json::error::Category;
 use std::collections::HashMap;
 use std::io::{self, ErrorKind};
 
 /// Creates a localized error for a file that requires a newer Hrafnix than this build.
 pub(crate) fn newer_hrafnix_required_error(path: &Utf8Path, required: MinimumVersion) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_requires_newer_hrafnix",
-        HashMap::from([
-            ("path".into(), path.as_str().into()),
-            ("required".into(), required.to_string().into()),
-            ("current".into(), MinimumVersion::CURRENT.to_string().into()),
-        ]),
-        None,
     )
+    .with_params(HashMap::from([
+        ("path".into(), path.as_str().into()),
+        ("required".into(), required.to_string().into()),
+        ("current".into(), MinimumVersion::CURRENT.to_string().into()),
+    ]))
+    .build()
 }
 
 /// Creates a localized I/O error with the OS diagnostic as extra detail.
@@ -69,13 +69,10 @@ pub(crate) fn file_io_error(path: &Utf8Path, error: &io::Error) -> Message {
         _ => "files_io_error",
     };
 
-    Message::new_with_params(
-        MessageLevel::Error,
-        MessageCategory::File,
-        key,
-        HashMap::from([("path".into(), path.as_str().into())]),
-        Some(error.to_string().into()),
-    )
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+        .with_params(HashMap::from([("path".into(), path.as_str().into())]))
+        .with_extra_detail(Some(error.to_string().into()))
+        .build()
 }
 
 /// Maps a JSON parse error to a localized diagnostic by category, retaining the
@@ -98,13 +95,10 @@ pub(crate) fn json_error(path: &Utf8Path, error: serde_json::Error) -> Message {
         ("path".into(), path.as_str().into()),
     ]);
 
-    Message::new_with_params(
-        MessageLevel::Error,
-        MessageCategory::File,
-        key,
-        params,
-        Some(error.to_string().into()),
-    )
+    MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+        .with_params(params)
+        .with_extra_detail(Some(error.to_string().into()))
+        .build()
 }
 
 /// Maps a JSON serialization error to a localized diagnostic.
@@ -118,37 +112,40 @@ pub(crate) fn json_serialization_error(path: &Utf8Path, error: serde_json::Error
 
     let params = HashMap::from([("path".into(), path.as_str().into())]);
 
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_json_serialization",
-        params,
-        Some(error.to_string().into()),
     )
+    .with_params(params)
+    .with_extra_detail(Some(error.to_string().into()))
+    .build()
 }
 
 /// Maps TOML syntax and schema errors to a localized diagnostic.
 ///
 /// The parser's message and source position are retained as extra detail.
 pub(crate) fn toml_error(path: &Utf8Path, error: &toml::de::Error) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_toml_parse",
-        HashMap::from([("path".into(), path.as_str().into())]),
-        Some(error.to_string().into()),
     )
+    .with_params(HashMap::from([("path".into(), path.as_str().into())]))
+    .with_extra_detail(Some(error.to_string().into()))
+    .build()
 }
 
 /// Maps a TOML serialization error to a localized diagnostic with extra detail.
 pub(crate) fn toml_serialization_error(path: &Utf8Path, error: &toml::ser::Error) -> Message {
-    Message::new_with_params(
+    MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_toml_serialization",
-        HashMap::from([("path".into(), path.as_str().into())]),
-        Some(error.to_string().into()),
     )
+    .with_params(HashMap::from([("path".into(), path.as_str().into())]))
+    .with_extra_detail(Some(error.to_string().into()))
+    .build()
 }
 
 #[cfg(test)]

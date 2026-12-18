@@ -25,6 +25,8 @@
 
 /// Diagnostic messages.
 pub mod message;
+/// Builders for diagnostic messages.
+pub mod message_builder;
 /// Ordered collections of grouped diagnostics.
 pub mod message_collector;
 /// The `path` module contains the `Path` struct, which represents a path to an object or item.

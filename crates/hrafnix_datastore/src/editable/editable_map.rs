@@ -7,7 +7,7 @@ use crate::editable::{
 use crate::frozen::{MapEntryFrozen, MapFrozen, MapItemFrozen};
 use crate::traits::TreePrint;
 use hrafnix_keys::store_key::StoreKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use std::collections::BTreeMap;
 
 /// Represents an item within an editable map entry.
@@ -613,10 +613,14 @@ impl MapEntryEditable {
         key: impl AsRef<str>,
         edit: impl FnOnce(&mut MapItemEditable) -> Result<(), Message>,
     ) -> Result<(), Message> {
-        let item = self
-            .items
-            .get_mut(key.as_ref())
-            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        let item = self.items.get_mut(key.as_ref()).ok_or_else(|| {
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Datastore,
+                "datastore_key_not_found",
+            )
+            .build()
+        })?;
         edit_value(item, edit, |before, after| {
             before.definition() == after.definition()
         })
@@ -777,10 +781,14 @@ impl MapEditable {
         key: impl AsRef<str>,
         edit: impl FnOnce(&mut MapEntryEditable) -> Result<(), Message>,
     ) -> Result<(), Message> {
-        let entry = self
-            .items
-            .get_mut(key.as_ref())
-            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        let entry = self.items.get_mut(key.as_ref()).ok_or_else(|| {
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Datastore,
+                "datastore_key_not_found",
+            )
+            .build()
+        })?;
         edit_value(entry, edit, |_, after| {
             after.definition() == *self.definition.item_type()
         })

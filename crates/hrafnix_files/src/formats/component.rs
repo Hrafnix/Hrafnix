@@ -13,8 +13,9 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use std::collections::HashMap;
 
 /// Checks that the name identifies a single local `.hxc` file.
@@ -56,16 +57,16 @@ fn ensure_source_matches_destination(
     if matches {
         return Ok(());
     }
-    Err(Message::new_with_params(
+    Err(MessageBuilder::new(
         MessageLevel::Error,
         MessageCategory::File,
         "files_component_source_mismatch",
-        HashMap::from([
-            ("path".into(), path.as_str().into()),
-            ("expected".into(), file_name.as_str().into()),
-        ]),
-        None,
-    ))
+    )
+    .with_params(HashMap::from([
+        ("path".into(), path.as_str().into()),
+        ("expected".into(), file_name.as_str().into()),
+    ]))
+    .build())
 }
 
 /// Reads a component file from `<root>/components/<file_name>` using an absolute
@@ -95,7 +96,6 @@ pub fn read_component_file(
     ensure_file_name(file_name, COMPONENT_EXTENSION)?;
     let path = get_components_dir(root).join(file_name);
     let component_string = read_file_to_string(&path)?;
-
     let component_deserialized: RootObject<ComponentReader> =
         serde_json::from_str(&component_string).map_err(|error| json_error(&path, error))?;
     let source = match package_information {
@@ -152,8 +152,9 @@ pub(crate) fn write_component(
     ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
     let path = get_components_dir(root).join(file_name);
     ensure_source_matches_destination(component_file, file_name, &path)
-        .map_err(MessageCollector::from)?;
-    validate_component_file(component_file, ValidationScope::Write)?;
+        .map_err(|error| MessageCollector::from(error).with_file_path(&Path::new(path.as_str())))?;
+    validate_component_file(component_file, ValidationScope::Write)
+        .map_err(|errors| errors.with_file_path(&Path::new(path.as_str())))?;
     let component_writer = ComponentWriter::from(component_file);
 
     let component_serialized: String = serde_json::to_string_pretty(&component_writer)

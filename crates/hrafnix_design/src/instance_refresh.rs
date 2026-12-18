@@ -8,7 +8,7 @@ use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance as FileInstance;
 use hrafnix_files::formats::component::read_component_file;
 use hrafnix_keys::{ComponentKey, PortKey};
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::HashMap;
 use std::hash::Hash;
@@ -187,20 +187,25 @@ pub(crate) fn refreshed_instance(
         }
         ComponentSource::Builtin { key } => {
             if FileInstance::matches_registered_interface(original).is_none() {
-                return Err(Message::error_with_param(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Component,
                     "design_instance_builtin_source_missing",
-                    "source",
-                    key.to_string(),
-                ));
+                )
+                .with_param("source", key.to_string())
+                .build());
             }
             Ok(ComponentInstance::from(&FileInstance::from(original)))
         }
-        ComponentSource::ExternalFile { package, path } => Err(Message::error_with_param(
+        ComponentSource::ExternalFile { package, path } => Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "design_instance_external_source_unresolved",
+        )
+        .with_param(
             "source",
             format!("{}@{}: {path}", package.name().as_str(), package.version()),
-        )),
+        )
+        .build()),
     }
 }

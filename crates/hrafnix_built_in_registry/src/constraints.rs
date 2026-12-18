@@ -1,7 +1,7 @@
 use hrafnix_expression_engine::prelude::{
     ComputedItem, ParameterObjectComputedData, VariableObjectComputedData,
 };
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use std::collections::HashSet;
 
@@ -27,7 +27,13 @@ fn check_bound_order(
         numeric_value(parameters.get(upper_key)),
     ) && lower > upper
     {
-        return Err(Message::error(MessageCategory::Component, message_key).into());
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::Component,
+            message_key,
+        )
+        .build()
+        .into());
     }
     Ok(())
 }
@@ -189,10 +195,14 @@ fn check_nonzero_denominator(
         .filter_map(|key| numeric_value(parameters.get(*key)))
         .collect();
     if values.len() == denominator_keys.len() && values.iter().all(|value| *value == 0.0) {
-        errors.push(Message::error(
-            MessageCategory::Component,
-            "built_in_registry_transfer_function_zero_denominator",
-        ));
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_transfer_function_zero_denominator",
+            )
+            .build(),
+        );
     }
     if errors.is_empty() {
         Ok(())
@@ -223,10 +233,12 @@ pub(crate) fn check_ball_screw_lead(
     _variables: &VariableObjectComputedData,
 ) -> Result<(), MessageCollector> {
     if numeric_value(parameters.get("p_screw_lead")) == Some(0.0) {
-        return Err(Message::error(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "built_in_registry_ball_screw_zero_lead",
         )
+        .build()
         .into());
     }
     Ok(())
@@ -256,7 +268,13 @@ fn check_lookup_table_grid<const N: usize>(
     if let Some(ComputedItem::Table(table)) = parameters.get("p_table")
         && !is_complete_grid::<N>(table.rows())
     {
-        return Err(Message::error(MessageCategory::Component, message_key).into());
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::Component,
+            message_key,
+        )
+        .build()
+        .into());
     }
     Ok(())
 }

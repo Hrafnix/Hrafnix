@@ -4,7 +4,7 @@ use crate::editable::editable_helper::{edit_object_items, edit_value};
 use crate::frozen::VariableObjectFrozen;
 use crate::traits::{ObjectEditable, TreePrint};
 use hrafnix_keys::variable_key::VariableKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use std::collections::BTreeMap;
 
 /// Represents a set of items for an object in the editable data.
@@ -52,10 +52,14 @@ impl VariableObjectEditable {
         key: impl AsRef<str>,
         edit: impl FnOnce(&mut ItemEditable) -> Result<(), Message>,
     ) -> Result<(), Message> {
-        let item = self
-            .items
-            .get_mut(key.as_ref())
-            .ok_or_else(|| Message::error(MessageCategory::Datastore, "datastore_key_not_found"))?;
+        let item = self.items.get_mut(key.as_ref()).ok_or_else(|| {
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Datastore,
+                "datastore_key_not_found",
+            )
+            .build()
+        })?;
         edit_value(item, edit, |before, after| {
             before.definition() == after.definition()
         })

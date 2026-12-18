@@ -1,7 +1,7 @@
 use crate::definition::ItemDefinitionType;
 use crate::traits::TreePrint;
 use hrafnix_keys::global_key::GlobalKey;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
@@ -58,12 +58,13 @@ impl GlobalObjectDefinitionBuilder {
     ) -> Result<Self, Message> {
         for key in definition.items.keys() {
             if self.items.contains_key(key) {
-                return Err(Message::error_with_param(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Datastore,
                     "datastore_key_conflict",
-                    "key",
-                    key.as_str().to_string(),
-                ));
+                )
+                .with_param("key", key.as_str().to_string())
+                .build());
             }
         }
 
@@ -110,12 +111,13 @@ impl GlobalObjectDefinitionBuilder {
     ) -> Result<Self, Message> {
         for key in builder.items.keys() {
             if self.items.contains_key(key) {
-                return Err(Message::error_with_param(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::Datastore,
                     "datastore_key_conflict",
-                    "key",
-                    key.as_str().to_string(),
-                ));
+                )
+                .with_param("key", key.as_str().to_string())
+                .build());
             }
         }
 

@@ -120,13 +120,7 @@ fn verify_expressions(
     for component in components {
         let inputs = ParameterObjectInputData::new(component.parameters());
         if let Err(errors) = engine.evaluate_child_parameters(&parameters, &variables, &inputs) {
-            let path = Path::new(component.id().as_str());
-            diagnostics.extend(errors.into_iter().map(|mut error| {
-                if error.object_path().is_none() {
-                    error.override_object_path(Some(path.clone()));
-                }
-                error
-            }));
+            diagnostics.extend_with_object_path_prefix(&Path::new(component.id().as_str()), errors);
         }
     }
 }

@@ -1,5 +1,5 @@
 use crate::common::{KEY_WORDS, is_valid_key_with_prefix};
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt::Display;
 
@@ -33,40 +33,45 @@ fn validate_key(key: &ShareableString) -> Result<(), Message> {
 
     for keyword in KEY_WORDS {
         if s == keyword {
-            return Err(Message::error_with_param(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Component,
                 "keys_identifier_reserved",
-                "key",
-                s,
-            ));
+            )
+            .with_param("key", s)
+            .build());
         }
     }
 
     for c in 'a'..='z' {
         if s.starts_with(&format!("{c}_")) {
-            return Err(Message::error_with_param(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::Component,
                 "keys_identifier_invalid_prefix",
-                "key",
-                s,
-            ));
+            )
+            .with_param("key", s)
+            .build());
         }
     }
 
     if s.is_empty() {
-        Err(Message::error(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "keys_identifier_empty",
-        ))
+        )
+        .build())
     } else if is_valid_plugin_key(s) {
         Ok(())
     } else {
-        Err(Message::error_with_param(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::Component,
             "keys_identifier_invalid_character",
-            "key",
-            s,
-        ))
+        )
+        .with_param("key", s)
+        .build())
     }
 }
 

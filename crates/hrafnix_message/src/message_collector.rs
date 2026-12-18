@@ -6,7 +6,7 @@ use std::fmt;
 
 /// Collects distinct diagnostics in first-seen order.
 ///
-/// Diagnostics match when their severity, category, paths, translation key and
+/// Diagnostics match when their severity, category, file and local paths, translation key and
 /// parameters, and extra detail are equal. Matching diagnostics are represented
 /// by the first message with their occurrence counts summed, saturating at [`u64::MAX`].
 /// An identity index avoids scanning previously collected diagnostics on each insertion.
@@ -21,6 +21,8 @@ pub struct MessageCollector {
 /// The identity of a diagnostic, excluding its occurrence count.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 struct DiagnosticKey {
+    /// Source file.
+    file_path: Option<Box<Path>>,
     /// Path to the object.
     object_path: Option<Box<Path>>,
     /// Path to the item.
@@ -47,6 +49,7 @@ impl From<&Message> for DiagnosticKey {
             .collect();
         message_params.sort_unstable_by(|(left, _), (right, _)| left.cmp(right));
         Self {
+            file_path: message.file_path().cloned().map(Box::new),
             object_path: message.object_path().cloned().map(Box::new),
             item_path: message.item_path().cloned().map(Box::new),
             level: message.level(),
@@ -100,6 +103,52 @@ impl MessageCollector {
                 entry.insert(position);
             }
         }
+    }
+
+    /// Adds diagnostics after prefixing their object paths, before deduplication.
+    pub fn extend_with_object_path_prefix(
+        &mut self,
+        prefix: &Path,
+        messages: impl IntoIterator<Item = Message>,
+    ) {
+        self.extend(messages.into_iter().map(|message| {
+            let mut scoped = prefix.clone();
+            if let Some(path) = message.object_path() {
+                scoped = scoped.with_segment(path.object_key().clone());
+                for segment in path.segments() {
+                    scoped = scoped.with_segment(segment.clone());
+                }
+            }
+            message.into_builder().with_object_path(scoped).build()
+        }));
+    }
+
+    /// Adds diagnostics, attributing those without a file path to `file_path`.
+    ///
+    /// Diagnostics whose emitter already knew the file keep their existing path.
+    pub fn extend_with_file_path(
+        &mut self,
+        file_path: &Path,
+        messages: impl IntoIterator<Item = Message>,
+    ) {
+        self.extend(messages.into_iter().map(|message| {
+            if message.file_path().is_some() {
+                return message;
+            }
+            message
+                .into_builder()
+                .with_file_path(Some(file_path.clone()))
+                .build()
+        }));
+    }
+
+    /// Attributes diagnostics without a file path to `file_path`, preserving existing file paths
+    /// and all object and item paths.
+    #[must_use]
+    pub fn with_file_path(self, file_path: &Path) -> Self {
+        let mut scoped = Self::new();
+        scoped.extend_with_file_path(file_path, self);
+        scoped
     }
 
     /// Returns the number of distinct diagnostics.
@@ -244,11 +293,55 @@ impl std::iter::FusedIterator for MessageIntoIter {}
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::message::MessageBuilder;
+
+    #[test]
+    fn prefixing_preserves_object_segments_and_other_paths() {
+        let file = Path::new("models/demo.hxm");
+        let item = Path::from(("parameter", "value"));
+        let message = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "test")
+            .with_object_path(Path::from(("instance", "port")))
+            .with_item_path(item.clone())
+            .with_file_path(Some(file.clone()))
+            .build();
+        let mut collector = MessageCollector::new();
+        collector.extend_with_object_path_prefix(&Path::new("parent"), [message]);
+
+        let message = collector.first().unwrap();
+        assert_eq!(
+            message.object_path(),
+            Some(&Path::from(("parent", "instance", "port")))
+        );
+        assert_eq!(message.file_path(), Some(&file));
+        assert_eq!(message.item_path(), Some(&item));
+    }
+
+    #[test]
+    fn file_path_fills_only_missing_paths_and_keeps_files_distinct() {
+        let known = Path::new("components/known.hxc");
+        let outer = Path::new("models/outer.hxm");
+        let unknown =
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "test").build();
+        let attributed = unknown
+            .clone()
+            .into_builder()
+            .with_file_path(Some(known.clone()))
+            .build();
+
+        let mut collector = MessageCollector::new();
+        collector.extend_with_file_path(&outer, [unknown, attributed]);
+
+        assert_eq!(collector.len(), 2);
+        assert_eq!(collector.first().unwrap().file_path(), Some(&outer));
+        assert_eq!(collector.get(1).unwrap().file_path(), Some(&known));
+    }
 
     #[test]
     fn collector_merges_occurrences_in_first_seen_order() {
-        let first = Message::error(MessageCategory::File, "first");
-        let mut summary = Message::error(MessageCategory::File, "summary");
+        let first =
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "first").build();
+        let mut summary =
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "summary").build();
         summary.override_occurrence_count(37);
 
         let mut messages = MessageCollector::new();
@@ -283,33 +376,42 @@ mod tests {
 
     #[test]
     fn collector_keeps_diagnostics_with_different_details_separate() {
-        let base = Message::error_with_param(MessageCategory::File, "key", "name", "value");
-        let different_level = Message::new(
-            MessageLevel::Warning,
-            base.category(),
-            base.translate_data().clone(),
-            None,
-        );
-        let different_category = Message::new(
-            base.level(),
-            MessageCategory::Component,
-            base.translate_data().clone(),
-            None,
-        );
-        let mut different_object = base.clone();
-        different_object.override_object_path(Some(Path::new("object")));
-        let mut different_item = base.clone();
-        different_item.override_item_path(Some(Path::new("item")));
-        let different_detail = Message::new(
-            base.level(),
-            base.category(),
-            base.translate_data().clone(),
-            Some("detail".into()),
-        );
+        let base = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key")
+            .with_param("name", "value")
+            .build();
+        let different_level = base
+            .clone()
+            .into_builder()
+            .with_level(MessageLevel::Warning)
+            .build();
+        let different_category = base
+            .clone()
+            .into_builder()
+            .with_category(MessageCategory::Component)
+            .build();
+        let different_object = base
+            .clone()
+            .into_builder()
+            .with_object_path(Path::new("object"))
+            .build();
+        let different_item = base
+            .clone()
+            .into_builder()
+            .with_item_path(Path::new("item"))
+            .build();
+        let different_detail = base
+            .clone()
+            .into_builder()
+            .with_extra_detail(ShareableString::from("detail"))
+            .build();
         let different_key =
-            Message::error_with_param(MessageCategory::File, "other_key", "name", "value");
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "other_key")
+                .with_param("name", "value")
+                .build();
         let different_param =
-            Message::error_with_param(MessageCategory::File, "key", "name", "other_value");
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key")
+                .with_param("name", "other_value")
+                .build();
 
         let distinct = [
             base,
@@ -327,31 +429,30 @@ mod tests {
 
     #[test]
     fn collector_merges_equal_parameters_and_saturates_occurrence_counts() {
-        let mut first = Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "key",
-            [("a".into(), "1".into()), ("b".into(), "2".into())].into(),
-            None,
-        );
+        let mut first = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key")
+            .with_params([("a".into(), "1".into()), ("b".into(), "2".into())].into())
+            .build();
         first.override_occurrence_count(u64::MAX);
-        let duplicate = Message::new_with_params(
-            MessageLevel::Error,
-            MessageCategory::File,
-            "key",
-            [("b".into(), "2".into()), ("a".into(), "1".into())].into(),
-            None,
-        );
+        let duplicate = MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key")
+            .with_params([("b".into(), "2".into()), ("a".into(), "1".into())].into())
+            .build();
         let messages: MessageCollector = [first.clone(), duplicate].into_iter().collect();
         assert!(messages.iter().eq([&first]));
     }
 
     #[test]
     fn collector_distinguishes_paths_with_the_same_display_text() {
-        let mut first = Message::error(MessageCategory::File, "key");
-        first.override_item_path(Some(Path::new("a/b")));
+        let mut first =
+            MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key").build();
+        first = first
+            .into_builder()
+            .with_item_path(Path::new("a/b"))
+            .build();
         let mut second = first.clone();
-        second.override_item_path(Some(Path::new("a").with_segment("b")));
+        second = second
+            .into_builder()
+            .with_item_path(Path::new("a").with_segment("b"))
+            .build();
         let messages: MessageCollector = [first.clone(), second.clone(), second.clone()]
             .into_iter()
             .collect();
@@ -363,12 +464,13 @@ mod tests {
     fn collector_preserves_order_and_merges_after_index_growth() {
         let distinct: Vec<_> = (0..10_000)
             .map(|id| {
-                Message::error_with_param(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::File,
                     "unknown_endpoint",
-                    "id",
-                    id.to_string(),
                 )
+                .with_param("id", id.to_string())
+                .build()
             })
             .collect();
         let messages: MessageCollector = distinct.iter().cloned().collect();

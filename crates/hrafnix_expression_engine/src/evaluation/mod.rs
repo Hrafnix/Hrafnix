@@ -14,7 +14,7 @@ pub mod engine;
 /// and semantics.
 pub mod expression;
 
-use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::span::{SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
 use std::collections::HashMap;
@@ -35,5 +35,8 @@ pub(crate) fn create_error_message(
         extra_detail = Some(underline_string(source, &marks));
     }
 
-    Message::new_with_params(MessageLevel::Error, category, key, params, extra_detail)
+    MessageBuilder::new(MessageLevel::Error, category, key)
+        .with_params(params)
+        .with_extra_detail(extra_detail)
+        .build()
 }

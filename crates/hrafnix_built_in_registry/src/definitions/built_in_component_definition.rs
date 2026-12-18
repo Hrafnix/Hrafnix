@@ -547,10 +547,14 @@ mod tests {
         let mut errors = MessageCollector::new();
         for denominator in [std::ops::Add::add(a, b), difference] {
             if denominator == 0.0 {
-                errors.push(hrafnix_message::message::Message::error(
-                    hrafnix_message::message::MessageCategory::Component,
-                    "expression_engine_evaluation_division_by_zero",
-                ));
+                errors.push(
+                    hrafnix_message::message::MessageBuilder::new(
+                        hrafnix_message::message::MessageLevel::Error,
+                        hrafnix_message::message::MessageCategory::Component,
+                        "expression_engine_evaluation_division_by_zero",
+                    )
+                    .build(),
+                );
             }
         }
         if errors.is_empty() {

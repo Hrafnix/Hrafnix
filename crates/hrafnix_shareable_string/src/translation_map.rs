@@ -242,6 +242,12 @@ impl TranslateMessage {
         &self.message_params
     }
 
+    /// Returns the translation key and parameters without cloning them.
+    #[must_use]
+    pub fn into_parts(self) -> (ShareableString, HashMap<ShareableString, ShareableString>) {
+        (self.message_key, self.message_params)
+    }
+
     /// Translates the message using the given translation map and language.
     #[must_use]
     pub fn translate<L>(
