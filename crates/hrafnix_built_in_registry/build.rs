@@ -146,7 +146,7 @@ mod tests {
             ));
         fs::create_dir(&manifest_dir).unwrap();
         for component in [
-            "signal/gain_v1",
+            "signal/math/gain_v1",
             "mechanical/mass_v1",
             "test/version_a",
             "testing/normal_component",
@@ -169,7 +169,10 @@ mod tests {
             expressions,
             [
                 ("&crate::components::mechanical::mass_v1::DEFINITION", false),
-                ("&crate::components::signal::gain_v1::DEFINITION", false),
+                (
+                    "&crate::components::signal::math::gain_v1::DEFINITION",
+                    false
+                ),
                 ("&crate::components::test::version_a::DEFINITION", true),
                 (
                     "&crate::components::testing::normal_component::DEFINITION",
@@ -195,7 +198,8 @@ mod tests {
                 "src/components/mechanical",
                 "src/components/mechanical/mass_v1",
                 "src/components/signal",
-                "src/components/signal/gain_v1",
+                "src/components/signal/math",
+                "src/components/signal/math/gain_v1",
                 "src/components/test",
                 "src/components/test/version_a",
                 "src/components/testing",
