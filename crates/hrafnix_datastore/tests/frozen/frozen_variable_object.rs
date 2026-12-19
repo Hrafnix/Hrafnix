@@ -1,4 +1,4 @@
-use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition, TabDefinition};
+use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition};
 use hrafnix_datastore::prelude::*;
 use hrafnix_units::{UnitFamilyId, UnitId};
 use std::collections::BTreeMap;
@@ -271,11 +271,7 @@ fn test_editable_variable_object_print() {
             )
             .with(
                 VariableKey::new("v_p12".into()).unwrap(),
-                TabDefinition::new("D12"),
-            )
-            .with(
-                VariableKey::new("v_p13".into()).unwrap(),
-                UnitDefinition::new("D13", UnitFamilyId::Length),
+                UnitDefinition::new("D12", UnitFamilyId::Length),
             )
             .finish(),
     );
@@ -312,8 +308,7 @@ fn test_editable_variable_object_print() {
             "    ├── v_p9 (D9) Folder - \"\"\n",
             "    ├── v_p10 (D10) Number - \"\"\n",
             "    ├── v_p11 (D11) Separator\n",
-            "    ├── v_p12 (D12) Tab\n",
-            "    └── v_p13 (D13) Unit - \"\"\n",
+            "    └── v_p12 (D12) Unit - \"\"\n",
         )
     );
 
@@ -371,7 +366,7 @@ fn test_editable_variable_object_print() {
     editable_set_value(&mut editable_1, "v_p10", "10.0").unwrap();
     editable_set_value(
         &mut editable_1,
-        "v_p13",
+        "v_p12",
         UnitId::Length_Centimeter.string_id().as_str(),
     )
     .unwrap();
@@ -422,8 +417,7 @@ fn test_editable_variable_object_print() {
             "    ├── v_p9 (D9) Folder - \"output/files\"\n",
             "    ├── v_p10 (D10) Number - \"10.0\"\n",
             "    ├── v_p11 (D11) Separator\n",
-            "    ├── v_p12 (D12) Tab\n",
-            "    └── v_p13 (D13) Unit - \"u_length_centimeter\"\n",
+            "    └── v_p12 (D12) Unit - \"u_length_centimeter\"\n",
         )
     );
 }

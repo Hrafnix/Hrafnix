@@ -15,7 +15,6 @@ mod definition_parameter_builder;
 mod definition_parameter_object;
 mod definition_separator;
 mod definition_string;
-mod definition_tab;
 mod definition_table;
 mod definition_table_with_units;
 mod definition_unit;

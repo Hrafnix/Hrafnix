@@ -109,24 +109,21 @@ pub(crate) fn add_datastore_translation_map(translation_map: &mut SharedStringTr
         ]),
     );
     translation_map.set_translation_key(
-        "datastore_tab_or_separator_value_set_not_supported",
+        "datastore_separator_value_set_not_supported",
         HashMap::from([
-            ("en", "Cannot set a value for a tab or separator item."),
-            ("zh", "不能为选项卡或分隔符项设置值。"),
-            (
-                "de",
-                "Für ein Registerkarten- oder Trennelement kann kein Wert gesetzt werden.",
-            ),
+            ("en", "Cannot set a value for a separator item."),
+            ("zh", "不能为分隔符项设置值。"),
+            ("de", "Für ein Trennelement kann kein Wert gesetzt werden."),
             (
                 "es",
-                "No se puede establecer un valor para un elemento de pestaña o separador.",
+                "No se puede establecer un valor para un elemento separador.",
             ),
             (
                 "fr",
-                "Impossible de définir une valeur pour un élément d’onglet ou de séparateur.",
+                "Impossible de définir une valeur pour un élément séparateur.",
             ),
-            ("ja", "タブまたは区切り項目に値を設定することはできません。"),
-            ("ko", "탭 또는 구분 기호 항목의 값을 설정할 수 없습니다."),
+            ("ja", "区切り項目に値を設定することはできません。"),
+            ("ko", "구분 기호 항목의 값을 설정할 수 없습니다."),
         ]),
     );
 }

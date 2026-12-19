@@ -2,8 +2,8 @@ use super::{
     boolean::BooleanReaderV1, choice::ChoiceReaderV1, file::FileReaderV1, folder::FolderReaderV1,
     integer::IntegerReaderV1, map::MapReaderV1, number::NumberReaderV1,
     number_with_units::NumberWithUnitsReaderV1, separator::SeparatorReaderV1,
-    string::StringReaderV1, tab::TabReaderV1, table::TableReaderV1,
-    table_with_units::TableWithUnitsReaderV1, unit::UnitReaderV1,
+    string::StringReaderV1, table::TableReaderV1, table_with_units::TableWithUnitsReaderV1,
+    unit::UnitReaderV1,
 };
 use crate::common::deserialize::StringTagDeserializer;
 use hrafnix_datastore::frozen::ItemFrozen;
@@ -38,8 +38,6 @@ pub(crate) enum ItemReaderV1 {
     TableWithUnits(TableWithUnitsReaderV1),
     /// Unit definition and selection expression.
     Unit(UnitReaderV1),
-    /// Tab metadata without a value.
-    Tab(TabReaderV1),
     /// Separator metadata without a value.
     Separator(SeparatorReaderV1),
 }
@@ -67,7 +65,6 @@ impl TryFrom<ItemReaderV1> for ItemFrozen {
             ItemReaderV1::Table(value) => Self::Table(value.try_into()?),
             ItemReaderV1::TableWithUnits(value) => Self::TableWithUnits(value.try_into()?),
             ItemReaderV1::Unit(value) => Self::Unit(value.into()),
-            ItemReaderV1::Tab(value) => Self::Tab(value.into()),
             ItemReaderV1::Separator(value) => Self::Separator(value.into()),
         })
     }
@@ -375,15 +372,6 @@ mod tests {
         );
         assert_eq!(number.value(), "12");
         assert_eq!(number.units(), "length_centimeter");
-
-        let tab = read_item(json!({
-            "type": "tab", "definition": {"description": "Settings"}
-        }))
-        .unwrap();
-        let ItemFrozen::Tab(tab) = tab else {
-            panic!("expected a tab");
-        };
-        assert_eq!(tab.definition().description(), "Settings");
 
         let separator = read_item(json!({
             "type": "separator", "definition": {"description": "Advanced"}

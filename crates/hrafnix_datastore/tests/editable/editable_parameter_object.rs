@@ -299,7 +299,10 @@ fn test_object_and_item_api_completeness() {
     }
 
     let def = ParameterObjectDefinition::builder()
-        .with(parameter_key!("p_z_tab"), TabDefinition::new("General"))
+        .with(
+            parameter_key!("p_z_sep"),
+            SeparatorDefinition::new("Section"),
+        )
         .with(
             parameter_key!("p_a_folder"),
             FolderDefinition::new_with_default("Folder", true, "/init"),
@@ -314,10 +317,6 @@ fn test_object_and_item_api_completeness() {
                 "TWU",
                 Vec::<(StoreKey, NumberWithUnitsDefinition)>::new(),
             ),
-        )
-        .with(
-            parameter_key!("p_c_sep"),
-            SeparatorDefinition::new("Section"),
         )
         .with(
             parameter_key!("p_d_bool"),
@@ -342,20 +341,20 @@ fn test_object_and_item_api_completeness() {
         .finish();
 
     let frozen = ParameterObjectFrozen::new(def);
-    assert_eq!(frozen.count(), 9);
+    assert_eq!(frozen.count(), 8);
     assert!(!frozen.is_empty());
-    assert!(frozen.contains_key("p_z_tab"));
+    assert!(frozen.contains_key("p_z_sep"));
     assert!(frozen.contains_key(parameter_key!("p_a_folder")));
     assert_eq!(
         frozen.keys().next().map(ParameterKey::as_str),
-        Some("p_z_tab")
+        Some("p_z_sep")
     );
 
     // ObjectFrozen trait usage.
     check_frozen(&frozen, "p_a_folder");
 
     // ItemFrozen getters + thaw.
-    assert!(frozen.get("p_z_tab").unwrap().get_tab().is_some());
+    assert!(frozen.get("p_z_sep").unwrap().get_separator().is_some());
     assert!(frozen.get("p_a_folder").unwrap().get_folder().is_some());
     assert!(
         frozen
@@ -371,7 +370,6 @@ fn test_object_and_item_api_completeness() {
             .get_table_with_units()
             .is_some()
     );
-    assert!(frozen.get("p_c_sep").unwrap().get_separator().is_some());
     assert!(frozen.get("p_d_bool").unwrap().get_boolean().is_some());
     assert!(frozen.get("p_e_int").unwrap().get_integer().is_some());
     assert!(frozen.get("p_f_choice").unwrap().get_choice().is_some());
@@ -383,7 +381,7 @@ fn test_object_and_item_api_completeness() {
 
     // ParameterObjectEditable ordered_iter, iter_mut, TreePrint order, ObjectEditable, reset.
     let mut editable = frozen.thaw();
-    assert_eq!(editable.count(), 9);
+    assert_eq!(editable.count(), 8);
     assert!(!editable.is_empty());
     assert!(editable.contains_key(parameter_key!("p_m_nwu")));
     assert_eq!(
@@ -396,18 +394,11 @@ fn test_object_and_item_api_completeness() {
             .map(ParameterKey::as_str)
             .collect::<Vec<_>>()
     );
-    assert!(format!("{editable}").contains("├── p_z_tab"));
+    assert!(format!("{editable}").contains("├── p_z_sep"));
 
-    assert!(editable.get("p_z_tab").unwrap().get_tab().is_some());
+    assert!(editable.get("p_z_sep").unwrap().get_separator().is_some());
     editable
-        .edit_item("p_z_tab", |item| {
-            assert!(item.get_mut_tab().is_some());
-            Ok(())
-        })
-        .unwrap();
-    assert!(editable.get("p_c_sep").unwrap().get_separator().is_some());
-    editable
-        .edit_item("p_c_sep", |item| {
+        .edit_item("p_z_sep", |item| {
             assert!(item.get_mut_separator().is_some());
             Ok(())
         })

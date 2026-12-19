@@ -105,11 +105,11 @@ pub fn editable_set_value<
             ItemEditable::Unit(unit) => {
                 unit.set(value);
             }
-            ItemEditable::Tab(_) | ItemEditable::Separator(_) => {
+            ItemEditable::Separator(_) => {
                 return Err(MessageBuilder::new(
                     MessageLevel::Error,
                     MessageCategory::Datastore,
-                    "datastore_tab_or_separator_value_set_not_supported",
+                    "datastore_separator_value_set_not_supported",
                 )
                 .build());
             }

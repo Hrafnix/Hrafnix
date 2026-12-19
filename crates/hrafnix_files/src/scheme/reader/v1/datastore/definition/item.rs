@@ -4,8 +4,8 @@ use super::{
     integer::IntegerDefinitionReaderV1, map::MapDefinitionReaderV1,
     number::NumberDefinitionReaderV1, number_with_units::NumberWithUnitDefinitionReaderV1,
     separator::SeparatorDefinitionReaderV1, string::StringDefinitionReaderV1,
-    tab::TabDefinitionReaderV1, table::TableDefinitionReaderV1,
-    table_with_units::TableWithUnitsDefinitionReaderV1, unit::UnitDefinitionReaderV1,
+    table::TableDefinitionReaderV1, table_with_units::TableWithUnitsDefinitionReaderV1,
+    unit::UnitDefinitionReaderV1,
 };
 use crate::common::deserialize::StringTagDeserializer;
 use hrafnix_datastore::definition::ItemDefinitionType;
@@ -40,8 +40,6 @@ pub(crate) enum ItemDefinitionReaderV1 {
     TableWithUnits(TableWithUnitsDefinitionReaderV1),
     /// Unit selection.
     Unit(UnitDefinitionReaderV1),
-    /// Tab label.
-    Tab(TabDefinitionReaderV1),
     /// Separator label.
     Separator(SeparatorDefinitionReaderV1),
 }
@@ -69,7 +67,6 @@ impl TryFrom<ItemDefinitionReaderV1> for ItemDefinitionType {
             ItemDefinitionReaderV1::Table(item) => Self::Table(item.try_into()?),
             ItemDefinitionReaderV1::TableWithUnits(item) => Self::TableWithUnits(item.try_into()?),
             ItemDefinitionReaderV1::Unit(item) => Self::Unit(item.into()),
-            ItemDefinitionReaderV1::Tab(item) => Self::Tab(item.into()),
             ItemDefinitionReaderV1::Separator(item) => Self::Separator(item.into()),
         })
     }
@@ -83,8 +80,8 @@ mod tests {
         BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition,
         FolderDefinition, IntegerConstraint, IntegerDefinition, MapDefinition, MapItemDefault,
         MapItemDefinition, NumberConstraint, NumberDefinition, NumberWithUnitsDefinition,
-        SeparatorDefinition, StringDefinition, TabDefinition, TableColumnRequirement,
-        TableDefinition, TableWithUnitsDefinition, UnitDefinition,
+        SeparatorDefinition, StringDefinition, TableColumnRequirement, TableDefinition,
+        TableWithUnitsDefinition, UnitDefinition,
     };
     use hrafnix_keys::StoreKey;
     use hrafnix_units::{UnitFamilyId, UnitId};
@@ -245,10 +242,6 @@ mod tests {
                     .into(),
             ),
             (
-                json!({"type": "tab", "description": "Advanced"}),
-                TabDefinition::new("Advanced").into(),
-            ),
-            (
                 json!({"type": "separator", "description": "Outputs"}),
                 SeparatorDefinition::new("Outputs").into(),
             ),
@@ -258,7 +251,7 @@ mod tests {
     #[test]
     fn dispatches_every_definition_type_and_preserves_data() {
         let cases = definition_cases();
-        assert_eq!(cases.len(), 14);
+        assert_eq!(cases.len(), 13);
         for (value, expected) in cases {
             let reader =
                 serde_json::from_value::<RootObject<ItemDefinitionReaderV1>>(value.clone())
