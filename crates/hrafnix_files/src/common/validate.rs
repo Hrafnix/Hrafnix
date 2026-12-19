@@ -5,6 +5,7 @@ use crate::data::connection::Connection;
 use crate::data::interface_component::InterfaceComponent;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
+use hrafnix_datastore::definition::ConstraintObjectDefinition;
 use hrafnix_domain::connections::{can_connect, interface_matches};
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_domain::constant::{BackgroundDecoration, Dimension, Position, Rotation};
@@ -129,6 +130,7 @@ pub(crate) fn collect_component_errors(
         component.connections(),
         &mut errors,
     );
+    collect_constraint_errors(component.constraint_definition(), &mut errors);
     errors
 }
 
@@ -164,7 +166,30 @@ pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) ->
         model.connections(),
         &mut errors,
     );
+    collect_constraint_errors(model.constraint_definition(), &mut errors);
     errors
+}
+
+/// Appends localized errors for document constraints with blank expressions or messages.
+fn collect_constraint_errors(
+    constraints: &ConstraintObjectDefinition,
+    errors: &mut MessageCollector,
+) {
+    for (index, constraint) in constraints.iter().enumerate() {
+        let item_path = Path::new("constraints").with_segment(index.to_string());
+        for (value, key) in [
+            (constraint.expression(), "files_empty_constraint_expression"),
+            (constraint.message(), "files_empty_constraint_message"),
+        ] {
+            if value.as_str().trim().is_empty() {
+                errors.push(
+                    MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+                        .with_item_path(item_path.clone())
+                        .build(),
+                );
+            }
+        }
+    }
 }
 
 /// Checks decorations against both decoration lists and the document's nodes.
@@ -1813,5 +1838,102 @@ mod tests {
             count_overlaps(rectangles),
             Some((count * (count - 1) / 2, (0, 1))),
         );
+    }
+
+    #[test]
+    fn blank_constraint_fields_fail_validation() {
+        use crate::data::metadata_general::MetadataFile;
+        use crate::data::translations::TranslationsFile;
+        use hrafnix_datastore::definition::{
+            ConstraintDefinition, GlobalObjectDefinition, ParameterObjectDefinition,
+            VariableObjectDefinition,
+        };
+        use hrafnix_datastore::frozen::GlobalObjectFrozen;
+        use hrafnix_domain::constant::GuiMetadata;
+        use hrafnix_domain::minimum_version::MinimumVersion;
+
+        let valid = ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new("p_a <= p_b", "a_exceeds_b"))
+            .finish();
+        let mut errors = MessageCollector::new();
+        collect_constraint_errors(&valid, &mut errors);
+        assert!(errors.is_empty());
+
+        let invalid = ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new("   ", "err"))
+            .with(ConstraintDefinition::new("p_a <= p_b", ""))
+            .finish();
+        collect_constraint_errors(&invalid, &mut errors);
+        assert_eq!(errors.len(), 2);
+        let keys: Vec<_> = errors
+            .iter()
+            .map(|msg| msg.translate_data().message_key().as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                "files_empty_constraint_expression",
+                "files_empty_constraint_message",
+            ]
+        );
+        assert_translates_everywhere(
+            errors.iter().next().unwrap(),
+            "Constraint expression must not be empty.",
+        );
+        assert_translates_everywhere(
+            errors.iter().nth(1).unwrap(),
+            "Constraint message must not be empty.",
+        );
+        let item_paths: Vec<_> = errors
+            .iter()
+            .map(|msg| msg.item_path().map(ToString::to_string))
+            .collect();
+        assert_eq!(
+            item_paths,
+            vec![
+                Some("constraints/0".to_owned()),
+                Some("constraints/1".to_owned())
+            ]
+        );
+
+        let metadata = MetadataFile::new(
+            "Test".into(),
+            "".into(),
+            "".into(),
+            MinimumVersion::new(0, 1),
+        );
+        let model = ModelFile::new(
+            metadata.clone(),
+            Vec::new(),
+            Vec::new(),
+            &GlobalObjectFrozen::new(GlobalObjectDefinition::default()),
+            Vec::new(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+            invalid.clone(),
+        );
+        assert_eq!(model.validate_for_write().unwrap_err().len(), 2);
+
+        let component = ComponentFile::new(
+            metadata,
+            ComponentSource::File {
+                path: "test.hxc".into(),
+            },
+            GuiMetadata::new(Dimension::new(32, 32), Icon::File("icon.svg".into())),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+            invalid,
+        )
+        .unwrap();
+        assert_eq!(component.validate_for_write().unwrap_err().len(), 2);
     }
 }

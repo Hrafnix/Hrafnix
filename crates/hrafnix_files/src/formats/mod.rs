@@ -329,7 +329,8 @@ mod tests {
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
     use hrafnix_datastore::definition::{
-        GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+        ConstraintObjectDefinition, GlobalObjectDefinition, ParameterObjectDefinition,
+        VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
     use hrafnix_domain::constant::PortGuiMetadata;
@@ -464,6 +465,7 @@ mod tests {
                         translations,
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
+                        ConstraintObjectDefinition::default(),
                     ),
                     &directory.path,
                     &directory.file_name(subdir),
@@ -483,6 +485,7 @@ mod tests {
                         translations,
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
+                        ConstraintObjectDefinition::default(),
                     )
                     .unwrap(),
                     &directory.path,
@@ -601,6 +604,7 @@ mod tests {
                     translations,
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 );
                 (
                     model.validate().unwrap_err(),
@@ -625,6 +629,7 @@ mod tests {
                     translations,
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 )
                 .unwrap();
                 (
@@ -744,6 +749,7 @@ mod tests {
                     TranslationsFile::new("en".into(), BTreeMap::new()),
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 )
                 .unwrap(),
                 &directory.path,
@@ -787,6 +793,7 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::default(),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
         )
         .unwrap()
     }

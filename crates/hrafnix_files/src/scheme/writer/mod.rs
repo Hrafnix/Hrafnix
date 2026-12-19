@@ -23,6 +23,8 @@ pub(crate) mod datastore;
 pub(crate) mod decoration_background;
 /// Foreground decorations.
 pub(crate) mod decoration_foreground;
+/// Ordered declarative constraint definitions.
+pub(crate) mod definition_constraint;
 /// Ordered parameter definitions, preserving descriptions and defaults.
 pub(crate) mod definition_parameter;
 /// Ordered variable definitions, preserving descriptions and defaults.

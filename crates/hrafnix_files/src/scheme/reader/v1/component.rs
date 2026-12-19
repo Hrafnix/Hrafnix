@@ -6,6 +6,7 @@ use crate::scheme::reader::v1::component_instance::{
 use crate::scheme::reader::v1::connection::ConnectionReaderV1;
 use crate::scheme::reader::v1::decoration_background::BackgroundDecorationReaderV1;
 use crate::scheme::reader::v1::decoration_foreground::ForegroundDecorationReaderV1;
+use crate::scheme::reader::v1::definition_constraint::ConstraintDefinitionReaderV1;
 use crate::scheme::reader::v1::definition_parameter::ParameterDefinitionReaderV1;
 use crate::scheme::reader::v1::definition_variable::VariableDefinitionReaderV1;
 use crate::scheme::reader::v1::interface_component::InterfaceComponentReaderV1;
@@ -35,6 +36,8 @@ pub(crate) struct ComponentReaderV1 {
     parameter_definition: ParameterDefinitionReaderV1,
     /// Required to be ordered variable-definition array.
     variable_definition: VariableDefinitionReaderV1,
+    /// Required to be ordered declarative constraint-definition array.
+    constraint_definition: ConstraintDefinitionReaderV1,
     /// Decorations drawn in front of component contents.
     #[serde(deserialize_with = "deserialize_objects")]
     foreground_decorations: Vec<ForegroundDecorationReaderV1>,
@@ -96,6 +99,7 @@ impl ComponentReaderV1 {
             self.translations.try_into()?,
             self.parameter_definition.try_into()?,
             self.variable_definition.try_into()?,
+            self.constraint_definition.try_into()?,
         )
     }
 }
@@ -120,6 +124,7 @@ mod tests {
             },
             "ports": [],
             "parameter_definition": [], "variable_definition": [],
+            "constraint_definition": [],
             "foreground_decorations": [], "background_decorations": [],
             "components": [], "interface_components": [], "connections": [],
             "translations": {"language": "en", "translations": {}}

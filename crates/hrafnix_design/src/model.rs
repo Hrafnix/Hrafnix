@@ -2,7 +2,9 @@ use crate::common;
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
@@ -56,6 +58,8 @@ pub(crate) struct ModelData {
     parameter_definition: Arc<RwLock<ParameterObjectDefinition>>,
     /// Ordered variable definitions, including defaults and descriptions.
     variable_definition: Arc<RwLock<VariableObjectDefinition>>,
+    /// Ordered declarative boolean constraints.
+    constraint_definition: Arc<RwLock<ConstraintObjectDefinition>>,
 }
 
 impl ModelData {
@@ -85,6 +89,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(file.translations().into())),
             parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
+            constraint_definition: Arc::new(RwLock::new(file.constraint_definition().clone())),
             project_data,
         }
     }
@@ -108,6 +113,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(self.translations())),
             parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+            constraint_definition: Arc::new(RwLock::new(self.constraint_definition())),
         }
     }
 
@@ -142,6 +148,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(snapshot.translations().clone())),
             parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
+            constraint_definition: Arc::new(RwLock::new(snapshot.constraint_definition().clone())),
             project_data,
         })
     }
@@ -744,6 +751,19 @@ impl ModelData {
         *self.variable_definition.write() = definition;
     }
 
+    /// Returns a detached constraint definition snapshot.
+    #[must_use]
+    pub(crate) fn constraint_definition(&self) -> ConstraintObjectDefinition {
+        self.constraint_definition.read().clone()
+    }
+
+    /// Replaces declarative constraint definitions with an interned snapshot.
+    pub(crate) fn set_constraint_definition(&self, mut definition: ConstraintObjectDefinition) {
+        definition.launder(self.shared_string_store());
+        let _mutation = self.mutation_lock.lock();
+        *self.constraint_definition.write() = definition;
+    }
+
     /// Returns a coherent snapshot of the current editing state.
     pub(crate) fn snapshot(&self) -> constant::Model {
         let _mutation = self.mutation_lock.lock();
@@ -775,6 +795,7 @@ impl ModelData {
         *self.translations.write() = snapshot.translations().clone();
         *self.parameter_definition.write() = snapshot.parameter_definition().clone();
         *self.variable_definition.write() = snapshot.variable_definition().clone();
+        *self.constraint_definition.write() = snapshot.constraint_definition().clone();
     }
 
     /// Restores the saved fields under the document mutation lock.
@@ -823,6 +844,7 @@ impl ModelData {
             self.translations(),
             self.parameter_definition(),
             self.variable_definition(),
+            self.constraint_definition(),
         )
     }
 
@@ -1674,6 +1696,17 @@ impl Model {
     pub fn set_variable_definition(&self, definition: VariableObjectDefinition) {
         self.data.set_variable_definition(definition);
     }
+
+    /// Returns a detached constraint definition snapshot.
+    #[must_use]
+    pub fn constraint_definition(&self) -> ConstraintObjectDefinition {
+        self.data.constraint_definition()
+    }
+
+    /// Replaces declarative constraint definitions with an interned snapshot.
+    pub fn set_constraint_definition(&self, definition: ConstraintObjectDefinition) {
+        self.data.set_constraint_definition(definition);
+    }
 }
 
 #[cfg(test)]
@@ -1707,7 +1740,8 @@ mod tests {
             "connections": [],
             "translations": {"language": "en", "translations": {}},
             "parameter_definition": [],
-            "variable_definition": []
+            "variable_definition": [],
+            "constraint_definition": []
         }
     }"#;
 

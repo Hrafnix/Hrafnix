@@ -6,11 +6,12 @@ use super::common::{self, TestDirectory};
 
 use camino::Utf8Path;
 use hrafnix_datastore::definition::{
-    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition, FolderDefinition,
-    IntegerConstraint, IntegerDefinition, ItemDefinitionType, MapDefinition, MapItemDefault,
-    MapItemDefinition, NumberConstraint, NumberDefinition, NumberWithUnitsDefinition,
-    ParameterObjectDefinition, SeparatorDefinition, StringDefinition, TableColumnRequirement,
-    TableDefinition, TableWithUnitsDefinition, UnitDefinition, VariableObjectDefinition,
+    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, ConstraintDefinition,
+    ConstraintObjectDefinition, FileDefinition, FolderDefinition, IntegerConstraint,
+    IntegerDefinition, ItemDefinitionType, MapDefinition, MapItemDefault, MapItemDefinition,
+    NumberConstraint, NumberDefinition, NumberWithUnitsDefinition, ParameterObjectDefinition,
+    SeparatorDefinition, StringDefinition, TableColumnRequirement, TableDefinition,
+    TableWithUnitsDefinition, UnitDefinition, VariableObjectDefinition,
 };
 use hrafnix_files::formats::{
     component::{read_component_file, write_component_file},
@@ -622,6 +623,54 @@ fn collection_defaults_remain_explicitly_null_or_empty() {
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
                 assert_eq!(written, document);
             }
+        }
+    }
+}
+
+#[test]
+fn declarative_constraints_round_trip_and_are_required() {
+    let directory = TestDirectory::new();
+    let expected_constraints = ConstraintObjectDefinition::builder()
+        .with(ConstraintDefinition::new("p_a <= p_b", "a_exceeds_b"))
+        .with(ConstraintDefinition::new("abs(p_c) > 0.0", "c_is_zero"))
+        .finish();
+    let constraints_json = json!([
+        {"expression": "p_a <= p_b", "message": "a_exceeds_b"},
+        {"expression": "abs(p_c) > 0.0", "message": "c_is_zero"}
+    ]);
+
+    for root in ["model", "component"] {
+        let name = format!("constraints.{}", common::format_extension(root));
+        let file_name = Utf8Path::new(&name);
+        let path = directory
+            .create_subdir(common::format_subdir(root))
+            .join(file_name);
+
+        let mut with_constraints = document(root);
+        with_constraints[root]["constraint_definition"] = constraints_json.clone();
+        fs::write(&path, serde_json::to_string(&with_constraints).unwrap()).unwrap();
+
+        if root == "model" {
+            let model = read_model_file(&directory.path, file_name).unwrap();
+            assert_eq!(model.constraint_definition(), &expected_constraints);
+        } else {
+            let component = read_component_file(&directory.path, file_name, None).unwrap();
+            assert_eq!(component.constraint_definition(), &expected_constraints);
+        }
+        round_trip(root, &directory.path, file_name);
+        let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(written, with_constraints);
+
+        let mut omitted = document(root);
+        omitted[root]
+            .as_object_mut()
+            .unwrap()
+            .remove("constraint_definition");
+        fs::write(&path, serde_json::to_string(&omitted).unwrap()).unwrap();
+        if root == "model" {
+            assert!(read_model_file(&directory.path, file_name).is_err());
+        } else {
+            assert!(read_component_file(&directory.path, file_name, None).is_err());
         }
     }
 }

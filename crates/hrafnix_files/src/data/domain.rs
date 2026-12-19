@@ -19,6 +19,7 @@ impl From<&super::model::ModelFile> for constant::Model {
             file.translations().into(),
             file.parameter_definition().clone(),
             file.variable_definition().clone(),
+            file.constraint_definition().clone(),
         )
     }
 }
@@ -35,6 +36,7 @@ impl From<&constant::Model> for super::model::ModelFile {
             snapshot.translations().into(),
             snapshot.parameter_definition().clone(),
             snapshot.variable_definition().clone(),
+            snapshot.constraint_definition().clone(),
         )
     }
 }
@@ -54,6 +56,7 @@ impl From<&super::component::ComponentFile> for constant::Component {
             file.translations().into(),
             file.parameter_definition().clone(),
             file.variable_definition().clone(),
+            file.constraint_definition().clone(),
         )
     }
 }
@@ -79,6 +82,7 @@ impl TryFrom<&constant::Component> for super::component::ComponentFile {
             snapshot.translations().into(),
             snapshot.parameter_definition().clone(),
             snapshot.variable_definition().clone(),
+            snapshot.constraint_definition().clone(),
         )
     }
 }
@@ -342,6 +346,12 @@ mod tests {
                     StringDefinition::new_with_default("Model status", "Ready"),
                 )
                 .finish(),
+            hrafnix_datastore::definition::ConstraintObjectDefinition::builder()
+                .with(hrafnix_datastore::definition::ConstraintDefinition::new(
+                    "true",
+                    "always_valid",
+                ))
+                .finish(),
         );
         let mut snapshot = constant::Model::from(&model);
         let store = SharedStringStore::new();
@@ -402,6 +412,12 @@ mod tests {
                     variable_key!("v_state"),
                     StringDefinition::new_with_default("Component state", "Idle"),
                 )
+                .finish(),
+            hrafnix_datastore::definition::ConstraintObjectDefinition::builder()
+                .with(hrafnix_datastore::definition::ConstraintDefinition::new(
+                    "true",
+                    "always_valid",
+                ))
                 .finish(),
         )
         .unwrap();

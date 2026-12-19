@@ -36,6 +36,10 @@ pub(super) fn assert_component_content_eq_ref(expected: &ComponentFile, actual: 
         expected.parameter_definition()
     );
     assert_eq!(actual.variable_definition(), expected.variable_definition());
+    assert_eq!(
+        actual.constraint_definition(),
+        expected.constraint_definition()
+    );
 }
 
 /// Valid version 1 metadata entry.
@@ -75,7 +79,7 @@ fn root_specific_entries(root: &str) -> String {
 pub(super) fn contents(root: &str) -> String {
     let root_entries = root_specific_entries(root);
     format!(
-        "{{\"metadata\": {METADATA}, \"translations\": {TRANSLATIONS}{root_entries}, \"foreground_decorations\": [], \"background_decorations\": [], \"components\": [], \"connections\": [], \"parameter_definition\": [], \"variable_definition\": []}}"
+        "{{\"metadata\": {METADATA}, \"translations\": {TRANSLATIONS}{root_entries}, \"foreground_decorations\": [], \"background_decorations\": [], \"components\": [], \"connections\": [], \"parameter_definition\": [], \"variable_definition\": [], \"constraint_definition\": []}}"
     )
 }
 
@@ -358,7 +362,7 @@ pub(super) fn assert_document_variants(
     let file_name = Utf8Path::new(&name);
     let path = sub.join(file_name);
     let contents = format!(
-        "{{\"metadata\":{{\"display-name\":\"Example\",\"description\":\"An example {root}.\",\"author\":\"Hrafnix\",\"minimum-version-major\":0,\"minimum-version-minor\":1}},\"translations\":{TRANSLATIONS}{root_entries},\"foreground_decorations\":[],\"background_decorations\":[],\"components\":[],\"connections\":[],\"parameter_definition\":[],\"variable_definition\":[]}}"
+        "{{\"metadata\":{{\"display-name\":\"Example\",\"description\":\"An example {root}.\",\"author\":\"Hrafnix\",\"minimum-version-major\":0,\"minimum-version-minor\":1}},\"translations\":{TRANSLATIONS}{root_entries},\"foreground_decorations\":[],\"background_decorations\":[],\"components\":[],\"connections\":[],\"parameter_definition\":[],\"variable_definition\":[],\"constraint_definition\":[]}}"
     );
     let escaped_root = root.replace('o', "\\u006f");
     for document in [

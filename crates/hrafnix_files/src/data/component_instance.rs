@@ -417,7 +417,8 @@ pub(crate) mod tests {
     use crate::data::translations::TranslationsFile;
     use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
     use hrafnix_datastore::definition::{
-        ParameterObjectDefinition, StringDefinition, VariableObjectDefinition,
+        ConstraintObjectDefinition, ParameterObjectDefinition, StringDefinition,
+        VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
     use hrafnix_domain::Icon;
@@ -542,6 +543,7 @@ pub(crate) mod tests {
                 )
                 .finish(),
             VariableObjectDefinition::builder().finish(),
+            ConstraintObjectDefinition::default(),
         )
         .unwrap()
     }

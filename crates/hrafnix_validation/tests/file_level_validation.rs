@@ -3,8 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use hrafnix_datastore::definition::{
-    NumberConstraint, NumberDefinition, NumberWithUnitsDefinition, ParameterObjectDefinition,
-    VariableObjectDefinition,
+    ConstraintObjectDefinition, NumberConstraint, NumberDefinition, NumberWithUnitsDefinition,
+    ParameterObjectDefinition, VariableObjectDefinition,
 };
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
 use hrafnix_domain::Icon;
@@ -114,6 +114,7 @@ fn make_model(
         translations(),
         parameters,
         variables,
+        ConstraintObjectDefinition::default(),
     )
 }
 
@@ -139,6 +140,7 @@ fn make_component(
         translations(),
         parameters,
         variables,
+        ConstraintObjectDefinition::default(),
     )
 }
 

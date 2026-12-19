@@ -28,6 +28,7 @@ pub(crate) fn component_file_hash(component: &ComponentFile) -> [u8; 32] {
     hasher.update(&component.interface_hash());
     update_source_hash(&mut hasher, component.source());
     hasher.update(&component.variable_definition().hash());
+    hasher.update(&component.constraint_definition().hash());
     update_foreground_decorations_hash(&mut hasher, component.foreground_decorations());
     update_background_decorations_hash(&mut hasher, component.background_decorations());
     update_components_hash(&mut hasher, component.components());
@@ -44,6 +45,7 @@ pub(crate) fn model_file_hash(model: &ModelFile) -> [u8; 32] {
     update_metadata_hash(&mut hasher, model.metadata());
     hasher.update(&model.parameter_definition().hash());
     hasher.update(&model.variable_definition().hash());
+    hasher.update(&model.constraint_definition().hash());
     hasher.update(&model.global_settings().definition().hash());
     hasher.update(&model.global_settings().hash());
     update_foreground_decorations_hash(&mut hasher, model.foreground_decorations());

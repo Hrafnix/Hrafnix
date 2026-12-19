@@ -2,7 +2,9 @@ use super::{
     BackgroundDecoration, ComponentInstance, Connection, ForegroundDecoration, Metadata,
     Translations,
 };
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_model_settings::{default_model_global_settings, reconcile_model_global_settings};
 use hrafnix_shareable_string::SharedStringStore;
@@ -29,6 +31,8 @@ pub struct Model {
     parameter_definition: ParameterObjectDefinition,
     /// Variable definitions.
     variable_definition: VariableObjectDefinition,
+    /// Declarative boolean constraints.
+    constraint_definition: ConstraintObjectDefinition,
 }
 
 impl Model {
@@ -46,6 +50,7 @@ impl Model {
         translations: Translations,
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
+        constraint_definition: ConstraintObjectDefinition,
     ) -> Self {
         Self {
             metadata,
@@ -57,6 +62,7 @@ impl Model {
             translations,
             parameter_definition,
             variable_definition,
+            constraint_definition,
         }
     }
 
@@ -73,6 +79,7 @@ impl Model {
             Translations::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::builder().finish(),
             VariableObjectDefinition::builder().finish(),
+            ConstraintObjectDefinition::builder().finish(),
         )
     }
 
@@ -130,6 +137,12 @@ impl Model {
         &self.variable_definition
     }
 
+    /// Returns declarative constraint definitions.
+    #[must_use]
+    pub const fn constraint_definition(&self) -> &ConstraintObjectDefinition {
+        &self.constraint_definition
+    }
+
     /// Interns nested values without changing the snapshot's contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.metadata.launder(store);
@@ -137,6 +150,7 @@ impl Model {
         self.translations.launder(store);
         self.parameter_definition.launder(store);
         self.variable_definition.launder(store);
+        self.constraint_definition.launder(store);
         for decoration in &mut self.foreground_decorations {
             decoration.launder(store);
         }

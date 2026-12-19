@@ -43,6 +43,7 @@ mod tests {
                     "minimum-version-major": 0, "minimum-version-minor": 0
                 },
                 "parameter_definition": [], "variable_definition": [],
+                "constraint_definition": [],
                 "foreground_decorations": [], "background_decorations": [],
                 "global_settings": [], "components": [], "connections": [],
                 "translations": {"language": "en", "translations": {}}
