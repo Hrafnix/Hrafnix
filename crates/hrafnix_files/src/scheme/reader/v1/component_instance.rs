@@ -1,5 +1,6 @@
 use crate::common::deserialize::{deserialize_object, deserialize_objects};
 use crate::data::component_instance::ComponentInstance;
+use crate::scheme::reader::v1::definition_variable::VariableDefinitionReaderV1;
 use crate::scheme::reader::v1::frozen_parameter::ParameterFrozenReaderV1;
 use crate::scheme::reader::v1::graphics::{PositionReaderV1, RotationReaderV1};
 use crate::scheme::reader::v1::metadata_general::MetadataReaderV1;
@@ -7,6 +8,7 @@ use crate::scheme::reader::v1::metadata_gui::GuiMetadataReaderV1;
 use crate::scheme::reader::v1::port::{PortReaderV1, convert_ports};
 use crate::scheme::reader::v1::source::ComponentSourceReaderV1;
 use hrafnix_built_in_registry::registry;
+use hrafnix_datastore::definition::VariableObjectDefinition;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{ComponentKey, PortKey};
@@ -41,13 +43,15 @@ pub(crate) struct ComponentInstanceReaderV1 {
     required_port_groups: Vec<Vec<String>>,
     /// Ordered frozen parameters with embedded definitions.
     parameters: ParameterFrozenReaderV1,
+    /// Ordered variable definitions copied from the child definition.
+    variables: VariableDefinitionReaderV1,
 }
 
 impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
     type Error = Message;
 
-    /// Known built-in sources discard their saved ports and groups, so those are
-    /// only structurally parsed; their identifiers and types are not validated.
+    /// Known built-in sources discard their saved ports, groups, and variables,
+    /// so those are only structurally parsed; their contents are not validated.
     fn try_from(instance: ComponentInstanceReaderV1) -> Result<Self, Self::Error> {
         let id = ComponentKey::new(instance.id.into())?;
         let source: ComponentSource = instance.source.try_into()?;
@@ -56,8 +60,8 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
             &source,
             ComponentSource::Builtin { key } if registry::get(key).is_some()
         );
-        let (ports, required_port_groups) = if known_builtin {
-            (Vec::new(), Vec::new())
+        let (ports, required_port_groups, variables) = if known_builtin {
+            (Vec::new(), Vec::new(), VariableObjectDefinition::default())
         } else {
             let ports = convert_ports(instance.ports, gui_metadata.dimensions())?;
             let required_port_groups = instance
@@ -70,7 +74,7 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
                         .collect()
                 })
                 .collect::<Result<Vec<Vec<PortKey>>, Message>>()?;
-            (ports, required_port_groups)
+            (ports, required_port_groups, instance.variables.try_into()?)
         };
         Ok(Self::new(
             id,
@@ -81,6 +85,7 @@ impl TryFrom<ComponentInstanceReaderV1> for ComponentInstance {
             gui_metadata,
             ports,
             instance.parameters.try_into()?,
+            variables,
             required_port_groups,
         ))
     }
@@ -119,7 +124,8 @@ mod tests {
             },
             "ports": [],
             "required_port_groups": [],
-            "parameters": []
+            "parameters": [],
+            "variables": []
         })
     }
 

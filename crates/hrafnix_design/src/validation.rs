@@ -118,9 +118,22 @@ fn verify_expressions(
     }
 
     for component in components {
+        let object_path = Path::new(component.id().as_str());
         let inputs = ParameterObjectInputData::new(component.parameters());
-        if let Err(errors) = engine.evaluate_child_parameters(&parameters, &variables, &inputs) {
-            diagnostics.extend_with_object_path_prefix(&Path::new(component.id().as_str()), errors);
+        let child_parameters =
+            match engine.evaluate_child_parameters(&parameters, &variables, &inputs) {
+                Ok(computed) => computed,
+                Err(errors) => {
+                    diagnostics.extend_with_object_path_prefix(&object_path, errors);
+                    continue;
+                }
+            };
+        let child_variables =
+            VariableObjectInputData::new(&VariableObjectFrozen::new(component.variables().clone()));
+        if !child_variables.data().is_empty()
+            && let Err(errors) = engine.evaluate_variables(&child_parameters, &child_variables)
+        {
+            diagnostics.extend_with_object_path_prefix(&object_path, errors);
         }
     }
 }

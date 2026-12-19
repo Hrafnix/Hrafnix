@@ -2087,12 +2087,13 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
                 let mut written: Value =
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-                // Rebuilt GUI metadata, ports, and parameters are checked against the registry above.
+                // Rebuilt GUI metadata, ports, parameters, and variables are checked against the registry above.
                 for document in [&mut written, &mut value] {
                     for instance in document[root]["components"].as_array_mut().unwrap() {
                         instance["ports"] = Value::Null;
                         instance["gui_metadata"] = Value::Null;
                         instance["parameters"] = Value::Null;
+                        instance["variables"] = Value::Null;
                     }
                 }
                 assert_eq!(written, value);

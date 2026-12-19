@@ -1519,8 +1519,8 @@ impl Component {
 
     /// Runs the selected validation checks on one snapshot without touching disk.
     ///
-    /// Expression checks evaluate parameter and variable defaults, then the parameter
-    /// expressions of immediate instances. If a stage fails, dependent stages are skipped.
+    /// Expression checks evaluate parameter and variable defaults, then immediate instances'
+    /// parameter expressions and variables. If a stage fails, dependent stages are skipped.
     /// Referenced component sources are not loaded.
     ///
     /// # Errors
@@ -2366,6 +2366,7 @@ mod tests {
                 ),
             ],
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            VariableObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -4509,6 +4510,7 @@ mod tests {
             template.gui_metadata().clone(),
             vec![stale_port.clone()],
             template.parameters().clone(),
+            template.variables().clone(),
             template.required_port_groups().to_vec(),
         );
         parent.set_components(vec![stale_builtin.clone()]);

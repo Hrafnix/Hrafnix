@@ -93,6 +93,7 @@ impl ComponentFile {
             &gui_metadata,
             &ports,
             &parameter_definition,
+            &variable_definition,
             &required_port_groups,
         );
         let mut component = Self {

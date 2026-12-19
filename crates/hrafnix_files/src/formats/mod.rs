@@ -435,6 +435,7 @@ mod tests {
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                VariableObjectDefinition::default(),
                 Vec::new(),
             );
             let duplicate = ComponentInstance::new(
@@ -446,6 +447,7 @@ mod tests {
                 gui_metadata.clone(),
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                VariableObjectDefinition::default(),
                 Vec::new(),
             );
             let instances = vec![instance, duplicate];
@@ -584,6 +586,7 @@ mod tests {
                     ports.clone()
                 },
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+                VariableObjectDefinition::default(),
                 Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
@@ -682,6 +685,7 @@ mod tests {
             gui_metadata.clone(),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+            VariableObjectDefinition::default(),
             Vec::new(),
         );
         let cases = [
