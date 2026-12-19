@@ -12,6 +12,8 @@ pub mod compile_time_boolean;
 pub mod compile_time_choice;
 /// Common compile-times used across multiple data structures.
 pub mod compile_time_common;
+/// Compile-times for declarative constraint definitions.
+pub mod compile_time_constraint;
 /// Compile-times for file data structures.
 pub mod compile_time_file;
 /// Compile-times for folder-based data structures.
@@ -46,6 +48,7 @@ pub mod compile_time_unit;
 pub use compile_time_boolean::*;
 pub use compile_time_choice::*;
 pub use compile_time_common::*;
+pub use compile_time_constraint::*;
 pub use compile_time_file::*;
 pub use compile_time_folder::*;
 pub use compile_time_integer::*;

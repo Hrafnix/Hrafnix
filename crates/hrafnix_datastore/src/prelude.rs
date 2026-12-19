@@ -8,10 +8,10 @@
 
 // Macros
 pub use crate::{
-    const_boolean, const_choice, const_choice_item, const_file, const_folder, const_global_object,
-    const_integer, const_item, const_map, const_map_item, const_number, const_number_with_units,
-    const_parameter_object, const_separator, const_string, const_table, const_table_with_units,
-    const_unit, const_variable_object,
+    const_boolean, const_choice, const_choice_item, const_constraint, const_constraint_object,
+    const_file, const_folder, const_global_object, const_integer, const_item, const_map,
+    const_map_item, const_number, const_number_with_units, const_parameter_object, const_separator,
+    const_string, const_table, const_table_with_units, const_unit, const_variable_object,
 };
 pub use hrafnix_keys::{global_key, parameter_key, store_key, unit_key, variable_key};
 
@@ -27,18 +27,19 @@ pub use hrafnix_message::message::{Message, MessageCategory};
 
 // Compile time
 pub use crate::compile_time::{
-    BooleanCompileTime, ChoiceCompileTime, ChoiceItemCompileTime, FileCompileTime,
-    FolderCompileTime, GlobalObjectCompileTime, IntegerCompileTime, ItemCompileTime,
-    MapCompileTime, MapEntryDefaultCompileTime, MapItemCompileTime, MapItemDefaultCompileTime,
-    NumberCompileTime, NumberWithUnitsCompileTime, ParameterObjectCompileTime,
-    SeparatorCompileTime, StringCompileTime, TableCompileTime, TableWithUnitsCompileTime,
-    UnitCompileTime, VariableObjectCompileTime,
+    BooleanCompileTime, ChoiceCompileTime, ChoiceItemCompileTime, ConstraintCompileTime,
+    ConstraintObjectCompileTime, FileCompileTime, FolderCompileTime, GlobalObjectCompileTime,
+    IntegerCompileTime, ItemCompileTime, MapCompileTime, MapEntryDefaultCompileTime,
+    MapItemCompileTime, MapItemDefaultCompileTime, NumberCompileTime, NumberWithUnitsCompileTime,
+    ParameterObjectCompileTime, SeparatorCompileTime, StringCompileTime, TableCompileTime,
+    TableWithUnitsCompileTime, UnitCompileTime, VariableObjectCompileTime,
 };
 
 // Definitions
 pub use crate::definition::{
-    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition, FolderDefinition,
-    GlobalObjectDefinition, GlobalObjectDefinitionBuilder, IntegerConstraint,
+    BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, ConstraintDefinition,
+    ConstraintObjectDefinition, ConstraintObjectDefinitionBuilder, FileDefinition,
+    FolderDefinition, GlobalObjectDefinition, GlobalObjectDefinitionBuilder, IntegerConstraint,
     IntegerConstraintEnum, IntegerDefinition, ItemDefinitionType, MapDefinition, MapEntryDefault,
     MapItemDefault, MapItemDefinition, NumberConstraint, NumberConstraintEnum, NumberDefinition,
     NumberWithUnitsDefinition, ParameterObjectDefinition, ParameterObjectDefinitionBuilder,
