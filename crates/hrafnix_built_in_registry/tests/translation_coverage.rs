@@ -95,9 +95,6 @@ fn collect_item_labels(item: &ItemCompileTime, labels: &mut BTreeSet<&'static st
         ItemCompileTime::Unit(value) => {
             labels.insert(value.description());
         }
-        ItemCompileTime::Tab(value) => {
-            labels.insert(value.description());
-        }
         ItemCompileTime::Separator(value) => {
             labels.insert(value.description());
         }

@@ -62,7 +62,7 @@ const TRANSLATION_KEYS: [&str; 289] = [
     "datastore_map_value_set_not_supported",
     "datastore_missing_schema",
     "datastore_schema_mismatch",
-    "datastore_tab_or_separator_value_set_not_supported",
+    "datastore_separator_value_set_not_supported",
     "design_component_background_decoration_not_found",
     "design_component_connection_not_found",
     "design_component_foreground_decoration_not_found",

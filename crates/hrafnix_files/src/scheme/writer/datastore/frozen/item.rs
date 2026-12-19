@@ -2,8 +2,8 @@ use super::{
     boolean::BooleanWriterV1, choice::ChoiceWriterV1, file::FileWriterV1, folder::FolderWriterV1,
     integer::IntegerWriterV1, map::MapWriterV1, number::NumberWriterV1,
     number_with_units::NumberWithUnitsWriterV1, separator::SeparatorWriterV1,
-    string::StringWriterV1, tab::TabWriterV1, table::TableWriterV1,
-    table_with_units::TableWithUnitsWriterV1, unit::UnitWriterV1,
+    string::StringWriterV1, table::TableWriterV1, table_with_units::TableWithUnitsWriterV1,
+    unit::UnitWriterV1,
 };
 use hrafnix_datastore::frozen::ItemFrozen;
 use serde::Serialize;
@@ -36,8 +36,6 @@ pub(crate) enum ItemWriterV1 {
     TableWithUnits(TableWithUnitsWriterV1),
     /// Unit definition and selection expression.
     Unit(UnitWriterV1),
-    /// Tab metadata without a value.
-    Tab(TabWriterV1),
     /// Separator metadata without a value.
     Separator(SeparatorWriterV1),
 }
@@ -57,7 +55,6 @@ impl From<&ItemFrozen> for ItemWriterV1 {
             ItemFrozen::Table(value) => Self::Table(value.into()),
             ItemFrozen::TableWithUnits(value) => Self::TableWithUnits(value.into()),
             ItemFrozen::Unit(value) => Self::Unit(value.into()),
-            ItemFrozen::Tab(value) => Self::Tab(value.into()),
             ItemFrozen::Separator(value) => Self::Separator(value.into()),
         }
     }
@@ -68,10 +65,10 @@ mod tests {
     use super::*;
     use hrafnix_datastore::definition::{
         BooleanDefinition, NumberDefinition, NumberWithUnitsDefinition, SeparatorDefinition,
-        StringDefinition, TabDefinition, TableDefinition,
+        StringDefinition, TableDefinition,
     };
     use hrafnix_datastore::frozen::{
-        BooleanFrozen, NumberWithUnitsFrozen, SeparatorFrozen, StringFrozen, TabFrozen, TableFrozen,
+        BooleanFrozen, NumberWithUnitsFrozen, SeparatorFrozen, StringFrozen, TableFrozen,
     };
     use hrafnix_keys::StoreKey;
     use hrafnix_units::UnitId;
@@ -131,10 +128,6 @@ mod tests {
                     },
                     "value": "12", "units": "length_centimeter"
                 }),
-            ),
-            (
-                ItemFrozen::Tab(TabFrozen::new(TabDefinition::new("Settings"))),
-                json!({"type": "tab", "definition": {"description": "Settings"}}),
             ),
             (
                 ItemFrozen::Separator(SeparatorFrozen::new(SeparatorDefinition::new("Advanced"))),

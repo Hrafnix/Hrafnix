@@ -1,7 +1,7 @@
 use crate::definition::{
     BooleanDefinition, ChoiceDefinition, FolderDefinition, IntegerDefinition, MapDefinition,
     NumberDefinition, NumberWithUnitsDefinition, SeparatorDefinition, StringDefinition,
-    TabDefinition, TableDefinition, TableWithUnitsDefinition, UnitDefinition,
+    TableDefinition, TableWithUnitsDefinition, UnitDefinition,
 };
 use crate::prelude::FileDefinition;
 use crate::traits::TreePrint;
@@ -34,8 +34,6 @@ pub enum ItemDefinitionType {
     TableWithUnits(TableWithUnitsDefinition),
     /// A Unit item.
     Unit(UnitDefinition),
-    /// A tab structural element.
-    Tab(TabDefinition),
     /// A separator structural element.
     Separator(SeparatorDefinition),
 }
@@ -112,12 +110,6 @@ impl From<UnitDefinition> for ItemDefinitionType {
     }
 }
 
-impl From<TabDefinition> for ItemDefinitionType {
-    fn from(definition: TabDefinition) -> Self {
-        ItemDefinitionType::Tab(definition)
-    }
-}
-
 impl From<SeparatorDefinition> for ItemDefinitionType {
     fn from(definition: SeparatorDefinition) -> Self {
         ItemDefinitionType::Separator(definition)
@@ -141,7 +133,6 @@ impl ItemDefinitionType {
             Self::Table(def) => def.hash(),
             Self::TableWithUnits(def) => def.hash(),
             Self::Unit(def) => def.hash(),
-            Self::Tab(def) => def.hash(),
             Self::Separator(def) => def.hash(),
         }
     }
@@ -159,8 +150,7 @@ impl ItemDefinitionType {
             | (Self::Integer(_), Self::Integer(_))
             | (Self::Number(_), Self::Number(_))
             | (Self::String(_), Self::String(_))
-            | (Self::Separator(_), Self::Separator(_))
-            | (Self::Tab(_), Self::Tab(_)) => true,
+            | (Self::Separator(_), Self::Separator(_)) => true,
             (Self::Choice(a), Self::Choice(b)) => a.is_merge_compatible(b),
             (Self::File(a), Self::File(b)) => a.is_merge_compatible(b),
             (Self::Folder(a), Self::Folder(b)) => a.is_merge_compatible(b),
@@ -188,7 +178,6 @@ impl ItemDefinitionType {
             Self::Table(def) => def.launder(store),
             Self::TableWithUnits(def) => def.launder(store),
             Self::Unit(def) => def.launder(store),
-            Self::Tab(def) => def.launder(store),
             Self::Separator(def) => def.launder(store),
         }
     }
@@ -231,7 +220,6 @@ impl TreePrint for ItemDefinitionType {
                 table_with_units.tree_print(f, label, prefix, last)
             }
             Self::Unit(unit) => unit.tree_print(f, label, prefix, last),
-            Self::Tab(tab) => tab.tree_print(f, label, prefix, last),
             Self::Separator(separator) => separator.tree_print(f, label, prefix, last),
         }
     }

@@ -17,7 +17,6 @@ const MAP_ITEMS: &[(ConstStoreKey, MapItemCompileTime)] = &[
 ];
 const MAP: MapCompileTime = const_map!("Shapes", MAP_ITEMS);
 const OBJECT: GlobalObjectCompileTime = const_global_object!([
-    ("g_heading", const_item!(tab = const_tab!("General")),),
     ("g_shapes", const_item!(map = MAP)),
     (
         "g_divider",
@@ -33,7 +32,7 @@ fn nested_compile_time_definitions_convert_in_declaration_order() {
             .keys()
             .map(ToString::to_string)
             .collect::<Vec<_>>(),
-        ["g_heading", "g_shapes", "g_divider"]
+        ["g_shapes", "g_divider"]
     );
 
     let ItemDefinitionType::Map(map) = definition.get("g_shapes").unwrap() else {

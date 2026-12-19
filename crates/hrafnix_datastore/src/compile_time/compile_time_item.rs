@@ -1,8 +1,7 @@
 use crate::compile_time::{
     BooleanCompileTime, ChoiceCompileTime, FileCompileTime, FolderCompileTime, IntegerCompileTime,
     MapCompileTime, NumberCompileTime, NumberWithUnitsCompileTime, SeparatorCompileTime,
-    StringCompileTime, TabCompileTime, TableCompileTime, TableWithUnitsCompileTime,
-    UnitCompileTime,
+    StringCompileTime, TableCompileTime, TableWithUnitsCompileTime, UnitCompileTime,
 };
 use crate::definition::ItemDefinitionType;
 
@@ -34,8 +33,6 @@ pub enum ItemCompileTime {
     TableWithUnits(TableWithUnitsCompileTime),
     /// Unit item variant.
     Unit(UnitCompileTime),
-    /// Tab item variant.
-    Tab(TabCompileTime),
     /// Separator item variant.
     Separator(SeparatorCompileTime),
 }
@@ -62,7 +59,6 @@ item_from!(StringCompileTime, String);
 item_from!(TableCompileTime, Table);
 item_from!(TableWithUnitsCompileTime, TableWithUnits);
 item_from!(UnitCompileTime, Unit);
-item_from!(TabCompileTime, Tab);
 item_from!(SeparatorCompileTime, Separator);
 
 impl ItemCompileTime {
@@ -194,17 +190,6 @@ impl ItemCompileTime {
         Self::Unit(value)
     }
 
-    /// Hidden wrapper for the `const_item!(tab = value)` arm.
-    ///
-    /// This is an implementation detail; call `const_item!` instead.
-    /// Wraps a [`TabCompileTime`] (a layout-only tab heading; stores no value) as an
-    /// [`ItemCompileTime`].
-    #[doc(hidden)]
-    #[must_use]
-    pub const fn __tab(value: TabCompileTime) -> Self {
-        Self::Tab(value)
-    }
-
     /// Hidden wrapper for the `const_item!(separator = value)` arm.
     ///
     /// This is an implementation detail; call `const_item!` instead.
@@ -236,7 +221,6 @@ impl ItemCompileTime {
                 ItemDefinitionType::TableWithUnits(value.into_definition())
             }
             ItemCompileTime::Unit(value) => ItemDefinitionType::Unit(value.into_definition()),
-            ItemCompileTime::Tab(value) => ItemDefinitionType::Tab(value.into_definition()),
             ItemCompileTime::Separator(value) => {
                 ItemDefinitionType::Separator(value.into_definition())
             }
@@ -341,12 +325,6 @@ macro_rules! const_item {
             $crate::compile_time::ItemCompileTime::__unit($value)
         }
     };
-    (tab = $value:expr) => {
-        const {
-            #[allow(clippy::disallowed_methods)]
-            $crate::compile_time::ItemCompileTime::__tab($value)
-        }
-    };
     (separator = $value:expr) => {
         const {
             #[allow(clippy::disallowed_methods)]
@@ -360,7 +338,7 @@ mod tests {
     use super::*;
     use crate::prelude::{
         const_boolean, const_choice, const_choice_item, const_file, const_folder, const_integer,
-        const_map, const_number, const_number_with_units, const_separator, const_string, const_tab,
+        const_map, const_number, const_number_with_units, const_separator, const_string,
         const_table, const_table_with_units, const_unit,
     };
     use hrafnix_units::{UnitFamilyId, UnitId};
@@ -368,10 +346,8 @@ mod tests {
     #[test]
     fn from_implementations_cover_every_item_variant() {
         #[allow(clippy::disallowed_methods)]
-        let tab = const_tab!("Tab");
-        #[allow(clippy::disallowed_methods)]
         let separator = const_separator!("Separator");
-        let items: [ItemCompileTime; 14] = [
+        let items: [ItemCompileTime; 13] = [
             const_boolean!("Boolean").into(),
             const_choice!("Choice", &[const_choice_item!("choice", "Choice")]).into(),
             const_file!("File", "*", true).into(),
@@ -384,7 +360,6 @@ mod tests {
             const_table!("Table", &[]).into(),
             const_table_with_units!("Table with units", &[]).into(),
             const_unit!("Unit", UnitFamilyId::Length).into(),
-            tab.into(),
             separator.into(),
         ];
 
@@ -400,8 +375,7 @@ mod tests {
         assert!(matches!(items[9], ItemCompileTime::Table(_)));
         assert!(matches!(items[10], ItemCompileTime::TableWithUnits(_)));
         assert!(matches!(items[11], ItemCompileTime::Unit(_)));
-        assert!(matches!(items[12], ItemCompileTime::Tab(_)));
-        assert!(matches!(items[13], ItemCompileTime::Separator(_)));
+        assert!(matches!(items[12], ItemCompileTime::Separator(_)));
     }
 
     #[test]
@@ -432,7 +406,6 @@ mod tests {
                 "Unit",
                 UnitFamilyId::Length
             ))),
-            ItemCompileTime::__tab(std::hint::black_box(const_tab!("Tab"))),
             ItemCompileTime::__separator(std::hint::black_box(const_separator!("Separator"))),
         ];
 
@@ -448,7 +421,6 @@ mod tests {
         assert!(matches!(items[9], ItemCompileTime::Table(_)));
         assert!(matches!(items[10], ItemCompileTime::TableWithUnits(_)));
         assert!(matches!(items[11], ItemCompileTime::Unit(_)));
-        assert!(matches!(items[12], ItemCompileTime::Tab(_)));
-        assert!(matches!(items[13], ItemCompileTime::Separator(_)));
+        assert!(matches!(items[12], ItemCompileTime::Separator(_)));
     }
 }
