@@ -6,7 +6,7 @@ use crate::data::metadata_general::MetadataFile;
 use crate::data::model::ModelFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
-use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::decoration_background::{
     BackgroundDecoration, BackgroundDecorationKind,
@@ -63,6 +63,7 @@ pub(crate) fn interface_hash(
     gui_metadata: &GuiMetadata,
     ports: &[Port],
     parameter_definition: &ParameterObjectDefinition,
+    variable_definition: &VariableObjectDefinition,
     required_port_groups: &[Vec<PortKey>],
 ) -> [u8; 32] {
     let mut hasher = blake3::Hasher::new();
@@ -71,6 +72,7 @@ pub(crate) fn interface_hash(
     update_gui_metadata_hash(&mut hasher, gui_metadata);
     update_ports_hash(&mut hasher, ports);
     hasher.update(&parameter_definition.hash());
+    hasher.update(&variable_definition.hash());
     update_port_groups_hash(&mut hasher, required_port_groups);
     *hasher.finalize().as_bytes()
 }
@@ -229,6 +231,7 @@ fn update_components_hash(hasher: &mut blake3::Hasher, components: &[ComponentIn
         update_ports_hash(hasher, component.ports());
         hasher.update(&component.parameters().definition().hash());
         hasher.update(&component.parameters().hash());
+        hasher.update(&component.variables().hash());
     }
 }
 

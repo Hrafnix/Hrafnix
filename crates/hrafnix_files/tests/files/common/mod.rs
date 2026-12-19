@@ -100,7 +100,8 @@ pub(super) fn instances_json() -> Value {
                     "default": "u_temperature_celsius"
                 },
                 "value": "u_temperature_celsius"
-            }]
+            }],
+            "variables": []
         },
         {
             "id": "heater",
@@ -133,7 +134,8 @@ pub(super) fn instances_json() -> Value {
                     "constraint": {"type": "none"}
                 },
                 "value": "2000"
-            }]
+            }],
+            "variables": []
         },
         {
             "id": "simulation_clock",
@@ -154,7 +156,8 @@ pub(super) fn instances_json() -> Value {
                 "kind": "signal",
                 "gui_metadata": {"location": {"x": 100, "y": 25}}
             }],
-            "parameters": []
+            "parameters": [],
+            "variables": []
         }
     ])
 }

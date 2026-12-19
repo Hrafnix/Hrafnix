@@ -5,7 +5,7 @@ use crate::data::port::Port;
 pub use crate::data::project::ProjectPackage;
 use crate::scheme::writer::FORMAT_MINIMUM_VERSION;
 use hrafnix_built_in_registry::registry;
-use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
@@ -38,6 +38,8 @@ pub struct ComponentInstance {
     required_port_groups: Vec<Vec<PortKey>>,
     /// Ordered parameter definitions and current unevaluated expressions.
     parameters: ParameterObjectFrozen,
+    /// Ordered variable definitions from the child component.
+    variables: VariableObjectDefinition,
     /// BLAKE3 hash of the external interface shared with the child component.
     interface_hash: [u8; 32],
     /// BLAKE3 hash of the interface, source, and rotation.
@@ -48,7 +50,8 @@ impl ComponentInstance {
     /// Creates a new component instance and computes its interface and instance hashes.
     ///
     /// Known built-in sources are rebuilt from their registry definition, replacing
-    /// saved metadata, GUI metadata, ports, and parameter definitions. Built-in metadata
+    /// saved metadata, GUI metadata, ports, parameter definitions, and variable
+    /// definitions. Built-in metadata
     /// uses the definition's display name, description, and minimum version with an
     /// empty author, and the icon is always [`Icon::Builtin`]. Saved parameter values
     /// are merged into a frozen object built from the registry's parameter definitions
@@ -68,6 +71,7 @@ impl ComponentInstance {
         mut gui_metadata: GuiMetadata,
         mut ports: Vec<Port>,
         mut parameters: ParameterObjectFrozen,
+        mut variables: VariableObjectDefinition,
         mut required_port_groups: Vec<Vec<PortKey>>,
     ) -> Self {
         if let ComponentSource::Builtin { key } = &source
@@ -96,6 +100,7 @@ impl ComponentInstance {
             let mut rebuilt = ParameterObjectFrozen::new(definition.parameters().into_definition());
             rebuilt.merge_from(&parameters);
             parameters = rebuilt;
+            variables = definition.variables().into_definition();
             required_port_groups.clear();
         }
         // Match the sorted order of derived component groups so equal snapshots hash equally.
@@ -108,6 +113,7 @@ impl ComponentInstance {
             &gui_metadata,
             &ports,
             parameters.definition(),
+            &variables,
             &required_port_groups,
         );
         let instance_hash = instance_hash(interface_hash, &source, rotation);
@@ -121,6 +127,7 @@ impl ComponentInstance {
             ports,
             required_port_groups,
             parameters,
+            variables,
             interface_hash,
             instance_hash,
         }
@@ -128,7 +135,8 @@ impl ComponentInstance {
 
     /// Creates an instance whose snapshot copies `child`'s external interface:
     /// metadata, GUI metadata, ports (with their derived `required` flags),
-    /// required-port groups, and parameter definitions with default values.
+    /// required-port groups, parameter definitions with default values, and
+    /// variable definitions.
     ///
     /// The resulting [`Self::interface_hash`] equals
     /// [`ComponentFile::interface_hash`]. The source is `child`'s
@@ -150,6 +158,7 @@ impl ComponentInstance {
             child.gui_metadata().clone(),
             child.ports().to_vec(),
             ParameterObjectFrozen::new(child.parameter_definition().clone()),
+            child.variable_definition().clone(),
             child.required_port_groups().to_vec(),
         )
     }
@@ -174,13 +183,14 @@ impl ComponentInstance {
             child.gui_metadata(),
             child.ports(),
             child.parameter_definition(),
+            child.variable_definition(),
             child.required_port_groups(),
         );
     }
 
     /// Replaces this snapshot with `other`'s metadata, GUI metadata, ports,
-    /// required-port groups, and parameter definitions, keeping the identifier,
-    /// source, position, and rotation.
+    /// required-port groups, parameter definitions, and variable definitions,
+    /// keeping the identifier, source, position, and rotation.
     ///
     /// Like [`ParameterObjectFrozen::merge_from`], leaves this instance unchanged
     /// unless both instances have the same [`Self::source`].
@@ -197,6 +207,7 @@ impl ComponentInstance {
             &other.gui_metadata,
             &other.ports,
             other.parameters.definition(),
+            &other.variables,
             &other.required_port_groups,
         );
     }
@@ -208,6 +219,7 @@ impl ComponentInstance {
         gui_metadata: &GuiMetadata,
         ports: &[Port],
         parameter_definition: &ParameterObjectDefinition,
+        variable_definition: &VariableObjectDefinition,
         required_port_groups: &[Vec<PortKey>],
     ) {
         let mut parameters = ParameterObjectFrozen::new(parameter_definition.clone());
@@ -221,6 +233,7 @@ impl ComponentInstance {
             gui_metadata.clone(),
             ports.to_vec(),
             parameters,
+            variable_definition.clone(),
             required_port_groups.to_vec(),
         );
     }
@@ -294,8 +307,17 @@ impl ComponentInstance {
         &self.parameters
     }
 
+    /// Returns the ordered variable definitions from the child component.
+    ///
+    /// Known built-ins use their registry definition's variable definitions.
+    #[must_use]
+    pub const fn variables(&self) -> &VariableObjectDefinition {
+        &self.variables
+    }
+
     /// Returns the BLAKE3 hash of the external interface: child metadata, GUI
-    /// metadata, ports, parameter definitions, and required-port groups.
+    /// metadata, ports, parameter definitions, variable definitions, and
+    /// required-port groups.
     ///
     /// Equals the child [`ComponentFile::interface_hash`](ComponentFile::interface_hash)
     /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
@@ -326,6 +348,7 @@ impl ComponentInstance {
             instance.gui_metadata(),
             &ports,
             instance.parameters().definition(),
+            instance.variables(),
             &groups,
         );
         Some(stored_hash == Self::from(instance).interface_hash())
@@ -354,6 +377,7 @@ impl ComponentInstance {
             }
         }
         self.parameters.launder(store);
+        self.variables.launder(store);
     }
 }
 
@@ -369,6 +393,7 @@ impl PartialEq for ComponentInstance {
             && self.ports == other.ports
             && self.required_port_groups == other.required_port_groups
             && self.parameters == other.parameters
+            && self.variables == other.variables
     }
 }
 
@@ -421,6 +446,7 @@ pub(crate) mod tests {
             GuiMetadata::new(Dimension::new(10, 10), Icon::File("child.svg".into())),
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            VariableObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -473,6 +499,7 @@ pub(crate) mod tests {
             GuiMetadata::new(Dimension::new(10, 10), Icon::File("pump.svg".into())),
             vec![power_port(port_key!("inlet").into(), true)],
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
+            VariableObjectDefinition::default(),
             Vec::new(),
         );
         ComponentFile::new(
@@ -585,6 +612,7 @@ pub(crate) mod tests {
                     )
                     .finish(),
             ),
+            VariableObjectDefinition::default(),
             vec![vec![port_key!("stale").into()]],
         )
     }
@@ -607,6 +635,7 @@ pub(crate) mod tests {
                 instance.gui_metadata().clone(),
                 instance.ports().iter().map(Into::into).collect(),
                 instance.parameters().clone(),
+                instance.variables().clone(),
                 instance.required_port_groups().to_vec(),
             )
         };

@@ -87,7 +87,12 @@ fn document(root: &str) -> Value {
               "value": "2"},
              {"key": "p_second", "type": "number",
               "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
-              "value": "4"}]},
+              "value": "4"}],
+         "variables": [
+             {"key": "v_first", "type": "number", "description": "First", "default": "1",
+              "constraint": {"type": "none"}},
+             {"key": "v_second", "type": "number", "description": "Second", "default": "3",
+              "constraint": {"type": "none"}}]},
         {"id": "second", "required_port_groups": [],
          "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
@@ -96,7 +101,7 @@ fn document(root: &str) -> Value {
          "rotation": 90,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "sensor.svg"}},
          "ports": [{"id": "input", "display_name": "Input", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
-         "parameters": []}
+         "parameters": [], "variables": []}
     ]);
     data["connections"] = json!([
         {"source_component": "first", "source_port": "time", "destination_component": "second", "destination_port": "input",
@@ -517,6 +522,8 @@ fn file_hashes_cover_data_beyond_the_interface() {
                 json!("Changed"),
             ),
             ("/components/0/parameters/0/definition/default", json!("5")),
+            ("/components/0/variables/0/description", json!("Changed")),
+            ("/components/0/variables/0/default", json!("5")),
             ("/components/1/source/path", json!("other.hxc")),
             ("/components/1/source/package/name", json!("other")),
             ("/components/1/source/package/version/major", json!(2)),
@@ -530,11 +537,11 @@ fn file_hashes_cover_data_beyond_the_interface() {
             ("/connections/0/line/midpoints/0/y", json!(13)),
             ("/translations/language", json!("de")),
             ("/translations/translations/Title/de", json!("Changed")),
-            ("/variable_definition/0/description", json!("Changed")),
-            ("/variable_definition/0/default", json!("5")),
         ];
         if root == "model" {
             mutations.extend([
+                ("/variable_definition/0/description", json!("Changed")),
+                ("/variable_definition/0/default", json!("5")),
                 ("/global_settings/0/value", json!("5")),
                 (
                     "/global_settings/0/definition/description",
@@ -555,11 +562,11 @@ fn file_hashes_cover_data_beyond_the_interface() {
             "/foreground_decorations",
             "/components",
             "/components/0/parameters",
+            "/components/0/variables",
             "/connections/0/line/midpoints",
-            "/variable_definition",
         ];
         if root == "model" {
-            arrays.push("/global_settings");
+            arrays.extend(["/variable_definition", "/global_settings"]);
         }
         for pointer in arrays {
             let mut changed = original.clone();
@@ -617,6 +624,8 @@ fn file_hashes_cover_interface_fields() {
                     "/ports",
                     json!([{"id": "time", "display_name": "Time", "required": false, "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}}]),
                 ),
+                ("/variable_definition/0/description", json!("Changed")),
+                ("/variable_definition/0/default", json!("5")),
             ]);
         }
         for (pointer, value) in mutations {
@@ -635,12 +644,14 @@ fn file_hashes_cover_interface_fields() {
         fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
         assert_eq!(read_hashes(root, &directory.path, file_name), expected);
         if root == "component" {
-            let mut changed = original.clone();
-            changed[root]["ports"].as_array_mut().unwrap().reverse();
-            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let actual = read_hashes(root, &directory.path, file_name);
-            assert_ne!(actual.0, expected.0);
-            assert_ne!(actual.1, expected.1);
+            for array in ["ports", "variable_definition"] {
+                let mut changed = original.clone();
+                changed[root][array].as_array_mut().unwrap().reverse();
+                fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+                let actual = read_hashes(root, &directory.path, file_name);
+                assert_ne!(actual.0, expected.0, "{root}/{array}");
+                assert_ne!(actual.1, expected.1, "{root}/{array}");
+            }
         }
         let mut changed = original;
         changed[root]["parameter_definition"]
@@ -836,6 +847,7 @@ fn matching_snapshot(document: &Value, component: &ComponentFile) -> Value {
                 json!({"key": key, "type": kind, "definition": body, "value": value})
             })
             .collect::<Vec<_>>(),
+        "variables": data["variable_definition"],
     })
 }
 
@@ -919,6 +931,8 @@ fn matching_instance_snapshots_share_the_component_interface_hash() {
         ("/gui_metadata/dimensions/width", json!(200)),
         ("/ports/0/display_name", json!("Stale")),
         ("/parameters/0/definition/default", json!("7")),
+        ("/variables/0/description", json!("Stale")),
+        ("/variables/0/default", json!("7")),
     ] {
         let mut stale = snapshot.clone();
         *stale.pointer_mut(pointer).unwrap() = value;

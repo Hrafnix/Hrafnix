@@ -1055,7 +1055,7 @@ impl Model {
     /// Runs the selected validation checks on one snapshot without touching disk.
     ///
     /// Expression checks evaluate parameter and variable defaults, model global settings,
-    /// and the parameter expressions of immediate instances in that order. If a stage
+    /// and immediate instances' parameter expressions and variables in that order. If a stage
     /// fails, dependent stages are skipped. Referenced component sources are not loaded.
     ///
     /// # Errors
@@ -1780,6 +1780,7 @@ mod tests {
             hrafnix_datastore::frozen::ParameterObjectFrozen::new(
                 ParameterObjectDefinition::builder().finish(),
             ),
+            VariableObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -1846,6 +1847,69 @@ mod tests {
     }
 
     #[test]
+    fn expression_validation_evaluates_local_instance_variables() {
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_datastore::editable::ItemEditable;
+        use hrafnix_domain::constant::Rotation;
+        use hrafnix_keys::{parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_divisor"),
+                    NumberDefinition::new_with_default("Divisor", "1.0"),
+                )
+                .finish(),
+        );
+        definition.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_inverse"),
+                    NumberDefinition::new_with_default("Inverse", "1.0 / p_divisor"),
+                )
+                .finish(),
+        );
+        let instance = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        model.add_component(instance.clone()).unwrap();
+        assert!(model.validate(ValidationMode::Expression).is_ok());
+
+        let mut parameters = instance.parameters().thaw();
+        parameters
+            .edit_item("p_divisor", |item| {
+                let ItemEditable::Number(number) = item else {
+                    panic!("expected number parameter");
+                };
+                number.set("0.0");
+                Ok(())
+            })
+            .unwrap();
+        let mut updated: editable::ComponentInstance = instance.into();
+        updated.merge_parameters(&parameters.freeze());
+        model.set_components(vec![updated.into()]);
+        let diagnostics = model.validate(ValidationMode::Expression).unwrap_err();
+        assert_eq!(diagnostics.len(), 1);
+        let message = diagnostics.first().unwrap();
+        assert_eq!(
+            message.translate_data().message_key(),
+            "expression_engine_evaluation_division_by_zero"
+        );
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "first"
+        );
+    }
+
+    #[test]
     fn component_source_checks_handle_builtin_and_external_sources() {
         use hrafnix_domain::project::{PackageVersion, ProjectPackage};
         use hrafnix_domain::source::ComponentSource;
@@ -1870,6 +1934,7 @@ mod tests {
                 template.gui_metadata().clone(),
                 template.ports().to_vec(),
                 template.parameters().clone(),
+                template.variables().clone(),
                 template.required_port_groups().to_vec(),
             )
         };
@@ -3221,6 +3286,7 @@ mod tests {
             hrafnix_datastore::frozen::ParameterObjectFrozen::new(
                 ParameterObjectDefinition::builder().finish(),
             ),
+            VariableObjectDefinition::default(),
             Vec::new(),
         )]);
         let mut component: editable::ComponentInstance =
@@ -4116,6 +4182,7 @@ mod tests {
                         )
                         .finish(),
                 ),
+                VariableObjectDefinition::default(),
                 Vec::new(),
             )
         };
@@ -4329,6 +4396,7 @@ mod tests {
                 template.gui_metadata().clone(),
                 vec![stale_port.clone()],
                 template.parameters().clone(),
+                template.variables().clone(),
                 template.required_port_groups().to_vec(),
             )
         };
