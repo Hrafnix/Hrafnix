@@ -426,7 +426,7 @@ impl MapCompileTime {
 ///
 /// `kind` is a [`MapItemCompileTime`] variant name in snake case; `value` must
 /// have that variant's compile-time type. Unlike `const_item!`, this macro does
-/// not accept `map`, `tab`, or `separator`.
+/// not accept `map` or `separator`.
 ///
 /// See the [`compile_time`](crate::compile_time) module for shared argument rules.
 ///

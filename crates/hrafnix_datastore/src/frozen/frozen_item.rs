@@ -2,8 +2,8 @@ use crate::definition::ItemDefinitionType;
 use crate::editable::ItemEditable;
 use crate::frozen::{
     BooleanFrozen, ChoiceFrozen, FileFrozen, FolderFrozen, IntegerFrozen, MapFrozen, NumberFrozen,
-    NumberWithUnitsFrozen, SeparatorFrozen, StringFrozen, TabFrozen, TableFrozen,
-    TableWithUnitsFrozen, UnitFrozen,
+    NumberWithUnitsFrozen, SeparatorFrozen, StringFrozen, TableFrozen, TableWithUnitsFrozen,
+    UnitFrozen,
 };
 use crate::traits::TreePrint;
 use hrafnix_shareable_string::SharedStringStore;
@@ -35,8 +35,6 @@ pub enum ItemFrozen {
     TableWithUnits(TableWithUnitsFrozen),
     /// A unit parameter.
     Unit(UnitFrozen),
-    /// A tab structural element.
-    Tab(TabFrozen),
     /// A separator structural element.
     Separator(SeparatorFrozen),
 }
@@ -62,7 +60,6 @@ impl ItemFrozen {
                 ItemDefinitionType::TableWithUnits(twu.definition().clone())
             }
             ItemFrozen::Unit(u) => ItemDefinitionType::Unit(u.definition().clone()),
-            ItemFrozen::Tab(t) => ItemDefinitionType::Tab(t.definition().clone()),
             ItemFrozen::Separator(s) => ItemDefinitionType::Separator(s.definition().clone()),
         }
     }
@@ -83,7 +80,6 @@ impl ItemFrozen {
             Self::Table(t) => t.hash(),
             Self::TableWithUnits(twu) => twu.hash(),
             Self::Unit(u) => u.hash(),
-            Self::Tab(t) => t.hash(),
             Self::Separator(s) => s.hash(),
         }
     }
@@ -109,7 +105,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -130,7 +125,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -151,7 +145,6 @@ impl ItemFrozen {
             | Self::NumberWithUnits(_)
             | Self::String(_)
             | Self::Table(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::TableWithUnits(_) => None,
         }
@@ -172,7 +165,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -193,7 +185,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -214,7 +205,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -235,7 +225,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -256,7 +245,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -277,7 +265,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -298,7 +285,6 @@ impl ItemFrozen {
             | Self::NumberWithUnits(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -319,7 +305,6 @@ impl ItemFrozen {
             | Self::NumberWithUnits(_)
             | Self::String(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -340,28 +325,6 @@ impl ItemFrozen {
             | Self::NumberWithUnits(_)
             | Self::String(_)
             | Self::Table(_)
-            | Self::Tab(_)
-            | Self::Separator(_)
-            | Self::Unit(_) => None,
-        }
-    }
-
-    /// Returns the tab element if this item is a tab.
-    #[must_use]
-    pub const fn get_tab(&self) -> Option<&TabFrozen> {
-        match self {
-            Self::Tab(tab) => Some(tab),
-            Self::Boolean(_)
-            | Self::Choice(_)
-            | Self::File(_)
-            | Self::Folder(_)
-            | Self::Integer(_)
-            | Self::Map(_)
-            | Self::Number(_)
-            | Self::NumberWithUnits(_)
-            | Self::String(_)
-            | Self::Table(_)
-            | Self::TableWithUnits(_)
             | Self::Separator(_)
             | Self::Unit(_) => None,
         }
@@ -383,7 +346,6 @@ impl ItemFrozen {
             | Self::String(_)
             | Self::Table(_)
             | Self::TableWithUnits(_)
-            | Self::Tab(_)
             | Self::Unit(_) => None,
         }
     }
@@ -406,7 +368,6 @@ impl ItemFrozen {
             (Self::Table(a), Self::Table(b)) => a.update_value_from(b),
             (Self::TableWithUnits(a), Self::TableWithUnits(b)) => a.update_value_from(b),
             (Self::Unit(a), Self::Unit(b)) => a.update_value_from(b),
-            (Self::Tab(a), Self::Tab(b)) => a.update_value_from(b),
             (Self::Separator(a), Self::Separator(b)) => a.update_value_from(b),
             _ => false,
         }
@@ -427,7 +388,6 @@ impl ItemFrozen {
             Self::Table(value) => value.launder(store),
             Self::TableWithUnits(value) => value.launder(store),
             Self::Unit(value) => value.launder(store),
-            Self::Tab(value) => value.launder(store),
             Self::Separator(value) => value.launder(store),
         }
     }
@@ -458,7 +418,6 @@ impl TreePrint for ItemFrozen {
                 table_with_units.tree_print(f, label, prefix, last)
             }
             Self::Unit(unit) => unit.tree_print(f, label, prefix, last),
-            Self::Tab(tab) => tab.tree_print(f, label, prefix, last),
             Self::Separator(separator) => separator.tree_print(f, label, prefix, last),
         }
     }

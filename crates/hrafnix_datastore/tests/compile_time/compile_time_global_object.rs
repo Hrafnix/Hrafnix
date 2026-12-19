@@ -46,7 +46,6 @@ fn item_compile_time_supports_every_variant() {
         const_item!(table = TABLE),
         const_item!(table_with_units = TABLE_WITH_UNITS),
         const_item!(unit = const_unit!("Unit", UnitFamilyId::Length)),
-        const_item!(tab = const_tab!("Tab")),
         const_item!(separator = const_separator!("Separator")),
     ];
 
@@ -100,10 +99,6 @@ fn item_compile_time_supports_every_variant() {
     ));
     assert!(matches!(
         items[12].into_definition(),
-        ItemDefinitionType::Tab(_)
-    ));
-    assert!(matches!(
-        items[13].into_definition(),
         ItemDefinitionType::Separator(_)
     ));
 }

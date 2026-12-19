@@ -1,4 +1,4 @@
-use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition, TabDefinition};
+use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition};
 use hrafnix_datastore::prelude::*;
 use hrafnix_units::{UnitFamilyId, UnitId};
 use std::collections::BTreeMap;
@@ -146,7 +146,6 @@ fn all_definition_and_frozen_variants_launder_recursively() {
         table_definition().into(),
         unit_table_definition().into(),
         UnitDefinition::new_with_default("Unit", UnitFamilyId::Length, "length_meter").into(),
-        TabDefinition::new("Tab").into(),
         SeparatorDefinition::new("Separator").into(),
     ];
     let mut global = GlobalObjectDefinition::builder();

@@ -28,8 +28,6 @@ pub(crate) mod number_with_units;
 pub(crate) mod separator;
 /// String expressions.
 pub(crate) mod string;
-/// Tab labels.
-pub(crate) mod tab;
 /// Ordered numeric tables.
 pub(crate) mod table;
 /// Ordered numeric tables with units.

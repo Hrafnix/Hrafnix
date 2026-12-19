@@ -20,8 +20,6 @@ pub(crate) mod number_with_units;
 pub(crate) mod separator;
 /// Version-1 frozen string reader.
 pub(crate) mod string;
-/// Version-1 frozen tab reader.
-pub(crate) mod tab;
 /// Version-1 frozen table reader.
 pub(crate) mod table;
 /// Version-1 frozen table-with-units reader.

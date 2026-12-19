@@ -22,8 +22,6 @@ pub(crate) mod number_with_units;
 pub(crate) mod separator;
 /// String definitions.
 pub(crate) mod string;
-/// Tab definitions.
-pub(crate) mod tab;
 /// Table definitions.
 pub(crate) mod table;
 /// Table-with-units definitions.

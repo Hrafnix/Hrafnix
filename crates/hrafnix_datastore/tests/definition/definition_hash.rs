@@ -3,8 +3,8 @@ use hrafnix_datastore::definition::{
     GlobalObjectDefinition, IntegerConstraint, IntegerDefinition, ItemDefinitionType,
     MapDefinition, MapItemDefault, MapItemDefinition, NumberConstraint, NumberDefinition,
     NumberWithUnitsDefinition, ParameterObjectDefinition, SeparatorDefinition, StringDefinition,
-    TabDefinition, TableColumnRequirement, TableDefinition, TableWithUnitsDefinition,
-    UnitDefinition, VariableObjectDefinition,
+    TableColumnRequirement, TableDefinition, TableWithUnitsDefinition, UnitDefinition,
+    VariableObjectDefinition,
 };
 use hrafnix_keys::{parameter_key, store_key};
 use hrafnix_shareable_string::SharedStringStore;
@@ -186,24 +186,18 @@ fn test_scalar_definition_hashes() {
         UnitDefinition::new_with_default("Unit", UnitFamilyId::Time, "m").hash()
     );
 
-    // String, Tab, Separator + domain separation
+    // String, Separator + domain separation
     let mut s1 = StringDefinition::new("Same");
-    let mut tab1 = TabDefinition::new("Same");
     let mut sep1 = SeparatorDefinition::new("Same");
     let num1 = NumberDefinition::new("Same");
     let int1 = IntegerDefinition::new("Same");
-    assert_ne!(s1.hash(), tab1.hash());
-    assert_ne!(tab1.hash(), sep1.hash());
+    assert_ne!(s1.hash(), sep1.hash());
     assert_ne!(s1.hash(), num1.hash());
     assert_ne!(num1.hash(), int1.hash());
     let original = s1.clone();
     s1.launder(&store);
     assert_eq!(s1, original);
     assert_eq!(s1.hash(), original.hash());
-    let original = tab1.clone();
-    tab1.launder(&store);
-    assert_eq!(tab1, original);
-    assert_eq!(tab1.hash(), original.hash());
     let original = sep1.clone();
     sep1.launder(&store);
     assert_eq!(sep1, original);

@@ -9,9 +9,8 @@ use hrafnix_datastore::definition::{
     BooleanDefinition, ChoiceDefinition, ChoiceItemDefinition, FileDefinition, FolderDefinition,
     IntegerConstraint, IntegerDefinition, ItemDefinitionType, MapDefinition, MapItemDefault,
     MapItemDefinition, NumberConstraint, NumberDefinition, NumberWithUnitsDefinition,
-    ParameterObjectDefinition, SeparatorDefinition, StringDefinition, TabDefinition,
-    TableColumnRequirement, TableDefinition, TableWithUnitsDefinition, UnitDefinition,
-    VariableObjectDefinition,
+    ParameterObjectDefinition, SeparatorDefinition, StringDefinition, TableColumnRequirement,
+    TableDefinition, TableWithUnitsDefinition, UnitDefinition, VariableObjectDefinition,
 };
 use hrafnix_files::formats::{
     component::{read_component_file, write_component_file},
@@ -248,11 +247,6 @@ fn item_cases() -> Vec<(&'static str, ItemDefinitionType, Value)> {
             UnitDefinition::new_with_default("Units", UnitFamilyId::Length, "u_length_meter")
                 .into(),
             json!({"type": "unit", "description": "Units", "default": "u_length_meter", "unit_family": "length"}),
-        ),
-        (
-            "n_tab",
-            TabDefinition::new("Tab").into(),
-            json!({"type": "tab", "description": "Tab"}),
         ),
         (
             "m_separator",

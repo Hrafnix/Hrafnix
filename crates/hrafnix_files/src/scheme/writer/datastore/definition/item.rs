@@ -4,8 +4,8 @@ use super::{
     integer::IntegerDefinitionWriterV1, map::MapDefinitionWriterV1,
     number::NumberDefinitionWriterV1, number_with_units::NumberWithUnitDefinitionWriterV1,
     separator::SeparatorDefinitionWriterV1, string::StringDefinitionWriterV1,
-    tab::TabDefinitionWriterV1, table::TableDefinitionWriterV1,
-    table_with_units::TableWithUnitsDefinitionWriterV1, unit::UnitDefinitionWriterV1,
+    table::TableDefinitionWriterV1, table_with_units::TableWithUnitsDefinitionWriterV1,
+    unit::UnitDefinitionWriterV1,
 };
 use hrafnix_datastore::definition::ItemDefinitionType;
 use serde::Serialize;
@@ -38,8 +38,6 @@ pub(crate) enum ItemDefinitionWriter {
     TableWithUnits(TableWithUnitsDefinitionWriterV1),
     /// Unit selection.
     Unit(UnitDefinitionWriterV1),
-    /// Tab label.
-    Tab(TabDefinitionWriterV1),
     /// Separator label.
     Separator(SeparatorDefinitionWriterV1),
 }
@@ -59,7 +57,6 @@ impl From<&ItemDefinitionType> for ItemDefinitionWriter {
             ItemDefinitionType::Table(item) => Self::Table(item.into()),
             ItemDefinitionType::TableWithUnits(item) => Self::TableWithUnits(item.into()),
             ItemDefinitionType::Unit(item) => Self::Unit(item.into()),
-            ItemDefinitionType::Tab(item) => Self::Tab(item.into()),
             ItemDefinitionType::Separator(item) => Self::Separator(item.into()),
         }
     }
@@ -71,8 +68,8 @@ mod tests {
     use hrafnix_datastore::definition::{
         BooleanDefinition, ChoiceDefinition, FileDefinition, FolderDefinition, IntegerDefinition,
         MapDefinition, MapItemDefinition, NumberDefinition, NumberWithUnitsDefinition,
-        SeparatorDefinition, StringDefinition, TabDefinition, TableDefinition,
-        TableWithUnitsDefinition, UnitDefinition,
+        SeparatorDefinition, StringDefinition, TableDefinition, TableWithUnitsDefinition,
+        UnitDefinition,
     };
     use hrafnix_keys::StoreKey;
     use hrafnix_units::{UnitFamilyId, UnitId};
@@ -80,7 +77,7 @@ mod tests {
 
     #[test]
     fn writes_each_variant_with_a_plain_type_tag_and_inline_payload() {
-        let cases: [(ItemDefinitionType, &str); 14] = [
+        let cases: [(ItemDefinitionType, &str); 13] = [
             (BooleanDefinition::new("Value").into(), "boolean"),
             (ChoiceDefinition::new("Value", Vec::new()).into(), "choice"),
             (FileDefinition::new("Value", "*.csv", true).into(), "file"),
@@ -112,7 +109,6 @@ mod tests {
                 UnitDefinition::new("Value", UnitFamilyId::Length).into(),
                 "unit",
             ),
-            (TabDefinition::new("Value").into(), "tab"),
             (SeparatorDefinition::new("Value").into(), "separator"),
         ];
         for (definition, tag) in cases {

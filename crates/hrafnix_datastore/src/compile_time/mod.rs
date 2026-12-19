@@ -36,8 +36,6 @@ pub mod compile_time_object_variable;
 pub mod compile_time_separator;
 /// Compile-times for string-based data structures.
 pub mod compile_time_string;
-/// Compile-times for tab-based data structures.
-pub mod compile_time_tab;
 /// Compile-times for table-based data structures.
 pub mod compile_time_table;
 /// Compile-times for table-based data structures with units.
@@ -60,7 +58,6 @@ pub use compile_time_object_parameter::*;
 pub use compile_time_object_variable::*;
 pub use compile_time_separator::*;
 pub use compile_time_string::*;
-pub use compile_time_tab::*;
 pub use compile_time_table::*;
 pub use compile_time_table_with_units::*;
 pub use compile_time_unit::*;

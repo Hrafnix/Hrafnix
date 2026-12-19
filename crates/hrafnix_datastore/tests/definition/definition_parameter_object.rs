@@ -1,4 +1,4 @@
-use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition, TabDefinition};
+use hrafnix_datastore::definition::{FolderDefinition, SeparatorDefinition};
 use hrafnix_datastore::prelude::*;
 use hrafnix_units::UnitFamilyId;
 
@@ -224,11 +224,7 @@ fn test_parameter_object_definition_print() {
         )
         .with(
             ParameterKey::new("p_p11".into()).unwrap(),
-            TabDefinition::new("D11"),
-        )
-        .with(
-            ParameterKey::new("p_p12".into()).unwrap(),
-            UnitDefinition::new("D12", UnitFamilyId::Length),
+            UnitDefinition::new("D11", UnitFamilyId::Length),
         )
         .finish();
 
@@ -268,8 +264,7 @@ fn test_parameter_object_definition_print() {
             "    │       └── col3_2 (C3_2) Number - default: \"\" [Range(0.0, 10.0, inclusive, exclusive)]\n",
             "    ├── p_p9 (D9) Folder - default: \"\"\n",
             "    ├── p_p10 (D10) Separator\n",
-            "    ├── p_p11 (D11) Tab\n",
-            "    └── p_p12 (D12) Unit - default: \"\" [u_length_meter (m), u_length_picometer (pm), u_length_nanometer (nm), u_length_micrometer (μm), u_length_millimeter (mm), u_length_centimeter (cm), u_length_kilometer (km), u_length_foot (ft), u_length_inch (in), u_length_yard (yd), u_length_mile (mi)]\n",
+            "    └── p_p11 (D11) Unit - default: \"\" [u_length_meter (m), u_length_picometer (pm), u_length_nanometer (nm), u_length_micrometer (μm), u_length_millimeter (mm), u_length_centimeter (cm), u_length_kilometer (km), u_length_foot (ft), u_length_inch (in), u_length_yard (yd), u_length_mile (mi)]\n",
         )
     );
 }

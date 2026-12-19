@@ -9,7 +9,6 @@ mod frozen_number_with_units;
 mod frozen_parameter_object;
 mod frozen_separator;
 mod frozen_string;
-mod frozen_tab;
 mod frozen_table;
 mod frozen_table_with_units;
 mod frozen_unit;
