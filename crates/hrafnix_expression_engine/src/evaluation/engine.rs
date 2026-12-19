@@ -1,4 +1,4 @@
-use crate::evaluation::expression::evaluator::evaluator;
+use crate::evaluation::expression::evaluator::{evaluate_boolean_expression, evaluator};
 use crate::evaluation::expression::function_definition::{FunctionDefinition, FunctionDefinitions};
 use crate::evaluation::expression::function_definitions_default::default_function_definitions;
 use crate::evaluation::expression::globals_default::default_globals;
@@ -8,10 +8,22 @@ use crate::{
     GlobalObjectComputedData, GlobalObjectInputData, ParameterObjectComputedData,
     ParameterObjectInputData, VariableObjectComputedData, VariableObjectInputData,
 };
+use hrafnix_datastore::definition::ConstraintObjectDefinition;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_shareable_string::ShareableString;
 use std::collections::HashSet;
+
+/// Selects how a failed constraint's `message` is reported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ConstraintMessages {
+    /// `message` is a registered translation key, used directly as the diagnostic key.
+    TranslationKeys,
+    /// `message` is author-written text, reported through
+    /// `expression_engine_evaluation_constraint_failed` as the `message` parameter.
+    Text,
+}
 
 /// The `Engine` struct represents the core evaluation engine for processing expressions. It is designed to handle various types of expressions and provide a framework for evaluating them efficiently.
 /// The engine can be extended with additional features and optimizations as needed.
@@ -161,6 +173,105 @@ impl ExpressionEngine {
         (ParameterObjectComputedData::new(computed_data), messages)
     }
 
+    /// Evaluates declarative boolean constraints against the engine's globals, evaluated
+    /// parameters, and evaluated variables.
+    ///
+    /// Every diagnostic uses [`MessageCategory::Constraint`] and the item path
+    /// `<item_path>/<index>` of the constraint that produced it. A constraint whose expression
+    /// evaluates to `false` is reported according to `messages`, with the failing expression as
+    /// the `expression` parameter and extra detail. Parse, evaluation, or non-boolean type
+    /// errors keep their original diagnostic.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use = "evaluation messages report errors and warnings"]
+    pub fn evaluate_constraints(
+        &self,
+        parameters: &ParameterObjectComputedData,
+        variables: &VariableObjectComputedData,
+        constraints: &ConstraintObjectDefinition,
+        messages: ConstraintMessages,
+        item_path: &Path,
+    ) -> MessageCollector {
+        if constraints.is_empty() {
+            return MessageCollector::new();
+        }
+        if parameters.data().is_empty() && variables.data().is_empty() {
+            return self.evaluate_constraints_with_data(
+                self.globals.data(),
+                constraints,
+                messages,
+                item_path,
+            );
+        }
+
+        let mut data = self.globals.data().clone();
+        data.extend(parameters.data().clone());
+        data.extend(variables.data().clone());
+        self.evaluate_constraints_with_data(&data, constraints, messages, item_path)
+    }
+
+    /// Evaluates declarative boolean constraints against only the engine's globals.
+    ///
+    /// Every diagnostic uses [`MessageCategory::Constraint`] and the item path
+    /// `<item_path>/<index>` of the constraint that produced it. A constraint whose expression
+    /// evaluates to `false` is reported according to `messages`, with the failing expression as
+    /// the `expression` parameter and extra detail. Parse, evaluation, or non-boolean type
+    /// errors keep their original diagnostic.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use = "evaluation messages report errors and warnings"]
+    pub fn evaluate_global_constraints(
+        &self,
+        constraints: &ConstraintObjectDefinition,
+        messages: ConstraintMessages,
+        item_path: &Path,
+    ) -> MessageCollector {
+        if constraints.is_empty() {
+            return MessageCollector::new();
+        }
+        self.evaluate_constraints_with_data(self.globals.data(), constraints, messages, item_path)
+    }
+
+    /// Evaluates declarative boolean constraints against a prebuilt evaluation scope.
+    fn evaluate_constraints_with_data(
+        &self,
+        data: &std::collections::BTreeMap<ShareableString, crate::ComputedItem>,
+        constraints: &ConstraintObjectDefinition,
+        messages: ConstraintMessages,
+        item_path: &Path,
+    ) -> MessageCollector {
+        let mut errors = MessageCollector::new();
+        for (index, constraint) in constraints.iter().enumerate() {
+            let builder =
+                match evaluate_boolean_expression(data, &self.functions, constraint.expression()) {
+                    Ok(true) => continue,
+                    Ok(false) => match messages {
+                        ConstraintMessages::TranslationKeys => MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::Constraint,
+                            constraint.message().clone(),
+                        ),
+                        ConstraintMessages::Text => MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::Constraint,
+                            "expression_engine_evaluation_constraint_failed",
+                        )
+                        .with_param("message", constraint.message().clone()),
+                    }
+                    .with_param("expression", constraint.expression().clone())
+                    .with_extra_detail(constraint.expression().clone()),
+                    Err(error) => error
+                        .into_builder()
+                        .with_category(MessageCategory::Constraint),
+                };
+            errors.push(
+                builder
+                    .with_item_path(item_path.clone().with_segment(index.to_string()))
+                    .build(),
+            );
+        }
+
+        errors
+    }
+
     /// Checks for missing requirements in the provided expression based on the current state of the engine.
     /// It verifies if all required globals, parameters, variables, and functions are present.
     ///
@@ -274,5 +385,141 @@ impl ExpressionEngine {
     #[must_use]
     pub const fn functions(&self) -> &FunctionDefinitions {
         &self.functions
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use hrafnix_datastore::definition::{
+        ConstraintDefinition, NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    };
+    use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+    use hrafnix_keys::{parameter_key, variable_key};
+
+    #[test]
+    fn evaluate_constraints_accepts_passing_and_reports_failing_constraints() {
+        let engine = ExpressionEngine::new();
+        let parameters = ParameterObjectFrozen::new(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_min"),
+                    NumberDefinition::new_with_default("Min", "5.0"),
+                )
+                .with(
+                    parameter_key!("p_max"),
+                    NumberDefinition::new_with_default("Max", "2.0"),
+                )
+                .finish(),
+        );
+        let variables = VariableObjectFrozen::new(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_sum"),
+                    NumberDefinition::new_with_default("Sum", "p_min + p_max"),
+                )
+                .finish(),
+        );
+        let (computed_parameters, parameter_messages) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
+        assert!(parameter_messages.is_empty());
+        let (computed_variables, variable_messages) = engine.evaluate_variables(
+            &computed_parameters,
+            &VariableObjectInputData::new(&variables),
+        );
+        assert!(variable_messages.is_empty());
+
+        let passing = ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new(
+                "v_sum > 0.0",
+                "sum_must_be_positive",
+            ))
+            .finish();
+        assert!(
+            engine
+                .evaluate_constraints(
+                    &computed_parameters,
+                    &computed_variables,
+                    &passing,
+                    ConstraintMessages::TranslationKeys,
+                    &Path::new("constraints"),
+                )
+                .is_empty()
+        );
+
+        let failing = ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new(
+                "p_min <= p_max",
+                "min_exceeds_max",
+            ))
+            .with(ConstraintDefinition::new("p_min + p_max", "non_boolean"))
+            .finish();
+        let errors = engine.evaluate_constraints(
+            &computed_parameters,
+            &computed_variables,
+            &failing,
+            ConstraintMessages::TranslationKeys,
+            &Path::new("global_settings").with_segment("constraints"),
+        );
+        let keys: Vec<_> = errors
+            .iter()
+            .map(|msg| msg.translate_data().message_key().as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                "min_exceeds_max",
+                "expression_engine_evaluation_constraint_must_be_boolean",
+            ]
+        );
+        assert!(
+            errors
+                .iter()
+                .all(|msg| msg.category() == MessageCategory::Constraint)
+        );
+        let item_paths: Vec<_> = errors
+            .iter()
+            .map(|msg| msg.item_path().map(ToString::to_string))
+            .collect();
+        assert_eq!(
+            item_paths,
+            vec![
+                Some("global_settings/constraints/0".to_owned()),
+                Some("global_settings/constraints/1".to_owned())
+            ]
+        );
+        let violation = errors.first().unwrap();
+        assert_eq!(
+            violation.translate_data().message_params()["expression"],
+            "p_min <= p_max"
+        );
+        assert_eq!(
+            violation.extra_detail().map(ShareableString::as_str),
+            Some("p_min <= p_max")
+        );
+
+        let text = ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new(
+                "p_min <= p_max",
+                "Minimum must not exceed maximum.",
+            ))
+            .finish();
+        let errors = engine.evaluate_constraints(
+            &computed_parameters,
+            &computed_variables,
+            &text,
+            ConstraintMessages::Text,
+            &Path::new("constraints"),
+        );
+        let violation = errors.first().unwrap();
+        assert_eq!(violation.category(), MessageCategory::Constraint);
+        assert_eq!(
+            violation.translate_data().message_key().as_str(),
+            "expression_engine_evaluation_constraint_failed"
+        );
+        assert_eq!(
+            violation.translate_data().message_params()["message"],
+            "Minimum must not exceed maximum."
+        );
     }
 }
