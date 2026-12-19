@@ -2399,6 +2399,7 @@ mod tests {
             ],
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -4554,6 +4555,7 @@ mod tests {
             vec![stale_port.clone()],
             template.parameters().clone(),
             template.variables().clone(),
+            template.constraints().clone(),
             template.required_port_groups().to_vec(),
         );
         parent.set_components(vec![stale_builtin.clone()]);

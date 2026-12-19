@@ -1,6 +1,6 @@
 use super::{GuiMetadata, Metadata, Port, Position, Rotation};
 use crate::source::ComponentSource;
-use hrafnix_datastore::definition::VariableObjectDefinition;
+use hrafnix_datastore::definition::{ConstraintObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::SharedStringStore;
@@ -31,6 +31,8 @@ pub struct ComponentInstance {
     parameters: ParameterObjectFrozen,
     /// Variable definitions from the child definition.
     variables: VariableObjectDefinition,
+    /// Declarative constraint definitions from the child definition.
+    constraints: ConstraintObjectDefinition,
 }
 
 impl From<ComponentInstance> for crate::constant::ComponentInstance {
@@ -45,6 +47,7 @@ impl From<ComponentInstance> for crate::constant::ComponentInstance {
             instance.ports.into_iter().map(Into::into).collect(),
             instance.parameters,
             instance.variables,
+            instance.constraints,
             instance.required_port_groups,
         )
     }
@@ -64,6 +67,7 @@ impl ComponentInstance {
         ports: Vec<Port>,
         parameters: ParameterObjectFrozen,
         variables: VariableObjectDefinition,
+        constraints: ConstraintObjectDefinition,
         required_port_groups: Vec<Vec<PortKey>>,
     ) -> Self {
         Self {
@@ -77,6 +81,7 @@ impl ComponentInstance {
             required_port_groups,
             parameters,
             variables,
+            constraints,
         }
     }
 
@@ -138,6 +143,12 @@ impl ComponentInstance {
     #[must_use]
     pub const fn variables(&self) -> &VariableObjectDefinition {
         &self.variables
+    }
+
+    /// Returns declarative constraint definitions from the child definition.
+    #[must_use]
+    pub const fn constraints(&self) -> &ConstraintObjectDefinition {
+        &self.constraints
     }
 
     /// Sets the instance identifier.
@@ -202,5 +213,6 @@ impl ComponentInstance {
         }
         self.parameters.launder(store);
         self.variables.launder(store);
+        self.constraints.launder(store);
     }
 }

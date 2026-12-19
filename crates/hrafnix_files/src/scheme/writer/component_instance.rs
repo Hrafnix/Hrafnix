@@ -1,5 +1,6 @@
 use crate::common::serialize::serialize_component_key;
 use crate::data::component_instance::ComponentInstance;
+use crate::scheme::writer::definition_constraint::ConstraintDefinitionWriter;
 use crate::scheme::writer::definition_variable::VariableDefinitionWriter;
 use crate::scheme::writer::frozen_parameter::ParameterFrozenWriter;
 use crate::scheme::writer::graphics::{PositionWriter, RotationWriter};
@@ -34,6 +35,8 @@ pub(crate) struct ComponentInstanceWriter {
     parameters: ParameterFrozenWriter,
     /// Ordered variable definitions from the child component.
     variables: VariableDefinitionWriter,
+    /// Ordered declarative constraint definitions from the child component.
+    constraints: ConstraintDefinitionWriter,
 }
 
 impl From<&ComponentInstance> for ComponentInstanceWriter {
@@ -58,6 +61,7 @@ impl From<&ComponentInstance> for ComponentInstanceWriter {
                 .collect(),
             parameters: ParameterFrozenWriter::from(instance.parameters()),
             variables: VariableDefinitionWriter::from(instance.variables()),
+            constraints: ConstraintDefinitionWriter::from(instance.constraints()),
         }
     }
 }
@@ -67,7 +71,9 @@ mod tests {
     use super::ComponentInstanceWriter;
     use crate::data::component_instance::ComponentInstance;
     use crate::data::metadata_general::MetadataFile;
-    use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+    use hrafnix_datastore::definition::{
+        ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
     use hrafnix_domain::constant::metadata_gui::GuiMetadata;
     use hrafnix_domain::constant::{dimension::Dimension, position::Position, rotation::Rotation};
@@ -98,6 +104,7 @@ mod tests {
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -123,7 +130,8 @@ mod tests {
                 "ports": [],
                 "required_port_groups": [],
                 "parameters": [],
-                "variables": []
+                "variables": [],
+                "constraints": []
             }),
         );
     }

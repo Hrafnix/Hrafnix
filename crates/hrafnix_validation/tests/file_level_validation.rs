@@ -70,6 +70,7 @@ fn child_instance(
         ports,
         ParameterObjectFrozen::new(parameters),
         variables,
+        ConstraintObjectDefinition::default(),
         Vec::new(),
     )
 }

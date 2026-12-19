@@ -1817,6 +1817,7 @@ mod tests {
                 ParameterObjectDefinition::builder().finish(),
             ),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -1972,6 +1973,7 @@ mod tests {
                 template.ports().to_vec(),
                 template.parameters().clone(),
                 template.variables().clone(),
+                template.constraints().clone(),
                 template.required_port_groups().to_vec(),
             )
         };
@@ -3324,6 +3326,7 @@ mod tests {
                 ParameterObjectDefinition::builder().finish(),
             ),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )]);
         let mut component: editable::ComponentInstance =
@@ -4222,6 +4225,7 @@ mod tests {
                         .finish(),
                 ),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             )
         };
@@ -4440,6 +4444,7 @@ mod tests {
                 vec![stale_port.clone()],
                 template.parameters().clone(),
                 template.variables().clone(),
+                template.constraints().clone(),
                 template.required_port_groups().to_vec(),
             )
         };

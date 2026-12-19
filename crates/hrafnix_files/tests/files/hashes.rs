@@ -92,7 +92,7 @@ fn document(root: &str) -> Value {
              {"key": "v_first", "type": "number", "description": "First", "default": "1",
               "constraint": {"type": "none"}},
              {"key": "v_second", "type": "number", "description": "Second", "default": "3",
-              "constraint": {"type": "none"}}]},
+             "constraint": {"type": "none"}}], "constraints": []},
         {"id": "second", "required_port_groups": [],
          "source": {"type": "external_file", "path": "sensor.hxc",
              "package": {"name": "sensors", "version": {"major": 1, "minor": 2, "patch": 3}}},
@@ -101,7 +101,7 @@ fn document(root: &str) -> Value {
          "rotation": 90,
          "gui_metadata": {"dimensions": {"width": 100, "height": 50}, "icon": {"type": "file", "path": "sensor.svg"}},
          "ports": [{"id": "input", "display_name": "Input", "required": false, "type": "input", "kind": "signal", "gui_metadata": {"location": {"x": 0, "y": 25}}}],
-         "parameters": [], "variables": []}
+         "parameters": [], "variables": [], "constraints": []}
     ]);
     data["connections"] = json!([
         {"source_component": "first", "source_port": "time", "destination_component": "second", "destination_port": "input",
@@ -840,6 +840,7 @@ fn matching_snapshot(document: &Value, component: &ComponentFile) -> Value {
             })
             .collect::<Vec<_>>(),
         "variables": data["variable_definition"],
+        "constraints": data["constraint_definition"],
     })
 }
 
@@ -858,7 +859,9 @@ fn matching_instance_snapshots_share_the_component_interface_hash() {
             .components()[0]
             .clone()
     };
-    let child = document("component");
+    let mut child = document("component");
+    child["component"]["constraint_definition"] =
+        json!([{"expression": "v_first >= 0", "message": "First must be nonnegative."}]);
     fs::write(&child_path, serde_json::to_string(&child).unwrap()).unwrap();
     let component = read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
     let snapshot = matching_snapshot(&child, &component);
@@ -891,6 +894,7 @@ fn matching_instance_snapshots_share_the_component_interface_hash() {
         ("/metadata/display-name", json!("Renamed")),
         ("/metadata/description", json!("Changed")),
         ("/metadata/author", json!("Changed")),
+        ("/constraint_definition/0/expression", json!("v_first > 0")),
     ] {
         let mut changed = child.clone();
         *changed["component"].pointer_mut(pointer).unwrap() = value;
@@ -925,6 +929,7 @@ fn matching_instance_snapshots_share_the_component_interface_hash() {
         ("/parameters/0/definition/default", json!("7")),
         ("/variables/0/description", json!("Stale")),
         ("/variables/0/default", json!("7")),
+        ("/constraints/0/expression", json!("v_first > 0")),
     ] {
         let mut stale = snapshot.clone();
         *stale.pointer_mut(pointer).unwrap() = value;

@@ -437,6 +437,7 @@ mod tests {
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let duplicate = ComponentInstance::new(
@@ -449,6 +450,7 @@ mod tests {
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let instances = vec![instance, duplicate];
@@ -590,6 +592,7 @@ mod tests {
                 },
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
@@ -691,6 +694,7 @@ mod tests {
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         );
         let cases = [

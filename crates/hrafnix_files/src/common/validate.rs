@@ -171,6 +171,9 @@ pub(crate) fn collect_model_errors(model: &ModelFile, scope: ValidationScope) ->
 }
 
 /// Appends localized errors for document constraints with blank expressions or messages.
+///
+/// Child instance snapshots are not checked here: they mirror the child component, which is
+/// fixed at its source, and blank expressions still fail expression validation.
 fn collect_constraint_errors(
     constraints: &ConstraintObjectDefinition,
     errors: &mut MessageCollector,
@@ -1917,7 +1920,7 @@ mod tests {
         assert_eq!(model.validate_for_write().unwrap_err().len(), 2);
 
         let component = ComponentFile::new(
-            metadata,
+            metadata.clone(),
             ComponentSource::File {
                 path: "test.hxc".into(),
             },
@@ -1931,9 +1934,60 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::default(),
             VariableObjectDefinition::default(),
-            invalid,
+            invalid.clone(),
         )
         .unwrap();
         assert_eq!(component.validate_for_write().unwrap_err().len(), 2);
+
+        let child = ComponentInstance::new(
+            hrafnix_keys::component_key!("child").into(),
+            ComponentSource::File {
+                path: "child.hxc".into(),
+            },
+            metadata.clone(),
+            Position::new(0, 0),
+            Rotation::Degrees0,
+            GuiMetadata::new(Dimension::new(32, 32), Icon::File("icon.svg".into())),
+            Vec::new(),
+            hrafnix_datastore::frozen::ParameterObjectFrozen::new(
+                ParameterObjectDefinition::default(),
+            ),
+            VariableObjectDefinition::default(),
+            invalid,
+            Vec::new(),
+        );
+        let model_with_bad_child = ModelFile::new(
+            metadata.clone(),
+            Vec::new(),
+            Vec::new(),
+            &GlobalObjectFrozen::new(GlobalObjectDefinition::default()),
+            vec![child.clone()],
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
+        );
+        model_with_bad_child.validate_for_write().unwrap();
+
+        let component_with_bad_child = ComponentFile::new(
+            metadata,
+            ComponentSource::File {
+                path: "test.hxc".into(),
+            },
+            GuiMetadata::new(Dimension::new(32, 32), Icon::File("icon.svg".into())),
+            Vec::new(),
+            Vec::new(),
+            Vec::new(),
+            vec![child],
+            Vec::new(),
+            Vec::new(),
+            TranslationsFile::new("en".into(), BTreeMap::new()),
+            ParameterObjectDefinition::default(),
+            VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
+        )
+        .unwrap();
+        component_with_bad_child.validate_for_write().unwrap();
     }
 }

@@ -99,6 +99,7 @@ impl ComponentFile {
             &ports,
             &parameter_definition,
             &variable_definition,
+            &constraint_definition,
             &required_port_groups,
         );
         let mut component = Self {
@@ -254,7 +255,8 @@ impl ComponentFile {
     }
 
     /// Returns the BLAKE3 hash of the external interface: metadata, GUI metadata,
-    /// ports, parameter definitions, and derived required-port groups.
+    /// ports, parameter and variable definitions, declarative constraints, and
+    /// derived required-port groups.
     ///
     /// Equals [`ComponentInstance::interface_hash`] for an instance whose snapshot
     /// matches this component. Source provenance affects only [`Self::file_hash`].

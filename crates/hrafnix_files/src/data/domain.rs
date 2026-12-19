@@ -239,6 +239,7 @@ impl From<&ComponentInstance> for constant::ComponentInstance {
             instance.ports().iter().map(Into::into).collect(),
             instance.parameters().clone(),
             instance.variables().clone(),
+            instance.constraints().clone(),
             instance.required_port_groups().to_vec(),
         )
     }
@@ -256,6 +257,7 @@ impl From<&constant::ComponentInstance> for ComponentInstance {
             instance.ports().iter().map(Into::into).collect(),
             instance.parameters().clone(),
             instance.variables().clone(),
+            instance.constraints().clone(),
             instance.required_port_groups().to_vec(),
         )
     }
@@ -509,6 +511,7 @@ mod tests {
                     .finish(),
             ),
             hrafnix_datastore::definition::VariableObjectDefinition::default(),
+            hrafnix_datastore::definition::ConstraintObjectDefinition::default(),
             vec![vec![port_key!("flow").into()]],
         )
     }

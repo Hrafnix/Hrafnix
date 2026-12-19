@@ -68,7 +68,8 @@ fn instance(id: &str, source: Value) -> Value {
         "required_port_groups": [],
         "ports": [],
         "parameters": [],
-        "variables": []
+        "variables": [],
+        "constraints": []
     });
     value["source"] = source;
     value
