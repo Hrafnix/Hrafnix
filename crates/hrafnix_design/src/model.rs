@@ -1079,8 +1079,9 @@ impl Model {
     /// Runs the selected validation checks on one snapshot without touching disk.
     ///
     /// Expression checks evaluate parameter and variable defaults, model global settings,
-    /// and immediate instances' parameter expressions and variables in that order. If a stage
-    /// fails, dependent stages are skipped. Referenced component sources are not loaded.
+    /// declarative constraints, and immediate instances' parameter expressions, variables, and
+    /// constraints in that order. If a stage fails, dependent stages are skipped. Referenced
+    /// component sources are not loaded.
     ///
     /// Returns the collected diagnostics for the selected mode, attributed to this model's file.
     #[must_use]
@@ -1881,6 +1882,94 @@ mod tests {
             "design_instance_source_stale"
         );
         assert_eq!(model.snapshot(), before);
+    }
+
+    #[test]
+    fn expression_validation_evaluates_local_instance_constraints() {
+        use hrafnix_datastore::definition::{ConstraintDefinition, NumberDefinition};
+        use hrafnix_datastore::editable::ItemEditable;
+        use hrafnix_domain::constant::Rotation;
+        use hrafnix_keys::{parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        model.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_limit"),
+                    NumberDefinition::new_with_default("Limit", "10.0"),
+                )
+                .finish(),
+        );
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_min"),
+                    NumberDefinition::new_with_default("Min", "1.0"),
+                )
+                .with(
+                    parameter_key!("p_max"),
+                    NumberDefinition::new_with_default("Max", "2.0"),
+                )
+                .finish(),
+        );
+        definition.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_range"),
+                    NumberDefinition::new_with_default("Range", "p_max - p_min"),
+                )
+                .finish(),
+        );
+        definition.set_constraint_definition(
+            ConstraintObjectDefinition::builder()
+                .with(ConstraintDefinition::new(
+                    "v_range >= 0.0",
+                    "Minimum must not exceed maximum.",
+                ))
+                .finish(),
+        );
+        let instance = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        model.add_component(instance.clone()).unwrap();
+        assert!(model.validate(FileValidationMode::Expression).is_empty());
+
+        let mut parameters = instance.parameters().thaw();
+        parameters
+            .edit_item("p_min", |item| {
+                let ItemEditable::Number(number) = item else {
+                    panic!("expected number parameter");
+                };
+                number.set("p_limit");
+                Ok(())
+            })
+            .unwrap();
+        let mut updated: editable::ComponentInstance = instance.into();
+        updated.merge_parameters(&parameters.freeze());
+        model.set_components(vec![updated.into()]);
+        let diagnostics = model.validate(FileValidationMode::Expression);
+        assert_eq!(diagnostics.len(), 1);
+        let message = diagnostics.first().unwrap();
+        assert_eq!(
+            message.translate_data().message_key(),
+            "expression_engine_evaluation_constraint_failed"
+        );
+        assert_eq!(
+            message.translate_data().message_params()["message"],
+            "Minimum must not exceed maximum."
+        );
+        assert_eq!(message.category(), MessageCategory::Constraint);
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "first"
+        );
     }
 
     #[test]

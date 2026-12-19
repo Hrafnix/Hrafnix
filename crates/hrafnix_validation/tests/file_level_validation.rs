@@ -622,6 +622,231 @@ fn component_validation_uses_canonical_model_global_settings_without_a_model() {
 }
 
 #[test]
+fn document_constraints_are_checked_during_expression_validation() {
+    use hrafnix_datastore::definition::ConstraintDefinition;
+
+    let base = Model::empty(Metadata::new(
+        "Constrained".into(),
+        "".into(),
+        "".into(),
+        MinimumVersion::new(0, 1),
+    ));
+    let parameters = ParameterObjectDefinition::builder()
+        .with(
+            parameter_key!("p_min"),
+            NumberDefinition::new_with_default("Min", "10.0"),
+        )
+        .with(
+            parameter_key!("p_max"),
+            NumberDefinition::new_with_default("Max", "5.0"),
+        )
+        .finish();
+    let constraints = ConstraintObjectDefinition::builder()
+        .with(ConstraintDefinition::new(
+            "p_min <= p_max",
+            "min_exceeds_max",
+        ))
+        .finish();
+    let model = Model::new(
+        base.metadata().clone(),
+        Vec::new(),
+        Vec::new(),
+        base.global_settings(),
+        Vec::new(),
+        Vec::new(),
+        base.translations().clone(),
+        parameters,
+        VariableObjectDefinition::builder().finish(),
+        constraints,
+    );
+
+    let errors = validate_model_snapshot(&model, FileValidationMode::Expression);
+    assert_eq!(errors.len(), 1);
+    let error = errors.first().unwrap();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "expression_engine_evaluation_constraint_failed"
+    );
+    assert_eq!(
+        error.translate_data().message_params()["message"],
+        "min_exceeds_max"
+    );
+    assert_eq!(
+        error.item_path().map(ToString::to_string),
+        Some("constraints/0".to_owned())
+    );
+}
+
+#[test]
+fn child_builtin_constraints_are_checked_during_expression_validation() {
+    use hrafnix_built_in_registry::registry;
+    use hrafnix_datastore::editable::ItemEditable;
+    use hrafnix_keys::builtin_component_key;
+
+    let key = builtin_component_key!("signal", "second_order_transfer_function", 1);
+    let definition = registry::get(&key.into()).unwrap();
+    let mut parameters =
+        ParameterObjectFrozen::new(definition.parameters().into_definition()).thaw();
+    for coef in ["p_b_2", "p_b_1", "p_b_0"] {
+        parameters
+            .edit_item(coef, |item| {
+                let ItemEditable::Number(number) = item else {
+                    panic!("expected number parameter");
+                };
+                number.set("0.0");
+                Ok(())
+            })
+            .unwrap();
+    }
+    let instance = ComponentInstance::new(
+        component_key!("tf").into(),
+        ComponentSource::Builtin { key: key.into() },
+        Metadata::new(
+            definition.display_name().into(),
+            definition.description().into(),
+            "".into(),
+            definition.minimum_version(),
+        ),
+        Position::new(0, 0),
+        Rotation::Degrees0,
+        GuiMetadata::new(Dimension::new(32, 32), Icon::Builtin),
+        Vec::new(),
+        parameters.freeze(),
+        definition.variables().into_definition(),
+        definition.constraint_definition().into_owned(),
+        Vec::new(),
+    );
+    let base = Model::empty(Metadata::new(
+        "WithBuiltin".into(),
+        "".into(),
+        "".into(),
+        MinimumVersion::new(0, 1),
+    ));
+    let model = Model::new(
+        base.metadata().clone(),
+        Vec::new(),
+        Vec::new(),
+        base.global_settings(),
+        vec![instance],
+        Vec::new(),
+        base.translations().clone(),
+        ParameterObjectDefinition::builder().finish(),
+        VariableObjectDefinition::builder().finish(),
+        ConstraintObjectDefinition::builder().finish(),
+    );
+
+    let errors = validate_model_snapshot(&model, FileValidationMode::Expression);
+    assert_eq!(errors.len(), 1);
+    let error = errors.first().unwrap();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "built_in_registry_transfer_function_zero_denominator"
+    );
+    assert_eq!(error.category(), MessageCategory::Constraint);
+    assert_eq!(
+        error.object_path().map(ToString::to_string),
+        Some("tf".to_owned())
+    );
+}
+
+#[test]
+fn unregistered_builtin_constraint_messages_are_reported_as_text() {
+    use hrafnix_datastore::definition::ConstraintDefinition;
+    use hrafnix_keys::builtin_component_key;
+
+    let instance = ComponentInstance::new(
+        component_key!("missing").into(),
+        ComponentSource::Builtin {
+            key: builtin_component_key!("unregistered", "missing", 1).into(),
+        },
+        metadata("Missing"),
+        Position::new(0, 0),
+        Rotation::Degrees0,
+        GuiMetadata::new(Dimension::new(32, 32), Icon::Builtin),
+        Vec::new(),
+        ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
+        VariableObjectDefinition::default(),
+        ConstraintObjectDefinition::builder()
+            .with(ConstraintDefinition::new(
+                "1.0 > 2.0",
+                "built_in_registry_lower_limit_exceeds_upper_limit",
+            ))
+            .finish(),
+        Vec::new(),
+    );
+    let model = make_model(
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        default_model_global_settings(),
+        vec![instance],
+    );
+
+    let errors = validate_model_snapshot(&model, FileValidationMode::Expression);
+    assert_eq!(errors.len(), 1);
+    let error = errors.first().unwrap();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "expression_engine_evaluation_constraint_failed"
+    );
+    assert_eq!(
+        error.translate_data().message_params()["message"],
+        "built_in_registry_lower_limit_exceeds_upper_limit"
+    );
+    assert_eq!(
+        error.object_path().map(ToString::to_string),
+        Some("missing".to_owned())
+    );
+}
+
+#[test]
+fn model_document_constraints_can_reference_model_global_settings() {
+    use hrafnix_datastore::definition::ConstraintDefinition;
+
+    let base = Model::empty(Metadata::new(
+        "GlobalConstrained".into(),
+        "".into(),
+        "".into(),
+        MinimumVersion::new(0, 1),
+    ));
+    let parameters = ParameterObjectDefinition::builder()
+        .with(
+            parameter_key!("p_period"),
+            NumberWithUnitsDefinition::new_with_default("Period", "20.0", UnitId::Time_Second),
+        )
+        .finish();
+    let constraints = ConstraintObjectDefinition::builder()
+        .with(ConstraintDefinition::new(
+            "p_period <= g_stop_time",
+            "Period must not exceed simulation stop time.",
+        ))
+        .finish();
+    let model = Model::new(
+        base.metadata().clone(),
+        Vec::new(),
+        Vec::new(),
+        base.global_settings(),
+        Vec::new(),
+        Vec::new(),
+        base.translations().clone(),
+        parameters,
+        VariableObjectDefinition::builder().finish(),
+        constraints,
+    );
+
+    let errors = validate_model_snapshot(&model, FileValidationMode::Expression);
+    assert_eq!(errors.len(), 1);
+    let error = errors.first().unwrap();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "expression_engine_evaluation_constraint_failed"
+    );
+    assert_eq!(
+        error.translate_data().message_params()["message"],
+        "Period must not exceed simulation stop time."
+    );
+}
+
+#[test]
 fn model_validation_surfaces_warnings_without_errors_or_skipping_children() {
     let parameters = ParameterObjectDefinition::builder()
         .with(
