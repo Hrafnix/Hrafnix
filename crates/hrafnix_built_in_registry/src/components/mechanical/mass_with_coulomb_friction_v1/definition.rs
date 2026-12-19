@@ -104,5 +104,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             true
         ),
     ],
-    check_constraints = crate::constraints::check_min_max_position,
+    constraints = [crate::constraints::MIN_MAX_POSITION],
 );

@@ -54,5 +54,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
-    check_constraints = crate::constraints::check_first_order_denominator,
+    constraints = [crate::constraints::FIRST_ORDER_DENOMINATOR],
 );

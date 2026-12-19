@@ -1,11 +1,19 @@
 use super::component_deprecation::ComponentDeprecation;
 use super::icon_definition::IconDefinition;
 use super::port_definition::PortDefinition;
-use hrafnix_datastore::compile_time::{ParameterObjectCompileTime, VariableObjectCompileTime};
+use crate::registry;
+use hrafnix_datastore::compile_time::{
+    ConstraintObjectCompileTime, ParameterObjectCompileTime, VariableObjectCompileTime,
+};
+use hrafnix_datastore::definition::ConstraintObjectDefinition;
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
+use hrafnix_expression_engine::prelude::{
+    ConstraintMessages, ExpressionEngine, ParameterObjectComputedData, VariableObjectComputedData,
+};
 use hrafnix_keys::{ConstBuiltinComponentKey, ConstPaletteCategoryKey};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
+use std::borrow::Cow;
 
 /// Function that validates relationships between evaluated parameters and variables.
 pub type ConstraintCheckFn =
@@ -36,7 +44,9 @@ pub struct BuiltInComponentDefinition {
     search_terms: &'static [&'static str],
     /// Advisory removal notice for the component or this version.
     deprecation: Option<ComponentDeprecation>,
-    /// Optional cross-item constraint validator for evaluated parameters and variables.
+    /// Declarative boolean constraints evaluated against parameters and variables.
+    constraints: ConstraintObjectCompileTime,
+    /// Optional Rust validator for structural checks that cannot be expressed declaratively.
     check_constraints: Option<ConstraintCheckFn>,
 }
 
@@ -56,6 +66,7 @@ impl BuiltInComponentDefinition {
         ports: &'static [PortDefinition],
         search_terms: &'static [&'static str],
         deprecation: Option<ComponentDeprecation>,
+        constraints: ConstraintObjectCompileTime,
         check_constraints: Option<ConstraintCheckFn>,
     ) -> Self {
         if let Some(notice) = deprecation {
@@ -76,6 +87,7 @@ impl BuiltInComponentDefinition {
             ports,
             search_terms,
             deprecation,
+            constraints,
             check_constraints,
         }
     }
@@ -157,20 +169,61 @@ impl BuiltInComponentDefinition {
         self.ports
     }
 
-    /// Checks relationships between evaluated parameters and variables.
+    /// Returns the component's declarative boolean constraints.
+    #[must_use]
+    pub const fn constraints(&self) -> ConstraintObjectCompileTime {
+        self.constraints
+    }
+
+    /// Returns the runtime form of [`Self::constraints`].
     ///
-    /// Components without cross-item constraints accept the evaluated values.
+    /// Registered definitions borrow a copy built once on first use; unregistered
+    /// definitions build a new one.
+    #[must_use]
+    pub fn constraint_definition(&self) -> Cow<'static, ConstraintObjectDefinition> {
+        registry::cached_constraint_definition(self).map_or_else(
+            || Cow::Owned(self.constraints.into_definition()),
+            Cow::Borrowed,
+        )
+    }
+
+    /// Checks declarative and structural constraints using a fresh [`ExpressionEngine`].
     ///
-    /// # Errors
-    ///
-    /// Returns localized messages for all failed constraints.
+    /// Components without constraints return an empty [`MessageCollector`].
+    #[must_use]
     pub fn check_constraints(
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
-    ) -> Result<(), MessageCollector> {
-        self.check_constraints
-            .map_or(Ok(()), |check| check(parameters, variables))
+    ) -> MessageCollector {
+        let engine = ExpressionEngine::new();
+        self.check_constraints_with_engine(&engine, parameters, variables)
+    }
+
+    /// Checks declarative and structural constraints using the provided [`ExpressionEngine`].
+    #[must_use]
+    pub fn check_constraints_with_engine(
+        &self,
+        engine: &ExpressionEngine,
+        parameters: &ParameterObjectComputedData,
+        variables: &VariableObjectComputedData,
+    ) -> MessageCollector {
+        let mut errors = MessageCollector::new();
+        if !self.constraints.is_empty() {
+            errors.extend(engine.evaluate_constraints(
+                parameters,
+                variables,
+                &self.constraint_definition(),
+                ConstraintMessages::TranslationKeys,
+                &Path::new("constraints"),
+            ));
+        }
+        if let Some(check) = self.check_constraints
+            && let Err(structural_errors) = check(parameters, variables)
+        {
+            errors.extend(structural_errors);
+        }
+        errors
     }
 }
 
@@ -224,12 +277,15 @@ impl BuiltInComponentDefinition {
 ///   Defaults to an empty array.
 /// - `deprecation = ...` (optional): a [`ComponentDeprecation`] notice for the component
 ///   or this version. The removal release must be newer than `minimum_version`.
-/// - `check_constraints = ...` (optional): [`ConstraintCheckFn`] validating cross-item
-///   relationships between evaluated parameters and variables.
+/// - `constraints = [...]` (optional): `ConstraintCompileTime` boolean expressions over
+///   parameters and variables, each with a translation key reported when it is `false`.
+///   Defaults to an empty array.
+/// - `check_constraints = ...` (optional): [`ConstraintCheckFn`] for structural checks
+///   that cannot be expressed declaratively.
 ///
 /// # Examples
 /// ```text
-/// const DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+/// static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
 ///     builtin_component_key!("builtin", "adder", 1),
 ///     "Adder",
 ///     "Adds two scalar input values.",
@@ -265,6 +321,7 @@ macro_rules! built_in_component_definition {
         [$($port:expr),* $(,)?]
         $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, deprecation = $deprecation:expr)?
+        $(, constraints = [$($constraint:expr),* $(,)?])?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         built_in_component_definition!(
@@ -279,6 +336,7 @@ macro_rules! built_in_component_definition {
             &[$($port),*]
             $(, search_terms = [$($search_term),*])?
             $(, deprecation = $deprecation)?
+            $(, constraints = [$($constraint),*])?
             $(, check_constraints = $check_constraints)?,
         )
     };
@@ -294,6 +352,7 @@ macro_rules! built_in_component_definition {
         $ports:expr
         $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, deprecation = $deprecation:expr)?
+        $(, constraints = [$($constraint:expr),* $(,)?])?
         $(, check_constraints = $check_constraints:expr)? $(,)?
     ) => {
         const {
@@ -303,6 +362,7 @@ macro_rules! built_in_component_definition {
             use $crate::definitions::component_deprecation::ComponentDeprecation;
             use $crate::definitions::icon_definition::IconDefinition;
             use $crate::definitions::port_definition::PortDefinition;
+            use ::hrafnix_datastore::compile_time::ConstraintObjectCompileTime;
 
             let key: ::hrafnix_keys::ConstBuiltinComponentKey = $key;
             let category_key = ::hrafnix_keys::ConstPaletteCategoryKey::new(
@@ -319,6 +379,10 @@ macro_rules! built_in_component_definition {
                     let value = Some($deprecation);
                 )?
                 value
+            };
+            let constraints: ConstraintObjectCompileTime = {
+                #[allow(clippy::disallowed_methods)]
+                ConstraintObjectCompileTime::__new(&[$($($constraint),*)?])
             };
             let check_constraints: Option<ConstraintCheckFn> = {
                 let value: Option<ConstraintCheckFn> = None;
@@ -375,6 +439,7 @@ macro_rules! built_in_component_definition {
                 ports,
                 &[$($($search_term),*)?],
                 deprecation,
+                constraints,
                 check_constraints,
             )
         }
@@ -629,19 +694,17 @@ mod tests {
         assert!(
             V1_DEFINITION
                 .check_constraints(&parameters, &variables)
-                .is_ok()
+                .is_empty()
         );
         assert!(
             CHECKED_DEFINITION
                 .check_constraints(&parameters, &variables)
-                .is_ok()
+                .is_empty()
         );
 
         for (a, b, expected_count) in [("1.0", "-1.0", 1), ("0.0", "-0.0", 2), ("2.0", "2.0", 1)] {
             let (parameters, variables) = evaluate(a, b);
-            let errors = CHECKED_DEFINITION
-                .check_constraints(&parameters, &variables)
-                .unwrap_err();
+            let errors = CHECKED_DEFINITION.check_constraints(&parameters, &variables);
             assert_eq!(errors.len(), 1, "expected exactly one distinct diagnostic");
             let error = errors.first().unwrap();
             assert_eq!(error.occurrence_count(), expected_count);

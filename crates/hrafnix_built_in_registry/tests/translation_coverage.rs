@@ -1,7 +1,7 @@
 //! Ensures every user-facing built-in registry label has a catalog translation.
 
 use hrafnix_built_in_registry::registry::definitions;
-use hrafnix_datastore::compile_time::{ItemCompileTime, MapItemCompileTime};
+use hrafnix_datastore::compile_time::{ConstraintCompileTime, ItemCompileTime, MapItemCompileTime};
 use hrafnix_shareable_string::SharedStringStore;
 use hrafnix_translation::generate_translation_map;
 use std::collections::BTreeSet;
@@ -191,5 +191,20 @@ fn every_built_in_label_has_a_translation() {
     assert!(
         missing.is_empty(),
         "built-in labels missing translations: {missing:#?}"
+    );
+}
+
+#[test]
+fn every_built_in_constraint_message_has_a_translation() {
+    let map = generate_translation_map(&SharedStringStore::new());
+    let missing: BTreeSet<_> = definitions()
+        .flat_map(|definition| definition.constraints().items().iter())
+        .map(ConstraintCompileTime::message)
+        .filter(|message| !map.contains_key(message))
+        .collect();
+
+    assert!(
+        missing.is_empty(),
+        "built-in constraint messages missing translations: {missing:#?}"
     );
 }

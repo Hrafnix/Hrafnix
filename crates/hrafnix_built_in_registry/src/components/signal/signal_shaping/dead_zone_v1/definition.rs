@@ -45,5 +45,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
-    check_constraints = crate::constraints::check_dead_zone_bounds,
+    constraints = [crate::constraints::DEAD_ZONE_BOUNDS],
 );

@@ -51,5 +51,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         (32, 16),
         false
     ),],
-    check_constraints = crate::constraints::check_start_stop_times,
+    constraints = [crate::constraints::START_STOP_TIMES],
 );
