@@ -26,7 +26,7 @@ toml = "1.2.3"
 unicode-normalization = "0.1.26"
 
 # Optional dependencies
-hotpath = { version = "0.33.3", default-features = false }
+hotpath = { version = "0.34.0", default-features = false }
 
 hrafnix_common = { path = "crates/hrafnix_common" }
 hrafnix_built_in_registry = { path = "crates/hrafnix_built_in_registry" }
