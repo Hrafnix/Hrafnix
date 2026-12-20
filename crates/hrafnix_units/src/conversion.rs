@@ -1,5 +1,6 @@
 use crate::unit_definitions::{UnitFamilyId, UnitId};
 use hrafnix_common::math::canonicalize_f64;
+use std::cmp::Ordering;
 use std::ops::{Add, Div, Mul, Sub};
 
 #[allow(
@@ -426,7 +427,7 @@ pub fn convert(value: f64, from_unit: UnitId, to_unit: UnitId) -> Result<f64, St
                 value.sub(32.0).mul_add(5.0.div(9.0), 273.15)
             }
             (UnitId::Temperature_Kelvin, UnitId::Temperature_Fahrenheit) => {
-                value.sub(273.15).mul_add(9.0.div(5.0), 32.0)
+                kelvin_to_fahrenheit(value)
             }
             (UnitId::Temperature_Celsius, kelvin) => value.add(273.15).div(convert_to_base(kelvin)),
             (UnitId::Temperature_Fahrenheit, kelvin) => value
@@ -434,10 +435,9 @@ pub fn convert(value: f64, from_unit: UnitId, to_unit: UnitId) -> Result<f64, St
                 .mul_add(5.0.div(9.0), 273.15)
                 .div(convert_to_base(kelvin)),
             (kelvin, UnitId::Temperature_Celsius) => value.mul(convert_to_base(kelvin)).sub(273.15),
-            (kelvin, UnitId::Temperature_Fahrenheit) => value
-                .mul(convert_to_base(kelvin))
-                .sub(273.15)
-                .mul_add(9.0.div(5.0), 32.0),
+            (kelvin, UnitId::Temperature_Fahrenheit) => {
+                kelvin_to_fahrenheit(value.mul(convert_to_base(kelvin)))
+            }
             (from_kelvin, to_kelvin) => {
                 value.mul(convert_to_base(from_kelvin).div(convert_to_base(to_kelvin)))
             }
@@ -467,11 +467,73 @@ pub fn convert(value: f64, from_unit: UnitId, to_unit: UnitId) -> Result<f64, St
         .ok_or_else(|| "Unit conversion result must be finite".into())
 }
 
+/// Converts a temperature in kelvin to degrees Fahrenheit.
+fn kelvin_to_fahrenheit(value: f64) -> f64 {
+    value.sub(273.15).mul_add(9.0.div(5.0), 32.0)
+}
+
+/// Rounds a base-unit bound into the given unit, allowing overflow to infinity.
+#[must_use]
+pub fn base_unit_bound_in_unit(bound: f64, unit: UnitId) -> f64 {
+    if unit == UnitId::Temperature_Celsius {
+        bound.sub(273.15)
+    } else if unit == UnitId::Temperature_Fahrenheit {
+        // Rearrange the affine conversion to avoid rounding the Kelvin offset before scaling.
+        let scaled = bound.mul(9.0);
+        if bound > 0.0 && scaled.is_finite() {
+            scaled.sub(2298.35).div(5.0)
+        } else {
+            bound.mul_add(9.0.div(5.0), -459.67)
+        }
+    } else {
+        bound.div(convert_to_base(unit))
+    }
+}
+
+/// Compares a finite value with a bound expressed in its unit family's base unit.
+///
+/// The value is compared in both directions: against the bound rounded into the
+/// value's unit, and converted into the base unit against the bound. It orders
+/// below or above the bound only when both directions agree; otherwise it lies
+/// within conversion rounding of the bound and compares equal. Both directions
+/// are monotonic, so the combined ordering is monotonic as well. A bound that
+/// overflows in the value's unit still orders correctly against every finite value.
+/// Bounds that round to exactly zero in the value's unit compare only in that unit.
+#[must_use]
+pub fn compare_to_base_unit_bound(value: f64, unit: UnitId, bound: f64) -> Option<Ordering> {
+    let converted_bound = base_unit_bound_in_unit(bound, unit);
+    if converted_bound == 0.0
+        && bound != 0.0
+        && value == 0.0
+        && !matches!(
+            unit,
+            UnitId::Temperature_Celsius | UnitId::Temperature_Fahrenheit
+        )
+    {
+        return 0.0_f64.partial_cmp(&bound);
+    }
+    let in_unit = value.partial_cmp(&converted_bound)?;
+    if converted_bound == 0.0 || !bound.is_finite() {
+        return Some(in_unit);
+    }
+    let base_unit = unit.family_id().unit_ids().first().copied().unwrap_or(unit);
+    let Ok(value_in_base) = convert(value, unit, base_unit) else {
+        return Some(in_unit);
+    };
+    let in_base = value_in_base.partial_cmp(&bound)?;
+    Some(if in_unit == in_base {
+        in_unit
+    } else {
+        Ordering::Equal
+    })
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
-    use super::{convert, convert_to_base};
+    use super::{compare_to_base_unit_bound, convert, convert_to_base};
     use crate::unit_definitions::{UnitFamilyId, UnitId};
+    use std::cmp::Ordering;
     use std::ops::{Div, Mul, Sub};
 
     const COMPONENT_FAMILIES: [UnitFamilyId; 10] = [
@@ -1659,5 +1721,163 @@ mod tests {
 
             assert!(units > 0, "{family:?} must contain at least one unit");
         }
+    }
+
+    #[test]
+    fn compare_to_base_unit_bound_handles_proportional_and_underflow_cases() {
+        assert_eq!(
+            compare_to_base_unit_bound(35.0, UnitId::Length_Centimeter, 0.35),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(42.0, UnitId::None, 42.0),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(1e308, UnitId::Length_Kilometer, 1.0),
+            Some(Ordering::Greater)
+        );
+        // Bound overflows when converted to picometers, yet still orders above every finite value.
+        assert_eq!(
+            compare_to_base_unit_bound(f64::MAX, UnitId::Length_Picometer, 1e300),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(f64::MIN, UnitId::Length_Picometer, -1e300),
+            Some(Ordering::Greater)
+        );
+        // Tiny non-zero bounds that underflow to 0.0 in kilometers still order strictly against 0.0.
+        let tiny = f64::from_bits(1);
+        assert_eq!(
+            compare_to_base_unit_bound(0.0, UnitId::Length_Kilometer, tiny),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(0.0, UnitId::Length_Kilometer, -tiny),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(-0.0, UnitId::Length_Kilometer, tiny),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(f64::NAN, UnitId::Length_Meter, 1.0),
+            None
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(1.0, UnitId::Length_Meter, f64::NAN),
+            None
+        );
+        // Bounds that round away from an exactly converted value still compare equal.
+        assert_eq!(
+            compare_to_base_unit_bound(7.0, UnitId::Length_Centimeter, 0.07),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(29.0, UnitId::Length_Centimeter, 0.29),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(6.999_999_99, UnitId::Length_Centimeter, 0.07),
+            Some(Ordering::Less)
+        );
+    }
+
+    #[test]
+    fn compare_to_base_unit_bound_handles_celsius_and_fahrenheit_cases() {
+        assert_eq!(
+            compare_to_base_unit_bound(0.0, UnitId::Temperature_Celsius, 273.15),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(-0.01, UnitId::Temperature_Celsius, 273.15),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(100.0, UnitId::Temperature_Celsius, 373.15),
+            Some(Ordering::Equal)
+        );
+
+        assert_eq!(
+            compare_to_base_unit_bound(32.0, UnitId::Temperature_Fahrenheit, 273.15),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(-400.0, UnitId::Temperature_Fahrenheit, 33.15),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(-459.67, UnitId::Temperature_Fahrenheit, 0.0),
+            Some(Ordering::Equal)
+        );
+        assert_ne!(
+            compare_to_base_unit_bound(-459.67, UnitId::Temperature_Fahrenheit, -1e-20),
+            Some(Ordering::Less)
+        );
+        // Values that round onto the bound in Kelvin compare equal; the next value orders above it.
+        assert_eq!(
+            compare_to_base_unit_bound(
+                (-400.0_f64).next_up(),
+                UnitId::Temperature_Fahrenheit,
+                33.15
+            ),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(
+                (-400.0_f64).next_up().next_up(),
+                UnitId::Temperature_Fahrenheit,
+                33.15
+            ),
+            Some(Ordering::Greater)
+        );
+        // Values between the two rounded representations of a bound compare equal.
+        let fahrenheit = convert(
+            300.0,
+            UnitId::Temperature_Kelvin,
+            UnitId::Temperature_Fahrenheit,
+        )
+        .unwrap();
+        assert_eq!(
+            compare_to_base_unit_bound(
+                fahrenheit.next_down(),
+                UnitId::Temperature_Fahrenheit,
+                300.0
+            ),
+            Some(Ordering::Equal)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(
+                80.33_f64.next_down(),
+                UnitId::Temperature_Fahrenheit,
+                300.0
+            ),
+            Some(Ordering::Less)
+        );
+        // Bounds where `bound * 9.0` overflows exercise the `mul_add` fallback branch.
+        assert_eq!(
+            compare_to_base_unit_bound(5.3e307, UnitId::Temperature_Fahrenheit, 3e307),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(5.5e307, UnitId::Temperature_Fahrenheit, 3e307),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(f64::MAX, UnitId::Temperature_Fahrenheit, 1e308),
+            Some(Ordering::Less)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(f64::MIN, UnitId::Temperature_Fahrenheit, -1e308),
+            Some(Ordering::Greater)
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(0.0, UnitId::Temperature_Fahrenheit, f64::NAN),
+            None
+        );
+        assert_eq!(
+            compare_to_base_unit_bound(80.33, UnitId::Temperature_Fahrenheit, 300.0),
+            Some(Ordering::Equal)
+        );
     }
 }
