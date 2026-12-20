@@ -39,6 +39,7 @@ hrafnix_message = { path = "crates/hrafnix_message" }
 hrafnix_shareable_string = { path = "crates/hrafnix_shareable_string" }
 hrafnix_translation = { path = "crates/hrafnix_translation" }
 hrafnix_units = { path = "crates/hrafnix_units" }
+hrafnix_validation = { path = "crates/hrafnix_validation" }
 
 [workspace.lints.rust]
 deprecated_safe = { level = "warn", priority = -1 }

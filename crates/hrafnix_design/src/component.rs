@@ -1,4 +1,3 @@
-use crate::ValidationMode;
 use crate::common;
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
@@ -21,6 +20,7 @@ use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, Message
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_validation::file_level_validation::{FileValidationMode, validate_component_snapshot};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
@@ -1419,7 +1419,7 @@ impl ComponentData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// Use [`Self::validate`] with [`FileValidationMode::Structure`] to check the document
 /// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
@@ -1526,8 +1526,8 @@ impl Component {
     /// # Errors
     ///
     /// Returns the collected diagnostics for the selected mode, attributed to this component's file.
-    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
-        crate::validation::validate_component(&self.snapshot(), mode)
+    pub fn validate(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+        validate_component_snapshot(&self.snapshot(), mode)
             .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
@@ -2181,7 +2181,7 @@ impl Component {
     /// Endpoints may refer to a nested instance or an interface node. The wire
     /// keeps its list position and bend points, even when both endpoints change.
     /// Connection semantics such as port compatibility are checked by
-    /// [`Self::validate`] with [`ValidationMode::Structure`].
+    /// [`Self::validate`] with [`FileValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -2876,7 +2876,7 @@ mod tests {
             component.connections(),
             vec![wire("entry", "replacement", "child", "in"), incoming]
         );
-        component.validate(ValidationMode::Structure).unwrap();
+        component.validate(FileValidationMode::Structure).unwrap();
         component.save().unwrap();
         let reopened = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
         assert_eq!(reopened.connections(), component.connections());
@@ -3855,10 +3855,10 @@ mod tests {
         .unwrap();
 
         let component = project.open_component(name).unwrap();
-        assert!(component.validate(ValidationMode::Structure).is_err());
+        assert!(component.validate(FileValidationMode::Structure).is_err());
         assert!(component.save().is_err());
         component.set_interface_components(Vec::new());
-        component.validate(ValidationMode::Structure).unwrap();
+        component.validate(FileValidationMode::Structure).unwrap();
         component.save().unwrap();
         assert_eq!(
             project.open_component(name).unwrap().interface_components(),
@@ -4113,8 +4113,8 @@ mod tests {
             .required_port_groups_mut()
             .push(vec![port_key!("in").into()]);
         copy.set_components(vec![child.into()]);
-        assert!(copy.validate(ValidationMode::Structure).is_err());
-        copy.validate(ValidationMode::Save).unwrap();
+        assert!(copy.validate(FileValidationMode::Structure).is_err());
+        copy.validate(FileValidationMode::Save).unwrap();
         ComponentFile::try_from(&copy.snapshot())
             .unwrap()
             .validate_for_write()
@@ -4123,7 +4123,7 @@ mod tests {
         assert!(copy.file_path().is_file());
         let reopened = Component::open(&target_project, name).unwrap();
         assert_eq!(reopened.components(), copy.components());
-        assert!(reopened.validate(ValidationMode::Structure).is_err());
+        assert!(reopened.validate(FileValidationMode::Structure).is_err());
     }
 
     #[test]
@@ -4329,16 +4329,20 @@ mod tests {
         let snapshot = component.snapshot();
         let bytes = fs::read(component.file_path()).unwrap();
 
-        let structure = component.validate(ValidationMode::Structure).unwrap_err();
+        let structure = component
+            .validate(FileValidationMode::Structure)
+            .unwrap_err();
         assert!(structure.iter().all(|message| {
             message.translate_data().message_key() == "files_component_dimensions_too_small"
         }));
-        let expressions = component.validate(ValidationMode::Expression).unwrap_err();
+        let expressions = component
+            .validate(FileValidationMode::Expression)
+            .unwrap_err();
         assert!(expressions.iter().all(|message| {
             message.translate_data().message_key()
                 == "expression_engine_evaluation_division_by_zero"
         }));
-        let diagnostics = component.validate(ValidationMode::Full).unwrap_err();
+        let diagnostics = component.validate(FileValidationMode::Full).unwrap_err();
         let path = Path::new(component.file_path().as_str());
         assert!(
             diagnostics

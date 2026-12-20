@@ -1,0 +1,17 @@
+[package]
+name = "hrafnix_validation"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+hrafnix_datastore.workspace = true
+hrafnix_domain.workspace = true
+hrafnix_expression_engine.workspace = true
+hrafnix_files.workspace = true
+hrafnix_message.workspace = true
+
+[lints]
+workspace = true
