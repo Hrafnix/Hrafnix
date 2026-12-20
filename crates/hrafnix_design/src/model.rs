@@ -17,6 +17,7 @@ use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
+use hrafnix_model_settings::reconcile_model_global_settings;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_validation::file_level_validation::{FileValidationMode, validate_model_snapshot};
 use parking_lot::{Mutex, RwLock};
@@ -470,8 +471,9 @@ impl ModelData {
         self.global_settings.read().clone()
     }
 
-    /// Replaces the complete frozen settings schema and values as one edit.
-    pub(crate) fn set_global_settings(&self, mut settings: GlobalObjectFrozen) {
+    /// Replaces the frozen global settings values reconciled onto Hrafnix's canonical schema.
+    pub(crate) fn set_global_settings(&self, settings: &GlobalObjectFrozen) {
+        let mut settings = reconcile_model_global_settings(settings);
         settings.launder(self.shared_string_store());
         let _mutation = self.mutation_lock.lock();
         *self.global_settings.write() = settings;
@@ -815,7 +817,7 @@ impl ModelData {
             self.metadata(),
             self.foreground_decorations(),
             self.background_decorations(),
-            self.global_settings(),
+            &self.global_settings(),
             self.components(),
             self.connections(),
             self.translations(),
@@ -1440,10 +1442,11 @@ impl Model {
         self.data.global_settings()
     }
 
-    /// Replaces the complete frozen global-settings schema and values.
+    /// Replaces frozen global settings values, reconciling onto Hrafnix's canonical schema.
     ///
-    /// Use [`Self::merge_global_settings`] to edit values while retaining current definitions.
-    pub fn set_global_settings(&self, settings: GlobalObjectFrozen) {
+    /// Missing canonical settings reset to defaults and non-canonical keys are ignored.
+    /// Use [`Self::merge_global_settings`] to edit a subset of values while retaining other current values.
+    pub fn set_global_settings(&self, settings: &GlobalObjectFrozen) {
         self.data.set_global_settings(settings);
     }
 
@@ -4134,7 +4137,7 @@ mod tests {
         use hrafnix_domain::Icon;
         use hrafnix_domain::constant::{Dimension, GuiMetadata, Rotation};
         use hrafnix_domain::source::ComponentSource;
-        use hrafnix_keys::{global_key, parameter_key, variable_key};
+        use hrafnix_keys::{parameter_key, variable_key};
 
         let directory = TestDirectory::new();
         let project = directory.project();
@@ -4155,14 +4158,16 @@ mod tests {
                 )
                 .finish(),
         );
-        model.set_global_settings(GlobalObjectFrozen::new(
-            GlobalObjectDefinition::builder()
-                .with(
-                    global_key!("g_scale"),
-                    NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
-                )
-                .finish(),
-        ));
+        let mut globals = model.global_settings().thaw();
+        globals
+            .edit_item("g_stop_time", |item| {
+                item.get_mut_number_with_units()
+                    .unwrap()
+                    .set("v_output + 1.0");
+                Ok(())
+            })
+            .unwrap();
+        model.set_global_settings(&globals.freeze());
         let child = |id, position, expression| {
             ComponentInstance::new(
                 id,
@@ -4190,14 +4195,14 @@ mod tests {
             .add_component(child(
                 component_key!("valid").into(),
                 Position::new(50, 0),
-                "g_scale + v_output + p_input",
+                "g_stop_time + v_output + p_input",
             ))
             .unwrap();
         assert_eq!(model.validate(FileValidationMode::Full), Ok(()));
 
         for id in [component_key!("first"), component_key!("second")] {
             model
-                .add_component(child(id.into(), Position::new(0, 0), "g_scale / 0.0"))
+                .add_component(child(id.into(), Position::new(0, 0), "g_stop_time / 0.0"))
                 .unwrap();
         }
 
@@ -4453,5 +4458,31 @@ mod tests {
         assert_eq!(refreshed.rotation(), stale_builtin.rotation());
         model.set_components(vec![refreshed]);
         assert!(model.check_component_sources().is_ok());
+    }
+
+    #[test]
+    fn set_global_settings_reconciles_to_canonical_schema_across_save_and_reload() {
+        use hrafnix_datastore::definition::NumberDefinition;
+        use hrafnix_keys::global_key;
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let non_canonical = GlobalObjectFrozen::new(
+            GlobalObjectDefinition::builder()
+                .with(
+                    global_key!("g_scale"),
+                    NumberDefinition::new_with_default("Scale", "2.0"),
+                )
+                .finish(),
+        );
+        model.set_global_settings(&non_canonical);
+        assert!(!model.global_settings().contains_key("g_scale"));
+        assert!(model.global_settings().contains_key("g_stop_time"));
+
+        let saved_settings = model.global_settings();
+        model.save().unwrap();
+        model.reload().unwrap();
+        assert_eq!(model.global_settings(), saved_settings);
     }
 }

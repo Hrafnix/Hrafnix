@@ -95,7 +95,7 @@ mod tests {
             ),
             Vec::new(),
             Vec::new(),
-            GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
+            &GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
             Vec::new(),
             Vec::new(),
             TranslationsFile::new("en".into(), BTreeMap::new()),
@@ -113,7 +113,35 @@ mod tests {
                     },
                     "parameter_definition": [], "variable_definition": [],
                     "foreground_decorations": [], "background_decorations": [],
-                    "global_settings": [], "components": [], "connections": [],
+                    "global_settings": [
+                        {
+                            "key": "g_start_time", "type": "number_with_units",
+                            "definition": {
+                                "description": "Simulation start time", "default": "0.0",
+                                "constraint": {"type": "min", "min": 0.0, "inclusive": true},
+                                "preferred_unit": "time_second"
+                            },
+                            "value": "0.0", "units": "u_time_second"
+                        },
+                        {
+                            "key": "g_stop_time", "type": "number_with_units",
+                            "definition": {
+                                "description": "Simulation stop time", "default": "10.0",
+                                "constraint": {"type": "min", "min": 0.0, "inclusive": false},
+                                "preferred_unit": "time_second"
+                            },
+                            "value": "10.0", "units": "u_time_second"
+                        },
+                        {
+                            "key": "g_time_step", "type": "number_with_units",
+                            "definition": {
+                                "description": "Simulation time step", "default": "0.001",
+                                "constraint": {"type": "min", "min": 0.0, "inclusive": false},
+                                "preferred_unit": "time_second"
+                            },
+                            "value": "0.001", "units": "u_time_second"
+                        }
+                    ], "components": [], "connections": [],
                     "translations": {"language": "en", "translations": {}}
                 }
             }),

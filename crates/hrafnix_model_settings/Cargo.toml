@@ -1,0 +1,19 @@
+[package]
+name = "hrafnix_model_settings"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+hrafnix_datastore.workspace = true
+hrafnix_units.workspace = true
+
+[dev-dependencies]
+hrafnix_expression_engine.workspace = true
+hrafnix_shareable_string.workspace = true
+hrafnix_translation.workspace = true
+
+[lints]
+workspace = true

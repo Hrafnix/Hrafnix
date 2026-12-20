@@ -224,14 +224,31 @@ fn populated_model_sections_round_trip_through_disk() {
     ]);
     model["global_settings"] = json!([
         {
-            "key": "g_steps", "type": "integer",
-            "definition": {"description": "Simulation steps", "default": "100", "constraint": {"type": "none"}},
-            "value": "50 * 4"
+            "key": "g_start_time", "type": "number_with_units",
+            "definition": {
+                "description": "Simulation start time", "default": "0.0",
+                "constraint": {"type": "min", "min": 0.0, "inclusive": true},
+                "preferred_unit": "time_second"
+            },
+            "value": "0.5", "units": "u_time_second"
         },
         {
-            "key": "g_label", "type": "string",
-            "definition": {"description": "Run label", "default": "\"Default\""},
-            "value": "\"Custom\""
+            "key": "g_stop_time", "type": "number_with_units",
+            "definition": {
+                "description": "Simulation stop time", "default": "10.0",
+                "constraint": {"type": "min", "min": 0.0, "inclusive": false},
+                "preferred_unit": "time_second"
+            },
+            "value": "20.0", "units": "u_time_second"
+        },
+        {
+            "key": "g_time_step", "type": "number_with_units",
+            "definition": {
+                "description": "Simulation time step", "default": "0.001",
+                "constraint": {"type": "min", "min": 0.0, "inclusive": false},
+                "preferred_unit": "time_second"
+            },
+            "value": "2.0", "units": "u_time_millisecond"
         }
     ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
@@ -249,24 +266,38 @@ fn populated_model_sections_round_trip_through_disk() {
 }
 
 #[test]
-fn global_map_settings_round_trip_and_propagate_value_schema_errors() {
+fn global_settings_reconcile_against_canonical_definition_and_propagate_schema_errors() {
     let directory = TestDirectory::new();
     let models_dir = directory.create_subdir("models");
-    let file_name = Utf8Path::new("global_map.hxm");
+    let file_name = Utf8Path::new("global_reconcile.hxm");
     let path = models_dir.join(file_name);
     let mut document: Value = serde_json::from_str(&minimal_text()).unwrap();
-    *document.pointer_mut("/model/global_settings").unwrap() = json!([{
-        "key": "g_labels",
-        "type": "map",
-        "definition": {
-            "description": "Labels",
-            "items": [
-                {"key": "name", "type": "string", "description": "", "default": ""}
-            ],
-            "default": null
+    *document.pointer_mut("/model/global_settings").unwrap() = json!([
+        {
+            "key": "g_stop_time",
+            "type": "number_with_units",
+            "definition": {
+                "description": "Stale description",
+                "default": "5.0",
+                "constraint": {"type": "none"},
+                "preferred_unit": "time_second"
+            },
+            "value": "25.0",
+            "units": "u_time_second"
         },
-        "value": {"first": ["sample"]}
-    }]);
+        {
+            "key": "g_labels",
+            "type": "map",
+            "definition": {
+                "description": "Labels",
+                "items": [
+                    {"key": "name", "type": "string", "description": "", "default": ""}
+                ],
+                "default": null
+            },
+            "value": {"first": ["sample"]}
+        }
+    ]);
     fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
     let model = read_model_file(&directory.path, file_name).unwrap();
     assert_eq!(model.validate(), Ok(()));
@@ -274,7 +305,11 @@ fn global_map_settings_round_trip_and_propagate_value_schema_errors() {
     write_model_file(&model, &directory.path, file_name).unwrap();
 
     let restored: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(restored, document);
+    let mut expected: Value = serde_json::from_str(&minimal_text()).unwrap();
+    *expected
+        .pointer_mut("/model/global_settings/1/value")
+        .unwrap() = json!("25.0");
+    assert_eq!(restored, expected);
     let reloaded = read_model_file(&directory.path, file_name).unwrap();
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, model);
@@ -285,7 +320,7 @@ fn global_map_settings_round_trip_and_propagate_value_schema_errors() {
         json!({"first": [{"parameter": "", "rows": [["table instead of string"]]}]}),
     ] {
         *document
-            .pointer_mut("/model/global_settings/0/value")
+            .pointer_mut("/model/global_settings/1/value")
             .unwrap() = value;
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
         let error = read_model_file(&directory.path, file_name).unwrap_err();

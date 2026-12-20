@@ -383,6 +383,7 @@ dependencies = [
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_model_settings",
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "hrafnix_validation",
@@ -397,6 +398,7 @@ dependencies = [
  "hrafnix_datastore",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_model_settings",
  "hrafnix_shareable_string",
 ]
 
@@ -428,6 +430,7 @@ dependencies = [
  "hrafnix_domain",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_model_settings",
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "hrafnix_units",
@@ -453,6 +456,17 @@ version = "0.1.0"
 dependencies = [
  "hotpath",
  "hrafnix_shareable_string",
+]
+
+[[package]]
+name = "hrafnix_model_settings"
+version = "0.1.0"
+dependencies = [
+ "hrafnix_datastore",
+ "hrafnix_expression_engine",
+ "hrafnix_shareable_string",
+ "hrafnix_translation",
+ "hrafnix_units",
 ]
 
 [[package]]
@@ -491,6 +505,7 @@ dependencies = [
  "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_model_settings",
 ]
 
 [[package]]

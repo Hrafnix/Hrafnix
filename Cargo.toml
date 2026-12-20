@@ -36,6 +36,7 @@ hrafnix_files = { path = "crates/hrafnix_files" }
 hrafnix_domain = { path = "crates/hrafnix_domain" }
 hrafnix_keys = { path = "crates/hrafnix_keys" }
 hrafnix_message = { path = "crates/hrafnix_message" }
+hrafnix_model_settings = { path = "crates/hrafnix_model_settings" }
 hrafnix_shareable_string = { path = "crates/hrafnix_shareable_string" }
 hrafnix_translation = { path = "crates/hrafnix_translation" }
 hrafnix_units = { path = "crates/hrafnix_units" }

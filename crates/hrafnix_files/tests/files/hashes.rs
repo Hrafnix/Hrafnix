@@ -119,14 +119,7 @@ fn document(root: &str) -> Value {
         ]);
     }
     if root == "model" {
-        data["global_settings"] = json!([
-            {"key": "g_first", "type": "number",
-             "definition": {"description": "First", "default": "1", "constraint": {"type": "none"}},
-             "value": "2"},
-            {"key": "g_second", "type": "number",
-             "definition": {"description": "Second", "default": "3", "constraint": {"type": "none"}},
-             "value": "4"}
-        ]);
+        data["global_settings"] = serde_json::from_str(common::CANONICAL_GLOBAL_SETTINGS).unwrap();
     } else {
         data["ports"] = json!([
             {"id": "time", "display_name": "Time", "required": false, "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 10, "y": 20}}},
@@ -207,12 +200,30 @@ fn assert_interned_sections(
 
 /// Checks the numeric frozen values and embedded definitions used by this fixture.
 fn assert_interned_number(value: &ItemFrozen, store: &SharedStringStore) {
-    let ItemFrozen::Number(value) = value else {
-        panic!("expected a numeric fixture value");
-    };
-    assert_interned(&value.value(), store);
-    assert_interned(value.definition().description_ref(), store);
-    assert_interned(value.definition().default_value_ref(), store);
+    match value {
+        ItemFrozen::Number(value) => {
+            assert_interned(&value.value(), store);
+            assert_interned(value.definition().description_ref(), store);
+            assert_interned(value.definition().default_value_ref(), store);
+        }
+        ItemFrozen::NumberWithUnits(value) => {
+            assert_interned(&value.value(), store);
+            assert_interned(&value.units(), store);
+            assert_interned(value.definition().description_ref(), store);
+            assert_interned(value.definition().default_value_ref(), store);
+        }
+        ItemFrozen::Boolean(_)
+        | ItemFrozen::Choice(_)
+        | ItemFrozen::File(_)
+        | ItemFrozen::Folder(_)
+        | ItemFrozen::Integer(_)
+        | ItemFrozen::Map(_)
+        | ItemFrozen::String(_)
+        | ItemFrozen::Table(_)
+        | ItemFrozen::TableWithUnits(_)
+        | ItemFrozen::Unit(_)
+        | ItemFrozen::Separator(_) => panic!("expected a numeric fixture value"),
+    }
 }
 
 #[test]
@@ -543,11 +554,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
                 ("/variable_definition/0/description", json!("Changed")),
                 ("/variable_definition/0/default", json!("5")),
                 ("/global_settings/0/value", json!("5")),
-                (
-                    "/global_settings/0/definition/description",
-                    json!("Changed"),
-                ),
-                ("/global_settings/0/definition/default", json!("5")),
+                ("/global_settings/0/units", json!("u_time_millisecond")),
             ]);
         }
         for (pointer, value) in mutations {
@@ -566,7 +573,7 @@ fn file_hashes_cover_data_beyond_the_interface() {
             "/connections/0/line/midpoints",
         ];
         if root == "model" {
-            arrays.extend(["/variable_definition", "/global_settings"]);
+            arrays.push("/variable_definition");
         }
         for pointer in arrays {
             let mut changed = original.clone();
@@ -769,7 +776,7 @@ fn file_hashes_cover_table_parameter_references() {
             .join(file_name);
         let mut original = document(root);
         original[root]["components"][0]["parameters"] = frozen_table_items("p");
-        let mut mutations = vec![
+        let mutations = vec![
             ("/components/0/parameters/0/parameter", json!("p_ref")),
             ("/components/0/parameters/1/parameter", json!("p_units_ref")),
             (
@@ -781,21 +788,6 @@ fn file_hashes_cover_table_parameter_references() {
                 json!("p_map_units_ref"),
             ),
         ];
-        if root == "model" {
-            original[root]["global_settings"] = frozen_table_items("g");
-            mutations.extend([
-                ("/global_settings/0/parameter", json!("g_ref")),
-                ("/global_settings/1/parameter", json!("g_units_ref")),
-                (
-                    "/global_settings/2/value/entry/0/parameter",
-                    json!("g_map_ref"),
-                ),
-                (
-                    "/global_settings/2/value/entry/1/parameter",
-                    json!("g_map_units_ref"),
-                ),
-            ]);
-        }
 
         fs::write(&path, serde_json::to_string(&original).unwrap()).unwrap();
         let expected = read_hashes(root, &directory.path, file_name);

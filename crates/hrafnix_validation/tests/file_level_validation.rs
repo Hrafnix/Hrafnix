@@ -3,7 +3,7 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use hrafnix_datastore::definition::{
-    GlobalObjectDefinition, NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
 };
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
 use hrafnix_domain::Icon;
@@ -16,10 +16,9 @@ use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::model::ModelFile;
-use hrafnix_keys::{
-    ConstComponentKey, component_key, global_key, parameter_key, port_key, variable_key,
-};
+use hrafnix_keys::{ConstComponentKey, component_key, parameter_key, port_key, variable_key};
 use hrafnix_message::message::MessageCategory;
+use hrafnix_model_settings::default_model_global_settings;
 use hrafnix_validation::file_level_validation::{
     FileValidationMode, validate_component_file, validate_component_snapshot, validate_model_file,
     validate_model_snapshot,
@@ -84,18 +83,30 @@ fn required_input_port() -> Port {
     )
 }
 
+/// Returns canonical global settings with `g_stop_time` overridden to `expression`.
+fn globals_with_stop_time(expression: &str) -> GlobalObjectFrozen {
+    let mut globals = default_model_global_settings().thaw();
+    globals
+        .edit_item("g_stop_time", |item| {
+            item.get_mut_number_with_units().unwrap().set(expression);
+            Ok(())
+        })
+        .unwrap();
+    globals.freeze()
+}
+
 /// Creates a model snapshot with the provided definitions, globals, and child instances.
 fn make_model(
     parameters: ParameterObjectDefinition,
     variables: VariableObjectDefinition,
-    globals: GlobalObjectDefinition,
+    globals: &GlobalObjectFrozen,
     components: Vec<ComponentInstance>,
 ) -> Model {
     Model::new(
         metadata("Example Model"),
         Vec::new(),
         Vec::new(),
-        GlobalObjectFrozen::new(globals),
+        globals,
         components,
         Vec::new(),
         translations(),
@@ -143,12 +154,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
             NumberDefinition::new_with_default("Output", "p_input * 2.0"),
         )
         .finish();
-    let globals = GlobalObjectDefinition::builder()
-        .with(
-            global_key!("g_scale"),
-            NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
-        )
-        .finish();
+    let globals = globals_with_stop_time("v_output + 1.0");
     let valid_child = child_instance(
         component_key!("valid"),
         Position::new(50, 0),
@@ -156,7 +162,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
         ParameterObjectDefinition::builder()
             .with(
                 parameter_key!("p_scale"),
-                NumberDefinition::new_with_default("Scale", "g_scale + v_output + p_input"),
+                NumberDefinition::new_with_default("Scale", "g_stop_time + v_output + p_input"),
             )
             .finish(),
         VariableObjectDefinition::default(),
@@ -165,7 +171,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
     let valid_file = ModelFile::from(&make_model(
         parameters.clone(),
         variables.clone(),
-        globals.clone(),
+        &globals,
         vec![valid_child.clone()],
     ));
     for mode in ALL_MODES {
@@ -180,7 +186,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
             ParameterObjectDefinition::builder()
                 .with(
                     parameter_key!("p_scale"),
-                    NumberDefinition::new_with_default("Scale", "g_scale / 0.0"),
+                    NumberDefinition::new_with_default("Scale", "g_stop_time / 0.0"),
                 )
                 .finish(),
             VariableObjectDefinition::default(),
@@ -189,7 +195,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
     let failing_file = ModelFile::from(&make_model(
         parameters,
         variables,
-        globals,
+        &globals,
         vec![
             valid_child,
             failing_child(component_key!("first")),
@@ -253,7 +259,7 @@ fn model_file_save_mode_allows_unconnected_required_ports_and_skips_expressions(
     let file = ModelFile::from(&make_model(
         ParameterObjectDefinition::default(),
         VariableObjectDefinition::default(),
-        GlobalObjectDefinition::default(),
+        default_model_global_settings(),
         vec![instance],
     ));
 
@@ -301,7 +307,7 @@ fn model_file_evaluates_child_local_variables_and_stops_after_document_global_er
     let local_var_file = ModelFile::from(&make_model(
         ParameterObjectDefinition::default(),
         VariableObjectDefinition::default(),
-        GlobalObjectDefinition::default(),
+        default_model_global_settings(),
         vec![child_with_bad_variable.clone()],
     ));
 
@@ -321,12 +327,7 @@ fn model_file_evaluates_child_local_variables_and_stops_after_document_global_er
     let failing_global_file = ModelFile::from(&make_model(
         ParameterObjectDefinition::default(),
         VariableObjectDefinition::default(),
-        GlobalObjectDefinition::builder()
-            .with(
-                global_key!("g_bad"),
-                NumberDefinition::new_with_default("Bad", "1.0 / 0.0"),
-            )
-            .finish(),
+        &globals_with_stop_time("1.0 / 0.0"),
         vec![child_with_bad_variable],
     ));
 
@@ -504,12 +505,7 @@ fn file_and_snapshot_validation_match_across_all_modes() {
                 NumberDefinition::new_with_default("Output", "p_input * 2.0"),
             )
             .finish(),
-        GlobalObjectDefinition::builder()
-            .with(
-                global_key!("g_scale"),
-                NumberDefinition::new_with_default("Scale", "v_output + 1.0"),
-            )
-            .finish(),
+        &globals_with_stop_time("v_output + 1.0"),
         vec![
             child_instance(
                 component_key!("first"),
@@ -518,7 +514,7 @@ fn file_and_snapshot_validation_match_across_all_modes() {
                 ParameterObjectDefinition::builder()
                     .with(
                         parameter_key!("p_bad"),
-                        NumberDefinition::new_with_default("Bad", "g_scale / 0.0"),
+                        NumberDefinition::new_with_default("Bad", "g_stop_time / 0.0"),
                     )
                     .finish(),
                 VariableObjectDefinition::default(),
@@ -570,5 +566,42 @@ fn file_and_snapshot_validation_match_across_all_modes() {
             validate_component_snapshot(&component, mode),
             "component validation mismatch for {mode:?}"
         );
+    }
+}
+
+#[test]
+fn component_validation_uses_canonical_model_global_settings_without_a_model() {
+    let component = make_component(
+        Dimension::new(20, 20),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_window"),
+                NumberDefinition::new_with_default("Window", "g_stop_time - g_start_time"),
+            )
+            .finish(),
+        VariableObjectDefinition::builder()
+            .with(
+                variable_key!("v_steps"),
+                NumberDefinition::new_with_default("Steps", "p_window / g_time_step"),
+            )
+            .finish(),
+        vec![child_instance(
+            component_key!("child"),
+            Position::new(0, 0),
+            Vec::new(),
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_child"),
+                    NumberDefinition::new_with_default("Child", "v_steps * g_time_step"),
+                )
+                .finish(),
+            VariableObjectDefinition::default(),
+        )],
+    );
+    let component_file = ComponentFile::try_from(&component).unwrap();
+
+    for mode in ALL_MODES {
+        assert_eq!(validate_component_file(&component_file, mode), Ok(()));
+        assert_eq!(validate_component_snapshot(&component, mode), Ok(()));
     }
 }

@@ -2,10 +2,9 @@ use super::{
     BackgroundDecoration, ComponentInstance, Connection, ForegroundDecoration, Metadata,
     Translations,
 };
-use hrafnix_datastore::definition::{
-    GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
-};
+use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
+use hrafnix_model_settings::{default_model_global_settings, reconcile_model_global_settings};
 use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 
@@ -33,14 +32,15 @@ pub struct Model {
 }
 
 impl Model {
-    /// Creates an immutable snapshot. File conversions derive versions and hashes again.
+    /// Creates an immutable snapshot, reconciling `global_settings` onto Hrafnix's canonical schema.
+    /// File conversions derive versions and hashes again.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
-    pub const fn new(
+    pub fn new(
         metadata: Metadata,
         foreground_decorations: Vec<ForegroundDecoration>,
         background_decorations: Vec<BackgroundDecoration>,
-        global_settings: GlobalObjectFrozen,
+        global_settings: &GlobalObjectFrozen,
         components: Vec<ComponentInstance>,
         connections: Vec<Connection>,
         translations: Translations,
@@ -51,7 +51,7 @@ impl Model {
             metadata,
             foreground_decorations,
             background_decorations,
-            global_settings,
+            global_settings: reconcile_model_global_settings(global_settings),
             components,
             connections,
             translations,
@@ -60,14 +60,14 @@ impl Model {
         }
     }
 
-    /// Creates an empty model with English source text and empty definitions.
+    /// Creates an empty model with English source text, canonical global settings, and empty definitions.
     #[must_use]
     pub fn empty(metadata: Metadata) -> Self {
         Self::new(
             metadata,
             Vec::new(),
             Vec::new(),
-            GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
+            default_model_global_settings(),
             Vec::new(),
             Vec::new(),
             Translations::new("en".into(), BTreeMap::new()),

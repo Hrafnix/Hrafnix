@@ -16,6 +16,7 @@ hrafnix_domain.workspace = true
 hrafnix_files.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
+hrafnix_model_settings.workspace = true
 hrafnix_shareable_string.workspace = true
 hrafnix_translation.workspace = true
 hrafnix_validation.workspace = true
