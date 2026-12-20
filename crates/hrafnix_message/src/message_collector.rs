@@ -163,6 +163,13 @@ impl MessageCollector {
         self.messages.is_empty()
     }
 
+    /// Returns whether any collected diagnostic is an error.
+    #[must_use]
+    pub fn has_errors(&self) -> bool {
+        self.iter()
+            .any(|message| message.level() == MessageLevel::Error)
+    }
+
     /// Returns the diagnostic at the given first-seen position, if present.
     #[must_use]
     pub fn get(&self, index: usize) -> Option<&Message> {
@@ -372,6 +379,23 @@ mod tests {
         assert_eq!(owned.next_back(), Some(first));
         assert_eq!(owned.next(), Some(combined));
         assert_eq!(owned.next_back(), None);
+    }
+
+    #[test]
+    fn has_errors_ignores_lower_levels() {
+        let mut messages: MessageCollector = [
+            MessageLevel::Debug,
+            MessageLevel::Info,
+            MessageLevel::Warning,
+        ]
+        .into_iter()
+        .map(|level| MessageBuilder::new(level, MessageCategory::File, "key").build())
+        .collect();
+        assert!(!messages.has_errors());
+
+        messages
+            .push(MessageBuilder::new(MessageLevel::Error, MessageCategory::File, "key").build());
+        assert!(messages.has_errors());
     }
 
     #[test]
