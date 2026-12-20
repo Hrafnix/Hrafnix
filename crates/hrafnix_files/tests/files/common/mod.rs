@@ -44,12 +44,30 @@ pub(super) const METADATA: &str = "{\"display-name\": \"\", \"description\": \"\
 /// Valid version 1 translations entry with an explicit empty table.
 pub(super) const TRANSLATIONS: &str = "{\"language\": \"en\", \"translations\": {}}";
 
+/// Canonical default model global settings in version 1 JSON format.
+pub(super) const CANONICAL_GLOBAL_SETTINGS: &str = concat!(
+    "[",
+    "{\"key\": \"g_start_time\", \"type\": \"number_with_units\", ",
+    "\"definition\": {\"description\": \"Simulation start time\", \"default\": \"0.0\", ",
+    "\"constraint\": {\"type\": \"min\", \"min\": 0.0, \"inclusive\": true}, \"preferred_unit\": \"time_second\"}, ",
+    "\"value\": \"0.0\", \"units\": \"u_time_second\"}, ",
+    "{\"key\": \"g_stop_time\", \"type\": \"number_with_units\", ",
+    "\"definition\": {\"description\": \"Simulation stop time\", \"default\": \"10.0\", ",
+    "\"constraint\": {\"type\": \"min\", \"min\": 0.0, \"inclusive\": false}, \"preferred_unit\": \"time_second\"}, ",
+    "\"value\": \"10.0\", \"units\": \"u_time_second\"}, ",
+    "{\"key\": \"g_time_step\", \"type\": \"number_with_units\", ",
+    "\"definition\": {\"description\": \"Simulation time step\", \"default\": \"0.001\", ",
+    "\"constraint\": {\"type\": \"min\", \"min\": 0.0, \"inclusive\": false}, \"preferred_unit\": \"time_second\"}, ",
+    "\"value\": \"0.001\", \"units\": \"u_time_second\"}",
+    "]"
+);
+
 /// Required entries specific to components or models.
-fn root_specific_entries(root: &str) -> &'static str {
+fn root_specific_entries(root: &str) -> String {
     if root == "component" {
-        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"icon\": {\"type\": \"file\", \"path\": \"component.svg\"}}, \"ports\": []"
+        ", \"interface_components\": [], \"gui_metadata\": {\"dimensions\": {\"width\": 100, \"height\": 50}, \"icon\": {\"type\": \"file\", \"path\": \"component.svg\"}}, \"ports\": []".to_owned()
     } else {
-        ", \"global_settings\": []"
+        format!(", \"global_settings\": {CANONICAL_GLOBAL_SETTINGS}")
     }
 }
 

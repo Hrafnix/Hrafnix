@@ -67,7 +67,7 @@ impl ModelReaderV1 {
                 .into_iter()
                 .map(Into::into)
                 .collect(),
-            self.global_settings.try_into()?,
+            &self.global_settings.try_into()?,
             components,
             self.connections
                 .into_iter()
@@ -84,6 +84,7 @@ impl ModelReaderV1 {
 mod tests {
     use super::ModelReaderV1;
     use crate::common::deserialize::RootObject;
+    use hrafnix_model_settings::default_model_global_settings;
     use serde_json::{Value, json};
 
     /// Minimal model contents, without populated nested schemas.
@@ -108,7 +109,7 @@ mod tests {
         assert_eq!(model.metadata().display_name(), "Example");
         assert_eq!(model.components(), &[]);
         assert_eq!(model.connections(), &[]);
-        assert_eq!(model.global_settings().definition().count(), 0);
+        assert_eq!(model.global_settings(), default_model_global_settings());
     }
 
     #[test]

@@ -9,6 +9,7 @@ use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_model_settings::reconcile_model_global_settings;
 use hrafnix_shareable_string::SharedStringStore;
 
 /// Represents User Model data from a Hrafnix model file.
@@ -45,7 +46,7 @@ impl ModelFile {
         metadata: MetadataFile,
         foreground_decorations: Vec<ForegroundDecoration>,
         background_decorations: Vec<BackgroundDecoration>,
-        global_settings: GlobalObjectFrozen,
+        global_settings: &GlobalObjectFrozen,
         components: Vec<ComponentInstance>,
         connections: Vec<Connection>,
         translations: TranslationsFile,
@@ -58,7 +59,7 @@ impl ModelFile {
             metadata,
             foreground_decorations,
             background_decorations,
-            global_settings,
+            global_settings: reconcile_model_global_settings(global_settings),
             components,
             connections,
             translations,
@@ -219,7 +220,7 @@ mod tests {
             MetadataFile::new("".into(), "".into(), "".into(), saved),
             Vec::new(),
             Vec::new(),
-            GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
+            &GlobalObjectFrozen::new(GlobalObjectDefinition::builder().finish()),
             children.iter().copied().map(instance_requiring).collect(),
             Vec::new(),
             TranslationsFile::new("en".into(), BTreeMap::new()),
