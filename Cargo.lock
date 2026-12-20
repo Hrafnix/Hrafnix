@@ -489,6 +489,7 @@ dependencies = [
  "hrafnix_domain",
  "hrafnix_expression_engine",
  "hrafnix_files",
+ "hrafnix_keys",
  "hrafnix_message",
 ]
 
