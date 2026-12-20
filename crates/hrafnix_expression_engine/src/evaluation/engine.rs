@@ -1,4 +1,3 @@
-use crate::evaluation::create_error_message;
 use crate::evaluation::expression::evaluator::evaluator;
 use crate::evaluation::expression::function_definition::{FunctionDefinition, FunctionDefinitions};
 use crate::evaluation::expression::function_definitions_default::default_function_definitions;
@@ -9,7 +8,7 @@ use crate::{
     GlobalObjectComputedData, GlobalObjectInputData, ParameterObjectComputedData,
     ParameterObjectInputData, VariableObjectComputedData, VariableObjectInputData,
 };
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_shareable_string::ShareableString;
 use std::collections::HashSet;
@@ -51,13 +50,12 @@ impl ExpressionEngine {
     /// Returns an error if `func`'s name is empty or only whitespace.
     pub fn register_function(&mut self, func: FunctionDefinition) -> Result<(), Message> {
         if func.name().as_str().trim().is_empty() {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_function_name_empty".into(),
-                [].into_iter().collect(),
-                None,
-                None,
-            ));
+                "expression_engine_evaluation_function_name_empty",
+            )
+            .build());
         }
 
         self.functions.insert(func);
@@ -234,51 +232,57 @@ impl ExpressionEngine {
 
         if missing_requirements.missing_globals() {
             for global in missing_requirements.globals() {
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_missing_required_global".into(),
-                    [("global".into(), global.into())].into_iter().collect(),
-                    None,
-                    None,
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_missing_required_global",
+                    )
+                    .with_param("global", global)
+                    .build(),
+                );
             }
         }
 
         if missing_requirements.missing_parameters() {
             for parameter in missing_requirements.parameters() {
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_missing_required_parameter".into(),
-                    [("parameter".into(), parameter.into())]
-                        .into_iter()
-                        .collect(),
-                    None,
-                    None,
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_missing_required_parameter",
+                    )
+                    .with_param("parameter", parameter)
+                    .build(),
+                );
             }
         }
 
         if missing_requirements.missing_variables() {
             for variable in missing_requirements.variables() {
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_missing_required_variable".into(),
-                    [("variable".into(), variable.into())].into_iter().collect(),
-                    None,
-                    None,
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_missing_required_variable",
+                    )
+                    .with_param("variable", variable)
+                    .build(),
+                );
             }
         }
 
         if missing_requirements.missing_functions() {
             for function in missing_requirements.functions() {
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_missing_required_function".into(),
-                    [("function".into(), function.into())].into_iter().collect(),
-                    None,
-                    None,
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_missing_required_function",
+                    )
+                    .with_param("function", function)
+                    .build(),
+                );
             }
         }
 

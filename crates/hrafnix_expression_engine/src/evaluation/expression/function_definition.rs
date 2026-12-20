@@ -174,8 +174,8 @@ impl FunctionDefinitions {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::evaluation::create_error_message;
     use hrafnix_datastore::prelude::*;
+    use hrafnix_message::message::{MessageBuilder, MessageLevel};
     use std::ops::AddAssign;
 
     fn add(args: &[ComputedItem]) -> Result<ComputedItem, Message> {
@@ -185,13 +185,12 @@ mod tests {
                 ComputedItem::Float(v) => sum.add_assign(v),
                 ComputedItem::Integer(v) => sum.add_assign(*v as f64),
                 _ => {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_add_requires_numeric_arguments".into(),
-                        [].into_iter().collect(),
-                        None,
-                        None,
-                    ));
+                        "expression_engine_evaluation_add_requires_numeric_arguments",
+                    )
+                    .build());
                 }
             }
         }
