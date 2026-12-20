@@ -7,6 +7,36 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
     add_component_translation_map(translation_map);
     add_project_translation_map(translation_map);
     translation_map.set_translation_key(
+        "design_instance_source_cycle",
+        HashMap::from([
+            (
+                "en",
+                "Component reference to '%{source}' creates a dependency cycle",
+            ),
+            ("zh", "对组件“%{source}”的引用形成了循环依赖"),
+            (
+                "de",
+                "Der Verweis auf die Komponente '%{source}' erzeugt eine zyklische Abhängigkeit",
+            ),
+            (
+                "es",
+                "La referencia al componente «%{source}» crea una dependencia cíclica",
+            ),
+            (
+                "fr",
+                "La référence au composant « %{source} » crée une dépendance cyclique",
+            ),
+            (
+                "ja",
+                "コンポーネント「%{source}」への参照が循環依存を作ります",
+            ),
+            (
+                "ko",
+                "구성 요소 '%{source}'에 대한 참조가 순환 종속성을 만듭니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "design_instance_source_stale",
         HashMap::from([
             (

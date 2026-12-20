@@ -39,6 +39,15 @@ use camino::Utf8Path;
 use hrafnix_common::paths::get_manifest_file;
 use hrafnix_message::message::Message;
 
+/// Checks that `root` is an absolute project root path.
+///
+/// # Errors
+///
+/// Returns a localized error if `root` is relative.
+pub fn validate_root_path(root: &Utf8Path) -> Result<(), Message> {
+    ensure_absolute_path(root)
+}
+
 /// Reads a project manifest (`<root>/hrafnix.toml`) from an absolute project root.
 ///
 /// Drops self-dependencies after validating dependency names and versions.
@@ -49,7 +58,7 @@ use hrafnix_message::message::Message;
 /// exceeds the size limit, contains invalid UTF-8, does not match a supported
 /// project TOML format, or contains an invalid package or dependency name or version.
 pub fn read_project_file(root: &Utf8Path) -> Result<ProjectFile, Message> {
-    ensure_absolute_path(root)?;
+    validate_root_path(root)?;
     let path = get_manifest_file(root);
     let contents = read_file_to_string(&path)?;
     let reader: RootObject<ProjectReader> =
@@ -74,7 +83,7 @@ pub(crate) fn write_project(
     project_file: &ProjectFile,
     root: &Utf8Path,
 ) -> Result<(), WriteFailure<Message>> {
-    ensure_absolute_path(root)?;
+    validate_root_path(root)?;
     let path = get_manifest_file(root);
     let writer = ProjectWriter::from(project_file);
     let contents =

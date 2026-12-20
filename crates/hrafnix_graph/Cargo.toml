@@ -1,0 +1,23 @@
+[package]
+name = "hrafnix_graph"
+version.workspace = true
+rust-version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish.workspace = true
+
+[dependencies]
+camino.workspace = true
+
+hrafnix_built_in_registry.workspace = true
+hrafnix_domain.workspace = true
+hrafnix_files.workspace = true
+hrafnix_message.workspace = true
+hrafnix_validation.workspace = true
+
+[dev-dependencies]
+hrafnix_shareable_string.workspace = true
+serde_json.workspace = true
+
+[lints]
+workspace = true
