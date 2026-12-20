@@ -456,6 +456,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hrafnix_model_settings"
+version = "0.1.0"
+
+[[package]]
 name = "hrafnix_shareable_string"
 version = "0.1.0"
 dependencies = [
