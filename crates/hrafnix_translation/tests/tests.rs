@@ -298,7 +298,7 @@ const TRANSLATION_KEYS: [&str; 289] = [
     "keys_project_key_invalid_format",
 ];
 
-const TRANSLATION_TEXTS: [&str; 646] = [
+const TRANSLATION_TEXTS: [&str; 649] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -844,6 +844,9 @@ const TRANSLATION_TEXTS: [&str; 646] = [
     "Shuttle valve",
     "Sign",
     "Signal sink",
+    "Simulation start time",
+    "Simulation stop time",
+    "Simulation time step",
     "Sine",
     "Sine wave",
     "Smaller than",
