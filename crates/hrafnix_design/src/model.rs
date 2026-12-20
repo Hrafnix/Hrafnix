@@ -18,7 +18,7 @@ use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, Message
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
-use hrafnix_validation::file_level_validation::{ValidationMode, validate_model};
+use hrafnix_validation::file_level_validation::{FileValidationMode, validate_model_snapshot};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
@@ -978,7 +978,7 @@ impl ModelData {
 /// validation, so invalid documents can be opened and repaired. Bulk `set_*` methods
 /// publish snapshots without validating the document or repairing related fields.
 /// Single-item commands check their documented preconditions, not the entire document.
-/// Use [`Self::validate`] with [`ValidationMode::Structure`] to check the document
+/// Use [`Self::validate`] with [`FileValidationMode::Structure`] to check the document
 /// structure. [`Self::save`] rejects write-scope
 /// semantic and canvas errors, but allows unsatisfied required connections.
 ///
@@ -1061,8 +1061,8 @@ impl Model {
     /// # Errors
     ///
     /// Returns the collected diagnostics for the selected mode, attributed to this model's file.
-    pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
-        validate_model(&self.snapshot(), mode)
+    pub fn validate(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+        validate_model_snapshot(&self.snapshot(), mode)
             .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 
@@ -1577,7 +1577,7 @@ impl Model {
     ///
     /// The wire keeps its list position and bend points, even when both endpoints change.
     /// Connection semantics such as port compatibility are checked by
-    /// [`Self::validate`] with [`ValidationMode::Structure`].
+    /// [`Self::validate`] with [`FileValidationMode::Structure`].
     ///
     /// # Errors
     ///
@@ -1881,7 +1881,7 @@ mod tests {
             )
             .unwrap();
         model.add_component(instance.clone()).unwrap();
-        assert!(model.validate(ValidationMode::Expression).is_ok());
+        assert!(model.validate(FileValidationMode::Expression).is_ok());
 
         let mut parameters = instance.parameters().thaw();
         parameters
@@ -1896,7 +1896,7 @@ mod tests {
         let mut updated: editable::ComponentInstance = instance.into();
         updated.merge_parameters(&parameters.freeze());
         model.set_components(vec![updated.into()]);
-        let diagnostics = model.validate(ValidationMode::Expression).unwrap_err();
+        let diagnostics = model.validate(FileValidationMode::Expression).unwrap_err();
         assert_eq!(diagnostics.len(), 1);
         let message = diagnostics.first().unwrap();
         assert_eq!(
@@ -3498,7 +3498,7 @@ mod tests {
         let file_name = Utf8Path::new("example.hxm");
         let model = project.open_model(file_name).unwrap();
         model.set_name("Saved");
-        model.validate(ValidationMode::Structure).unwrap();
+        model.validate(FileValidationMode::Structure).unwrap();
         assert_eq!(project.open_model(file_name).unwrap().name(), "Example");
 
         model.save().unwrap();
@@ -4193,7 +4193,7 @@ mod tests {
                 "g_scale + v_output + p_input",
             ))
             .unwrap();
-        assert_eq!(model.validate(ValidationMode::Full), Ok(()));
+        assert_eq!(model.validate(FileValidationMode::Full), Ok(()));
 
         for id in [component_key!("first"), component_key!("second")] {
             model
@@ -4201,19 +4201,19 @@ mod tests {
                 .unwrap();
         }
 
-        let structure = model.validate(ValidationMode::Structure).unwrap_err();
+        let structure = model.validate(FileValidationMode::Structure).unwrap_err();
         assert!(
             structure.iter().all(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
             })
         );
-        let expressions = model.validate(ValidationMode::Expression).unwrap_err();
+        let expressions = model.validate(FileValidationMode::Expression).unwrap_err();
         assert!(
             expressions
                 .iter()
                 .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
         );
-        let diagnostics = model.validate(ValidationMode::Full).unwrap_err();
+        let diagnostics = model.validate(FileValidationMode::Full).unwrap_err();
         assert!(
             diagnostics.iter().any(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
@@ -4240,8 +4240,8 @@ mod tests {
             ]);
         }
 
-        let mut combined = first.validate(ValidationMode::Save).unwrap_err();
-        combined.extend(second.validate(ValidationMode::Save).unwrap_err());
+        let mut combined = first.validate(FileValidationMode::Save).unwrap_err();
+        combined.extend(second.validate(FileValidationMode::Save).unwrap_err());
 
         assert_eq!(combined.len(), 2);
         for (diagnostic, model) in combined.iter().zip([&first, &second]) {
@@ -4296,8 +4296,8 @@ mod tests {
         model.set_components(vec![required.into()]);
         model.set_connections(Vec::new());
 
-        model.validate(ValidationMode::Save).unwrap();
-        assert!(model.validate(ValidationMode::Structure).is_err());
+        model.validate(FileValidationMode::Save).unwrap();
+        assert!(model.validate(FileValidationMode::Structure).is_err());
 
         model
             .add_component(test_component(
@@ -4306,7 +4306,7 @@ mod tests {
                 Position::new(0, 0),
             ))
             .unwrap();
-        let errors = model.validate(ValidationMode::Save).unwrap_err();
+        let errors = model.validate(FileValidationMode::Save).unwrap_err();
         assert!(
             errors.iter().all(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"

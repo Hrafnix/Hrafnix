@@ -9,4 +9,4 @@
 pub use crate::component::Component;
 pub use crate::model::Model;
 pub use crate::project::Project;
-pub use hrafnix_validation::file_level_validation::ValidationMode;
+pub use hrafnix_validation::file_level_validation::FileValidationMode;
