@@ -3992,6 +3992,554 @@ mod tests {
     }
 
     #[test]
+    fn number_with_units_checks_constraints_after_unit_conversion() {
+        for (value, units, preferred_units, constraint, expected_output, expected_error) in [
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "200.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 2.0,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::max(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 0.5,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "150.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 150.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 35.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.35, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.35, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 35.0_f64.next_up(),
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.40900000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::range(0.409, 0.409_f64.next_up().next_up(), false, false),
+                None,
+                Some("expression_engine_evaluation_unit_conversion_constraint_precision_loss"),
+            ),
+            (
+                "1.0000000000000002",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::min(1000.0, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1.0_f64.next_up(),
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1.0000000000000002",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::max(1000.0, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "25.0 + 25.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "50.0 + 50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 100.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.5 + 0.5",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 100.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.0 - 1.0",
+                UnitId::Length_Meter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(0.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::none(),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1e308,
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1e308,
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::max(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "1e308",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1e308, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "0.1",
+                UnitId::Temperature_Celsius,
+                UnitId::Temperature_Kelvin,
+                NumberConstraint::min(273.25, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 273.25,
+                    unit: UnitId::Temperature_Kelvin,
+                }),
+                None,
+            ),
+            (
+                "0.1",
+                UnitId::Temperature_Celsius,
+                UnitId::Temperature_Celsius,
+                NumberConstraint::min(273.25, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: -400.0,
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "-399.99999999999994",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "7.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.07, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 7.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "29.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.29, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 29.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "300.0",
+                UnitId::Temperature_Kelvin,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::max(300.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 80.330_000_000_000_04,
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+            (
+                "-399.9999999999999",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: (-400.0_f64).next_up().next_up(),
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+        ] {
+            let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+                "length",
+                constraint,
+                preferred_units,
+            ));
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                    definition,
+                    value.into(),
+                    units.string_id().into(),
+                )),
+            )]);
+
+            let (computed, messages) =
+                evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+            assert_eq!(
+                messages
+                    .iter()
+                    .find(|message| message.level() == MessageLevel::Error)
+                    .map(message_key),
+                expected_error,
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+            assert_eq!(
+                computed.get("length"),
+                expected_output.as_ref(),
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn adjusted_converted_number_returns_value_with_warning() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(0.35, false),
+            UnitId::Length_Centimeter,
+        ));
+        let input_data = BTreeMap::from([(
+            "length".into(),
+            ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                definition,
+                "0.35000000000000003".into(),
+                UnitId::Length_Meter.string_id().into(),
+            )),
+        )]);
+
+        let (computed, messages) =
+            evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+        assert_eq!(
+            computed.get("length"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 35.0_f64.next_up(),
+                unit: UnitId::Length_Centimeter,
+            })
+        );
+        assert!(!messages.has_errors());
+        assert_eq!(messages.len(), 1);
+        let warning = messages.first().unwrap();
+        assert_eq!(warning.level(), MessageLevel::Warning);
+        assert_eq!(
+            message_key(warning),
+            "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+        );
+        let params = warning.translate_data().message_params();
+        assert_eq!(
+            params[&ShareableString::from("converted")].as_str(),
+            "35 cm"
+        );
+        assert_eq!(
+            params[&ShareableString::from("adjusted")].as_str(),
+            format!("{} cm", 35.0_f64.next_up())
+        );
+    }
+
+    #[test]
+    fn evaluator_returns_successful_values_alongside_errors() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(1.0, true),
+            UnitId::Length_Meter,
+        ));
+        let input_data = BTreeMap::from([
+            (
+                "short".into(),
+                create_basic_with_units(definition.clone(), "50.0", UnitId::Length_Centimeter),
+            ),
+            (
+                "long".into(),
+                create_basic_with_units(definition, "2.0", UnitId::Length_Meter),
+            ),
+        ]);
+
+        let (computed, messages) =
+            evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+        assert!(messages.has_errors());
+        assert!(!computed.contains_key("short"));
+        assert_eq!(
+            computed.get("long"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 2.0,
+                unit: UnitId::Length_Meter,
+            })
+        );
+    }
+
+    fn create_basic_with_units(
+        definition: BasicDefinition,
+        value: &str,
+        unit: UnitId,
+    ) -> ObjectItemInputData {
+        ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+            definition,
+            value.into(),
+            unit.string_id().into(),
+        ))
+    }
+
+    #[test]
+    fn converted_number_preserves_inclusive_bound_when_referenced() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::max(0.35, true),
+            UnitId::Length_Meter,
+        ));
+        let functions = FunctionDefinitions::new();
+        let input_data = BTreeMap::from([(
+            "length".into(),
+            ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                definition.clone(),
+                "35.0".into(),
+                UnitId::Length_Centimeter.string_id().into(),
+            )),
+        )]);
+        let (computed, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
+        assert!(errors.is_empty());
+        assert_eq!(
+            computed.get("length"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 0.35,
+                unit: UnitId::Length_Meter,
+            })
+        );
+
+        let reference = BTreeMap::from([(
+            "reference".into(),
+            ObjectItemInputData::Basic(BasicInputData::new(definition, "length".into())),
+        )]);
+        let (output, errors) = evaluator(&computed, &functions, &reference);
+        assert!(errors.is_empty());
+        assert_eq!(output.get("reference"), computed.get("length"));
+    }
+
+    #[test]
+    fn basic_number_with_units_checks_constraints_in_base_units() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(1.0, true),
+            UnitId::Length_Centimeter,
+        ));
+        for (value, expected_error) in [(50.0, true), (150.0, false)] {
+            let computed_data = BTreeMap::from([(
+                "x".into(),
+                ComputedItem::FloatWithUnit {
+                    value,
+                    unit: UnitId::Length_Centimeter,
+                },
+            )]);
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::Basic(BasicInputData::new(definition.clone(), "x".into())),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+
+            if expected_error {
+                assert!(output.is_empty());
+                let error = errors.first().expect("constraint error");
+                assert_eq!(
+                    message_key(error),
+                    "expression_engine_evaluation_value_below_minimum"
+                );
+                let params = error.translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            } else {
+                assert!(errors.is_empty());
+                assert_eq!(
+                    output.get("length"),
+                    Some(&ComputedItem::FloatWithUnit {
+                        value,
+                        unit: UnitId::Length_Centimeter,
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn table_with_units_checks_inline_and_referenced_cells_in_base_units() {
+        let preferred_unit = UnitId::Length_Centimeter;
+        let definition = TableWithUnitsDefinition::new(
+            "Length Table",
+            vec![(
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::min(1.0, true),
+                    preferred_unit,
+                ),
+            )],
+        );
+        for (reference, formula, value, valid) in [
+            ("", "25.0 + 25.0", 50.0, false),
+            ("", "50.0 + 50.0", 100.0, true),
+            ("source_table", "", 50.0, false),
+            ("source_table", "", 100.0, true),
+        ] {
+            let computed_data = BTreeMap::from([(
+                "source_table".into(),
+                ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                    vec!["length".into()],
+                    vec![preferred_unit],
+                    vec![vec![value]],
+                )),
+            )]);
+            let input_data = BTreeMap::from([(
+                "table".into(),
+                ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                    definition.clone(),
+                    reference.into(),
+                    vec![preferred_unit.string_id().into()],
+                    vec![vec![formula.into()]],
+                )),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+            if valid {
+                assert!(errors.is_empty());
+                let ComputedItem::TableWithUnits(table) = &output["table"] else {
+                    panic!("Expected a computed table with units");
+                };
+                assert_eq!(table.units(), &[preferred_unit]);
+                assert_eq!(table.rows(), &[vec![value]]);
+            } else {
+                assert!(output.is_empty());
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    message_key(errors.first().unwrap()),
+                    "expression_engine_evaluation_table_value_below_minimum"
+                );
+                let params = errors.first().unwrap().translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            }
+        }
+    }
+
+    #[test]
     fn table_with_units_evaluates_cells_in_preferred_units() {
         let table_definition = TableWithUnitsDefinition::new(
             "Length Table",
@@ -4017,6 +4565,229 @@ mod tests {
         };
         assert_eq!(table.units(), &[UnitId::Length_Meter]);
         assert_eq!(table.rows(), &[vec![1.0]]);
+    }
+
+    #[test]
+    fn nudge_search_handles_fahrenheit_and_celsius_boundaries_beyond_64_ulps() {
+        // Exclusive max 255.37222222222223 K rounds to 0 °F, while 255.3722222222222 K converts
+        // to ~1.0579e-14 °F — far more than 64 ULPs above 0 °F.
+        let fahrenheit_def = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "temp",
+            NumberConstraint::max(255.372_222_222_222_23, false),
+            UnitId::Temperature_Fahrenheit,
+        ));
+        let fahrenheit_input = BTreeMap::from([(
+            "temp".into(),
+            create_basic_with_units(
+                fahrenheit_def,
+                "255.3722222222222",
+                UnitId::Temperature_Kelvin,
+            ),
+        )]);
+        let (computed, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &fahrenheit_input,
+        );
+        assert!(!messages.has_errors(), "{messages:?}");
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages.first().unwrap().level(), MessageLevel::Warning);
+        assert_eq!(
+            message_key(messages.first().unwrap()),
+            "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+        );
+        assert_eq!(
+            computed.get("temp"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: (-0.0_f64).next_down(),
+                unit: UnitId::Temperature_Fahrenheit,
+            })
+        );
+
+        // Celsius forward rounding (`c + 273.15 == bound`) spans far more than 64 ULPs around
+        // small positive Celsius values. Inputs that round onto the bound are rejected, and the
+        // first input below it converts without adjustment.
+        let bound_k = 273.15_f64.add(1e-12);
+        let celsius_def = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "temp",
+            NumberConstraint::max(bound_k, false),
+            UnitId::Temperature_Celsius,
+        ));
+        let celsius_input = |fahrenheit: f64| {
+            BTreeMap::from([(
+                "temp".into(),
+                create_basic_with_units(
+                    celsius_def.clone(),
+                    &format!("{fahrenheit:.17e}"),
+                    UnitId::Temperature_Fahrenheit,
+                ),
+            )])
+        };
+        let fahrenheit_just_below =
+            base_unit_bound_in_unit(bound_k, UnitId::Temperature_Fahrenheit).next_down();
+        let (_, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &celsius_input(fahrenheit_just_below),
+        );
+        assert_eq!(
+            messages.first().map(message_key),
+            Some("expression_engine_evaluation_value_above_maximum")
+        );
+
+        let mut accepted_fahrenheit = fahrenheit_just_below;
+        while compare_to_base_unit_bound(
+            accepted_fahrenheit,
+            UnitId::Temperature_Fahrenheit,
+            bound_k,
+        ) != Some(Ordering::Less)
+        {
+            accepted_fahrenheit = accepted_fahrenheit.next_down();
+        }
+        let (computed, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &celsius_input(accepted_fahrenheit),
+        );
+        assert!(messages.is_empty(), "{messages:?}");
+        let Some(ComputedItem::FloatWithUnit {
+            value: converted_c,
+            unit: UnitId::Temperature_Celsius,
+        }) = computed.get("temp")
+        else {
+            panic!("expected converted Celsius output");
+        };
+        assert_eq!(
+            compare_to_base_unit_bound(*converted_c, UnitId::Temperature_Celsius, bound_k),
+            Some(Ordering::Less)
+        );
+    }
+
+    #[test]
+    fn table_with_units_preserves_adjustment_warnings_on_cell_and_column_errors() {
+        let adjusted_input = "0.35000000000000003";
+        let adjusted_value: f64 = adjusted_input.parse().unwrap();
+        let definition = TableWithUnitsDefinition::new_with_column_requirements(
+            "Length Table",
+            vec![(
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::min(0.35, false),
+                    UnitId::Length_Centimeter,
+                ),
+                TableColumnRequirement::Increasing,
+            )],
+        );
+
+        let assert_has_warning_and_error = |messages: &MessageCollector, expected_error: &str| {
+            assert!(messages.has_errors(), "{messages:?}");
+            assert!(
+                messages.iter().any(|m| {
+                    m.level() == MessageLevel::Warning
+                        && message_key(m)
+                            == "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+                }),
+                "expected adjustment warning alongside error: {messages:?}"
+            );
+            assert!(
+                messages
+                    .iter()
+                    .any(|m| m.level() == MessageLevel::Error && message_key(m) == expected_error),
+                "expected error {expected_error}: {messages:?}"
+            );
+        };
+
+        // Inline table: row 0 adjusts with warning, row 1 fails cell constraint.
+        let inline_cell_error = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition.clone(),
+                "".into(),
+                vec![UnitId::Length_Meter.string_id().into()],
+                vec![vec![adjusted_input.into()], vec!["0.1".into()]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &inline_cell_error,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_value_below_minimum",
+        );
+
+        // Inline table: row 0 adjusts with warning, row 1 fails column requirement.
+        let inline_column_error = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition.clone(),
+                "".into(),
+                vec![UnitId::Length_Meter.string_id().into()],
+                vec![vec![adjusted_input.into()], vec![adjusted_input.into()]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &inline_column_error,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_column_requirement_failed_increasing",
+        );
+
+        // Referenced table: row 0 adjusts with warning, row 1 fails cell constraint.
+        let ref_cell_error_source = BTreeMap::from([(
+            "src".into(),
+            ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                vec!["length".into()],
+                vec![UnitId::Length_Meter],
+                vec![vec![adjusted_value], vec![0.1]],
+            )),
+        )]);
+        let ref_input = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition,
+                "src".into(),
+                vec![],
+                vec![],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &ref_cell_error_source,
+            &FunctionDefinitions::new(),
+            &ref_input,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_value_below_minimum",
+        );
+
+        // Referenced table: row 0 adjusts with warning, row 1 fails column requirement.
+        let ref_column_error_source = BTreeMap::from([(
+            "src".into(),
+            ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                vec!["length".into()],
+                vec![UnitId::Length_Meter],
+                vec![vec![adjusted_value], vec![adjusted_value]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &ref_column_error_source,
+            &FunctionDefinitions::new(),
+            &ref_input,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_column_requirement_failed_increasing",
+        );
     }
 
     #[test]
