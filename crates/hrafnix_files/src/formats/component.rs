@@ -1,18 +1,20 @@
 use crate::common::deserialize::RootObject;
 use crate::common::error::{json_error, json_serialization_error};
 use crate::common::file::{
-    COMPONENT_EXTENSION, WriteFailure, ensure_absolute_path, ensure_file_name, read_file_to_string,
-    regular_file_exists, write_string_to_file,
+    COMPONENT_EXTENSION, WriteFailure, ensure_file_name, read_file_to_string, regular_file_exists,
+    write_string_to_file,
 };
 use crate::common::validate::{ValidationScope, validate_component_file};
 use crate::common::version::ensure_version_supported;
 use crate::data::component::ComponentFile;
+use crate::formats::project::validate_root_path;
 use crate::scheme::reader::component::ComponentReader;
 use crate::scheme::writer::component::ComponentWriter;
 use camino::Utf8Path;
 use hrafnix_common::paths::get_components_dir;
 use hrafnix_domain::project::ProjectPackage;
 use hrafnix_domain::source::ComponentSource;
+use hrafnix_keys::ComponentKey;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
@@ -36,8 +38,8 @@ pub fn validate_file_name(file_name: &Utf8Path) -> Result<(), Message> {
 /// Returns a localized error for an invalid root or filename, a non-file entry,
 /// or an I/O error while checking the path.
 pub fn component_file_exists(root: &Utf8Path, file_name: &Utf8Path) -> Result<bool, Message> {
-    ensure_absolute_path(root)?;
-    ensure_file_name(file_name, COMPONENT_EXTENSION)?;
+    validate_root_path(root)?;
+    validate_file_name(file_name)?;
     regular_file_exists(&get_components_dir(root).join(file_name))
 }
 
@@ -92,8 +94,8 @@ pub fn read_component_file(
     file_name: &Utf8Path,
     package_information: Option<&ProjectPackage>,
 ) -> Result<ComponentFile, Message> {
-    ensure_absolute_path(root)?;
-    ensure_file_name(file_name, COMPONENT_EXTENSION)?;
+    validate_root_path(root)?;
+    validate_file_name(file_name)?;
     let path = get_components_dir(root).join(file_name);
     let component_string = read_file_to_string(&path)?;
     let component_deserialized: RootObject<ComponentReader> =
@@ -112,6 +114,24 @@ pub fn read_component_file(
         .try_into_component_file(source)?;
     ensure_version_supported(&path, component.metadata().minimum_version())?;
     Ok(component)
+}
+
+/// Returns direct child instance IDs and their unresolved component file sources.
+///
+/// Preserves document order and repeated references. Built-in instances are
+/// skipped, and no files are read.
+pub fn child_file_references(
+    component: &ComponentFile,
+) -> impl Iterator<Item = (&ComponentKey, &ComponentSource)> {
+    component
+        .components()
+        .iter()
+        .filter_map(|instance| match instance.source() {
+            source @ (ComponentSource::File { .. } | ComponentSource::ExternalFile { .. }) => {
+                Some((instance.id(), source))
+            }
+            ComponentSource::Builtin { .. } => None,
+        })
 }
 
 /// Writes a component file to `<root>/components/<file_name>` as pretty-printed JSON
@@ -148,8 +168,8 @@ pub(crate) fn write_component(
     root: &Utf8Path,
     file_name: &Utf8Path,
 ) -> Result<(), WriteFailure<MessageCollector>> {
-    ensure_absolute_path(root).map_err(MessageCollector::from)?;
-    ensure_file_name(file_name, COMPONENT_EXTENSION).map_err(MessageCollector::from)?;
+    validate_root_path(root).map_err(MessageCollector::from)?;
+    validate_file_name(file_name).map_err(MessageCollector::from)?;
     let path = get_components_dir(root).join(file_name);
     ensure_source_matches_destination(component_file, file_name, &path)
         .map_err(|error| MessageCollector::from(error).with_file_path(&Path::new(path.as_str())))?;
