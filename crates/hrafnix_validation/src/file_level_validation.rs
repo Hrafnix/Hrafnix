@@ -27,16 +27,12 @@ pub enum FileValidationMode {
 
 /// Runs the requested checks on a loaded model file without converting it back to a snapshot.
 ///
-/// # Errors
-///
-/// Returns the diagnostics collected by the selected checks.
-pub fn validate_model_file(
-    file: &ModelFile,
-    mode: FileValidationMode,
-) -> Result<(), MessageCollector> {
+/// Returns every error and warning collected by the selected checks.
+#[must_use]
+pub fn validate_model_file(file: &ModelFile, mode: FileValidationMode) -> MessageCollector {
     let mut diagnostics = match mode {
-        FileValidationMode::Save => return file.validate_for_write(),
-        FileValidationMode::Structure => return file.validate(),
+        FileValidationMode::Save => return file.validate_for_write().err().unwrap_or_default(),
+        FileValidationMode::Structure => return file.validate().err().unwrap_or_default(),
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => file.validate().err().unwrap_or_default(),
     };
@@ -54,25 +50,17 @@ pub fn validate_model_file(
             &mut diagnostics,
         );
     }
-    if diagnostics.is_empty() {
-        Ok(())
-    } else {
-        Err(diagnostics)
-    }
+    diagnostics
 }
 
 /// Runs the requested checks on a loaded component file without converting it back to a snapshot.
 ///
-/// # Errors
-///
-/// Returns the diagnostics collected by the selected checks.
-pub fn validate_component_file(
-    file: &ComponentFile,
-    mode: FileValidationMode,
-) -> Result<(), MessageCollector> {
+/// Returns every error and warning collected by the selected checks.
+#[must_use]
+pub fn validate_component_file(file: &ComponentFile, mode: FileValidationMode) -> MessageCollector {
     let mut diagnostics = match mode {
-        FileValidationMode::Save => return file.validate_for_write(),
-        FileValidationMode::Structure => return file.validate(),
+        FileValidationMode::Save => return file.validate_for_write().err().unwrap_or_default(),
+        FileValidationMode::Structure => return file.validate().err().unwrap_or_default(),
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => file.validate().err().unwrap_or_default(),
     };
@@ -90,25 +78,27 @@ pub fn validate_component_file(
             &mut diagnostics,
         );
     }
-    if diagnostics.is_empty() {
-        Ok(())
-    } else {
-        Err(diagnostics)
-    }
+    diagnostics
 }
 
 /// Runs the requested checks on a model snapshot.
 ///
-/// # Errors
-///
-/// Returns the diagnostics collected by the selected checks.
-pub fn validate_model_snapshot(
-    snapshot: &Model,
-    mode: FileValidationMode,
-) -> Result<(), MessageCollector> {
+/// Returns every error and warning collected by the selected checks.
+#[must_use]
+pub fn validate_model_snapshot(snapshot: &Model, mode: FileValidationMode) -> MessageCollector {
     let mut diagnostics = match mode {
-        FileValidationMode::Save => return ModelFile::from(snapshot).validate_for_write(),
-        FileValidationMode::Structure => return ModelFile::from(snapshot).validate(),
+        FileValidationMode::Save => {
+            return ModelFile::from(snapshot)
+                .validate_for_write()
+                .err()
+                .unwrap_or_default();
+        }
+        FileValidationMode::Structure => {
+            return ModelFile::from(snapshot)
+                .validate()
+                .err()
+                .unwrap_or_default();
+        }
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => ModelFile::from(snapshot)
             .validate()
@@ -129,25 +119,32 @@ pub fn validate_model_snapshot(
             &mut diagnostics,
         );
     }
-    if diagnostics.is_empty() {
-        Ok(())
-    } else {
-        Err(diagnostics)
-    }
+    diagnostics
 }
 
 /// Runs the requested checks on a component snapshot.
 ///
-/// # Errors
-///
-/// Returns the diagnostics collected by the selected checks.
+/// Returns every error and warning collected by the selected checks.
+#[must_use]
 pub fn validate_component_snapshot(
     snapshot: &Component,
     mode: FileValidationMode,
-) -> Result<(), MessageCollector> {
+) -> MessageCollector {
     let mut diagnostics = match mode {
-        FileValidationMode::Save => return ComponentFile::try_from(snapshot)?.validate_for_write(),
-        FileValidationMode::Structure => return ComponentFile::try_from(snapshot)?.validate(),
+        FileValidationMode::Save => {
+            return ComponentFile::try_from(snapshot)
+                .map_err(MessageCollector::from)
+                .and_then(|file| file.validate_for_write())
+                .err()
+                .unwrap_or_default();
+        }
+        FileValidationMode::Structure => {
+            return ComponentFile::try_from(snapshot)
+                .map_err(MessageCollector::from)
+                .and_then(|file| file.validate())
+                .err()
+                .unwrap_or_default();
+        }
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => ComponentFile::try_from(snapshot)
             .map_err(MessageCollector::from)
@@ -169,11 +166,7 @@ pub fn validate_component_snapshot(
             &mut diagnostics,
         );
     }
-    if diagnostics.is_empty() {
-        Ok(())
-    } else {
-        Err(diagnostics)
-    }
+    diagnostics
 }
 
 /// Evaluates immediate file-backed instance inputs against the parent document context.
@@ -236,12 +229,12 @@ fn verify_model_document_expressions(
         variable_definition,
         diagnostics,
     )?;
-    if let Err(errors) = engine.extend_globals(
+    let messages = engine.extend_globals(
         &parameters,
         &variables,
         &GlobalObjectInputData::new(global_settings),
-    ) {
-        diagnostics.extend(errors);
+    );
+    if extend_messages(diagnostics, messages) {
         return None;
     }
     Some((engine, parameters, variables))
@@ -259,8 +252,8 @@ fn verify_component_document_expressions(
     VariableObjectComputedData,
 )> {
     let mut engine = ExpressionEngine::new();
-    if let Err(errors) = engine.evaluate_globals(&GlobalObjectInputData::new(global_settings)) {
-        diagnostics.extend(errors);
+    let messages = engine.evaluate_globals(&GlobalObjectInputData::new(global_settings));
+    if extend_messages(diagnostics, messages) {
         return None;
     }
     let (parameters, variables) = evaluate_document_parameters_and_variables(
@@ -281,23 +274,24 @@ fn evaluate_document_parameters_and_variables(
 ) -> Option<(ParameterObjectComputedData, VariableObjectComputedData)> {
     let parameters =
         ParameterObjectInputData::new(&ParameterObjectFrozen::new(parameter_definition.clone()));
-    let parameters = match engine.evaluate_parameters(&parameters) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend(errors);
-            return None;
-        }
-    };
+    let (parameters, messages) = engine.evaluate_parameters(&parameters);
+    if extend_messages(diagnostics, messages) {
+        return None;
+    }
     let variables =
         VariableObjectInputData::new(&VariableObjectFrozen::new(variable_definition.clone()));
-    let variables = match engine.evaluate_variables(&parameters, &variables) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend(errors);
-            return None;
-        }
-    };
+    let (variables, messages) = engine.evaluate_variables(&parameters, &variables);
+    if extend_messages(diagnostics, messages) {
+        return None;
+    }
     Some((parameters, variables))
+}
+
+/// Adds all evaluation messages to `diagnostics` and returns whether any were errors.
+fn extend_messages(diagnostics: &mut MessageCollector, messages: MessageCollector) -> bool {
+    let has_errors = messages.has_errors();
+    diagnostics.extend(messages);
+    has_errors
 }
 
 /// Evaluates one child instance's parameters and variables against the parent document context.
@@ -312,18 +306,17 @@ fn verify_child_expressions(
 ) {
     let object_path = Path::new(id);
     let inputs = ParameterObjectInputData::new(component_parameters);
-    let child_parameters = match engine.evaluate_child_parameters(parameters, variables, &inputs) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend_with_object_path_prefix(&object_path, errors);
-            return;
-        }
-    };
+    let (child_parameters, messages) =
+        engine.evaluate_child_parameters(parameters, variables, &inputs);
+    let has_errors = messages.has_errors();
+    diagnostics.extend_with_object_path_prefix(&object_path, messages);
+    if has_errors {
+        return;
+    }
     let child_variables =
         VariableObjectInputData::new(&VariableObjectFrozen::new(component_variables.clone()));
-    if !child_variables.data().is_empty()
-        && let Err(errors) = engine.evaluate_variables(&child_parameters, &child_variables)
-    {
-        diagnostics.extend_with_object_path_prefix(&object_path, errors);
+    if !child_variables.data().is_empty() {
+        let (_, messages) = engine.evaluate_variables(&child_parameters, &child_variables);
+        diagnostics.extend_with_object_path_prefix(&object_path, messages);
     }
 }

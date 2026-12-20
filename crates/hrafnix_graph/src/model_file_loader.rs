@@ -42,11 +42,9 @@ enum DependencyVisit {
 
 impl ModelFiles {
     /// Checks structure, component sources, and expressions for all loaded files.
-    ///
-    /// # Errors
-    ///
     /// Returns the combined diagnostics from the model and its loaded components.
-    pub fn validate(&self) -> Result<(), MessageCollector> {
+    #[must_use]
+    pub fn validate(&self) -> MessageCollector {
         self.validate_with_mode(FileValidationMode::Full)
     }
 
@@ -56,10 +54,9 @@ impl ModelFiles {
     /// local instance interfaces with their loaded definitions, and reject dependency cycles.
     /// Each diagnostic carries its source file path separately from its file-local paths.
     ///
-    /// # Errors
-    ///
     /// Returns model diagnostics first, then component diagnostics in path order, then any cycles.
-    pub fn validate_with_mode(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+    #[must_use]
+    pub fn validate_with_mode(&self, mode: FileValidationMode) -> MessageCollector {
         let mut diagnostics = MessageCollector::new();
         let check_sources = matches!(
             mode,
@@ -67,9 +64,7 @@ impl ModelFiles {
         );
         let model = self.model_file.file();
         let path = Path::new(self.model_relative_path.as_str());
-        if let Err(errors) = validate_model_file(model, mode) {
-            diagnostics.extend_with_file_path(&path, errors);
-        }
+        diagnostics.extend_with_file_path(&path, validate_model_file(model, mode));
         if check_sources {
             self.check_instance_sources(model.components(), &path, &mut diagnostics);
         }
@@ -77,9 +72,7 @@ impl ModelFiles {
         for (path, file) in &self.component_files {
             let path = Path::new(path.as_str());
             let component = file.file();
-            if let Err(errors) = validate_component_file(component, mode) {
-                diagnostics.extend_with_file_path(&path, errors);
-            }
+            diagnostics.extend_with_file_path(&path, validate_component_file(component, mode));
             if check_sources {
                 self.check_instance_sources(component.components(), &path, &mut diagnostics);
             }
@@ -88,11 +81,7 @@ impl ModelFiles {
             self.check_dependency_cycles(&mut diagnostics);
         }
 
-        if diagnostics.is_empty() {
-            Ok(())
-        } else {
-            Err(diagnostics)
-        }
+        diagnostics
     }
 
     /// Reports local instance references back to a component on the current DFS path.

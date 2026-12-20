@@ -85,9 +85,8 @@ fn no_missing_requirements_when_everything_is_present() {
     let parameter_data = ParameterObjectInputData::new(&parameter_frozen);
 
     let mut engine = ExpressionEngine::new();
-    engine
-        .evaluate_globals(&global_data)
-        .expect("globals should evaluate");
+    let messages = engine.evaluate_globals(&global_data);
+    assert!(messages.is_empty(), "globals should evaluate: {messages:?}");
 
     let expression = ShareableString::from("sqrt(g_a) + p_b");
 

@@ -53,9 +53,12 @@ fn evaluate_number_expression(expression: &str) -> ComputedItem {
             .finish(),
     );
 
-    ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed")
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
+    output
         .get("p_result")
         .expect("p_result should be computed")
         .clone()
@@ -71,9 +74,12 @@ fn evaluate_integer_expression(expression: &str) -> ComputedItem {
             .finish(),
     );
 
-    ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed")
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
+    output
         .get("p_result")
         .expect("p_result should be computed")
         .clone()
@@ -254,9 +260,11 @@ fn registered_function_is_invoked_during_evaluation() {
         ))
         .expect("function should register");
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_result").expect("p_result should be computed");
     match number {
@@ -299,13 +307,14 @@ fn registered_function_can_reference_variables() {
             add_integers,
         ))
         .expect("function should register");
-    engine
-        .evaluate_globals(&global_data)
-        .expect("globals should evaluate");
+    let messages = engine.evaluate_globals(&global_data);
+    assert!(messages.is_empty(), "globals should evaluate: {messages:?}");
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     match output.get("p_sum").expect("p_sum should be computed") {
         ComputedItem::Integer(value) => assert_eq!(*value, 42),
@@ -335,9 +344,11 @@ fn registered_function_combines_with_other_operators() {
         ))
         .expect("function should register");
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     match output.get("p_result").expect("p_result should be computed") {
         ComputedItem::Integer(value) => assert_eq!(*value, 19),
@@ -367,9 +378,11 @@ fn nested_registered_function_calls_evaluate_correctly() {
         ))
         .expect("function should register");
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     match output.get("p_result").expect("p_result should be computed") {
         ComputedItem::Integer(value) => assert_eq!(*value, 10),
@@ -399,9 +412,11 @@ fn float_returning_function_works_with_number_definition() {
         ))
         .expect("function should register");
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     match output.get("p_result").expect("p_result should be computed") {
         ComputedItem::Float(value) => {
@@ -428,9 +443,11 @@ fn calling_an_unregistered_function_returns_an_error() {
     let data = build_parameter(frozen);
 
     let engine = ExpressionEngine::new();
-    let error = engine
-        .evaluate_parameters(&data)
-        .expect_err("evaluation should fail for an undefined function");
+    let (_, error) = engine.evaluate_parameters(&data);
+    assert!(
+        error.has_errors(),
+        "evaluation should fail for an undefined function"
+    );
 
     let message = error
         .first()
@@ -459,9 +476,11 @@ fn calling_an_expression_as_a_function_returns_a_translatable_error() {
         .finish();
 
     let data = build_parameter(frozen);
-    let error = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect_err("evaluation should fail when an expression is used as a function name");
+    let (_, error) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        error.has_errors(),
+        "evaluation should fail when an expression is used as a function name"
+    );
 
     let message = error
         .first()

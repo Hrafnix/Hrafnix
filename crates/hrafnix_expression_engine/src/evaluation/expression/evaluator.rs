@@ -1,7 +1,6 @@
 use crate::BasicDefinition::{
     Boolean, Choice, File, Folder, Integer, Number, NumberWithUnits, String, Unit,
 };
-use crate::evaluation::create_error_message;
 use crate::evaluation::expression::ast::translator::{
     Expression, Literal, Operators, expression_span,
 };
@@ -14,13 +13,13 @@ use crate::{
 };
 use hrafnix_common::math::canonicalize_f64;
 use hrafnix_datastore::definition::{
-    IntegerConstraintEnum, NumberConstraintEnum, TableColumnRequirement,
+    IntegerConstraintEnum, NumberConstraintEnum, NumberWithUnitsDefinition, TableColumnRequirement,
 };
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
-use hrafnix_message::span::{Span, SpanSet};
+use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
-use hrafnix_units::{UnitId, conversion::convert};
+use hrafnix_units::{UnitId, base_unit_bound_in_unit, compare_to_base_unit_bound, convert};
 use std::cmp::Ordering;
 use std::collections::{BTreeMap, HashMap};
 use std::ops::{Add, Div, Mul, Neg, Sub};
@@ -30,13 +29,13 @@ fn finite_float(value: f64, source: &ShareableString, span: Span) -> Result<f64,
     if value.is_finite() {
         Ok(canonicalize_f64(value))
     } else {
-        Err(create_error_message(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_floating_point_not_finite".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ))
+            "expression_engine_evaluation_floating_point_not_finite",
+        )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build())
     }
 }
 
@@ -84,15 +83,14 @@ fn lookup_variable(
 ) -> Result<ComputedItem, Message> {
     match computed_data.get(variable_name) {
         Some(computed_item) => ensure_finite_computed_item(computed_item.clone(), source, span),
-        None => Err(create_error_message(
+        None => Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_variable_not_found".into(),
-            [("variable".into(), variable_name.to_string().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        )),
+            "expression_engine_evaluation_variable_not_found",
+        )
+        .with_param("variable", variable_name.to_string())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()),
     }
 }
 
@@ -119,23 +117,6 @@ const fn float_unit(item: &ComputedItem) -> UnitId {
         | ComputedItem::Table(_)
         | ComputedItem::TableWithUnits(_)
         | ComputedItem::Unit(_) => UnitId::None,
-    }
-}
-
-/// Returns whether an expression is a float literal, optionally prefixed with a single negation.
-fn is_signed_float_literal(expression: &Expression) -> bool {
-    match expression {
-        Expression::Literal(_, Literal::Float(_)) => true,
-        Expression::UnaryOperation {
-            operator: Operators::Negate,
-            operand,
-            ..
-        } => matches!(operand.as_ref(), Expression::Literal(_, Literal::Float(_))),
-        Expression::Literal(..)
-        | Expression::BinaryOperation { .. }
-        | Expression::UnaryOperation { .. }
-        | Expression::FunctionCall { .. }
-        | Expression::Index { .. } => false,
     }
 }
 
@@ -192,18 +173,15 @@ fn align_right_operand_unit(
         } else {
             right_unit
         };
-        return Err(create_error_message(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_offset_temperature_arithmetic".into(),
-            [
-                ("operator".into(), operator.to_string().into()),
-                ("unit".into(), offset_unit.description().into()),
-            ]
-            .into_iter()
-            .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ));
+            "expression_engine_evaluation_offset_temperature_arithmetic",
+        )
+        .with_param("operator", operator.to_string())
+        .with_param("unit", offset_unit.description())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
     }
 
     if matches!(left_unit, UnitId::None) || matches!(right_unit, UnitId::None) {
@@ -212,19 +190,16 @@ fn align_right_operand_unit(
 
     // Check that the units are the same family. If not, throw an error.
     if left_unit.family_id() != right_unit.family_id() {
-        return Err(create_error_message(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_incompatible_units".into(),
-            [
-                ("operator".into(), operator.to_string().into()),
-                ("left".into(), left_unit.description().into()),
-                ("right".into(), right_unit.description().into()),
-            ]
-            .into_iter()
-            .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ));
+            "expression_engine_evaluation_incompatible_units",
+        )
+        .with_param("operator", operator.to_string())
+        .with_param("left", left_unit.description())
+        .with_param("right", right_unit.description())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
     }
 
     // If the units are the same, no conversion is needed.
@@ -234,23 +209,47 @@ fn align_right_operand_unit(
 
     // Convert the right value to the left unit.
     let converted = convert(right_value, right_unit, left_unit).map_err(|error| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_unit_conversion_failed".into(),
-            [("error".into(), error.into())].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_unit_conversion_failed",
         )
+        .with_param("error", error)
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
     finite_float(converted, source, span)
 }
 
 /// A value that falls outside a definition's numeric constraint, holding the violated bound.
-enum ConstraintViolation {
+enum ConstraintViolation<T = std::string::String> {
     /// The value is below the minimum (or equal to an exclusive minimum).
-    BelowMinimum(std::string::String),
+    BelowMinimum(T),
     /// The value is above the maximum (or equal to an exclusive maximum).
-    AboveMaximum(std::string::String),
+    AboveMaximum(T),
+}
+
+impl<T: std::fmt::Display> ConstraintViolation<T> {
+    /// Labels the violated bound with `unit`'s symbol.
+    fn with_unit(self, unit: UnitId) -> ConstraintViolation {
+        match self {
+            Self::BelowMinimum(min) => {
+                ConstraintViolation::BelowMinimum(format_with_unit(&min, unit))
+            }
+            Self::AboveMaximum(max) => {
+                ConstraintViolation::AboveMaximum(format_with_unit(&max, unit))
+            }
+        }
+    }
+}
+
+/// Formats `value` followed by `unit`'s symbol, or the bare value when unitless.
+fn format_with_unit(value: &dyn std::fmt::Display, unit: UnitId) -> std::string::String {
+    if unit == UnitId::None {
+        value.to_string()
+    } else {
+        format!("{value} {}", unit.description())
+    }
 }
 
 /// Checks `value` against a floating-point constraint.
@@ -258,14 +257,31 @@ fn number_constraint_violation(
     value: f64,
     constraint: &NumberConstraintEnum,
 ) -> Option<ConstraintViolation> {
-    let below = |min: f64, inclusive: bool| value < min || (!inclusive && value <= min);
-    let above = |max: f64, inclusive: bool| value > max || (!inclusive && value >= max);
+    number_constraint_violation_by(constraint, |bound| value.partial_cmp(&bound))
+        .map(|violation| violation.with_unit(UnitId::None))
+}
+
+/// Finds a violated bound using the supplied comparison to the input value.
+fn number_constraint_violation_by(
+    constraint: &NumberConstraintEnum,
+    compare: impl Fn(f64) -> Option<Ordering>,
+) -> Option<ConstraintViolation<f64>> {
+    let below = |min, inclusive: bool| match compare(min) {
+        Some(Ordering::Less) => true,
+        Some(Ordering::Equal) => !inclusive,
+        _ => false,
+    };
+    let above = |max, inclusive: bool| match compare(max) {
+        Some(Ordering::Greater) => true,
+        Some(Ordering::Equal) => !inclusive,
+        _ => false,
+    };
     match constraint {
         NumberConstraintEnum::Min { min, inclusive } => {
-            below(*min, *inclusive).then(|| ConstraintViolation::BelowMinimum(min.to_string()))
+            below(*min, *inclusive).then_some(ConstraintViolation::BelowMinimum(*min))
         }
         NumberConstraintEnum::Max { max, inclusive } => {
-            above(*max, *inclusive).then(|| ConstraintViolation::AboveMaximum(max.to_string()))
+            above(*max, *inclusive).then_some(ConstraintViolation::AboveMaximum(*max))
         }
         NumberConstraintEnum::Range {
             min,
@@ -274,9 +290,9 @@ fn number_constraint_violation(
             max_inclusive,
         } => {
             if below(*min, *min_inclusive) {
-                Some(ConstraintViolation::BelowMinimum(min.to_string()))
+                Some(ConstraintViolation::BelowMinimum(*min))
             } else if above(*max, *max_inclusive) {
-                Some(ConstraintViolation::AboveMaximum(max.to_string()))
+                Some(ConstraintViolation::AboveMaximum(*max))
             } else {
                 None
             }
@@ -356,13 +372,14 @@ fn constraint_violation_error(
         params.insert("column".into(), column);
     }
 
-    create_error_message(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
-        key.into(),
-        params,
-        Some(source.clone()),
-        Some(SpanSet::from_span(span)),
+        key,
     )
+    .with_params(params)
+    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+    .build()
 }
 
 /// Builds the error returned when a computed value doesn't match its definition's type.
@@ -372,18 +389,15 @@ fn expected_definition_value_error(
     source: &ShareableString,
     span: Span,
 ) -> Message {
-    create_error_message(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
-        "expression_engine_evaluation_expected_definition_value".into(),
-        [
-            ("expected".into(), expected.into()),
-            ("actual".into(), computed.describe().into()),
-        ]
-        .into_iter()
-        .collect(),
-        Some(source.clone()),
-        Some(SpanSet::from_span(span)),
+        "expression_engine_evaluation_expected_definition_value",
     )
+    .with_param("expected", expected)
+    .with_param("actual", computed.describe())
+    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+    .build()
 }
 
 /// Builds the error returned when `operator` isn't supported for operands of `type_name`.
@@ -393,18 +407,15 @@ fn unsupported_operator_error(
     source: &ShareableString,
     span: Span,
 ) -> Message {
-    create_error_message(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
-        "expression_engine_evaluation_unsupported_operator".into(),
-        [
-            ("operator".into(), operator.to_string().into()),
-            ("type".into(), type_name.into()),
-        ]
-        .into_iter()
-        .collect(),
-        Some(source.clone()),
-        Some(SpanSet::from_span(span)),
+        "expression_engine_evaluation_unsupported_operator",
     )
+    .with_param("operator", operator.to_string())
+    .with_param("type", type_name)
+    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+    .build()
 }
 
 /// Applies a unary `operator` to `operand_value`, returning the result or an error.
@@ -428,23 +439,23 @@ fn evaluate_unary_operation(
         }
         (Operators::Negate, ComputedItem::Integer(value)) => Ok(ComputedItem::Integer(
             value.checked_mul(-1).ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_integer_overflow".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_integer_overflow",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
         )),
         (Operators::Not, ComputedItem::Boolean(value)) => Ok(ComputedItem::Boolean(!value)),
-        _ => Err(create_error_message(
+        _ => Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_invalid_unary_operation".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        )),
+            "expression_engine_evaluation_invalid_unary_operation",
+        )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()),
     }
 }
 
@@ -504,13 +515,13 @@ fn evaluate_float_binary_operation(
         )?)),
         Operators::Divide => {
             if right_value == 0.0 {
-                Err(create_error_message(
+                Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_division_by_zero".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ))
+                    "expression_engine_evaluation_division_by_zero",
+                )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build())
             } else {
                 Ok(ComputedItem::Float(finite_float(
                     left_value.div(right_value),
@@ -521,13 +532,13 @@ fn evaluate_float_binary_operation(
         }
         Operators::Modulus => {
             if right_value == 0.0 {
-                Err(create_error_message(
+                Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_modulus_by_zero".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ))
+                    "expression_engine_evaluation_modulus_by_zero",
+                )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build())
             } else {
                 Ok(ComputedItem::Float(finite_float(
                     libm::fmod(left_value, right_value),
@@ -567,39 +578,39 @@ fn evaluate_integer_binary_operation(
             let checked_add = left_value.checked_add(right_value);
             match checked_add {
                 Some(result) => Ok(ComputedItem::Integer(result)),
-                None => Err(create_error_message(
+                None => Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_integer_overflow".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                )),
+                    "expression_engine_evaluation_integer_overflow",
+                )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()),
             }
         }
         Operators::Subtract => {
             let checked_sub = left_value.checked_sub(right_value);
             match checked_sub {
                 Some(result) => Ok(ComputedItem::Integer(result)),
-                None => Err(create_error_message(
+                None => Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_integer_overflow".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                )),
+                    "expression_engine_evaluation_integer_overflow",
+                )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()),
             }
         }
         Operators::Multiply => {
             let checked_mul = left_value.checked_mul(right_value);
             match checked_mul {
                 Some(result) => Ok(ComputedItem::Integer(result)),
-                None => Err(create_error_message(
+                None => Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_integer_overflow".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                )),
+                    "expression_engine_evaluation_integer_overflow",
+                )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()),
             }
         }
         Operators::Divide => {
@@ -609,21 +620,27 @@ fn evaluate_integer_binary_operation(
                 Some(result) => Ok(ComputedItem::Integer(result)),
                 None => {
                     if right_value == 0 {
-                        Err(create_error_message(
+                        Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionEvaluation,
-                            "expression_engine_evaluation_division_by_zero".into(),
-                            [].into_iter().collect(),
-                            Some(source.clone()),
-                            Some(SpanSet::from_span(span)),
+                            "expression_engine_evaluation_division_by_zero",
+                        )
+                        .with_extra_detail(underline_string(
+                            source.clone(),
+                            &SpanSet::from_span(span),
                         ))
+                        .build())
                     } else {
-                        Err(create_error_message(
+                        Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionEvaluation,
-                            "expression_engine_evaluation_integer_overflow".into(),
-                            [].into_iter().collect(),
-                            Some(source.clone()),
-                            Some(SpanSet::from_span(span)),
+                            "expression_engine_evaluation_integer_overflow",
+                        )
+                        .with_extra_detail(underline_string(
+                            source.clone(),
+                            &SpanSet::from_span(span),
                         ))
+                        .build())
                     }
                 }
             }
@@ -634,44 +651,50 @@ fn evaluate_integer_binary_operation(
                 Some(result) => Ok(ComputedItem::Integer(result)),
                 None => {
                     if right_value == 0 {
-                        Err(create_error_message(
+                        Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionEvaluation,
-                            "expression_engine_evaluation_modulus_by_zero".into(),
-                            [].into_iter().collect(),
-                            Some(source.clone()),
-                            Some(SpanSet::from_span(span)),
+                            "expression_engine_evaluation_modulus_by_zero",
+                        )
+                        .with_extra_detail(underline_string(
+                            source.clone(),
+                            &SpanSet::from_span(span),
                         ))
+                        .build())
                     } else {
-                        Err(create_error_message(
+                        Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionEvaluation,
-                            "expression_engine_evaluation_integer_overflow".into(),
-                            [].into_iter().collect(),
-                            Some(source.clone()),
-                            Some(SpanSet::from_span(span)),
+                            "expression_engine_evaluation_integer_overflow",
+                        )
+                        .with_extra_detail(underline_string(
+                            source.clone(),
+                            &SpanSet::from_span(span),
                         ))
+                        .build())
                     }
                 }
             }
         }
         Operators::Power => {
             let exponent = u32::try_from(right_value).map_err(|_| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_invalid_integer_exponent".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_invalid_integer_exponent",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?;
             left_value.checked_pow(exponent).map_or_else(
                 || {
-                    Err(create_error_message(
+                    Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_integer_overflow".into(),
-                        [].into_iter().collect(),
-                        Some(source.clone()),
-                        Some(SpanSet::from_span(span)),
-                    ))
+                        "expression_engine_evaluation_integer_overflow",
+                    )
+                    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                    .build())
                 },
                 |value| Ok(ComputedItem::Integer(value)),
             )
@@ -727,15 +750,14 @@ fn evaluate_function_call_operation(
     span: Span,
 ) -> Result<ComputedItem, Message> {
     let definition = functions.get(function_name).ok_or_else(|| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_function_not_defined".into(),
-            [("function".into(), function_name.to_string().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_function_not_defined",
         )
+        .with_param("function", function_name.to_string())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
 
     let mut evaluated_arguments = Vec::with_capacity(arguments.len());
@@ -751,83 +773,59 @@ fn evaluate_function_call_operation(
     match definition.parameter_constraints() {
         ArgumentCount::Exact { count } => {
             if evaluated_arguments.len() != *count {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_function_wrong_argument_count_exact".into(),
-                    [
-                        ("function".into(), function_name.to_string().into()),
-                        ("expected".into(), count.to_string().into()),
-                        (
-                            "actual".into(),
-                            evaluated_arguments.len().to_string().into(),
-                        ),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ));
+                    "expression_engine_evaluation_function_wrong_argument_count_exact",
+                )
+                .with_param("function", function_name.to_string())
+                .with_param("expected", count.to_string())
+                .with_param("actual", evaluated_arguments.len().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build());
             }
         }
         ArgumentCount::Min { min } => {
             if evaluated_arguments.len() < *min {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_function_wrong_argument_count_minimum".into(),
-                    [
-                        ("function".into(), function_name.to_string().into()),
-                        ("minimum".into(), min.to_string().into()),
-                        (
-                            "actual".into(),
-                            evaluated_arguments.len().to_string().into(),
-                        ),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ));
+                    "expression_engine_evaluation_function_wrong_argument_count_minimum",
+                )
+                .with_param("function", function_name.to_string())
+                .with_param("minimum", min.to_string())
+                .with_param("actual", evaluated_arguments.len().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build());
             }
         }
         ArgumentCount::Max { max } => {
             if evaluated_arguments.len() > *max {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_function_wrong_argument_count_maximum".into(),
-                    [
-                        ("function".into(), function_name.to_string().into()),
-                        ("maximum".into(), max.to_string().into()),
-                        (
-                            "actual".into(),
-                            evaluated_arguments.len().to_string().into(),
-                        ),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ));
+                    "expression_engine_evaluation_function_wrong_argument_count_maximum",
+                )
+                .with_param("function", function_name.to_string())
+                .with_param("maximum", max.to_string())
+                .with_param("actual", evaluated_arguments.len().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build());
             }
         }
         ArgumentCount::Range { min, max } => {
             if evaluated_arguments.len() < *min || evaluated_arguments.len() > *max {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_function_wrong_argument_count_range".into(),
-                    [
-                        ("function".into(), function_name.to_string().into()),
-                        ("minimum".into(), min.to_string().into()),
-                        ("maximum".into(), max.to_string().into()),
-                        (
-                            "actual".into(),
-                            evaluated_arguments.len().to_string().into(),
-                        ),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                ));
+                    "expression_engine_evaluation_function_wrong_argument_count_range",
+                )
+                .with_param("function", function_name.to_string())
+                .with_param("minimum", min.to_string())
+                .with_param("maximum", max.to_string())
+                .with_param("actual", evaluated_arguments.len().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build());
             }
         }
         ArgumentCount::Unbounded => {}
@@ -846,15 +844,14 @@ fn evaluate_index_operation(
     span: Span,
 ) -> Result<ComputedItem, Message> {
     if index.len() != 2 && index.len() != 4 {
-        return Err(create_error_message(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_invalid_index_count".into(),
-            [("actual".into(), index.len().to_string().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ));
+            "expression_engine_evaluation_invalid_index_count",
+        )
+        .with_param("actual", index.len().to_string())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
     }
 
     let mut indexes = Vec::new();
@@ -875,22 +872,22 @@ fn evaluate_index_operation(
     }
 
     let index_1 = indexes.first().ok_or_else(|| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_missing_first_index".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_missing_first_index",
         )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
     let index_2 = indexes.get(1).ok_or_else(|| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_missing_second_index".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_missing_second_index",
         )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
 
     let map_lookup = format!("{name}[{index_1}][{index_2}]");
@@ -916,45 +913,44 @@ fn evaluate_index_operation(
         | ComputedItem::Identifier(_)
         | ComputedItem::Path(_)
         | ComputedItem::Unit(_) => {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_expected_table_for_indexing".into(),
-                [].into_iter().collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(span)),
-            ));
+                "expression_engine_evaluation_expected_table_for_indexing",
+            )
+            .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+            .build());
         }
     };
 
     if indexes.len() != 2 {
-        return Err(create_error_message(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_table_index_count".into(),
-            [("actual".into(), indexes.len().to_string().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ));
+            "expression_engine_evaluation_table_index_count",
+        )
+        .with_param("actual", indexes.len().to_string())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
     }
 
     let index_1 = indexes.first().ok_or_else(|| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_missing_first_index".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_missing_first_index",
         )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
     let index_2 = indexes.get(1).ok_or_else(|| {
-        create_error_message(
+        MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_missing_second_index".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
+            "expression_engine_evaluation_missing_second_index",
         )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()
     })?;
 
     let row_index = match index_1 {
@@ -964,18 +960,15 @@ fn evaluate_index_operation(
                 .filter(|size| *size < table.row_count());
 
             size.ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_row_index_out_of_bounds".into(),
-                    [
-                        ("index".into(), i.to_string().into()),
-                        ("count".into(), table.row_count().to_string().into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_table_row_index_out_of_bounds",
                 )
+                .with_param("index", i.to_string())
+                .with_param("count", table.row_count().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?
         }
         ComputedItem::Boolean(_)
@@ -987,30 +980,28 @@ fn evaluate_index_operation(
         | ComputedItem::Table(_)
         | ComputedItem::TableWithUnits(_)
         | ComputedItem::Unit(_) => {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_expected_table_row_index".into(),
-                [("actual".into(), index_1.describe().into())]
-                    .into_iter()
-                    .collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(span)),
-            ));
+                "expression_engine_evaluation_expected_table_row_index",
+            )
+            .with_param("actual", index_1.describe())
+            .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+            .build());
         }
     };
 
     match index_2 {
         ComputedItem::Identifier(s) | ComputedItem::String(s) => {
             let value = table.get_cell_by_name(row_index, s).ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_field_not_found".into(),
-                    [("field".into(), s.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_table_field_not_found",
                 )
+                .with_param("field", s.to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?;
             let unit = table_with_units
                 .and_then(|table| table.get_unit_by_name(s.clone()))
@@ -1023,30 +1014,26 @@ fn evaluate_index_operation(
                 .filter(|size| *size < table.column_count());
 
             let size = size.ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_column_index_out_of_bounds".into(),
-                    [
-                        ("index".into(), i.to_string().into()),
-                        ("count".into(), table.column_count().to_string().into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_table_column_index_out_of_bounds",
                 )
+                .with_param("index", i.to_string())
+                .with_param("count", table.column_count().to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?;
 
             let value = table.get_cell(row_index, size).ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_field_not_found".into(),
-                    [("field".into(), i.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_table_field_not_found",
                 )
+                .with_param("field", i.to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?;
             let unit = table_with_units
                 .and_then(|table| table.get_unit(size))
@@ -1059,15 +1046,14 @@ fn evaluate_index_operation(
         | ComputedItem::Path(_)
         | ComputedItem::Table(_)
         | ComputedItem::TableWithUnits(_)
-        | ComputedItem::Unit(_)) => Err(create_error_message(
+        | ComputedItem::Unit(_)) => Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_expected_table_field_index".into(),
-            [("actual".into(), other.describe().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        )),
+            "expression_engine_evaluation_expected_table_field_index",
+        )
+        .with_param("actual", other.describe())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()),
     }
 }
 
@@ -1355,15 +1341,14 @@ fn evaluate_bare_identifier_choice(
     if choice_definition.contains(value.clone()) {
         Ok(ComputedItem::Identifier(value))
     } else {
-        Err(create_error_message(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_invalid_choice".into(),
-            [("value".into(), value.to_string().into())]
-                .into_iter()
-                .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ))
+            "expression_engine_evaluation_invalid_choice",
+        )
+        .with_param("value", value.to_string())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build())
     }
 }
 
@@ -1378,15 +1363,14 @@ fn validate_unit_value(
         ComputedItem::Unit(unit) => *unit,
         ComputedItem::String(value) | ComputedItem::Identifier(value) => {
             UnitId::from_unit_id_str(value.as_str()).ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_invalid_unit_id".into(),
-                    [("value".into(), value.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_evaluation_invalid_unit_id",
                 )
+                .with_param("value", value.to_string())
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?
         }
         ComputedItem::Boolean(_)
@@ -1396,40 +1380,32 @@ fn validate_unit_value(
         | ComputedItem::Path(_)
         | ComputedItem::Table(_)
         | ComputedItem::TableWithUnits(_) => {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_expected_unit_value".into(),
-                [("actual".into(), computed.describe().into())]
-                    .into_iter()
-                    .collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(span)),
-            ));
+                "expression_engine_evaluation_expected_unit_value",
+            )
+            .with_param("actual", computed.describe())
+            .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+            .build());
         }
     };
 
     if unit_definition.unit_family().unit_ids().contains(&unit) {
         Ok(ComputedItem::Unit(unit))
     } else {
-        Err(create_error_message(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_invalid_unit_for_family".into(),
-            [
-                ("value".into(), unit.string_id().into()),
-                (
-                    "family".into(),
-                    unit_definition
-                        .unit_family()
-                        .description()
-                        .to_string()
-                        .into(),
-                ),
-            ]
-            .into_iter()
-            .collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ))
+            "expression_engine_evaluation_invalid_unit_for_family",
+        )
+        .with_param("value", unit.string_id())
+        .with_param(
+            "family",
+            unit_definition.unit_family().description().to_string(),
+        )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build())
     }
 }
 
@@ -1440,7 +1416,7 @@ fn evaluate_basic_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     basic: &BasicInputData,
-) -> Result<ComputedItem, Message> {
+) -> Result<(ComputedItem, Option<Message>), Message> {
     let source = basic.data();
     let expression = string_to_expression(source)?;
 
@@ -1450,11 +1426,13 @@ fn evaluate_basic_expression(
     if let Expression::Literal(_, Literal::Identifier(name)) = &expression {
         match basic.definition() {
             Choice(choice_definition) => {
-                return evaluate_bare_identifier_choice(choice_definition, name, source, span);
+                return evaluate_bare_identifier_choice(choice_definition, name, source, span)
+                    .map(|item| (item, None));
             }
             Unit(unit_definition) => {
                 let computed = ComputedItem::Identifier(name.clone().into());
-                return validate_unit_value(unit_definition, &computed, source, span);
+                return validate_unit_value(unit_definition, &computed, source, span)
+                    .map(|item| (item, None));
             }
             Boolean(_) | File(_) | Folder(_) | Integer(_) | Number(_) | NumberWithUnits(_)
             | String(_) => {}
@@ -1462,7 +1440,7 @@ fn evaluate_basic_expression(
     }
 
     let computed = evaluate_expression(computed_data, functions, source, expression)?;
-    match basic.definition() {
+    let item = match basic.definition() {
         Boolean(_boolean_definition) => {
             // Validate that the computed value is a boolean
             if let ComputedItem::Boolean(_value) = &computed {
@@ -1479,15 +1457,14 @@ fn evaluate_basic_expression(
                 if choice_definition.contains(value) {
                     Ok(ComputedItem::Identifier(value.clone()))
                 } else {
-                    Err(create_error_message(
+                    Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_invalid_choice".into(),
-                        [("value".into(), value.to_string().into())]
-                            .into_iter()
-                            .collect(),
-                        Some(source.clone()),
-                        Some(SpanSet::from_span(span)),
-                    ))
+                        "expression_engine_evaluation_invalid_choice",
+                    )
+                    .with_param("value", value.to_string())
+                    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                    .build())
                 }
             } else {
                 Err(expected_definition_value_error(
@@ -1564,7 +1541,7 @@ fn evaluate_basic_expression(
         }
         NumberWithUnits(number_definition) => {
             let preferred_units = number_definition.preferred_units();
-            let (computed, value) = match computed {
+            let (value, source_unit, converted) = match computed {
                 ComputedItem::Float(value) => {
                     if preferred_units != UnitId::None {
                         return Err(expected_definition_value_error(
@@ -1574,7 +1551,7 @@ fn evaluate_basic_expression(
                             span,
                         ));
                     }
-                    (computed, value)
+                    (value, UnitId::None, value)
                 }
                 ComputedItem::FloatWithUnit { value, unit } => {
                     if preferred_units.family_id() != unit.family_id() {
@@ -1585,23 +1562,9 @@ fn evaluate_basic_expression(
                             span,
                         ));
                     }
-                    let converted_value =
-                        convert(value, unit, preferred_units).map_err(|error| {
-                            create_error_message(
-                                MessageCategory::ExpressionEvaluation,
-                                "expression_engine_evaluation_unit_conversion_failed".into(),
-                                [("error".into(), error.into())].into_iter().collect(),
-                                Some(source.clone()),
-                                Some(SpanSet::from_span(span)),
-                            )
-                        })?;
-                    (
-                        ComputedItem::FloatWithUnit {
-                            value: converted_value,
-                            unit: preferred_units,
-                        },
-                        converted_value,
-                    )
+                    let converted_value = convert(value, unit, preferred_units)
+                        .map_err(|error| unit_conversion_error(error, source, span))?;
+                    (value, unit, converted_value)
                 }
                 ComputedItem::Boolean(_)
                 | ComputedItem::Integer(_)
@@ -1616,14 +1579,24 @@ fn evaluate_basic_expression(
                     ));
                 }
             };
-            if let Some(violation) =
-                number_constraint_violation(value, &number_definition.constraint())
-            {
-                return Err(constraint_violation_error(
-                    violation, &value, None, source, span,
-                ));
-            }
-            Ok(computed)
+            let (output, warning) = constrain_number_with_units(
+                value,
+                source_unit,
+                converted,
+                number_definition,
+                false,
+                source,
+                span,
+            )?;
+            let item = if matches!(computed, ComputedItem::FloatWithUnit { .. }) {
+                ComputedItem::FloatWithUnit {
+                    value: output,
+                    unit: preferred_units,
+                }
+            } else {
+                ComputedItem::Float(output)
+            };
+            return Ok((item, warning));
         }
         String(_string_definition) => {
             // Validate that the computed value is a string
@@ -1642,50 +1615,237 @@ fn evaluate_basic_expression(
             }
         }
         Unit(unit_definition) => validate_unit_value(unit_definition, &computed, source, span),
+    }?;
+    Ok((item, None))
+}
+
+/// Builds the error returned when a value cannot be converted between units.
+fn unit_conversion_error(
+    error: std::string::String,
+    source: &ShareableString,
+    span: Span,
+) -> Message {
+    MessageBuilder::new(
+        MessageLevel::Error,
+        MessageCategory::ExpressionEvaluation,
+        "expression_engine_evaluation_unit_conversion_failed",
+    )
+    .with_param("error", error)
+    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+    .build()
+}
+
+/// Maps a finite `f64` to a `u64` whose natural order matches numerical order.
+const fn f64_to_ordered_bits(value: f64) -> u64 {
+    let bits = canonicalize_f64(value).to_bits();
+    if (bits >> 63) != 0 {
+        !bits
+    } else {
+        bits ^ (1_u64 << 63)
     }
 }
 
-/// Evaluates a number expression and converts float results to the definition's preferred units.
+/// Reverses [`f64_to_ordered_bits`] for any bit pattern in `f64::MIN..=f64::MAX`.
+const fn ordered_bits_to_f64(ordered: u64) -> f64 {
+    let bits = if (ordered >> 63) != 0 {
+        ordered ^ (1_u64 << 63)
+    } else {
+        !ordered
+    };
+    canonicalize_f64(f64::from_bits(bits))
+}
+
+/// Finds the nearest representable `f64` to `converted` that resolves `violation` and satisfies
+/// the complete constraint checked by `check_output`.
+fn find_nearest_constrained_output(
+    converted: f64,
+    violation: &ConstraintViolation<f64>,
+    check_output: impl Fn(f64) -> Option<ConstraintViolation<f64>>,
+) -> Option<f64> {
+    let candidate = match violation {
+        ConstraintViolation::BelowMinimum(_) => {
+            let mut lo = f64_to_ordered_bits(converted).saturating_add(1);
+            let mut hi = f64_to_ordered_bits(f64::MAX);
+            if lo > hi
+                || matches!(
+                    check_output(f64::MAX),
+                    Some(ConstraintViolation::BelowMinimum(_))
+                )
+            {
+                return None;
+            }
+            while lo < hi {
+                let mid = lo.saturating_add(hi.saturating_sub(lo) >> 1);
+                if matches!(
+                    check_output(ordered_bits_to_f64(mid)),
+                    Some(ConstraintViolation::BelowMinimum(_))
+                ) {
+                    lo = mid.saturating_add(1);
+                } else {
+                    hi = mid;
+                }
+            }
+            ordered_bits_to_f64(lo)
+        }
+        ConstraintViolation::AboveMaximum(_) => {
+            let mut lo = f64_to_ordered_bits(f64::MIN);
+            let mut hi = f64_to_ordered_bits(converted).saturating_sub(1);
+            if lo > hi
+                || matches!(
+                    check_output(f64::MIN),
+                    Some(ConstraintViolation::AboveMaximum(_))
+                )
+            {
+                return None;
+            }
+            while lo < hi {
+                let mid = hi.saturating_sub(hi.saturating_sub(lo) >> 1);
+                if matches!(
+                    check_output(ordered_bits_to_f64(mid)),
+                    Some(ConstraintViolation::AboveMaximum(_))
+                ) {
+                    hi = mid.saturating_sub(1);
+                } else {
+                    lo = mid;
+                }
+            }
+            ordered_bits_to_f64(lo)
+        }
+    };
+    check_output(candidate).is_none().then_some(candidate)
+}
+
+/// Checks base-unit bounds in both representations.
+///
+/// When conversion rounding pushes an accepted input outside the constraint, the output snaps
+/// to an accepted inclusive endpoint or moves to the nearest representable value that satisfies
+/// it; moving returns a warning. Precision loss is an error only when no such value exists.
+fn constrain_number_with_units(
+    value: f64,
+    source_unit: UnitId,
+    converted: f64,
+    definition: &NumberWithUnitsDefinition,
+    table_cell: bool,
+    source: &ShareableString,
+    span: Span,
+) -> Result<(f64, Option<Message>), Message> {
+    let preferred_unit = definition.preferred_units();
+    let comparison_unit = if source_unit == UnitId::None || preferred_unit == UnitId::None {
+        preferred_unit
+    } else {
+        source_unit
+    };
+    let constraint = definition.constraint_ref();
+    let compare_source = |bound| compare_to_base_unit_bound(value, comparison_unit, bound);
+    let check_output = |output| {
+        number_constraint_violation_by(constraint, |bound| {
+            compare_to_base_unit_bound(output, preferred_unit, bound)
+        })
+    };
+    if let Some(violation) = number_constraint_violation_by(constraint, compare_source) {
+        let base_unit = comparison_unit
+            .family_id()
+            .unit_ids()
+            .first()
+            .copied()
+            .unwrap_or(comparison_unit);
+        return Err(constraint_violation_error(
+            violation.with_unit(base_unit),
+            &format_with_unit(&value, comparison_unit),
+            table_cell.then(|| definition.description()),
+            source,
+            span,
+        ));
+    }
+    if comparison_unit != preferred_unit
+        && let Some(violation) = check_output(converted)
+    {
+        let adjusted_warning = |adjusted: f64| {
+            MessageBuilder::new(
+                MessageLevel::Warning,
+                MessageCategory::ExpressionEvaluation,
+                "expression_engine_evaluation_unit_conversion_constraint_adjusted",
+            )
+            .with_param("value", format_with_unit(&value, comparison_unit))
+            .with_param("converted", format_with_unit(&converted, preferred_unit))
+            .with_param("adjusted", format_with_unit(&adjusted, preferred_unit))
+            .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+            .build()
+        };
+        let bound = match violation {
+            ConstraintViolation::BelowMinimum(bound) | ConstraintViolation::AboveMaximum(bound) => {
+                bound
+            }
+        };
+        // Only snap an accepted inclusive endpoint; never clamp an out-of-range input.
+        if compare_source(bound) == Some(Ordering::Equal) {
+            let endpoint = canonicalize_f64(base_unit_bound_in_unit(bound, preferred_unit));
+            // The endpoint is the bound itself, so snapping to it changes nothing the user entered.
+            if endpoint.is_finite() && check_output(endpoint).is_none() {
+                return Ok((endpoint, None));
+            }
+        }
+        // The input already satisfies the constraint, so conversion rounding pushed it out.
+        // Search for the nearest representable output that satisfies the complete constraint.
+        if let Some(nudged) = find_nearest_constrained_output(converted, &violation, check_output) {
+            return Ok((nudged, Some(adjusted_warning(nudged))));
+        }
+        // No representable output in the preferred unit satisfies the constraint.
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::ExpressionEvaluation,
+            "expression_engine_evaluation_unit_conversion_constraint_precision_loss",
+        )
+        .with_param("value", format_with_unit(&value, comparison_unit))
+        .with_param("converted", format_with_unit(&converted, preferred_unit))
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
+    }
+    Ok((converted, None))
+}
+
+/// Evaluates a number expression and checks its bounds after converting units.
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn evaluate_number_with_units_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     basic: &BasicInputWithUnitsData,
-) -> Result<ComputedItem, Message> {
+    table_cell: bool,
+) -> Result<(ComputedItem, Option<Message>), Message> {
     let source = basic.data();
     let expression = string_to_expression(source)?;
     let span = expression_span(&expression);
-    let is_float_literal = is_signed_float_literal(&expression);
     let is_identifier_reference =
         matches!(expression, Expression::Literal(_, Literal::Identifier(_)));
     let computed = evaluate_expression(computed_data, functions, source, expression)?;
 
     let NumberWithUnits(number_definition) = basic.definition() else {
-        return Err(create_error_message(
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionEvaluation,
-            "expression_engine_evaluation_expected_number_with_units_definition".into(),
-            [].into_iter().collect(),
-            Some(source.clone()),
-            Some(SpanSet::from_span(span)),
-        ));
+            "expression_engine_evaluation_expected_number_with_units_definition",
+        )
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build());
     };
 
     let (value, source_unit) = match computed {
         ComputedItem::Float(value) => {
-            let unit = if is_float_literal {
-                UnitId::from_unit_id_str(basic.units().as_str()).ok_or_else(|| {
-                    create_error_message(
-                        MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_unknown_unit".into(),
-                        [("unit".into(), basic.units().into())]
-                            .into_iter()
-                            .collect(),
-                        Some(source.clone()),
-                        Some(SpanSet::from_span(span)),
-                    )
-                })?
-            } else {
+            // Literals and unitless formulas use the selected unit. Bare references keep the
+            // referenced value's unit, so a unitless reference still cannot gain a unit.
+            let unit = if is_identifier_reference {
                 UnitId::None
+            } else {
+                UnitId::from_unit_id_str(basic.units().as_str()).ok_or_else(|| {
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_unknown_unit",
+                    )
+                    .with_param("unit", basic.units())
+                    .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                    .build()
+                })?
             };
             (value, unit)
         }
@@ -1704,22 +1864,19 @@ fn evaluate_number_with_units_expression(
         }
     };
 
-    if source_unit == UnitId::None && !is_float_literal && !is_identifier_reference {
-        return Ok(ComputedItem::Float(value));
-    }
-
-    let value =
-        convert(value, source_unit, number_definition.preferred_units()).map_err(|error| {
-            create_error_message(
-                MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_unit_conversion_failed".into(),
-                [("error".into(), error.into())].into_iter().collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(span)),
-            )
-        })?;
-
-    Ok(computed_float(value, number_definition.preferred_units()))
+    let result_unit = number_definition.preferred_units();
+    let output_value = convert(value, source_unit, result_unit)
+        .map_err(|error| unit_conversion_error(error, source, span))?;
+    let (output_value, warning) = constrain_number_with_units(
+        value,
+        source_unit,
+        output_value,
+        number_definition,
+        table_cell,
+        source,
+        span,
+    )?;
+    Ok((computed_float(output_value, result_unit), warning))
 }
 
 /// Rejects missing constrained cells and validates adjacent values after unit conversion.
@@ -1756,18 +1913,17 @@ fn validate_table_column_requirements<'a>(
                 previous = None;
                 let source = source_for_cell(row, column);
                 let span = Span::new(0, source.as_str().chars().count());
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_column_requirement_missing_cell".into(),
-                    [
-                        ("column".into(), key.into()),
-                        ("row".into(), row.saturating_add(1).to_string().into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source),
-                    Some(SpanSet::from_span(span)),
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        "expression_engine_evaluation_table_column_requirement_missing_cell",
+                    )
+                    .with_param("column", key)
+                    .with_param("row", row.saturating_add(1).to_string())
+                    .with_extra_detail(underline_string(source, &SpanSet::from_span(span)))
+                    .build(),
+                );
                 continue;
             };
             let current = canonicalize_f64(current);
@@ -1790,20 +1946,19 @@ fn validate_table_column_requirements<'a>(
             if !valid {
                 let source = source_for_cell(row, column);
                 let span = Span::new(0, source.as_str().chars().count());
-                errors.push(create_error_message(
-                    MessageCategory::ExpressionEvaluation,
-                    failed_key.into(),
-                    [
-                        ("column".into(), key.into()),
-                        ("row".into(), row.saturating_add(1).to_string().into()),
-                        ("previous".into(), previous.to_string().into()),
-                        ("current".into(), current.to_string().into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(source),
-                    Some(SpanSet::from_span(span)),
-                ));
+                errors.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::ExpressionEvaluation,
+                        failed_key,
+                    )
+                    .with_param("column", key)
+                    .with_param("row", row.saturating_add(1).to_string())
+                    .with_param("previous", previous.to_string())
+                    .with_param("current", current.to_string())
+                    .with_extra_detail(underline_string(source, &SpanSet::from_span(span)))
+                    .build(),
+                );
             }
         }
     }
@@ -1850,25 +2005,19 @@ fn evaluate_table_expression(
                 let referenced_table = &referenced_table;
                 let table_definition = table.definition();
                 if table_definition.count() != referenced_table.keys().len() {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_table_column_count_mismatch".into(),
-                        [
-                            ("parameter".into(), parameter.to_string().into()),
-                            (
-                                "actual".into(),
-                                referenced_table.keys().len().to_string().into(),
-                            ),
-                            (
-                                "expected".into(),
-                                table.definition().count().to_string().into(),
-                            ),
-                        ]
-                        .into_iter()
-                        .collect(),
-                        Some(parameter_source),
-                        Some(SpanSet::from_span(parameter_span)),
+                        "expression_engine_evaluation_table_column_count_mismatch",
                     )
+                    .with_param("parameter", parameter.to_string())
+                    .with_param("actual", referenced_table.keys().len().to_string())
+                    .with_param("expected", table.definition().count().to_string())
+                    .with_extra_detail(underline_string(
+                        parameter_source,
+                        &SpanSet::from_span(parameter_span),
+                    ))
+                    .build()
                     .into());
                 }
 
@@ -1879,19 +2028,20 @@ fn evaluate_table_expression(
                     let mut converted_row = Vec::with_capacity(row.len());
                     for (j, data) in row.iter().enumerate() {
                         let Some(column_definition) = table_definition.get_by_index(j) else {
-                            errors.push(create_error_message(
-                                MessageCategory::ExpressionEvaluation,
-                                "expression_engine_evaluation_table_missing_column_definition"
-                                    .into(),
-                                [
-                                    ("parameter".into(), parameter.to_string().into()),
-                                    ("index".into(), j.to_string().into()),
-                                ]
-                                .into_iter()
-                                .collect(),
-                                Some(parameter_source.clone()),
-                                Some(SpanSet::from_span(parameter_span)),
-                            ));
+                            errors.push(
+                                MessageBuilder::new(
+                                    MessageLevel::Error,
+                                    MessageCategory::ExpressionEvaluation,
+                                    "expression_engine_evaluation_table_missing_column_definition",
+                                )
+                                .with_param("parameter", parameter.to_string())
+                                .with_param("index", j.to_string())
+                                .with_extra_detail(underline_string(
+                                    parameter_source.clone(),
+                                    &SpanSet::from_span(parameter_span),
+                                ))
+                                .build(),
+                            );
                             continue;
                         };
                         let data = canonicalize_f64(*data);
@@ -1932,18 +2082,18 @@ fn evaluate_table_expression(
             | ComputedItem::Identifier(_)
             | ComputedItem::Path(_)
             | ComputedItem::TableWithUnits(_)
-            | ComputedItem::Unit(_)) => Err(create_error_message(
+            | ComputedItem::Unit(_)) => Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_expected_table_parameter".into(),
-                [
-                    ("parameter".into(), parameter.to_string().into()),
-                    ("actual".into(), other.describe().into()),
-                ]
-                .into_iter()
-                .collect(),
-                Some(parameter_source),
-                Some(SpanSet::from_span(parameter_span)),
+                "expression_engine_evaluation_expected_table_parameter",
             )
+            .with_param("parameter", parameter.to_string())
+            .with_param("actual", other.describe())
+            .with_extra_detail(underline_string(
+                parameter_source,
+                &SpanSet::from_span(parameter_span),
+            ))
+            .build()
             .into()),
         };
     }
@@ -1958,37 +2108,42 @@ fn evaluate_table_expression(
             let Some(number_definition) = definition.get_by_index(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_cell_missing_column_definition".into(),
-                    [("index".into(), i.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(cell_source),
-                    Some(SpanSet::from_span(cell_span)),
+                    "expression_engine_evaluation_table_cell_missing_column_definition",
                 )
+                .with_param("index", i.to_string())
+                .with_extra_detail(underline_string(
+                    cell_source,
+                    &SpanSet::from_span(cell_span),
+                ))
+                .build()
                 .into());
             };
 
             let basic_input_data =
                 BasicInputData::new(Number(number_definition.clone()), basic_data.clone());
 
+            // Plain number cells are never adjusted, so they cannot produce warnings.
             match evaluate_basic_expression(computed_data, functions, &basic_input_data) {
-                Ok(ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. }) => {
+                Ok((ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. }, _)) => {
                     evaluated_row.push(canonicalize_f64(value));
                 }
-                Ok(other) => {
+                Ok((other, _)) => {
                     let cell_source = ShareableString::from(basic_data.as_str().to_string());
                     let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_expected_table_cell_number".into(),
-                        [("actual".into(), other.describe().into())]
-                            .into_iter()
-                            .collect(),
-                        Some(cell_source),
-                        Some(SpanSet::from_span(cell_span)),
+                        "expression_engine_evaluation_expected_table_cell_number",
                     )
+                    .with_param("actual", other.describe())
+                    .with_extra_detail(underline_string(
+                        cell_source,
+                        &SpanSet::from_span(cell_span),
+                    ))
+                    .build()
                     .into());
                 }
                 Err(e) => {
@@ -2021,7 +2176,8 @@ fn evaluate_table_with_units_expression(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
     functions: &FunctionDefinitions,
     table: &TableWithUnitsInputData,
-) -> Result<Vec<Vec<f64>>, MessageCollector> {
+) -> Result<(Vec<Vec<f64>>, MessageCollector), MessageCollector> {
+    let mut warnings = MessageCollector::new();
     let parameter = table.parameter();
     if !parameter.as_str().is_empty() {
         let parameter_source = ShareableString::from(parameter.as_str().to_string());
@@ -2047,64 +2203,55 @@ fn evaluate_table_with_units_expression(
             | ComputedItem::Identifier(_)
             | ComputedItem::Path(_)
             | ComputedItem::Unit(_)) => {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_expected_table_parameter".into(),
-                    [
-                        ("parameter".into(), parameter.to_string().into()),
-                        ("actual".into(), other.describe().into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(parameter_source),
-                    Some(SpanSet::from_span(parameter_span)),
+                    "expression_engine_evaluation_expected_table_parameter",
                 )
+                .with_param("parameter", parameter.to_string())
+                .with_param("actual", other.describe())
+                .with_extra_detail(underline_string(
+                    parameter_source,
+                    &SpanSet::from_span(parameter_span),
+                ))
+                .build()
                 .into());
             }
         };
 
         let table_definition = table.definition();
         if table_definition.count() != referenced_table.keys().len() {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_table_column_count_mismatch".into(),
-                [
-                    ("parameter".into(), parameter.to_string().into()),
-                    (
-                        "actual".into(),
-                        referenced_table.keys().len().to_string().into(),
-                    ),
-                    (
-                        "expected".into(),
-                        table.definition().count().to_string().into(),
-                    ),
-                ]
-                .into_iter()
-                .collect(),
-                Some(parameter_source),
-                Some(SpanSet::from_span(parameter_span)),
+                "expression_engine_evaluation_table_column_count_mismatch",
             )
+            .with_param("parameter", parameter.to_string())
+            .with_param("actual", referenced_table.keys().len().to_string())
+            .with_param("expected", table.definition().count().to_string())
+            .with_extra_detail(underline_string(
+                parameter_source,
+                &SpanSet::from_span(parameter_span),
+            ))
+            .build()
             .into());
         }
         if let Some(units) = &source_units
             && units.len() != referenced_table.column_count()
         {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionEvaluation,
-                "expression_engine_evaluation_table_unit_count_mismatch".into(),
-                [
-                    ("parameter".into(), parameter.to_string().into()),
-                    ("actual".into(), units.len().to_string().into()),
-                    (
-                        "expected".into(),
-                        referenced_table.column_count().to_string().into(),
-                    ),
-                ]
-                .into_iter()
-                .collect(),
-                Some(parameter_source),
-                Some(SpanSet::from_span(parameter_span)),
+                "expression_engine_evaluation_table_unit_count_mismatch",
             )
+            .with_param("parameter", parameter.to_string())
+            .with_param("actual", units.len().to_string())
+            .with_param("expected", referenced_table.column_count().to_string())
+            .with_extra_detail(underline_string(
+                parameter_source,
+                &SpanSet::from_span(parameter_span),
+            ))
+            .build()
             .into());
         }
         let mut errors = MessageCollector::new();
@@ -2114,18 +2261,20 @@ fn evaluate_table_with_units_expression(
             let mut converted_row = Vec::with_capacity(row.len());
             for (j, data) in row.iter().enumerate() {
                 let Some(column_definition) = table_definition.get_by_index(j) else {
-                    errors.push(create_error_message(
-                        MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_table_missing_column_definition".into(),
-                        [
-                            ("parameter".into(), parameter.to_string().into()),
-                            ("index".into(), j.to_string().into()),
-                        ]
-                        .into_iter()
-                        .collect(),
-                        Some(parameter_source.clone()),
-                        Some(SpanSet::from_span(parameter_span)),
-                    ));
+                    errors.push(
+                        MessageBuilder::new(
+                            MessageLevel::Error,
+                            MessageCategory::ExpressionEvaluation,
+                            "expression_engine_evaluation_table_missing_column_definition",
+                        )
+                        .with_param("parameter", parameter.to_string())
+                        .with_param("index", j.to_string())
+                        .with_extra_detail(underline_string(
+                            parameter_source.clone(),
+                            &SpanSet::from_span(parameter_span),
+                        ))
+                        .build(),
+                    );
                     continue;
                 };
                 let source_unit = source_units
@@ -2133,62 +2282,68 @@ fn evaluate_table_with_units_expression(
                     .and_then(|units| units.get(j))
                     .copied()
                     .unwrap_or(UnitId::None);
-                let data = match convert(*data, source_unit, column_definition.preferred_units()) {
+                let result_unit = column_definition.preferred_units();
+                let converted = match convert(*data, source_unit, result_unit) {
                     Ok(value) => value,
                     Err(error) => {
-                        errors.push(create_error_message(
-                            MessageCategory::ExpressionEvaluation,
-                            "expression_engine_evaluation_table_unit_conversion_failed".into(),
-                            [
-                                ("parameter".into(), parameter.to_string().into()),
-                                ("column".into(), column_definition.description()),
-                                ("source_unit".into(), source_unit.string_id().into()),
-                                (
-                                    "target_unit".into(),
-                                    column_definition
-                                        .preferred_units()
-                                        .string_id()
-                                        .to_string()
-                                        .into(),
-                                ),
-                                ("error".into(), error.into()),
-                            ]
-                            .into_iter()
-                            .collect(),
-                            Some(parameter_source.clone()),
-                            Some(SpanSet::from_span(parameter_span)),
-                        ));
+                        errors.push(
+                            MessageBuilder::new(
+                                MessageLevel::Error,
+                                MessageCategory::ExpressionEvaluation,
+                                "expression_engine_evaluation_table_unit_conversion_failed",
+                            )
+                            .with_param("parameter", parameter.to_string())
+                            .with_param("column", column_definition.description())
+                            .with_param("source_unit", source_unit.string_id())
+                            .with_param(
+                                "target_unit",
+                                column_definition.preferred_units().string_id().to_string(),
+                            )
+                            .with_param("error", error)
+                            .with_extra_detail(underline_string(
+                                parameter_source.clone(),
+                                &SpanSet::from_span(parameter_span),
+                            ))
+                            .build(),
+                        );
                         continue;
                     }
                 };
-                if let Some(violation) =
-                    number_constraint_violation(data, &column_definition.constraint())
-                {
-                    errors.push(constraint_violation_error(
-                        violation,
-                        &data,
-                        Some(column_definition.description()),
-                        &parameter_source,
-                        parameter_span,
-                    ));
+                match constrain_number_with_units(
+                    *data,
+                    source_unit,
+                    converted,
+                    column_definition,
+                    true,
+                    &parameter_source,
+                    parameter_span,
+                ) {
+                    Ok((value, warning)) => {
+                        converted_row.push(value);
+                        warnings.extend(warning);
+                    }
+                    Err(error) => errors.push(error),
                 }
-                converted_row.push(data);
             }
             converted_rows.push(converted_row);
         }
 
         if !errors.is_empty() {
+            errors.extend(warnings);
             return Err(errors);
         }
 
-        validate_table_column_requirements(
+        if let Err(mut errors) = validate_table_column_requirements(
             &converted_rows,
             table_definition
                 .column_requirements()
                 .map(|(key, requirement)| (key.as_str(), requirement)),
             |_, _| parameter_source.clone(),
-        )?;
-        return Ok(converted_rows);
+        ) {
+            errors.extend(warnings);
+            return Err(errors);
+        }
+        return Ok((converted_rows, warnings));
     }
 
     let definition = table.definition();
@@ -2203,30 +2358,38 @@ fn evaluate_table_with_units_expression(
             let Some(number_definition) = definition.get_by_index(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(create_error_message(
+                let mut errors: MessageCollector = MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_cell_missing_column_definition".into(),
-                    [("index".into(), i.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(cell_source),
-                    Some(SpanSet::from_span(cell_span)),
+                    "expression_engine_evaluation_table_cell_missing_column_definition",
                 )
-                .into());
+                .with_param("index", i.to_string())
+                .with_extra_detail(underline_string(
+                    cell_source,
+                    &SpanSet::from_span(cell_span),
+                ))
+                .build()
+                .into();
+                errors.extend(warnings);
+                return Err(errors);
             };
             let Some(unit) = units.get(i) else {
                 let cell_source = ShareableString::from(basic_data.as_str().to_string());
                 let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                return Err(create_error_message(
+                let mut errors: MessageCollector = MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionEvaluation,
-                    "expression_engine_evaluation_table_cell_missing_unit".into(),
-                    [("index".into(), i.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(cell_source),
-                    Some(SpanSet::from_span(cell_span)),
+                    "expression_engine_evaluation_table_cell_missing_unit",
                 )
-                .into());
+                .with_param("index", i.to_string())
+                .with_extra_detail(underline_string(
+                    cell_source,
+                    &SpanSet::from_span(cell_span),
+                ))
+                .build()
+                .into();
+                errors.extend(warnings);
+                return Err(errors);
             };
 
             let basic_input_data = BasicInputWithUnitsData::new(
@@ -2235,33 +2398,47 @@ fn evaluate_table_with_units_expression(
                 unit.clone(),
             );
 
-            match evaluate_number_with_units_expression(computed_data, functions, &basic_input_data)
-            {
-                Ok(ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, unit: _ }) => {
+            match evaluate_number_with_units_expression(
+                computed_data,
+                functions,
+                &basic_input_data,
+                true,
+            ) {
+                Ok((
+                    ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, unit: _ },
+                    warning,
+                )) => {
                     evaluated_row.push(value);
+                    warnings.extend(warning);
                 }
-                Ok(other) => {
+                Ok((other, _)) => {
                     let cell_source = ShareableString::from(basic_data.as_str().to_string());
                     let cell_span = Span::new(0, basic_data.as_str().chars().count());
-                    return Err(create_error_message(
+                    let mut errors: MessageCollector = MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_expected_table_cell_number".into(),
-                        [("actual".into(), other.describe().into())]
-                            .into_iter()
-                            .collect(),
-                        Some(cell_source),
-                        Some(SpanSet::from_span(cell_span)),
+                        "expression_engine_evaluation_expected_table_cell_number",
                     )
-                    .into());
+                    .with_param("actual", other.describe())
+                    .with_extra_detail(underline_string(
+                        cell_source,
+                        &SpanSet::from_span(cell_span),
+                    ))
+                    .build()
+                    .into();
+                    errors.extend(warnings);
+                    return Err(errors);
                 }
                 Err(e) => {
-                    return Err(e.into());
+                    let mut errors: MessageCollector = e.into();
+                    errors.extend(warnings);
+                    return Err(errors);
                 }
             }
         }
         evaluated_rows.push(evaluated_row);
     }
-    validate_table_column_requirements(
+    if let Err(mut errors) = validate_table_column_requirements(
         &evaluated_rows,
         definition
             .column_requirements()
@@ -2274,12 +2451,15 @@ fn evaluate_table_with_units_expression(
                 .cloned()
                 .unwrap_or_default()
         },
-    )?;
-    Ok(evaluated_rows)
+    ) {
+        errors.extend(warnings);
+        return Err(errors);
+    }
+    Ok((evaluated_rows, warnings))
 }
 
-/// Evaluates the given input data against the provided computed data, returning a new set of computed data
-/// along with any errors encountered during evaluation.
+/// Evaluates the given input data against the provided computed data, returning the computed values
+/// for every item that succeeded along with all errors and warnings encountered during evaluation.
 #[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub(crate) fn evaluator(
     computed_data: &BTreeMap<ShareableString, ComputedItem>,
@@ -2287,17 +2467,18 @@ pub(crate) fn evaluator(
     input_data: &BTreeMap<ShareableString, ObjectItemInputData>,
 ) -> (BTreeMap<ShareableString, ComputedItem>, MessageCollector) {
     let mut result = BTreeMap::new();
-    let mut errors = MessageCollector::new();
+    let mut messages = MessageCollector::new();
 
     for (key, data) in input_data {
         match data {
             ObjectItemInputData::Basic(basic_data) => {
                 match evaluate_basic_expression(computed_data, functions, basic_data) {
-                    Ok(computed_item) => {
+                    Ok((computed_item, warning)) => {
                         result.insert(key.clone(), computed_item);
+                        messages.extend(warning);
                     }
                     Err(e) => {
-                        errors.push(e);
+                        messages.push(e);
                     }
                 }
             }
@@ -2306,12 +2487,14 @@ pub(crate) fn evaluator(
                     computed_data,
                     functions,
                     basic_with_units_data,
+                    false,
                 ) {
-                    Ok(computed_item) => {
+                    Ok((computed_item, warning)) => {
                         result.insert(key.clone(), computed_item);
+                        messages.extend(warning);
                     }
                     Err(e) => {
-                        errors.push(e);
+                        messages.push(e);
                     }
                 }
             }
@@ -2330,7 +2513,7 @@ pub(crate) fn evaluator(
                         );
                     }
                     Err(e) => {
-                        errors.extend(e);
+                        messages.extend(e);
                     }
                 }
             }
@@ -2347,7 +2530,8 @@ pub(crate) fn evaluator(
                     .map(|(_, definition)| definition.preferred_units())
                     .collect();
                 match evaluate_table_with_units_expression(computed_data, functions, table_data) {
-                    Ok(evaluated_table) => {
+                    Ok((evaluated_table, warnings)) => {
+                        messages.extend(warnings);
                         let computed_table = if units.iter().all(|unit| *unit == UnitId::None) {
                             ComputedItem::Table(ComputedTable::new(keys, evaluated_table))
                         } else {
@@ -2360,7 +2544,7 @@ pub(crate) fn evaluator(
                         result.insert(key.clone(), computed_table);
                     }
                     Err(e) => {
-                        errors.extend(e);
+                        messages.extend(e);
                     }
                 }
             }
@@ -2368,11 +2552,11 @@ pub(crate) fn evaluator(
     }
 
     debug_assert_eq!(
-        errors.is_empty(),
-        result.len() == input_data.len(),
+        messages.has_errors(),
+        result.len() != input_data.len(),
         "every input item must produce either a computed value or an error",
     );
-    (result, errors)
+    (result, messages)
 }
 
 #[cfg(test)]
@@ -2380,6 +2564,7 @@ mod tests {
     use super::*;
     use crate::prelude::*;
     use hrafnix_datastore::prelude::*;
+    use hrafnix_message::message::MessageLevel;
     use std::ops::AddAssign;
 
     fn message_key(message: &Message) -> &str {
@@ -2515,13 +2700,13 @@ mod tests {
         let bare_unit = BasicInputData::new(Unit(definition.clone()), "u_length_meter".into());
         assert_eq!(
             evaluate_basic_expression(&computed_data, &functions, &bare_unit),
-            Ok(ComputedItem::Unit(UnitId::Length_Meter))
+            Ok((ComputedItem::Unit(UnitId::Length_Meter), None))
         );
 
         let quoted_unit = BasicInputData::new(Unit(definition), "\"u_length_foot\"".into());
         assert_eq!(
             evaluate_basic_expression(&computed_data, &functions, &quoted_unit),
-            Ok(ComputedItem::Unit(UnitId::Length_Foot))
+            Ok((ComputedItem::Unit(UnitId::Length_Foot), None))
         );
     }
 
@@ -2794,7 +2979,13 @@ mod tests {
         let (distance, distance_errors) =
             evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
         assert!(distance_errors.is_empty());
-        assert_eq!(distance.get("distance"), Some(&ComputedItem::Float(2.0)));
+        assert_eq!(
+            distance.get("distance"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 2.0,
+                unit: UnitId::Length_Meter,
+            })
+        );
 
         let (result, errors) = evaluator(
             &computed_data,
@@ -3099,15 +3290,13 @@ mod tests {
                 ComputedItem::Float(v) => total.add_assign(v),
                 ComputedItem::Integer(v) => total.add_assign(*v as f64),
                 other => {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionEvaluation,
-                        "expression_engine_evaluation_sum_requires_numeric_arguments".into(),
-                        [("actual".into(), format!("{other:?}").into())]
-                            .into_iter()
-                            .collect(),
-                        None,
-                        None,
-                    ));
+                        "expression_engine_evaluation_sum_requires_numeric_arguments",
+                    )
+                    .with_param("actual", format!("{other:?}"))
+                    .build());
                 }
             }
         }
@@ -3580,7 +3769,7 @@ mod tests {
                 &input,
             )
             .unwrap(),
-            vec![vec![1.0], vec![1.0]]
+            (vec![vec![1.0], vec![1.0]], MessageCollector::new())
         );
     }
 
@@ -3660,8 +3849,9 @@ mod tests {
                         expected.is_ok(),
                         "{requirement:?}, {values:?}, reference={referenced}"
                     );
-                    if let Ok(rows) = result {
+                    if let Ok((rows, warnings)) = result {
                         assert_eq!(rows, expected_rows);
+                        assert!(warnings.is_empty());
                     } else {
                         let errors = result.unwrap_err();
                         let params = errors.first().unwrap().translate_data().message_params();
@@ -3742,14 +3932,18 @@ mod tests {
             ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
                 vec!["length".into()],
                 vec![UnitId::Length_Centimeter],
-                vec![vec![100.0]],
+                vec![vec![25.0], vec![35.0]],
             )),
         )]);
         let table_definition = TableWithUnitsDefinition::new(
             "Target Table",
             vec![(
                 store_key!("length"),
-                NumberWithUnitsDefinition::new("length", UnitId::Length_Meter),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::max(0.35, true),
+                    UnitId::Length_Meter,
+                ),
             )],
         );
         let table_input_data = ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
@@ -3767,7 +3961,7 @@ mod tests {
             panic!("Expected a computed table with units");
         };
         assert_eq!(table.units(), &[UnitId::Length_Meter]);
-        assert_eq!(table.rows(), &[vec![1.0]]);
+        assert_eq!(table.rows(), &[vec![0.25], vec![0.35]]);
     }
 
     #[test]
@@ -3798,6 +3992,554 @@ mod tests {
     }
 
     #[test]
+    fn number_with_units_checks_constraints_after_unit_conversion() {
+        for (value, units, preferred_units, constraint, expected_output, expected_error) in [
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "200.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 2.0,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Meter,
+                NumberConstraint::max(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 0.5,
+                    unit: UnitId::Length_Meter,
+                }),
+                None,
+            ),
+            (
+                "50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "150.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 150.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 35.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "35.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.35, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.35, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.35, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 35.0_f64.next_up(),
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.40900000000000003",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::range(0.409, 0.409_f64.next_up().next_up(), false, false),
+                None,
+                Some("expression_engine_evaluation_unit_conversion_constraint_precision_loss"),
+            ),
+            (
+                "1.0000000000000002",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::min(1000.0, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1.0_f64.next_up(),
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1.0000000000000002",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::max(1000.0, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "25.0 + 25.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "50.0 + 50.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 100.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.5 + 0.5",
+                UnitId::Length_Meter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 100.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "0.0 - 1.0",
+                UnitId::Length_Meter,
+                UnitId::Length_Meter,
+                NumberConstraint::min(0.0, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::none(),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1e308,
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::min(1.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 1e308,
+                    unit: UnitId::Length_Kilometer,
+                }),
+                None,
+            ),
+            (
+                "1e308",
+                UnitId::Length_Kilometer,
+                UnitId::Length_Kilometer,
+                NumberConstraint::max(1.0, true),
+                None,
+                Some("expression_engine_evaluation_value_above_maximum"),
+            ),
+            (
+                "1e308",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(1e308, true),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "0.1",
+                UnitId::Temperature_Celsius,
+                UnitId::Temperature_Kelvin,
+                NumberConstraint::min(273.25, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 273.25,
+                    unit: UnitId::Temperature_Kelvin,
+                }),
+                None,
+            ),
+            (
+                "0.1",
+                UnitId::Temperature_Celsius,
+                UnitId::Temperature_Celsius,
+                NumberConstraint::min(273.25, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: -400.0,
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+            (
+                "-400.0",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "-399.99999999999994",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                None,
+                Some("expression_engine_evaluation_value_below_minimum"),
+            ),
+            (
+                "7.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::min(0.07, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 7.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "29.0",
+                UnitId::Length_Centimeter,
+                UnitId::Length_Centimeter,
+                NumberConstraint::max(0.29, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 29.0,
+                    unit: UnitId::Length_Centimeter,
+                }),
+                None,
+            ),
+            (
+                "300.0",
+                UnitId::Temperature_Kelvin,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::max(300.0, true),
+                Some(ComputedItem::FloatWithUnit {
+                    value: 80.330_000_000_000_04,
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+            (
+                "-399.9999999999999",
+                UnitId::Temperature_Fahrenheit,
+                UnitId::Temperature_Fahrenheit,
+                NumberConstraint::min(33.15, false),
+                Some(ComputedItem::FloatWithUnit {
+                    value: (-400.0_f64).next_up().next_up(),
+                    unit: UnitId::Temperature_Fahrenheit,
+                }),
+                None,
+            ),
+        ] {
+            let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+                "length",
+                constraint,
+                preferred_units,
+            ));
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                    definition,
+                    value.into(),
+                    units.string_id().into(),
+                )),
+            )]);
+
+            let (computed, messages) =
+                evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+            assert_eq!(
+                messages
+                    .iter()
+                    .find(|message| message.level() == MessageLevel::Error)
+                    .map(message_key),
+                expected_error,
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+            assert_eq!(
+                computed.get("length"),
+                expected_output.as_ref(),
+                "{value} {units:?} (preferred {preferred_units:?})"
+            );
+        }
+    }
+
+    #[test]
+    fn adjusted_converted_number_returns_value_with_warning() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(0.35, false),
+            UnitId::Length_Centimeter,
+        ));
+        let input_data = BTreeMap::from([(
+            "length".into(),
+            ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                definition,
+                "0.35000000000000003".into(),
+                UnitId::Length_Meter.string_id().into(),
+            )),
+        )]);
+
+        let (computed, messages) =
+            evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+        assert_eq!(
+            computed.get("length"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 35.0_f64.next_up(),
+                unit: UnitId::Length_Centimeter,
+            })
+        );
+        assert!(!messages.has_errors());
+        assert_eq!(messages.len(), 1);
+        let warning = messages.first().unwrap();
+        assert_eq!(warning.level(), MessageLevel::Warning);
+        assert_eq!(
+            message_key(warning),
+            "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+        );
+        let params = warning.translate_data().message_params();
+        assert_eq!(
+            params[&ShareableString::from("converted")].as_str(),
+            "35 cm"
+        );
+        assert_eq!(
+            params[&ShareableString::from("adjusted")].as_str(),
+            format!("{} cm", 35.0_f64.next_up())
+        );
+    }
+
+    #[test]
+    fn evaluator_returns_successful_values_alongside_errors() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(1.0, true),
+            UnitId::Length_Meter,
+        ));
+        let input_data = BTreeMap::from([
+            (
+                "short".into(),
+                create_basic_with_units(definition.clone(), "50.0", UnitId::Length_Centimeter),
+            ),
+            (
+                "long".into(),
+                create_basic_with_units(definition, "2.0", UnitId::Length_Meter),
+            ),
+        ]);
+
+        let (computed, messages) =
+            evaluator(&BTreeMap::new(), &FunctionDefinitions::new(), &input_data);
+
+        assert!(messages.has_errors());
+        assert!(!computed.contains_key("short"));
+        assert_eq!(
+            computed.get("long"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 2.0,
+                unit: UnitId::Length_Meter,
+            })
+        );
+    }
+
+    fn create_basic_with_units(
+        definition: BasicDefinition,
+        value: &str,
+        unit: UnitId,
+    ) -> ObjectItemInputData {
+        ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+            definition,
+            value.into(),
+            unit.string_id().into(),
+        ))
+    }
+
+    #[test]
+    fn converted_number_preserves_inclusive_bound_when_referenced() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::max(0.35, true),
+            UnitId::Length_Meter,
+        ));
+        let functions = FunctionDefinitions::new();
+        let input_data = BTreeMap::from([(
+            "length".into(),
+            ObjectItemInputData::BasicWithUnits(BasicInputWithUnitsData::new(
+                definition.clone(),
+                "35.0".into(),
+                UnitId::Length_Centimeter.string_id().into(),
+            )),
+        )]);
+        let (computed, errors) = evaluator(&BTreeMap::new(), &functions, &input_data);
+        assert!(errors.is_empty());
+        assert_eq!(
+            computed.get("length"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: 0.35,
+                unit: UnitId::Length_Meter,
+            })
+        );
+
+        let reference = BTreeMap::from([(
+            "reference".into(),
+            ObjectItemInputData::Basic(BasicInputData::new(definition, "length".into())),
+        )]);
+        let (output, errors) = evaluator(&computed, &functions, &reference);
+        assert!(errors.is_empty());
+        assert_eq!(output.get("reference"), computed.get("length"));
+    }
+
+    #[test]
+    fn basic_number_with_units_checks_constraints_in_base_units() {
+        let definition = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "length",
+            NumberConstraint::min(1.0, true),
+            UnitId::Length_Centimeter,
+        ));
+        for (value, expected_error) in [(50.0, true), (150.0, false)] {
+            let computed_data = BTreeMap::from([(
+                "x".into(),
+                ComputedItem::FloatWithUnit {
+                    value,
+                    unit: UnitId::Length_Centimeter,
+                },
+            )]);
+            let input_data = BTreeMap::from([(
+                "length".into(),
+                ObjectItemInputData::Basic(BasicInputData::new(definition.clone(), "x".into())),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+
+            if expected_error {
+                assert!(output.is_empty());
+                let error = errors.first().expect("constraint error");
+                assert_eq!(
+                    message_key(error),
+                    "expression_engine_evaluation_value_below_minimum"
+                );
+                let params = error.translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            } else {
+                assert!(errors.is_empty());
+                assert_eq!(
+                    output.get("length"),
+                    Some(&ComputedItem::FloatWithUnit {
+                        value,
+                        unit: UnitId::Length_Centimeter,
+                    })
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn table_with_units_checks_inline_and_referenced_cells_in_base_units() {
+        let preferred_unit = UnitId::Length_Centimeter;
+        let definition = TableWithUnitsDefinition::new(
+            "Length Table",
+            vec![(
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::min(1.0, true),
+                    preferred_unit,
+                ),
+            )],
+        );
+        for (reference, formula, value, valid) in [
+            ("", "25.0 + 25.0", 50.0, false),
+            ("", "50.0 + 50.0", 100.0, true),
+            ("source_table", "", 50.0, false),
+            ("source_table", "", 100.0, true),
+        ] {
+            let computed_data = BTreeMap::from([(
+                "source_table".into(),
+                ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                    vec!["length".into()],
+                    vec![preferred_unit],
+                    vec![vec![value]],
+                )),
+            )]);
+            let input_data = BTreeMap::from([(
+                "table".into(),
+                ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                    definition.clone(),
+                    reference.into(),
+                    vec![preferred_unit.string_id().into()],
+                    vec![vec![formula.into()]],
+                )),
+            )]);
+
+            let (output, errors) =
+                evaluator(&computed_data, &FunctionDefinitions::new(), &input_data);
+            if valid {
+                assert!(errors.is_empty());
+                let ComputedItem::TableWithUnits(table) = &output["table"] else {
+                    panic!("Expected a computed table with units");
+                };
+                assert_eq!(table.units(), &[preferred_unit]);
+                assert_eq!(table.rows(), &[vec![value]]);
+            } else {
+                assert!(output.is_empty());
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    message_key(errors.first().unwrap()),
+                    "expression_engine_evaluation_table_value_below_minimum"
+                );
+                let params = errors.first().unwrap().translate_data().message_params();
+                assert_eq!(params[&ShareableString::from("value")].as_str(), "50 cm");
+                assert_eq!(params[&ShareableString::from("minimum")].as_str(), "1 m");
+            }
+        }
+    }
+
+    #[test]
     fn table_with_units_evaluates_cells_in_preferred_units() {
         let table_definition = TableWithUnitsDefinition::new(
             "Length Table",
@@ -3823,6 +4565,229 @@ mod tests {
         };
         assert_eq!(table.units(), &[UnitId::Length_Meter]);
         assert_eq!(table.rows(), &[vec![1.0]]);
+    }
+
+    #[test]
+    fn nudge_search_handles_fahrenheit_and_celsius_boundaries_beyond_64_ulps() {
+        // Exclusive max 255.37222222222223 K rounds to 0 °F, while 255.3722222222222 K converts
+        // to ~1.0579e-14 °F — far more than 64 ULPs above 0 °F.
+        let fahrenheit_def = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "temp",
+            NumberConstraint::max(255.372_222_222_222_23, false),
+            UnitId::Temperature_Fahrenheit,
+        ));
+        let fahrenheit_input = BTreeMap::from([(
+            "temp".into(),
+            create_basic_with_units(
+                fahrenheit_def,
+                "255.3722222222222",
+                UnitId::Temperature_Kelvin,
+            ),
+        )]);
+        let (computed, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &fahrenheit_input,
+        );
+        assert!(!messages.has_errors(), "{messages:?}");
+        assert_eq!(messages.len(), 1);
+        assert_eq!(messages.first().unwrap().level(), MessageLevel::Warning);
+        assert_eq!(
+            message_key(messages.first().unwrap()),
+            "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+        );
+        assert_eq!(
+            computed.get("temp"),
+            Some(&ComputedItem::FloatWithUnit {
+                value: (-0.0_f64).next_down(),
+                unit: UnitId::Temperature_Fahrenheit,
+            })
+        );
+
+        // Celsius forward rounding (`c + 273.15 == bound`) spans far more than 64 ULPs around
+        // small positive Celsius values. Inputs that round onto the bound are rejected, and the
+        // first input below it converts without adjustment.
+        let bound_k = 273.15_f64.add(1e-12);
+        let celsius_def = NumberWithUnits(NumberWithUnitsDefinition::new_with_constraint(
+            "temp",
+            NumberConstraint::max(bound_k, false),
+            UnitId::Temperature_Celsius,
+        ));
+        let celsius_input = |fahrenheit: f64| {
+            BTreeMap::from([(
+                "temp".into(),
+                create_basic_with_units(
+                    celsius_def.clone(),
+                    &format!("{fahrenheit:.17e}"),
+                    UnitId::Temperature_Fahrenheit,
+                ),
+            )])
+        };
+        let fahrenheit_just_below =
+            base_unit_bound_in_unit(bound_k, UnitId::Temperature_Fahrenheit).next_down();
+        let (_, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &celsius_input(fahrenheit_just_below),
+        );
+        assert_eq!(
+            messages.first().map(message_key),
+            Some("expression_engine_evaluation_value_above_maximum")
+        );
+
+        let mut accepted_fahrenheit = fahrenheit_just_below;
+        while compare_to_base_unit_bound(
+            accepted_fahrenheit,
+            UnitId::Temperature_Fahrenheit,
+            bound_k,
+        ) != Some(Ordering::Less)
+        {
+            accepted_fahrenheit = accepted_fahrenheit.next_down();
+        }
+        let (computed, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &celsius_input(accepted_fahrenheit),
+        );
+        assert!(messages.is_empty(), "{messages:?}");
+        let Some(ComputedItem::FloatWithUnit {
+            value: converted_c,
+            unit: UnitId::Temperature_Celsius,
+        }) = computed.get("temp")
+        else {
+            panic!("expected converted Celsius output");
+        };
+        assert_eq!(
+            compare_to_base_unit_bound(*converted_c, UnitId::Temperature_Celsius, bound_k),
+            Some(Ordering::Less)
+        );
+    }
+
+    #[test]
+    fn table_with_units_preserves_adjustment_warnings_on_cell_and_column_errors() {
+        let adjusted_input = "0.35000000000000003";
+        let adjusted_value: f64 = adjusted_input.parse().unwrap();
+        let definition = TableWithUnitsDefinition::new_with_column_requirements(
+            "Length Table",
+            vec![(
+                store_key!("length"),
+                NumberWithUnitsDefinition::new_with_constraint(
+                    "length",
+                    NumberConstraint::min(0.35, false),
+                    UnitId::Length_Centimeter,
+                ),
+                TableColumnRequirement::Increasing,
+            )],
+        );
+
+        let assert_has_warning_and_error = |messages: &MessageCollector, expected_error: &str| {
+            assert!(messages.has_errors(), "{messages:?}");
+            assert!(
+                messages.iter().any(|m| {
+                    m.level() == MessageLevel::Warning
+                        && message_key(m)
+                            == "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+                }),
+                "expected adjustment warning alongside error: {messages:?}"
+            );
+            assert!(
+                messages
+                    .iter()
+                    .any(|m| m.level() == MessageLevel::Error && message_key(m) == expected_error),
+                "expected error {expected_error}: {messages:?}"
+            );
+        };
+
+        // Inline table: row 0 adjusts with warning, row 1 fails cell constraint.
+        let inline_cell_error = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition.clone(),
+                "".into(),
+                vec![UnitId::Length_Meter.string_id().into()],
+                vec![vec![adjusted_input.into()], vec!["0.1".into()]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &inline_cell_error,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_value_below_minimum",
+        );
+
+        // Inline table: row 0 adjusts with warning, row 1 fails column requirement.
+        let inline_column_error = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition.clone(),
+                "".into(),
+                vec![UnitId::Length_Meter.string_id().into()],
+                vec![vec![adjusted_input.into()], vec![adjusted_input.into()]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &BTreeMap::new(),
+            &FunctionDefinitions::new(),
+            &inline_column_error,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_column_requirement_failed_increasing",
+        );
+
+        // Referenced table: row 0 adjusts with warning, row 1 fails cell constraint.
+        let ref_cell_error_source = BTreeMap::from([(
+            "src".into(),
+            ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                vec!["length".into()],
+                vec![UnitId::Length_Meter],
+                vec![vec![adjusted_value], vec![0.1]],
+            )),
+        )]);
+        let ref_input = BTreeMap::from([(
+            "table".into(),
+            ObjectItemInputData::TableWithUnits(TableWithUnitsInputData::new(
+                definition,
+                "src".into(),
+                vec![],
+                vec![],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &ref_cell_error_source,
+            &FunctionDefinitions::new(),
+            &ref_input,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_value_below_minimum",
+        );
+
+        // Referenced table: row 0 adjusts with warning, row 1 fails column requirement.
+        let ref_column_error_source = BTreeMap::from([(
+            "src".into(),
+            ComputedItem::TableWithUnits(ComputedTableWithUnits::new(
+                vec!["length".into()],
+                vec![UnitId::Length_Meter],
+                vec![vec![adjusted_value], vec![adjusted_value]],
+            )),
+        )]);
+        let (output, messages) = evaluator(
+            &ref_column_error_source,
+            &FunctionDefinitions::new(),
+            &ref_input,
+        );
+        assert!(output.is_empty());
+        assert_has_warning_and_error(
+            &messages,
+            "expression_engine_evaluation_table_column_requirement_failed_increasing",
+        );
     }
 
     #[test]

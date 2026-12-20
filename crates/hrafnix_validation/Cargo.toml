@@ -16,6 +16,7 @@ hrafnix_model_settings.workspace = true
 
 [dev-dependencies]
 hrafnix_keys.workspace = true
+hrafnix_units.workspace = true
 
 [lints]
 workspace = true

@@ -1523,12 +1523,11 @@ impl Component {
     /// parameter expressions and variables. If a stage fails, dependent stages are skipped.
     /// Referenced component sources are not loaded.
     ///
-    /// # Errors
-    ///
     /// Returns the collected diagnostics for the selected mode, attributed to this component's file.
-    pub fn validate(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+    #[must_use]
+    pub fn validate(&self, mode: FileValidationMode) -> MessageCollector {
         validate_component_snapshot(&self.snapshot(), mode)
-            .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
+            .with_file_path(&Path::new(self.file_path().as_str()))
     }
 
     /// Checks saved local definitions and registered built-ins against immediate nested instances.
@@ -2876,7 +2875,7 @@ mod tests {
             component.connections(),
             vec![wire("entry", "replacement", "child", "in"), incoming]
         );
-        component.validate(FileValidationMode::Structure).unwrap();
+        assert!(component.validate(FileValidationMode::Structure).is_empty());
         component.save().unwrap();
         let reopened = Component::open(&project, Utf8Path::new("example.hxc")).unwrap();
         assert_eq!(reopened.connections(), component.connections());
@@ -3855,10 +3854,14 @@ mod tests {
         .unwrap();
 
         let component = project.open_component(name).unwrap();
-        assert!(component.validate(FileValidationMode::Structure).is_err());
+        assert!(
+            component
+                .validate(FileValidationMode::Structure)
+                .has_errors()
+        );
         assert!(component.save().is_err());
         component.set_interface_components(Vec::new());
-        component.validate(FileValidationMode::Structure).unwrap();
+        assert!(component.validate(FileValidationMode::Structure).is_empty());
         component.save().unwrap();
         assert_eq!(
             project.open_component(name).unwrap().interface_components(),
@@ -4113,8 +4116,8 @@ mod tests {
             .required_port_groups_mut()
             .push(vec![port_key!("in").into()]);
         copy.set_components(vec![child.into()]);
-        assert!(copy.validate(FileValidationMode::Structure).is_err());
-        copy.validate(FileValidationMode::Save).unwrap();
+        assert!(copy.validate(FileValidationMode::Structure).has_errors());
+        assert!(copy.validate(FileValidationMode::Save).is_empty());
         ComponentFile::try_from(&copy.snapshot())
             .unwrap()
             .validate_for_write()
@@ -4123,7 +4126,11 @@ mod tests {
         assert!(copy.file_path().is_file());
         let reopened = Component::open(&target_project, name).unwrap();
         assert_eq!(reopened.components(), copy.components());
-        assert!(reopened.validate(FileValidationMode::Structure).is_err());
+        assert!(
+            reopened
+                .validate(FileValidationMode::Structure)
+                .has_errors()
+        );
     }
 
     #[test]
@@ -4329,20 +4336,19 @@ mod tests {
         let snapshot = component.snapshot();
         let bytes = fs::read(component.file_path()).unwrap();
 
-        let structure = component
-            .validate(FileValidationMode::Structure)
-            .unwrap_err();
+        let structure = component.validate(FileValidationMode::Structure);
+        assert!(structure.has_errors());
         assert!(structure.iter().all(|message| {
             message.translate_data().message_key() == "files_component_dimensions_too_small"
         }));
-        let expressions = component
-            .validate(FileValidationMode::Expression)
-            .unwrap_err();
+        let expressions = component.validate(FileValidationMode::Expression);
+        assert!(expressions.has_errors());
         assert!(expressions.iter().all(|message| {
             message.translate_data().message_key()
                 == "expression_engine_evaluation_division_by_zero"
         }));
-        let diagnostics = component.validate(FileValidationMode::Full).unwrap_err();
+        let diagnostics = component.validate(FileValidationMode::Full);
+        assert!(diagnostics.has_errors());
         let path = Path::new(component.file_path().as_str());
         assert!(
             diagnostics

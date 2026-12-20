@@ -92,7 +92,7 @@ fn validates_both_model_and_component_snapshots() {
             .load_model(&directory.0, "valid.hxm".into())
             .unwrap()
             .validate()
-            .is_ok()
+            .is_empty()
     );
 
     let mut bad_parent = parent;
@@ -140,9 +140,8 @@ fn validates_both_model_and_component_snapshots() {
         model_errors.first().unwrap().object_path(),
         Some(&Path::new("parent"))
     );
-    let structure = files
-        .validate_with_mode(FileValidationMode::Structure)
-        .unwrap_err();
+    let structure = files.validate_with_mode(FileValidationMode::Structure);
+    assert!(structure.has_errors());
     assert_eq!(structure.len(), 4);
     for (actual, (original, path)) in structure.iter().step_by(2).zip([
         (model_errors.first().unwrap(), "models/invalid.hxm"),
@@ -156,9 +155,8 @@ fn validates_both_model_and_component_snapshots() {
         assert_eq!(actual, &expected);
     }
 
-    let expressions = files
-        .validate_with_mode(FileValidationMode::Expression)
-        .unwrap_err();
+    let expressions = files.validate_with_mode(FileValidationMode::Expression);
+    assert!(expressions.has_errors());
     assert_eq!(expressions.len(), 1);
     let expression = expressions.first().unwrap();
     assert_eq!(
@@ -176,12 +174,10 @@ fn validates_both_model_and_component_snapshots() {
     expected_full.extend(structure.by_ref().take(2));
     expected_full.extend(expressions);
     expected_full.extend(structure);
-    let full = files.validate().unwrap_err();
+    let full = files.validate();
+    assert!(full.has_errors());
     assert!(full.iter().eq(expected_full.iter()));
-    assert_eq!(
-        files.validate_with_mode(FileValidationMode::Full),
-        Err(full)
-    );
+    assert_eq!(files.validate_with_mode(FileValidationMode::Full), full);
 }
 
 #[test]
@@ -216,17 +212,18 @@ fn reports_stale_local_interfaces_at_each_referencing_instance() {
     let cache = FileCache::new(SharedStringStore::new());
     let loader = ModelFileLoader::new(cache.clone());
     let matching = loader.load_model(&directory.0, "test.hxm".into()).unwrap();
-    assert!(matching.validate().is_ok());
+    assert!(matching.validate().is_empty());
 
     directory.write("components/child.hxc", "component", COMPONENT, json!([]));
     cache.invalidate_component(&directory.0, "child.hxc".into());
     let stale = loader.load_model(&directory.0, "test.hxm".into()).unwrap();
-    assert!(matching.validate().is_ok());
+    assert!(matching.validate().is_empty());
     for mode in [FileValidationMode::Save, FileValidationMode::Expression] {
-        assert!(stale.validate_with_mode(mode).is_ok());
+        assert!(stale.validate_with_mode(mode).is_empty());
     }
     for mode in [FileValidationMode::Structure, FileValidationMode::Full] {
-        let errors = stale.validate_with_mode(mode).unwrap_err();
+        let errors = stale.validate_with_mode(mode);
+        assert!(errors.has_errors());
         assert_eq!(errors.len(), 2);
         for (actual, (file, instance)) in errors.iter().zip([
             ("models/test.hxm", "direct"),
@@ -280,17 +277,18 @@ fn reports_missing_builtin_sources_at_each_referencing_instance() {
             .load_model(&directory.0, "valid.hxm".into())
             .unwrap()
             .validate()
-            .is_ok()
+            .is_empty()
     );
 
     let files = loader
         .load_model(&directory.0, "missing.hxm".into())
         .unwrap();
     for mode in [FileValidationMode::Save, FileValidationMode::Expression] {
-        assert!(files.validate_with_mode(mode).is_ok());
+        assert!(files.validate_with_mode(mode).is_empty());
     }
     for mode in [FileValidationMode::Structure, FileValidationMode::Full] {
-        let errors = files.validate_with_mode(mode).unwrap_err();
+        let errors = files.validate_with_mode(mode);
+        assert!(errors.has_errors());
         assert_eq!(errors.len(), 2);
         for (actual, (file, instance)) in errors.iter().zip([
             ("models/missing.hxm", "direct"),
@@ -361,10 +359,11 @@ fn loads_nested_files_once_even_when_referenced_repeatedly_or_cyclically() {
         assert!(std::sync::Arc::ptr_eq(snapshot, &cached));
     }
     for mode in [FileValidationMode::Save, FileValidationMode::Expression] {
-        assert!(file_usage.validate_with_mode(mode).is_ok());
+        assert!(file_usage.validate_with_mode(mode).is_empty());
     }
     for mode in [FileValidationMode::Structure, FileValidationMode::Full] {
-        let errors = file_usage.validate_with_mode(mode).unwrap_err();
+        let errors = file_usage.validate_with_mode(mode);
+        assert!(errors.has_errors());
         assert_eq!(errors.len(), 1, "{errors:?}");
         assert_eq!(
             errors.first().unwrap(),
@@ -603,7 +602,7 @@ fn allows_shared_diamond_dependencies_without_reporting_a_cycle() {
     let loader = ModelFileLoader::new(FileCache::new(SharedStringStore::new()));
     let files = loader.load_model(&directory.0, "test.hxm".into()).unwrap();
     assert_eq!(files.component_files().len(), 4);
-    assert!(files.validate().is_ok());
+    assert!(files.validate().is_empty());
 }
 
 #[test]
@@ -626,7 +625,8 @@ fn reports_a_self_referential_component_cycle() {
     let loader = ModelFileLoader::new(FileCache::new(SharedStringStore::new()));
     let files = loader.load_model(&directory.0, "test.hxm".into()).unwrap();
     assert_eq!(files.component_files().len(), 1);
-    let errors = files.validate().unwrap_err();
+    let errors = files.validate();
+    assert!(errors.has_errors());
     assert_eq!(errors.len(), 1, "{errors:?}");
     assert_eq!(
         errors.first().unwrap(),

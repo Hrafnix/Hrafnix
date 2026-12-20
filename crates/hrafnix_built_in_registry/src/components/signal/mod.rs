@@ -262,9 +262,12 @@ mod tests {
                     Ok(())
                 })
                 .unwrap();
-            let result = ExpressionEngine::new()
+            let (_, messages) = ExpressionEngine::new()
                 .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()));
-            assert_eq!(result.is_ok(), accepted, "second x = {x}");
+            assert_eq!(messages.has_errors(), !accepted, "second x = {x}");
+            if accepted {
+                assert!(messages.is_empty(), "second x = {x}: {messages:?}");
+            }
         }
     }
 }

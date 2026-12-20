@@ -13,30 +13,3 @@ pub mod engine;
 /// together to process and compute the results of expressions based on the defined syntax
 /// and semantics.
 pub mod expression;
-
-use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
-use hrafnix_message::span::{SpanSet, underline_string};
-use hrafnix_shareable_string::ShareableString;
-use std::collections::HashMap;
-
-/// Creates a new error message with the given parameters. If a source string and marks are provided,
-/// the source string will be underlined according to the marks and included in the message.
-pub(crate) fn create_error_message(
-    category: MessageCategory,
-    key: ShareableString,
-    params: HashMap<ShareableString, ShareableString>,
-    source: Option<ShareableString>,
-    marks: Option<SpanSet>,
-) -> Message {
-    let mut extra_detail = None;
-    if let Some(source) = source
-        && let Some(marks) = marks
-    {
-        extra_detail = Some(underline_string(source, &marks));
-    }
-
-    MessageBuilder::new(MessageLevel::Error, category, key)
-        .with_params(params)
-        .with_extra_detail(extra_detail)
-        .build()
-}

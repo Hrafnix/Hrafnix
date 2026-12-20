@@ -99,11 +99,8 @@ mod tests {
         assert_eq!(defaults.definition(), &definition);
 
         let mut engine = ExpressionEngine::new();
-        assert!(
-            engine
-                .evaluate_globals(&GlobalObjectInputData::new(defaults))
-                .is_ok()
-        );
+        let messages = engine.evaluate_globals(&GlobalObjectInputData::new(defaults));
+        assert!(messages.is_empty(), "{messages:?}");
     }
 
     #[test]

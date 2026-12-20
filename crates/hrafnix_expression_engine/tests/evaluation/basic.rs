@@ -26,9 +26,11 @@ fn test_basic_data_choice_bare_identifier() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let choice = output.get("p_choice").unwrap();
     if let ComputedItem::Identifier(value) = choice {
@@ -59,9 +61,11 @@ fn test_basic_data_choice_quoted_string() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let choice = output.get("p_choice").unwrap();
     if let ComputedItem::Identifier(value) = choice {
@@ -92,8 +96,8 @@ fn test_basic_data_choice_invalid_identifier_errors() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let result = ExpressionEngine::new().evaluate_parameters(&data);
-    assert!(result.is_err());
+    let (_, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(messages.has_errors());
 }
 
 #[test]
@@ -148,12 +152,16 @@ fn test_basic_data_choice_identifier_comparison() {
     let global_data = GlobalObjectInputData::new(&global_frozen);
     let data = ParameterObjectInputData::new(&frozen);
     let mut engine = ExpressionEngine::new();
-    engine
-        .evaluate_globals(&global_data)
-        .expect("global evaluation should succeed");
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let messages = engine.evaluate_globals(&global_data);
+    assert!(
+        messages.is_empty(),
+        "global evaluation should succeed: {messages:?}"
+    );
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     assert_eq!(output.get("p_equal"), Some(&ComputedItem::Boolean(true)));
     assert_eq!(
@@ -176,9 +184,11 @@ fn test_basic_data_integer() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_number").unwrap();
     if let ComputedItem::Integer(number) = number {
@@ -202,9 +212,11 @@ fn test_basic_data_integer_expression() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_number").unwrap();
     if let ComputedItem::Integer(number) = number {
@@ -228,9 +240,11 @@ fn test_basic_data_implicit_multiplication_before_parenthesis() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_number").unwrap();
     if let ComputedItem::Integer(number) = number {
@@ -254,9 +268,11 @@ fn test_basic_data_scientific_notation_expression() {
 
     let data = ParameterObjectInputData::new(&frozen);
 
-    let output = ExpressionEngine::new()
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_number").unwrap();
     if let ComputedItem::Float(number) = number {
@@ -301,9 +317,11 @@ fn test_default_math_globals_are_available_when_evaluating_globals() {
     let global_data = GlobalObjectInputData::new(&global_frozen);
     let mut engine = ExpressionEngine::new();
 
-    engine
-        .evaluate_globals(&global_data)
-        .expect("global evaluation should succeed");
+    let messages = engine.evaluate_globals(&global_data);
+    assert!(
+        messages.is_empty(),
+        "global evaluation should succeed: {messages:?}"
+    );
 
     assert_eq!(
         engine.globals().get("g_circumference"),
@@ -340,13 +358,17 @@ fn test_basic_global_data_integer_expression() {
     let data = ParameterObjectInputData::new(&frozen);
 
     let mut engine = ExpressionEngine::new();
-    engine
-        .evaluate_globals(&global_data)
-        .expect("evaluation should succeed");
+    let messages = engine.evaluate_globals(&global_data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
-    let output = engine
-        .evaluate_parameters(&data)
-        .expect("evaluation should succeed");
+    let (output, messages) = engine.evaluate_parameters(&data);
+    assert!(
+        messages.is_empty(),
+        "evaluation should succeed: {messages:?}"
+    );
 
     let number = output.get("p_number").unwrap();
     if let ComputedItem::Integer(number) = number {
@@ -436,9 +458,7 @@ fn tables_reject_padded_missing_cells() {
                             BTreeMap::from([(global_key!("g_source").into(), table)]),
                         )
                         .expect("table should match definition");
-                        engine
-                            .evaluate_globals(&GlobalObjectInputData::new(&globals))
-                            .unwrap_err()
+                        engine.evaluate_globals(&GlobalObjectInputData::new(&globals))
                     } else {
                         let parameters = ParameterObjectFrozen::new_with_items(
                             ParameterObjectDefinition::builder()
@@ -449,8 +469,9 @@ fn tables_reject_padded_missing_cells() {
                         .expect("table should match definition");
                         engine
                             .evaluate_parameters(&ParameterObjectInputData::new(&parameters))
-                            .unwrap_err()
+                            .1
                     };
+                    assert!(errors.has_errors());
                     assert_eq!(errors.len(), 1);
                     assert_eq!(
                         errors.first().unwrap().translate_data().message_key(),

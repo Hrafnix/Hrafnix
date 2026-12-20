@@ -3,7 +3,8 @@
 #![allow(clippy::unwrap_used, clippy::expect_used)]
 
 use hrafnix_datastore::definition::{
-    NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    NumberConstraint, NumberDefinition, NumberWithUnitsDefinition, ParameterObjectDefinition,
+    VariableObjectDefinition,
 };
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
 use hrafnix_domain::Icon;
@@ -17,8 +18,9 @@ use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_keys::{ConstComponentKey, component_key, parameter_key, port_key, variable_key};
-use hrafnix_message::message::MessageCategory;
+use hrafnix_message::message::{MessageCategory, MessageLevel};
 use hrafnix_model_settings::default_model_global_settings;
+use hrafnix_units::UnitId;
 use hrafnix_validation::file_level_validation::{
     FileValidationMode, validate_component_file, validate_component_snapshot, validate_model_file,
     validate_model_snapshot,
@@ -175,7 +177,7 @@ fn model_file_modes_separate_and_combine_diagnostics() {
         vec![valid_child.clone()],
     ));
     for mode in ALL_MODES {
-        assert_eq!(validate_model_file(&valid_file, mode), Ok(()));
+        assert!(validate_model_file(&valid_file, mode).is_empty());
     }
 
     let failing_child = |id| {
@@ -203,21 +205,23 @@ fn model_file_modes_separate_and_combine_diagnostics() {
         ],
     ));
 
-    let save = validate_model_file(&failing_file, FileValidationMode::Save).unwrap_err();
+    let save = validate_model_file(&failing_file, FileValidationMode::Save);
+    assert!(save.has_errors());
     assert!(
         save.iter()
             .all(|message| message.translate_data().message_key() == "files_canvas_overlap")
     );
 
-    let structure = validate_model_file(&failing_file, FileValidationMode::Structure).unwrap_err();
+    let structure = validate_model_file(&failing_file, FileValidationMode::Structure);
+    assert!(structure.has_errors());
     assert!(
         structure
             .iter()
             .all(|message| message.translate_data().message_key() == "files_canvas_overlap")
     );
 
-    let expressions =
-        validate_model_file(&failing_file, FileValidationMode::Expression).unwrap_err();
+    let expressions = validate_model_file(&failing_file, FileValidationMode::Expression);
+    assert!(expressions.has_errors());
     assert!(
         expressions
             .iter()
@@ -229,7 +233,8 @@ fn model_file_modes_separate_and_combine_diagnostics() {
         .collect();
     assert_eq!(expression_instances, ["first", "second"]);
 
-    let full = validate_model_file(&failing_file, FileValidationMode::Full).unwrap_err();
+    let full = validate_model_file(&failing_file, FileValidationMode::Full);
+    assert!(full.has_errors());
     assert!(
         full.iter()
             .any(|message| message.translate_data().message_key() == "files_canvas_overlap")
@@ -263,23 +268,26 @@ fn model_file_save_mode_allows_unconnected_required_ports_and_skips_expressions(
         vec![instance],
     ));
 
-    assert_eq!(validate_model_file(&file, FileValidationMode::Save), Ok(()));
+    assert!(validate_model_file(&file, FileValidationMode::Save).is_empty());
 
-    let structure = validate_model_file(&file, FileValidationMode::Structure).unwrap_err();
+    let structure = validate_model_file(&file, FileValidationMode::Structure);
+    assert!(structure.has_errors());
     assert!(
         structure
             .iter()
             .all(|message| message.category() != MessageCategory::ExpressionEvaluation)
     );
 
-    let expression = validate_model_file(&file, FileValidationMode::Expression).unwrap_err();
+    let expression = validate_model_file(&file, FileValidationMode::Expression);
+    assert!(expression.has_errors());
     assert!(
         expression
             .iter()
             .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
     );
 
-    let full = validate_model_file(&file, FileValidationMode::Full).unwrap_err();
+    let full = validate_model_file(&file, FileValidationMode::Full);
+    assert!(full.has_errors());
     let mut expected = structure;
     expected.extend(expression);
     assert_eq!(full, expected);
@@ -311,8 +319,8 @@ fn model_file_evaluates_child_local_variables_and_stops_after_document_global_er
         vec![child_with_bad_variable.clone()],
     ));
 
-    let diagnostics =
-        validate_model_file(&local_var_file, FileValidationMode::Expression).unwrap_err();
+    let diagnostics = validate_model_file(&local_var_file, FileValidationMode::Expression);
+    assert!(diagnostics.has_errors());
     assert_eq!(diagnostics.len(), 1);
     let message = diagnostics.first().unwrap();
     assert_eq!(
@@ -332,7 +340,8 @@ fn model_file_evaluates_child_local_variables_and_stops_after_document_global_er
     ));
 
     let global_diagnostics =
-        validate_model_file(&failing_global_file, FileValidationMode::Expression).unwrap_err();
+        validate_model_file(&failing_global_file, FileValidationMode::Expression);
+    assert!(global_diagnostics.has_errors());
     assert_eq!(global_diagnostics.len(), 1);
     assert_eq!(
         global_diagnostics
@@ -384,7 +393,7 @@ fn component_file_modes_separate_and_combine_diagnostics() {
     ))
     .unwrap();
     for mode in ALL_MODES {
-        assert_eq!(validate_component_file(&valid_file, mode), Ok(()));
+        assert!(validate_component_file(&valid_file, mode).is_empty());
     }
 
     let failing_file = ComponentFile::try_from(&make_component(
@@ -406,13 +415,14 @@ fn component_file_modes_separate_and_combine_diagnostics() {
     ))
     .unwrap();
 
-    let save = validate_component_file(&failing_file, FileValidationMode::Save).unwrap_err();
+    let save = validate_component_file(&failing_file, FileValidationMode::Save);
+    assert!(save.has_errors());
     assert!(save.iter().all(|message| {
         message.translate_data().message_key() == "files_component_dimensions_too_small"
     }));
 
-    let structure =
-        validate_component_file(&failing_file, FileValidationMode::Structure).unwrap_err();
+    let structure = validate_component_file(&failing_file, FileValidationMode::Structure);
+    assert!(structure.has_errors());
     assert!(structure.len() > save.len());
     assert!(
         structure
@@ -420,13 +430,14 @@ fn component_file_modes_separate_and_combine_diagnostics() {
             .all(|message| message.category() != MessageCategory::ExpressionEvaluation)
     );
 
-    let expression =
-        validate_component_file(&failing_file, FileValidationMode::Expression).unwrap_err();
+    let expression = validate_component_file(&failing_file, FileValidationMode::Expression);
+    assert!(expression.has_errors());
     assert!(expression.iter().all(|message| {
         message.translate_data().message_key() == "expression_engine_evaluation_division_by_zero"
     }));
 
-    let full = validate_component_file(&failing_file, FileValidationMode::Full).unwrap_err();
+    let full = validate_component_file(&failing_file, FileValidationMode::Full);
+    assert!(full.has_errors());
     let mut expected = structure;
     expected.extend(expression);
     assert_eq!(full, expected);
@@ -482,7 +493,8 @@ fn component_file_reports_each_failing_child_parameter_and_variable() {
     ))
     .unwrap();
 
-    let diagnostics = validate_component_file(&file, FileValidationMode::Expression).unwrap_err();
+    let diagnostics = validate_component_file(&file, FileValidationMode::Expression);
+    assert!(diagnostics.has_errors());
     let failing_instances: Vec<_> = diagnostics
         .iter()
         .map(|message| message.object_path().unwrap().object_key().as_str())
@@ -601,7 +613,69 @@ fn component_validation_uses_canonical_model_global_settings_without_a_model() {
     let component_file = ComponentFile::try_from(&component).unwrap();
 
     for mode in ALL_MODES {
-        assert_eq!(validate_component_file(&component_file, mode), Ok(()));
-        assert_eq!(validate_component_snapshot(&component, mode), Ok(()));
+        assert!(validate_component_file(&component_file, mode).is_empty());
+        assert!(validate_component_snapshot(&component, mode).is_empty());
     }
+}
+
+#[test]
+fn model_validation_surfaces_warnings_without_errors_or_skipping_children() {
+    let parameters = ParameterObjectDefinition::builder()
+        .with(
+            parameter_key!("p_meters"),
+            NumberWithUnitsDefinition::new_with_default(
+                "Meters",
+                "0.35000000000000003",
+                UnitId::Length_Meter,
+            ),
+        )
+        .finish();
+    let variables = VariableObjectDefinition::builder()
+        .with(
+            variable_key!("v_length"),
+            NumberWithUnitsDefinition::new_with_constraint_and_default(
+                "Length",
+                NumberConstraint::min(0.35, false),
+                "p_meters",
+                UnitId::Length_Centimeter,
+            ),
+        )
+        .finish();
+    let child = child_instance(
+        component_key!("child"),
+        Position::new(0, 0),
+        Vec::new(),
+        ParameterObjectDefinition::builder()
+            .with(
+                parameter_key!("p_child"),
+                NumberWithUnitsDefinition::new_with_default(
+                    "Child",
+                    "v_length",
+                    UnitId::Length_Centimeter,
+                ),
+            )
+            .finish(),
+        VariableObjectDefinition::default(),
+    );
+    let model = make_model(
+        parameters,
+        variables,
+        default_model_global_settings(),
+        vec![child],
+    );
+    let file = ModelFile::from(&model);
+
+    let diagnostics = validate_model_file(&file, FileValidationMode::Full);
+    assert!(!diagnostics.has_errors(), "{diagnostics:?}");
+    assert_eq!(diagnostics.len(), 1);
+    let warning = diagnostics.first().unwrap();
+    assert_eq!(warning.level(), MessageLevel::Warning);
+    assert_eq!(
+        warning.translate_data().message_key(),
+        "expression_engine_evaluation_unit_conversion_constraint_adjusted"
+    );
+    assert_eq!(
+        validate_model_snapshot(&model, FileValidationMode::Full),
+        diagnostics
+    );
 }

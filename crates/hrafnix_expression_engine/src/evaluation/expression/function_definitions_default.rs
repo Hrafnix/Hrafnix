@@ -3,7 +3,7 @@ use crate::evaluation::expression::function_definition::{
     ArgumentCount, FunctionDefinition, FunctionDefinitions,
 };
 use hrafnix_keys::store_key;
-use hrafnix_message::message::{Message, MessageCategory};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::ShareableString;
 use hrafnix_units::{UnitId, conversion::convert};
 use std::ops::{Div, Mul};
@@ -13,13 +13,13 @@ fn function_error(
     key: impl Into<ShareableString>,
     params: impl IntoIterator<Item = (ShareableString, ShareableString)>,
 ) -> Message {
-    crate::evaluation::create_error_message(
+    MessageBuilder::new(
+        MessageLevel::Error,
         MessageCategory::ExpressionEvaluation,
-        key.into(),
-        params.into_iter().collect(),
-        None,
-        None,
+        key,
     )
+    .with_params(params.into_iter().collect())
+    .build()
 }
 
 /// Creates a translated error that identifies the built-in function that failed.

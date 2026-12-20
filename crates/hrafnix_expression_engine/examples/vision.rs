@@ -46,15 +46,27 @@ impl Component {
         engine: &ExpressionEngine,
         parent_parameters: &ParameterObjectComputedData,
         parent_variables: &VariableObjectComputedData,
-    ) -> Result<(ParameterObjectComputedData, VariableObjectComputedData), MessageCollector> {
-        let parameters = engine.evaluate_child_parameters(
-            parent_parameters,
-            parent_variables,
-            &self.parameters,
-        )?;
-        let variables = engine.evaluate_variables(&parameters, &self.variables)?;
+    ) -> Result<
+        (
+            ParameterObjectComputedData,
+            VariableObjectComputedData,
+            MessageCollector,
+        ),
+        MessageCollector,
+    > {
+        let (parameters, mut messages) =
+            engine.evaluate_child_parameters(parent_parameters, parent_variables, &self.parameters);
+        if messages.has_errors() {
+            return Err(messages);
+        }
+        let (variables, variable_messages) =
+            engine.evaluate_variables(&parameters, &self.variables);
+        messages.extend(variable_messages);
+        if messages.has_errors() {
+            return Err(messages);
+        }
 
-        Ok((parameters, variables))
+        Ok((parameters, variables, messages))
     }
 }
 
@@ -100,13 +112,15 @@ impl<'a> EvaluationQueue<'a> {
 #[derive(Debug)]
 struct EvaluatedComponent {
     name: ShareableString,
+    path: Vec<ShareableString>,
     variables: VariableObjectComputedData,
+    messages: MessageCollector,
 }
 
 #[derive(Debug)]
 struct EvaluationFailure {
     path: Vec<ShareableString>,
-    errors: MessageCollector,
+    messages: MessageCollector,
 }
 
 #[derive(Debug)]
@@ -141,39 +155,46 @@ impl Model {
         engine: &mut ExpressionEngine,
     ) -> Result<Vec<EvaluatedComponent>, EvaluationFailure> {
         let model_path = vec![MODEL_NAME.into()];
-        let parameters = engine
-            .evaluate_parameters(&self.parameters)
-            .map_err(|errors| EvaluationFailure {
-                path: model_path.clone(),
-                errors,
-            })?;
-        let variables = engine
-            .evaluate_variables(&parameters, &self.variables)
-            .map_err(|errors| EvaluationFailure {
-                path: model_path.clone(),
-                errors,
-            })?;
-        engine
-            .extend_globals(&parameters, &variables, &self.settings)
-            .map_err(|errors| EvaluationFailure {
-                path: model_path.clone(),
-                errors,
-            })?;
+        let (parameters, mut messages) = engine.evaluate_parameters(&self.parameters);
+        if messages.has_errors() {
+            return Err(EvaluationFailure {
+                path: model_path,
+                messages,
+            });
+        }
+        let (variables, variable_messages) =
+            engine.evaluate_variables(&parameters, &self.variables);
+        messages.extend(variable_messages);
+        if messages.has_errors() {
+            return Err(EvaluationFailure {
+                path: model_path,
+                messages,
+            });
+        }
+        messages.extend(engine.extend_globals(&parameters, &variables, &self.settings));
+        if messages.has_errors() {
+            return Err(EvaluationFailure {
+                path: model_path,
+                messages,
+            });
+        }
         let mut evaluated = vec![EvaluatedComponent {
             name: MODEL_NAME.into(),
+            path: model_path.clone(),
             variables: variables.clone(),
+            messages,
         }];
 
         let mut queue = EvaluationQueue::default();
         queue.enqueue_children(&self.children, &model_path, &parameters, &variables);
 
         while let Some(queued) = queue.dequeue() {
-            let (parameters, variables) = queued
+            let (parameters, variables, messages) = queued
                 .component
                 .evaluate(engine, &queued.parent_parameters, &queued.parent_variables)
-                .map_err(|errors| EvaluationFailure {
+                .map_err(|messages| EvaluationFailure {
                     path: queued.path.clone(),
-                    errors,
+                    messages,
                 })?;
             queue.enqueue_children(
                 &queued.component.children,
@@ -183,7 +204,9 @@ impl Model {
             );
             evaluated.push(EvaluatedComponent {
                 name: queued.component.name.clone(),
+                path: queued.path,
                 variables,
+                messages,
             });
         }
 
@@ -322,6 +345,26 @@ fn create_model() -> Model {
     model
 }
 
+fn format_path(path: &[ShareableString]) -> String {
+    path.iter()
+        .map(ShareableString::as_str)
+        .collect::<Vec<_>>()
+        .join(" > ")
+}
+
+fn print_messages(
+    prefix: &str,
+    messages: &MessageCollector,
+    translations: &SharedStringTranslationMap,
+) {
+    for message in messages {
+        let rendered = message
+            .translated_message(translations, "en")
+            .unwrap_or_else(|| message.translate_data().message_key().clone());
+        eprintln!("{prefix}: {rendered}");
+    }
+}
+
 #[cfg_attr(feature = "hotpath", hotpath::main)]
 fn main() -> ExitCode {
     let store = SharedStringStore::new();
@@ -331,19 +374,20 @@ fn main() -> ExitCode {
     let model = create_model();
 
     let mut engine = ExpressionEngine::new();
-    if let Err(errors) = engine.evaluate_globals(&extended_globals) {
-        for error in errors {
-            let rendered = error
-                .translated_message(&translations, "en")
-                .unwrap_or_else(|| error.translate_data().message_key().clone());
-            eprintln!("{MODEL_NAME}: {rendered}");
-        }
+    let messages = engine.evaluate_globals(&extended_globals);
+    print_messages(MODEL_NAME, &messages, &translations);
+    if messages.has_errors() {
         return ExitCode::FAILURE;
     }
 
     match model.evaluate(&mut engine) {
         Ok(evaluated) => {
             for component in evaluated {
+                print_messages(
+                    &format_path(&component.path),
+                    &component.messages,
+                    &translations,
+                );
                 let values = component
                     .variables
                     .iter()
@@ -355,18 +399,11 @@ fn main() -> ExitCode {
             ExitCode::SUCCESS
         }
         Err(failure) => {
-            let path = failure
-                .path
-                .iter()
-                .map(ShareableString::as_str)
-                .collect::<Vec<_>>()
-                .join(" > ");
-            for error in failure.errors {
-                let rendered = error
-                    .translated_message(&translations, "en")
-                    .unwrap_or_else(|| error.translate_data().message_key().clone());
-                eprintln!("{path}: {rendered}");
-            }
+            print_messages(
+                &format_path(&failure.path),
+                &failure.messages,
+                &translations,
+            );
             ExitCode::FAILURE
         }
     }

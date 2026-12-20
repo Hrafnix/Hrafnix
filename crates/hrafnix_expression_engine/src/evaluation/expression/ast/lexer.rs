@@ -1,8 +1,6 @@
-use crate::evaluation::create_error_message;
-use hrafnix_message::message::{Message, MessageCategory};
-use hrafnix_message::span::{Span, SpanSet};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
-use std::collections::HashMap;
 use std::iter::{Enumerate, Peekable};
 use std::str::Chars;
 
@@ -89,28 +87,32 @@ impl Lexer {
 
             // Check for invalid characters (non-ASCII)
             if !c.is_ascii() {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_lexer_invalid_character".into(),
-                    vec![("character".into(), c.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(input.into()),
-                    Some(SpanSet::from_span(Span::new(index, 1))),
-                ));
+                    "expression_engine_lexer_invalid_character",
+                )
+                .with_param("character", c.to_string())
+                .with_extra_detail(underline_string(
+                    input.into(),
+                    &SpanSet::from_span(Span::new(index, 1)),
+                ))
+                .build());
             }
 
             // Check for invalid tokens
             if !c.is_numeric() && !c.is_lowercase() && !SYMBOL_CHARACTERS.contains(c) {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_lexer_invalid_character".into(),
-                    vec![("character".into(), c.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(input.into()),
-                    Some(SpanSet::from_span(Span::new(index, 1))),
-                ));
+                    "expression_engine_lexer_invalid_character",
+                )
+                .with_param("character", c.to_string())
+                .with_extra_detail(underline_string(
+                    input.into(),
+                    &SpanSet::from_span(Span::new(index, 1)),
+                ))
+                .build());
             }
 
             if c == '"' {
@@ -169,15 +171,17 @@ impl Lexer {
             }
 
             if !Self::is_valid_string_char(c) {
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_lexer_invalid_character".into(),
-                    vec![("character".into(), c.to_string().into())]
-                        .into_iter()
-                        .collect(),
-                    Some(input.into()),
-                    Some(SpanSet::from_span(Span::new(idx, 1))),
-                ));
+                    "expression_engine_lexer_invalid_character",
+                )
+                .with_param("character", c.to_string())
+                .with_extra_detail(underline_string(
+                    input.into(),
+                    &SpanSet::from_span(Span::new(idx, 1)),
+                ))
+                .build());
             }
 
             chars.next();
@@ -185,16 +189,16 @@ impl Lexer {
         }
 
         if !closed {
-            return Err(create_error_message(
+            return Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionParsing,
-                "expression_engine_lexer_unterminated_string_literal".into(),
-                HashMap::new(),
-                Some(input.into()),
-                Some(SpanSet::from_span(Span::new(
-                    start,
-                    s.len().saturating_add(1),
-                ))),
-            ));
+                "expression_engine_lexer_unterminated_string_literal",
+            )
+            .with_extra_detail(underline_string(
+                input.into(),
+                &SpanSet::from_span(Span::new(start, s.len().saturating_add(1))),
+            ))
+            .build());
         }
 
         // +2 accounts for the opening and closing quotes, which aren't part of `s`.
@@ -350,37 +354,49 @@ impl Lexer {
             match token {
                 LexerToken::Identifier(index, s) => {
                     if s.starts_with('_') {
-                        return Err(create_error_message(
+                        return Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionParsing,
-                            "expression_engine_lexer_invalid_string".into(),
-                            vec![("string".into(), s.into())].into_iter().collect(),
-                            Some(input.into()),
-                            Some(SpanSet::from_span(Span::new(index.start(), s.len()))),
-                        ));
+                            "expression_engine_lexer_invalid_string",
+                        )
+                        .with_param("string", s)
+                        .with_extra_detail(underline_string(
+                            input.into(),
+                            &SpanSet::from_span(Span::new(index.start(), s.len())),
+                        ))
+                        .build());
                     }
                 }
                 LexerToken::Numeric(index, s) => {
                     if s.starts_with(['0', '1', '2', '3', '4', '5', '6', '7', '8', '9'])
                         && s.matches('.').count() > 1
                     {
-                        return Err(create_error_message(
+                        return Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionParsing,
-                            "expression_engine_lexer_invalid_number".into(),
-                            vec![("number".into(), s.into())].into_iter().collect(),
-                            Some(input.into()),
-                            Some(SpanSet::from_span(Span::new(index.start(), s.len()))),
-                        ));
+                            "expression_engine_lexer_invalid_number",
+                        )
+                        .with_param("number", s)
+                        .with_extra_detail(underline_string(
+                            input.into(),
+                            &SpanSet::from_span(Span::new(index.start(), s.len())),
+                        ))
+                        .build());
                     }
                 }
                 LexerToken::Operator(index, s) => {
                     if s == "&" || s == "|" || s == "=" || s == "." {
-                        return Err(create_error_message(
+                        return Err(MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionParsing,
-                            "expression_engine_lexer_invalid_operator".into(),
-                            vec![("operator".into(), s.into())].into_iter().collect(),
-                            Some(input.into()),
-                            Some(SpanSet::from_span(Span::new(index.start(), s.len()))),
-                        ));
+                            "expression_engine_lexer_invalid_operator",
+                        )
+                        .with_param("operator", s)
+                        .with_extra_detail(underline_string(
+                            input.into(),
+                            &SpanSet::from_span(Span::new(index.start(), s.len())),
+                        ))
+                        .build());
                     }
                 }
                 // String literal contents are already validated character-by-character while

@@ -1,7 +1,6 @@
-use crate::evaluation::create_error_message;
 use crate::evaluation::expression::ast::lexer::{Lexer, LexerToken};
-use hrafnix_message::message::{Message, MessageCategory};
-use hrafnix_message::span::{Span, SpanSet};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
 use std::fmt;
 
@@ -65,15 +64,14 @@ impl Parser {
             | LexerToken::Text(..)) => {
                 let index_set = Self::token_index_set(&t);
 
-                Err(create_error_message(
+                Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_parser_expected_end_of_input".into(),
-                    [("token".into(), Self::describe_token(&t).into())]
-                        .into_iter()
-                        .collect(),
-                    Some(source),
-                    Some(index_set),
-                ))
+                    "expression_engine_parser_expected_end_of_input",
+                )
+                .with_param("token", Self::describe_token(&t))
+                .with_extra_detail(underline_string(source, &index_set))
+                .build())
             }
         }
     }
@@ -113,18 +111,17 @@ impl Parser {
             }
             LexerToken::EndOfInput => {
                 let index = Span::new(lexer.source().as_str().len(), 0);
-                return Err(create_error_message(
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_parser_expected_expression".into(),
-                    [(
-                        "token".into(),
-                        Self::describe_token(&LexerToken::EndOfInput).into(),
-                    )]
-                    .into_iter()
-                    .collect(),
-                    Some(lexer.source().clone()),
-                    Some(SpanSet::from_span(index)),
-                ));
+                    "expression_engine_parser_expected_expression",
+                )
+                .with_param("token", Self::describe_token(&LexerToken::EndOfInput))
+                .with_extra_detail(underline_string(
+                    lexer.source().clone(),
+                    &SpanSet::from_span(index),
+                ))
+                .build());
             }
         };
 
@@ -133,46 +130,52 @@ impl Parser {
                 LexerToken::EndOfInput => break,
                 LexerToken::Operator(index, value) => (index, value),
                 LexerToken::Identifier(index, value) => {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionParsing,
-                        "expression_engine_parser_expected_operator".into(),
-                        [(
-                            "token".into(),
-                            Self::describe_token(&LexerToken::Identifier(index, value)).into(),
-                        )]
-                        .into_iter()
-                        .collect(),
-                        Some(lexer.source().clone()),
-                        Some(SpanSet::from_span(index)),
-                    ));
+                        "expression_engine_parser_expected_operator",
+                    )
+                    .with_param(
+                        "token",
+                        Self::describe_token(&LexerToken::Identifier(index, value)),
+                    )
+                    .with_extra_detail(underline_string(
+                        lexer.source().clone(),
+                        &SpanSet::from_span(index),
+                    ))
+                    .build());
                 }
                 LexerToken::Numeric(index, value) => {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionParsing,
-                        "expression_engine_parser_expected_operator".into(),
-                        [(
-                            "token".into(),
-                            Self::describe_token(&LexerToken::Numeric(index, value)).into(),
-                        )]
-                        .into_iter()
-                        .collect(),
-                        Some(lexer.source().clone()),
-                        Some(SpanSet::from_span(index)),
-                    ));
+                        "expression_engine_parser_expected_operator",
+                    )
+                    .with_param(
+                        "token",
+                        Self::describe_token(&LexerToken::Numeric(index, value)),
+                    )
+                    .with_extra_detail(underline_string(
+                        lexer.source().clone(),
+                        &SpanSet::from_span(index),
+                    ))
+                    .build());
                 }
                 LexerToken::Text(index, value) => {
-                    return Err(create_error_message(
+                    return Err(MessageBuilder::new(
+                        MessageLevel::Error,
                         MessageCategory::ExpressionParsing,
-                        "expression_engine_parser_expected_operator".into(),
-                        [(
-                            "token".into(),
-                            Self::describe_token(&LexerToken::Text(index, value)).into(),
-                        )]
-                        .into_iter()
-                        .collect(),
-                        Some(lexer.source().clone()),
-                        Some(SpanSet::from_span(index)),
-                    ));
+                        "expression_engine_parser_expected_operator",
+                    )
+                    .with_param(
+                        "token",
+                        Self::describe_token(&LexerToken::Text(index, value)),
+                    )
+                    .with_extra_detail(underline_string(
+                        lexer.source().clone(),
+                        &SpanSet::from_span(index),
+                    ))
+                    .build());
                 }
             };
 
@@ -191,31 +194,43 @@ impl Parser {
                     let (name_index, name) = match lhs {
                         ParserToken::Identifier(index, name) => (index, name),
                         ParserToken::Numeric(_, name) => {
-                            return Err(create_error_message(
+                            return Err(MessageBuilder::new(
+                                MessageLevel::Error,
                                 MessageCategory::ExpressionParsing,
-                                "expression_engine_parser_function_name_required_number".into(),
-                                [("value".into(), name.into())].into_iter().collect(),
-                                Some(lexer.source().clone()),
-                                Some(SpanSet::from_span(op_index)),
-                            ));
+                                "expression_engine_parser_function_name_required_number",
+                            )
+                            .with_param("value", name)
+                            .with_extra_detail(underline_string(
+                                lexer.source().clone(),
+                                &SpanSet::from_span(op_index),
+                            ))
+                            .build());
                         }
                         ParserToken::Text(index, name) => {
-                            return Err(create_error_message(
+                            return Err(MessageBuilder::new(
+                                MessageLevel::Error,
                                 MessageCategory::ExpressionParsing,
-                                "expression_engine_parser_function_name_required_text".into(),
-                                [("value".into(), name.into())].into_iter().collect(),
-                                Some(lexer.source().clone()),
-                                Some(SpanSet::from_span(index)),
-                            ));
+                                "expression_engine_parser_function_name_required_text",
+                            )
+                            .with_param("value", name)
+                            .with_extra_detail(underline_string(
+                                lexer.source().clone(),
+                                &SpanSet::from_span(index),
+                            ))
+                            .build());
                         }
                         ParserToken::Operator(_, name, ..) => {
-                            return Err(create_error_message(
+                            return Err(MessageBuilder::new(
+                                MessageLevel::Error,
                                 MessageCategory::ExpressionParsing,
-                                "expression_engine_parser_function_name_required_expression".into(),
-                                [("operator".into(), name.into())].into_iter().collect(),
-                                Some(lexer.source().clone()),
-                                Some(SpanSet::from_span(op_index)),
-                            ));
+                                "expression_engine_parser_function_name_required_expression",
+                            )
+                            .with_param("operator", name)
+                            .with_extra_detail(underline_string(
+                                lexer.source().clone(),
+                                &SpanSet::from_span(op_index),
+                            ))
+                            .build());
                         }
                     };
                     let arguments = Self::parse_call_arguments(lexer)?;
@@ -282,18 +297,15 @@ impl Parser {
             | LexerToken::Text(..)
             | LexerToken::EndOfInput) => {
                 let index_set = Self::token_index_set(&t);
-                Err(create_error_message(
+                Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_parser_expected_specific_operator".into(),
-                    [
-                        ("expected".into(), expected.into()),
-                        ("token".into(), Self::describe_token(&t).into()),
-                    ]
-                    .into_iter()
-                    .collect(),
-                    Some(lexer.source().clone()),
-                    Some(index_set),
-                ))
+                    "expression_engine_parser_expected_specific_operator",
+                )
+                .with_param("expected", expected)
+                .with_param("token", Self::describe_token(&t))
+                .with_extra_detail(underline_string(lexer.source().clone(), &index_set))
+                .build())
             }
         }
     }
@@ -334,13 +346,14 @@ impl Parser {
     ) -> Result<((), u8), Message> {
         match op {
             "+" | "-" | "!" => Ok(((), 19)),
-            _ => Err(create_error_message(
+            _ => Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionParsing,
-                "expression_engine_parser_invalid_prefix_operator".into(),
-                [("operator".into(), op.into())].into_iter().collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(index)),
-            )),
+                "expression_engine_parser_invalid_prefix_operator",
+            )
+            .with_param("operator", op)
+            .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(index)))
+            .build()),
         }
     }
 
