@@ -1060,12 +1060,11 @@ impl Model {
     /// and immediate instances' parameter expressions and variables in that order. If a stage
     /// fails, dependent stages are skipped. Referenced component sources are not loaded.
     ///
-    /// # Errors
-    ///
     /// Returns the collected diagnostics for the selected mode, attributed to this model's file.
-    pub fn validate(&self, mode: FileValidationMode) -> Result<(), MessageCollector> {
+    #[must_use]
+    pub fn validate(&self, mode: FileValidationMode) -> MessageCollector {
         validate_model_snapshot(&self.snapshot(), mode)
-            .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
+            .with_file_path(&Path::new(self.file_path().as_str()))
     }
 
     /// Checks saved local definitions and registered built-ins against immediate instances.
@@ -1884,7 +1883,7 @@ mod tests {
             )
             .unwrap();
         model.add_component(instance.clone()).unwrap();
-        assert!(model.validate(FileValidationMode::Expression).is_ok());
+        assert!(model.validate(FileValidationMode::Expression).is_empty());
 
         let mut parameters = instance.parameters().thaw();
         parameters
@@ -1899,7 +1898,8 @@ mod tests {
         let mut updated: editable::ComponentInstance = instance.into();
         updated.merge_parameters(&parameters.freeze());
         model.set_components(vec![updated.into()]);
-        let diagnostics = model.validate(FileValidationMode::Expression).unwrap_err();
+        let diagnostics = model.validate(FileValidationMode::Expression);
+        assert!(diagnostics.has_errors());
         assert_eq!(diagnostics.len(), 1);
         let message = diagnostics.first().unwrap();
         assert_eq!(
@@ -3501,7 +3501,7 @@ mod tests {
         let file_name = Utf8Path::new("example.hxm");
         let model = project.open_model(file_name).unwrap();
         model.set_name("Saved");
-        model.validate(FileValidationMode::Structure).unwrap();
+        assert!(model.validate(FileValidationMode::Structure).is_empty());
         assert_eq!(project.open_model(file_name).unwrap().name(), "Example");
 
         model.save().unwrap();
@@ -4198,7 +4198,7 @@ mod tests {
                 "g_stop_time + v_output + p_input",
             ))
             .unwrap();
-        assert_eq!(model.validate(FileValidationMode::Full), Ok(()));
+        assert!(model.validate(FileValidationMode::Full).is_empty());
 
         for id in [component_key!("first"), component_key!("second")] {
             model
@@ -4206,19 +4206,22 @@ mod tests {
                 .unwrap();
         }
 
-        let structure = model.validate(FileValidationMode::Structure).unwrap_err();
+        let structure = model.validate(FileValidationMode::Structure);
+        assert!(structure.has_errors());
         assert!(
             structure.iter().all(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
             })
         );
-        let expressions = model.validate(FileValidationMode::Expression).unwrap_err();
+        let expressions = model.validate(FileValidationMode::Expression);
+        assert!(expressions.has_errors());
         assert!(
             expressions
                 .iter()
                 .all(|message| message.category() == MessageCategory::ExpressionEvaluation)
         );
-        let diagnostics = model.validate(FileValidationMode::Full).unwrap_err();
+        let diagnostics = model.validate(FileValidationMode::Full);
+        assert!(diagnostics.has_errors());
         assert!(
             diagnostics.iter().any(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"
@@ -4245,8 +4248,8 @@ mod tests {
             ]);
         }
 
-        let mut combined = first.validate(FileValidationMode::Save).unwrap_err();
-        combined.extend(second.validate(FileValidationMode::Save).unwrap_err());
+        let mut combined = first.validate(FileValidationMode::Save);
+        combined.extend(second.validate(FileValidationMode::Save));
 
         assert_eq!(combined.len(), 2);
         for (diagnostic, model) in combined.iter().zip([&first, &second]) {
@@ -4301,8 +4304,8 @@ mod tests {
         model.set_components(vec![required.into()]);
         model.set_connections(Vec::new());
 
-        model.validate(FileValidationMode::Save).unwrap();
-        assert!(model.validate(FileValidationMode::Structure).is_err());
+        assert!(model.validate(FileValidationMode::Save).is_empty());
+        assert!(model.validate(FileValidationMode::Structure).has_errors());
 
         model
             .add_component(test_component(
@@ -4311,7 +4314,8 @@ mod tests {
                 Position::new(0, 0),
             ))
             .unwrap();
-        let errors = model.validate(FileValidationMode::Save).unwrap_err();
+        let errors = model.validate(FileValidationMode::Save);
+        assert!(errors.has_errors());
         assert!(
             errors.iter().all(|message| {
                 message.translate_data().message_key() == "files_canvas_overlap"

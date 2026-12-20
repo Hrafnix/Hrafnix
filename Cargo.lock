@@ -520,6 +520,7 @@ dependencies = [
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_model_settings",
+ "hrafnix_units",
 ]
 
 [[package]]
