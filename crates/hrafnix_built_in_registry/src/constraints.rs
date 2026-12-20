@@ -350,13 +350,13 @@ mod tests {
                     })
                     .unwrap();
                 let engine = ExpressionEngine::new();
-                let parameters = engine
-                    .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
-                    .unwrap();
+                let (parameters, messages) = engine
+                    .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()));
+                assert!(messages.is_empty(), "{messages:?}");
                 let variables = VariableObjectFrozen::new(definition.variables().into_definition());
-                let variables = engine
-                    .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
-                    .unwrap();
+                let (variables, messages) = engine
+                    .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
+                assert!(messages.is_empty(), "{messages:?}");
                 let errors = definition
                     .check_constraints(&parameters, &variables)
                     .unwrap_err();
@@ -381,9 +381,9 @@ mod tests {
             let mut parameters =
                 ParameterObjectFrozen::new(definition.parameters().into_definition()).thaw();
             set_numeric_override(&mut parameters, key, "0.0");
-            let result = ExpressionEngine::new()
+            let (_, messages) = ExpressionEngine::new()
                 .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()));
-            assert!(result.is_err(), "{key} must reject zero");
+            assert!(messages.has_errors(), "{key} must reject zero");
         }
     }
 
@@ -417,12 +417,18 @@ mod tests {
             set_numeric_override(&mut parameters, key, expression);
         }
         let variables = VariableObjectFrozen::new(definition.variables().into_definition());
-        let computed_parameters =
-            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))?;
-        let computed_variables = engine.evaluate_variables(
+        let (computed_parameters, messages) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()));
+        if messages.has_errors() {
+            return Err(messages);
+        }
+        let (computed_variables, messages) = engine.evaluate_variables(
             &computed_parameters,
             &VariableObjectInputData::new(&variables),
-        )?;
+        );
+        if messages.has_errors() {
+            return Err(messages);
+        }
         definition.check_constraints(&computed_parameters, &computed_variables)
     }
 

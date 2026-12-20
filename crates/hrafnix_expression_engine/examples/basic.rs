@@ -18,24 +18,22 @@ fn main() -> ExitCode {
     let frozen = ParameterObjectFrozen::new(definition);
     let input = ParameterObjectInputData::new(&frozen);
 
-    match ExpressionEngine::new().evaluate_parameters(&input) {
-        Ok(output) => {
-            if let Some(value) = output.get("p_answer") {
-                println!("6 * 7 = {value}");
-                ExitCode::SUCCESS
-            } else {
-                eprintln!("The evaluated output did not contain `p_answer`.");
-                ExitCode::FAILURE
-            }
-        }
-        Err(errors) => {
-            for error in errors {
-                let rendered = error
-                    .translated_message(&translations, "en")
-                    .unwrap_or_else(|| error.translate_data().message_key().clone());
-                eprintln!("{rendered}");
-            }
-            ExitCode::FAILURE
-        }
+    let (output, messages) = ExpressionEngine::new().evaluate_parameters(&input);
+    for message in &messages {
+        let rendered = message
+            .translated_message(&translations, "en")
+            .unwrap_or_else(|| message.translate_data().message_key().clone());
+        eprintln!("{rendered}");
+    }
+    if messages.has_errors() {
+        return ExitCode::FAILURE;
+    }
+
+    if let Some(value) = output.get("p_answer") {
+        println!("6 * 7 = {value}");
+        ExitCode::SUCCESS
+    } else {
+        eprintln!("The evaluated output did not contain `p_answer`.");
+        ExitCode::FAILURE
     }
 }

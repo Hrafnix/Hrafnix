@@ -236,12 +236,12 @@ fn verify_model_document_expressions(
         variable_definition,
         diagnostics,
     )?;
-    if let Err(errors) = engine.extend_globals(
+    let messages = engine.extend_globals(
         &parameters,
         &variables,
         &GlobalObjectInputData::new(global_settings),
-    ) {
-        diagnostics.extend(errors);
+    );
+    if extend_messages(diagnostics, messages) {
         return None;
     }
     Some((engine, parameters, variables))
@@ -259,8 +259,8 @@ fn verify_component_document_expressions(
     VariableObjectComputedData,
 )> {
     let mut engine = ExpressionEngine::new();
-    if let Err(errors) = engine.evaluate_globals(&GlobalObjectInputData::new(global_settings)) {
-        diagnostics.extend(errors);
+    let messages = engine.evaluate_globals(&GlobalObjectInputData::new(global_settings));
+    if extend_messages(diagnostics, messages) {
         return None;
     }
     let (parameters, variables) = evaluate_document_parameters_and_variables(
@@ -281,23 +281,24 @@ fn evaluate_document_parameters_and_variables(
 ) -> Option<(ParameterObjectComputedData, VariableObjectComputedData)> {
     let parameters =
         ParameterObjectInputData::new(&ParameterObjectFrozen::new(parameter_definition.clone()));
-    let parameters = match engine.evaluate_parameters(&parameters) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend(errors);
-            return None;
-        }
-    };
+    let (parameters, messages) = engine.evaluate_parameters(&parameters);
+    if extend_messages(diagnostics, messages) {
+        return None;
+    }
     let variables =
         VariableObjectInputData::new(&VariableObjectFrozen::new(variable_definition.clone()));
-    let variables = match engine.evaluate_variables(&parameters, &variables) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend(errors);
-            return None;
-        }
-    };
+    let (variables, messages) = engine.evaluate_variables(&parameters, &variables);
+    if extend_messages(diagnostics, messages) {
+        return None;
+    }
     Some((parameters, variables))
+}
+
+/// Adds all evaluation messages to `diagnostics` and returns whether any were errors.
+fn extend_messages(diagnostics: &mut MessageCollector, messages: MessageCollector) -> bool {
+    let has_errors = messages.has_errors();
+    diagnostics.extend(messages);
+    has_errors
 }
 
 /// Evaluates one child instance's parameters and variables against the parent document context.
@@ -312,18 +313,17 @@ fn verify_child_expressions(
 ) {
     let object_path = Path::new(id);
     let inputs = ParameterObjectInputData::new(component_parameters);
-    let child_parameters = match engine.evaluate_child_parameters(parameters, variables, &inputs) {
-        Ok(computed) => computed,
-        Err(errors) => {
-            diagnostics.extend_with_object_path_prefix(&object_path, errors);
-            return;
-        }
-    };
+    let (child_parameters, messages) =
+        engine.evaluate_child_parameters(parameters, variables, &inputs);
+    let has_errors = messages.has_errors();
+    diagnostics.extend_with_object_path_prefix(&object_path, messages);
+    if has_errors {
+        return;
+    }
     let child_variables =
         VariableObjectInputData::new(&VariableObjectFrozen::new(component_variables.clone()));
-    if !child_variables.data().is_empty()
-        && let Err(errors) = engine.evaluate_variables(&child_parameters, &child_variables)
-    {
-        diagnostics.extend_with_object_path_prefix(&object_path, errors);
+    if !child_variables.data().is_empty() {
+        let (_, messages) = engine.evaluate_variables(&child_parameters, &child_variables);
+        diagnostics.extend_with_object_path_prefix(&object_path, messages);
     }
 }

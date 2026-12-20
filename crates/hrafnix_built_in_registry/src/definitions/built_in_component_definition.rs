@@ -616,12 +616,12 @@ mod tests {
             }
             let variables =
                 VariableObjectFrozen::new(CHECKED_DEFINITION.variables().into_definition());
-            let parameters = engine
-                .evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()))
-                .unwrap();
-            let variables = engine
-                .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables))
-                .unwrap();
+            let (parameters, messages) =
+                engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters.freeze()));
+            assert!(messages.is_empty(), "{messages:?}");
+            let (variables, messages) =
+                engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
+            assert!(messages.is_empty(), "{messages:?}");
             (parameters, variables)
         };
 

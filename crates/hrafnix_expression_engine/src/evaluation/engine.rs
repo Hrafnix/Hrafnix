@@ -64,126 +64,101 @@ impl ExpressionEngine {
 
     /// Evaluates the provided global input data and updates the engine's state with the computed results.
     ///
-    /// # Errors
-    ///
-    /// Returns the evaluation errors encountered while evaluating `globals`,
-    /// grouping identical diagnostics by occurrence count.
+    /// Returns every error and warning encountered while evaluating `globals`, grouping identical
+    /// diagnostics by occurrence count. The engine's globals are replaced only when no errors occur.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
-    pub fn evaluate_globals(
-        &mut self,
-        globals: &GlobalObjectInputData,
-    ) -> Result<(), MessageCollector> {
+    #[must_use = "evaluation messages report errors and warnings"]
+    pub fn evaluate_globals(&mut self, globals: &GlobalObjectInputData) -> MessageCollector {
         let default_globals = default_globals();
-        let (computed_data, errors) =
+        let (computed_data, messages) =
             evaluator(default_globals.data(), &self.functions, globals.data());
 
-        if !errors.is_empty() {
-            return Err(errors);
+        if !messages.has_errors() {
+            let mut data = default_globals.data().clone();
+            data.extend(computed_data);
+            self.globals = GlobalObjectComputedData::new(data);
         }
 
-        let mut data = default_globals.data().clone();
-        data.extend(computed_data);
-        self.globals = GlobalObjectComputedData::new(data);
-
-        Ok(())
+        messages
     }
 
-    /// Evaluates the provided parameters against the engine's current global state and returns the computed results.
+    /// Evaluates the provided parameters against the engine's current global state.
     ///
-    /// # Errors
-    ///
-    /// Returns evaluation errors for `parameters`, grouping identical diagnostics by occurrence count.
+    /// Returns the computed values for every parameter that evaluated successfully, along with
+    /// every error and warning, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use]
     pub fn evaluate_parameters(
         &self,
         parameters: &ParameterObjectInputData,
-    ) -> Result<ParameterObjectComputedData, MessageCollector> {
-        let (computed_data, errors) =
+    ) -> (ParameterObjectComputedData, MessageCollector) {
+        let (computed_data, messages) =
             evaluator(self.globals.data(), &self.functions, parameters.data());
-
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-
-        Ok(ParameterObjectComputedData::new(computed_data))
+        (ParameterObjectComputedData::new(computed_data), messages)
     }
 
-    /// Evaluates the provided variables against the engine's current global state and returns the computed results.
+    /// Evaluates the provided variables against the engine's current global state.
     ///
-    /// # Errors
-    ///
-    /// Returns evaluation errors for `variables`, grouping identical diagnostics by occurrence count.
+    /// Returns the computed values for every variable that evaluated successfully, along with
+    /// every error and warning, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use]
     pub fn evaluate_variables(
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectInputData,
-    ) -> Result<VariableObjectComputedData, MessageCollector> {
+    ) -> (VariableObjectComputedData, MessageCollector) {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
 
-        let (computed_data, errors) = evaluator(&data, &self.functions, variables.data());
-
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-
-        Ok(VariableObjectComputedData::new(computed_data))
+        let (computed_data, messages) = evaluator(&data, &self.functions, variables.data());
+        (VariableObjectComputedData::new(computed_data), messages)
     }
 
     /// Extends the engine's global state with the provided parameters, variables, and global input data.
     /// This method evaluates the provided data and updates the engine's state accordingly.
     ///
-    /// # Errors
-    ///
-    /// Returns the evaluation errors encountered while evaluating `globals`,
-    /// grouping identical diagnostics by occurrence count.
+    /// Returns every error and warning encountered while evaluating `globals`, grouping identical
+    /// diagnostics by occurrence count. The engine's globals are extended only when no errors occur.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use = "evaluation messages report errors and warnings"]
     pub fn extend_globals(
         &mut self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
         globals: &GlobalObjectInputData,
-    ) -> Result<(), MessageCollector> {
+    ) -> MessageCollector {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
 
-        let (computed_data, errors) = evaluator(&data, &self.functions, globals.data());
+        let (computed_data, messages) = evaluator(&data, &self.functions, globals.data());
 
-        if !errors.is_empty() {
-            return Err(errors);
+        if !messages.has_errors() {
+            self.globals
+                .extend(GlobalObjectComputedData::new(computed_data));
         }
-
-        self.globals
-            .extend(GlobalObjectComputedData::new(computed_data));
-        Ok(())
+        messages
     }
 
     /// Evaluates the provided child parameters against the engine's current global state, parameters, and variables.
-    /// Returns the computed results for the child parameters.
     ///
-    /// # Errors
-    ///
-    /// Returns evaluation errors for `child_parameters`, grouping identical diagnostics by occurrence count.
+    /// Returns the computed values for every child parameter that evaluated successfully, along
+    /// with every error and warning, grouping identical diagnostics by occurrence count.
     #[cfg_attr(feature = "hotpath", hotpath::measure)]
+    #[must_use]
     pub fn evaluate_child_parameters(
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
         child_parameters: &ParameterObjectInputData,
-    ) -> Result<ParameterObjectComputedData, MessageCollector> {
+    ) -> (ParameterObjectComputedData, MessageCollector) {
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
 
-        let (computed_data, errors) = evaluator(&data, &self.functions, child_parameters.data());
-
-        if !errors.is_empty() {
-            return Err(errors);
-        }
-
-        Ok(ParameterObjectComputedData::new(computed_data))
+        let (computed_data, messages) = evaluator(&data, &self.functions, child_parameters.data());
+        (ParameterObjectComputedData::new(computed_data), messages)
     }
 
     /// Checks for missing requirements in the provided expression based on the current state of the engine.

@@ -717,11 +717,9 @@ mod tests {
             let mut parameters =
                 ParameterObjectFrozen::new(definition.parameters().into_definition());
             if definition.key() == crate::components::signal::additive_noise_v1::KEY {
-                assert!(
-                    engine
-                        .evaluate_parameters(&ParameterObjectInputData::new(&parameters))
-                        .is_err()
-                );
+                let (_, messages) =
+                    engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
+                assert!(messages.has_errors());
                 let mut editable = parameters.thaw();
                 editable
                     .edit_item("p_seed", |item| {
@@ -737,10 +735,11 @@ mod tests {
             let variables = VariableObjectInputData::new(&VariableObjectFrozen::new(
                 definition.variables().into_definition(),
             ));
-            let parameters = engine
-                .evaluate_parameters(&ParameterObjectInputData::new(&parameters))
-                .unwrap();
-            let variables = engine.evaluate_variables(&parameters, &variables).unwrap();
+            let (parameters, messages) =
+                engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
+            assert!(messages.is_empty(), "{messages:?}");
+            let (variables, messages) = engine.evaluate_variables(&parameters, &variables);
+            assert!(messages.is_empty(), "{messages:?}");
             definition
                 .check_constraints(&parameters, &variables)
                 .unwrap();
