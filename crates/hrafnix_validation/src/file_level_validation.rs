@@ -10,6 +10,7 @@ use hrafnix_files::data::component_instance::ComponentInstance as FileComponentI
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
+use hrafnix_model_settings::default_model_global_settings;
 
 /// Selects which checks to run against a model or component snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,13 +40,20 @@ pub fn validate_model_file(
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => file.validate().err().unwrap_or_default(),
     };
-    verify_file_expressions(
+    if let Some((engine, parameters, variables)) = verify_model_document_expressions(
         file.parameter_definition(),
         file.variable_definition(),
-        Some(file.global_settings()),
-        file.components(),
+        file.global_settings(),
         &mut diagnostics,
-    );
+    ) {
+        verify_file_children(
+            &engine,
+            &parameters,
+            &variables,
+            file.components(),
+            &mut diagnostics,
+        );
+    }
     if diagnostics.is_empty() {
         Ok(())
     } else {
@@ -68,13 +76,20 @@ pub fn validate_component_file(
         FileValidationMode::Expression => MessageCollector::default(),
         FileValidationMode::Full => file.validate().err().unwrap_or_default(),
     };
-    verify_file_expressions(
+    if let Some((engine, parameters, variables)) = verify_component_document_expressions(
         file.parameter_definition(),
         file.variable_definition(),
-        None,
-        file.components(),
+        default_model_global_settings(),
         &mut diagnostics,
-    );
+    ) {
+        verify_file_children(
+            &engine,
+            &parameters,
+            &variables,
+            file.components(),
+            &mut diagnostics,
+        );
+    }
     if diagnostics.is_empty() {
         Ok(())
     } else {
@@ -100,13 +115,20 @@ pub fn validate_model_snapshot(
             .err()
             .unwrap_or_default(),
     };
-    verify_snapshot_expressions(
+    if let Some((engine, parameters, variables)) = verify_model_document_expressions(
         snapshot.parameter_definition(),
         snapshot.variable_definition(),
-        Some(snapshot.global_settings()),
-        snapshot.components(),
+        snapshot.global_settings(),
         &mut diagnostics,
-    );
+    ) {
+        verify_snapshot_children(
+            &engine,
+            &parameters,
+            &variables,
+            snapshot.components(),
+            &mut diagnostics,
+        );
+    }
     if diagnostics.is_empty() {
         Ok(())
     } else {
@@ -133,13 +155,20 @@ pub fn validate_component_snapshot(
             .err()
             .unwrap_or_default(),
     };
-    verify_snapshot_expressions(
+    if let Some((engine, parameters, variables)) = verify_component_document_expressions(
         snapshot.parameter_definition(),
         snapshot.variable_definition(),
-        None,
-        snapshot.components(),
+        default_model_global_settings(),
         &mut diagnostics,
-    );
+    ) {
+        verify_snapshot_children(
+            &engine,
+            &parameters,
+            &variables,
+            snapshot.components(),
+            &mut diagnostics,
+        );
+    }
     if diagnostics.is_empty() {
         Ok(())
     } else {
@@ -147,28 +176,19 @@ pub fn validate_component_snapshot(
     }
 }
 
-/// Evaluates document defaults and immediate file-backed instance inputs in dependency order.
-fn verify_file_expressions(
-    parameter_definition: &ParameterObjectDefinition,
-    variable_definition: &VariableObjectDefinition,
-    global_settings: Option<&GlobalObjectFrozen>,
+/// Evaluates immediate file-backed instance inputs against the parent document context.
+fn verify_file_children(
+    engine: &ExpressionEngine,
+    parameters: &ParameterObjectComputedData,
+    variables: &VariableObjectComputedData,
     components: &[FileComponentInstance],
     diagnostics: &mut MessageCollector,
 ) {
-    let Some((engine, parameters, variables)) = verify_document_expressions(
-        parameter_definition,
-        variable_definition,
-        global_settings,
-        diagnostics,
-    ) else {
-        return;
-    };
-
     for component in components {
         verify_child_expressions(
-            &engine,
-            &parameters,
-            &variables,
+            engine,
+            parameters,
+            variables,
             component.id().as_str(),
             component.parameters(),
             component.variables(),
@@ -177,28 +197,19 @@ fn verify_file_expressions(
     }
 }
 
-/// Evaluates document defaults and immediate snapshot instance inputs in dependency order.
-fn verify_snapshot_expressions(
-    parameter_definition: &ParameterObjectDefinition,
-    variable_definition: &VariableObjectDefinition,
-    global_settings: Option<&GlobalObjectFrozen>,
+/// Evaluates immediate snapshot instance inputs against the parent document context.
+fn verify_snapshot_children(
+    engine: &ExpressionEngine,
+    parameters: &ParameterObjectComputedData,
+    variables: &VariableObjectComputedData,
     components: &[ComponentInstance],
     diagnostics: &mut MessageCollector,
 ) {
-    let Some((engine, parameters, variables)) = verify_document_expressions(
-        parameter_definition,
-        variable_definition,
-        global_settings,
-        diagnostics,
-    ) else {
-        return;
-    };
-
     for component in components {
         verify_child_expressions(
-            &engine,
-            &parameters,
-            &variables,
+            engine,
+            parameters,
+            variables,
             component.id().as_str(),
             component.parameters(),
             component.variables(),
@@ -207,11 +218,11 @@ fn verify_snapshot_expressions(
     }
 }
 
-/// Evaluates document parameters, variables, and optional model globals in dependency order.
-fn verify_document_expressions(
+/// Evaluates model parameters, variables, and global settings in dependency order.
+fn verify_model_document_expressions(
     parameter_definition: &ParameterObjectDefinition,
     variable_definition: &VariableObjectDefinition,
-    global_settings: Option<&GlobalObjectFrozen>,
+    global_settings: &GlobalObjectFrozen,
     diagnostics: &mut MessageCollector,
 ) -> Option<(
     ExpressionEngine,
@@ -219,6 +230,55 @@ fn verify_document_expressions(
     VariableObjectComputedData,
 )> {
     let mut engine = ExpressionEngine::new();
+    let (parameters, variables) = evaluate_document_parameters_and_variables(
+        &engine,
+        parameter_definition,
+        variable_definition,
+        diagnostics,
+    )?;
+    if let Err(errors) = engine.extend_globals(
+        &parameters,
+        &variables,
+        &GlobalObjectInputData::new(global_settings),
+    ) {
+        diagnostics.extend(errors);
+        return None;
+    }
+    Some((engine, parameters, variables))
+}
+
+/// Evaluates default model global settings, then component parameters and variables.
+fn verify_component_document_expressions(
+    parameter_definition: &ParameterObjectDefinition,
+    variable_definition: &VariableObjectDefinition,
+    global_settings: &GlobalObjectFrozen,
+    diagnostics: &mut MessageCollector,
+) -> Option<(
+    ExpressionEngine,
+    ParameterObjectComputedData,
+    VariableObjectComputedData,
+)> {
+    let mut engine = ExpressionEngine::new();
+    if let Err(errors) = engine.evaluate_globals(&GlobalObjectInputData::new(global_settings)) {
+        diagnostics.extend(errors);
+        return None;
+    }
+    let (parameters, variables) = evaluate_document_parameters_and_variables(
+        &engine,
+        parameter_definition,
+        variable_definition,
+        diagnostics,
+    )?;
+    Some((engine, parameters, variables))
+}
+
+/// Evaluates a document's parameter defaults and variable defaults in dependency order.
+fn evaluate_document_parameters_and_variables(
+    engine: &ExpressionEngine,
+    parameter_definition: &ParameterObjectDefinition,
+    variable_definition: &VariableObjectDefinition,
+    diagnostics: &mut MessageCollector,
+) -> Option<(ParameterObjectComputedData, VariableObjectComputedData)> {
     let parameters =
         ParameterObjectInputData::new(&ParameterObjectFrozen::new(parameter_definition.clone()));
     let parameters = match engine.evaluate_parameters(&parameters) {
@@ -237,17 +297,7 @@ fn verify_document_expressions(
             return None;
         }
     };
-    if let Some(settings) = global_settings
-        && let Err(errors) = engine.extend_globals(
-            &parameters,
-            &variables,
-            &GlobalObjectInputData::new(settings),
-        )
-    {
-        diagnostics.extend(errors);
-        return None;
-    }
-    Some((engine, parameters, variables))
+    Some((parameters, variables))
 }
 
 /// Evaluates one child instance's parameters and variables against the parent document context.
