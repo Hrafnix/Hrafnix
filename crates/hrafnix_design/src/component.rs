@@ -1,4 +1,3 @@
-use crate::ValidationMode;
 use crate::common;
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
@@ -21,6 +20,7 @@ use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, Message
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_validation::file_level_validation::{ValidationMode, validate_component};
 use parking_lot::{Mutex, RwLock};
 use std::sync::Arc;
 
@@ -1527,7 +1527,7 @@ impl Component {
     ///
     /// Returns the collected diagnostics for the selected mode, attributed to this component's file.
     pub fn validate(&self, mode: ValidationMode) -> Result<(), MessageCollector> {
-        crate::validation::validate_component(&self.snapshot(), mode)
+        validate_component(&self.snapshot(), mode)
             .map_err(|errors| errors.with_file_path(&Path::new(self.file_path().as_str())))
     }
 

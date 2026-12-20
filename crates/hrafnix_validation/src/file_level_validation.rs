@@ -23,7 +23,11 @@ pub enum ValidationMode {
 }
 
 /// Runs the requested checks on a model snapshot.
-pub(crate) fn validate_model(
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_model(
     snapshot: &Model,
     mode: ValidationMode,
 ) -> Result<(), MessageCollector> {
@@ -51,7 +55,11 @@ pub(crate) fn validate_model(
 }
 
 /// Runs the requested checks on a component snapshot.
-pub(crate) fn validate_component(
+///
+/// # Errors
+///
+/// Returns the diagnostics collected by the selected checks.
+pub fn validate_component(
     snapshot: &Component,
     mode: ValidationMode,
 ) -> Result<(), MessageCollector> {
