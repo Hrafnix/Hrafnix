@@ -1446,9 +1446,8 @@ impl Model {
     ///
     /// Missing canonical settings reset to defaults and non-canonical keys are ignored.
     /// Use [`Self::merge_global_settings`] to edit a subset of values while retaining other current values.
-    #[allow(clippy::needless_pass_by_value)]
-    pub fn set_global_settings(&self, settings: GlobalObjectFrozen) {
-        self.data.set_global_settings(&settings);
+    pub fn set_global_settings(&self, settings: &GlobalObjectFrozen) {
+        self.data.set_global_settings(settings);
     }
 
     /// Merges compatible frozen global edits while preserving current definitions.
@@ -4168,7 +4167,7 @@ mod tests {
                 Ok(())
             })
             .unwrap();
-        model.set_global_settings(globals.freeze());
+        model.set_global_settings(&globals.freeze());
         let child = |id, position, expression| {
             ComponentInstance::new(
                 id,
@@ -4477,7 +4476,7 @@ mod tests {
                 )
                 .finish(),
         );
-        model.set_global_settings(non_canonical);
+        model.set_global_settings(&non_canonical);
         assert!(!model.global_settings().contains_key("g_scale"));
         assert!(model.global_settings().contains_key("g_stop_time"));
 
