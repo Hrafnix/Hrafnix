@@ -928,6 +928,30 @@ pub(crate) fn add_expression_engine_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "expression_engine_evaluation_unit_conversion_constraint_adjusted",
+        HashMap::from([
+            ("en", "Converting %{value} rounds it to %{converted}, which no longer satisfies the constraint. Using %{adjusted} instead."),
+            ("zh", "转换 %{value} 时舍入为 %{converted}，不再满足约束。改用 %{adjusted}。"),
+            ("de", "Beim Umrechnen von %{value} wird auf %{converted} gerundet. Dieser Wert erfüllt die Bedingung nicht mehr. Stattdessen wird %{adjusted} verwendet."),
+            ("es", "Al convertir %{value}, el valor se redondea a %{converted} y deja de cumplir la restricción. Se usa %{adjusted} en su lugar."),
+            ("fr", "La conversion de %{value} l’arrondit à %{converted}, une valeur qui ne respecte plus la contrainte. %{adjusted} est utilisé à la place."),
+            ("ja", "%{value} を変換すると %{converted} に丸められ、制約を満たさなくなります。代わりに %{adjusted} を使用します。"),
+            ("ko", "%{value}을(를) 변환하면 %{converted}(으)로 반올림되어 더 이상 제약 조건을 충족하지 않습니다. 대신 %{adjusted}을(를) 사용합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "expression_engine_evaluation_unit_conversion_constraint_precision_loss",
+        HashMap::from([
+            ("en", "Converting %{value} rounds it to %{converted}, which no longer satisfies the constraint."),
+            ("zh", "转换 %{value} 时，舍入后的值 %{converted} 不再满足约束。"),
+            ("de", "Beim Umrechnen von %{value} wird auf %{converted} gerundet. Dieser Wert erfüllt die Bedingung nicht mehr."),
+            ("es", "Al convertir %{value}, el valor se redondea a %{converted} y deja de cumplir la restricción."),
+            ("fr", "La conversion de %{value} l’arrondit à %{converted}, une valeur qui ne respecte plus la contrainte."),
+            ("ja", "%{value} を変換すると %{converted} に丸められ、制約を満たさなくなります。"),
+            ("ko", "%{value}을(를) 변환하면 %{converted}(으)로 반올림되어 더 이상 제약 조건을 충족하지 않습니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "expression_engine_evaluation_incompatible_units",
         HashMap::from([
             ("en", "Cannot apply '%{operator}' to incompatible units %{left} and %{right}"),
