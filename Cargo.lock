@@ -445,10 +445,12 @@ name = "hrafnix_graph"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hrafnix_built_in_registry",
  "hrafnix_domain",
  "hrafnix_files",
  "hrafnix_message",
  "hrafnix_shareable_string",
+ "hrafnix_validation",
  "serde_json",
 ]
 
