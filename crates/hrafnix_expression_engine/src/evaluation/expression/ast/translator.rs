@@ -1,7 +1,6 @@
-use crate::evaluation::create_error_message;
 use crate::evaluation::expression::ast::parser::{Parser, ParserToken};
-use hrafnix_message::message::{Message, MessageCategory};
-use hrafnix_message::span::{Span, SpanSet};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
 use std::fmt;
 
@@ -234,25 +233,25 @@ impl Translator {
         );
         let left = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_binary_missing_left_operand".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_translator_binary_missing_left_operand",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
             source,
         )?;
         let right = Self::translate_token(
             operands.get(1).cloned().ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_binary_missing_right_operand".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_translator_binary_missing_right_operand",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
             source,
         )?;
@@ -280,13 +279,13 @@ impl Translator {
         debug_assert_eq!(operands.len(), 1, "unary translation requires one operand");
         let operand = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_unary_missing_operand".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_translator_unary_missing_operand",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
             source,
         )?;
@@ -316,25 +315,25 @@ impl Translator {
         );
         let target = Self::translate_token(
             operands.first().cloned().ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_index_missing_target".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_translator_index_missing_target",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
             source,
         )?;
         let new_index = Self::translate_token(
             operands.get(1).cloned().ok_or_else(|| {
-                create_error_message(
+                MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_index_missing_index".into(),
-                    [].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
+                    "expression_engine_translator_index_missing_index",
                 )
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()
             })?,
             source,
         )?;
@@ -363,15 +362,17 @@ impl Translator {
             other @ (Expression::Literal(..)
             | Expression::BinaryOperation { .. }
             | Expression::UnaryOperation { .. }
-            | Expression::FunctionCall { .. }) => Err(create_error_message(
+            | Expression::FunctionCall { .. }) => Err(MessageBuilder::new(
+                MessageLevel::Error,
                 MessageCategory::ExpressionParsing,
-                "expression_engine_translator_index_target_must_be_identifier".into(),
-                [("target".into(), other.to_string().into())]
-                    .into_iter()
-                    .collect(),
-                Some(source.clone()),
-                Some(SpanSet::from_span(expression_span(&other))),
-            )),
+                "expression_engine_translator_index_target_must_be_identifier",
+            )
+            .with_param("target", other.to_string())
+            .with_extra_detail(underline_string(
+                source.clone(),
+                &SpanSet::from_span(expression_span(&other)),
+            ))
+            .build()),
         }
     }
 
@@ -429,13 +430,13 @@ impl Translator {
             return Ok(Expression::Literal(span, Literal::Float(float)));
         }
 
-        Err(create_error_message(
+        Err(MessageBuilder::new(
+            MessageLevel::Error,
             MessageCategory::ExpressionParsing,
-            "expression_engine_translator_invalid_numeric_literal".into(),
-            [("value".into(), value.into())].into_iter().collect(),
-            None,
-            None,
-        ))
+            "expression_engine_translator_invalid_numeric_literal",
+        )
+        .with_param("value", value)
+        .build())
     }
 
     /// Recursively translates a single [`ParserToken`] into an [`Expression`] node.
@@ -455,13 +456,16 @@ impl Translator {
             ParserToken::Operator(span, op, operands) => match (op.as_str(), operands.len()) {
                 ("+", 1) => Self::translate_token(
                     operands.first().cloned().ok_or_else(|| {
-                        create_error_message(
+                        MessageBuilder::new(
+                            MessageLevel::Error,
                             MessageCategory::ExpressionParsing,
-                            "expression_engine_translator_unary_plus_missing_operand".into(),
-                            [].into_iter().collect(),
-                            Some(source.clone()),
-                            Some(SpanSet::from_span(span)),
+                            "expression_engine_translator_unary_plus_missing_operand",
                         )
+                        .with_extra_detail(underline_string(
+                            source.clone(),
+                            &SpanSet::from_span(span),
+                        ))
+                        .build()
                     })?,
                     source,
                 ),
@@ -489,13 +493,14 @@ impl Translator {
                 _ if Self::is_function_name(op.as_str()) => {
                     Self::translate_call(span, op, operands, source)
                 }
-                _ => Err(create_error_message(
+                _ => Err(MessageBuilder::new(
+                    MessageLevel::Error,
                     MessageCategory::ExpressionParsing,
-                    "expression_engine_translator_unsupported_operator".into(),
-                    [("operator".into(), op.into())].into_iter().collect(),
-                    Some(source.clone()),
-                    Some(SpanSet::from_span(span)),
-                )),
+                    "expression_engine_translator_unsupported_operator",
+                )
+                .with_param("operator", op)
+                .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+                .build()),
             },
         }
     }
