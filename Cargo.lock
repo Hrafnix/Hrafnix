@@ -443,6 +443,14 @@ dependencies = [
 [[package]]
 name = "hrafnix_graph"
 version = "0.1.0"
+dependencies = [
+ "camino",
+ "hrafnix_domain",
+ "hrafnix_files",
+ "hrafnix_message",
+ "hrafnix_shareable_string",
+ "serde_json",
+]
 
 [[package]]
 name = "hrafnix_keys"
