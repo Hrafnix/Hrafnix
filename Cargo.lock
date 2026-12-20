@@ -478,6 +478,7 @@ version = "0.1.0"
 dependencies = [
  "hrafnix_datastore",
  "hrafnix_expression_engine",
+ "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",
  "hrafnix_units",

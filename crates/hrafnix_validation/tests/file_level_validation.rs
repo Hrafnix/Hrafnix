@@ -847,6 +847,64 @@ fn model_document_constraints_can_reference_model_global_settings() {
 }
 
 #[test]
+fn model_global_settings_constraints_are_checked_during_expression_validation() {
+    use hrafnix_datastore::editable::ItemEditable;
+
+    let mut globals = default_model_global_settings().thaw();
+    globals
+        .edit_item("g_start_time", |item| {
+            let ItemEditable::NumberWithUnits(number) = item else {
+                panic!("expected number with units");
+            };
+            number.set("5.0");
+            Ok(())
+        })
+        .unwrap();
+    globals
+        .edit_item("g_stop_time", |item| {
+            let ItemEditable::NumberWithUnits(number) = item else {
+                panic!("expected number with units");
+            };
+            number.set("5.0");
+            Ok(())
+        })
+        .unwrap();
+    let model = make_model(
+        ParameterObjectDefinition::default(),
+        VariableObjectDefinition::default(),
+        &globals.freeze(),
+        Vec::new(),
+    );
+    let model_file = ModelFile::from(&model);
+
+    let snapshot_errors = validate_model_snapshot(&model, FileValidationMode::Expression);
+    let file_errors = validate_model_file(&model_file, FileValidationMode::Expression);
+    assert_eq!(snapshot_errors, file_errors);
+    let keys: Vec<_> = snapshot_errors
+        .iter()
+        .map(|msg| msg.translate_data().message_key().as_str())
+        .collect();
+    assert_eq!(
+        keys,
+        vec![
+            "model_settings_start_time_not_before_stop_time",
+            "model_settings_time_step_exceeds_duration",
+        ]
+    );
+    let item_paths: Vec<_> = snapshot_errors
+        .iter()
+        .map(|msg| msg.item_path().map(ToString::to_string))
+        .collect();
+    assert_eq!(
+        item_paths,
+        vec![
+            Some("global_settings/constraints/0".to_owned()),
+            Some("global_settings/constraints/1".to_owned()),
+        ]
+    );
+}
+
+#[test]
 fn model_validation_surfaces_warnings_without_errors_or_skipping_children() {
     let parameters = ParameterObjectDefinition::builder()
         .with(

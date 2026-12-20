@@ -14,7 +14,7 @@ use hrafnix_files::data::component_instance::ComponentInstance as FileComponentI
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_model_settings::default_model_global_settings;
+use hrafnix_model_settings::{default_model_global_settings, model_global_settings_constraints};
 
 /// Selects which checks to run against a model or component snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -250,6 +250,11 @@ fn verify_model_document_expressions(
     if extend_messages(diagnostics, messages) {
         return None;
     }
+    diagnostics.extend(engine.evaluate_global_constraints(
+        model_global_settings_constraints(),
+        ConstraintMessages::TranslationKeys,
+        &Path::new("global_settings").with_segment("constraints"),
+    ));
     diagnostics.extend(engine.evaluate_constraints(
         &parameters,
         &variables,
