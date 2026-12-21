@@ -24,7 +24,7 @@ use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_validation::file_level_validation::{FileValidationMode, validate_component_snapshot};
 use parking_lot::{Mutex, RwLock};
 use std::collections::BTreeMap;
@@ -1793,6 +1793,12 @@ impl Component {
     #[must_use]
     pub const fn shared_string_store(&self) -> &SharedStringStore {
         self.data.shared_string_store()
+    }
+
+    /// Returns the owning project's translation catalog.
+    #[must_use]
+    pub const fn translation_map(&self) -> &SharedStringTranslationMap {
+        self.data.project_data.translation_map()
     }
 
     /// Returns detached descriptive metadata.
