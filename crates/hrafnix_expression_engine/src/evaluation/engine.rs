@@ -13,7 +13,7 @@ use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, Message
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_shareable_string::ShareableString;
-use std::collections::HashSet;
+use std::collections::{BTreeMap, HashSet};
 
 /// Selects how a failed constraint's `message` is reported.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -120,6 +120,12 @@ impl ExpressionEngine {
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectInputData,
     ) -> (VariableObjectComputedData, MessageCollector) {
+        if variables.data().is_empty() {
+            return (
+                VariableObjectComputedData::new(BTreeMap::new()),
+                MessageCollector::new(),
+            );
+        }
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
 
@@ -140,6 +146,9 @@ impl ExpressionEngine {
         variables: &VariableObjectComputedData,
         globals: &GlobalObjectInputData,
     ) -> MessageCollector {
+        if globals.data().is_empty() {
+            return MessageCollector::new();
+        }
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
@@ -165,6 +174,12 @@ impl ExpressionEngine {
         variables: &VariableObjectComputedData,
         child_parameters: &ParameterObjectInputData,
     ) -> (ParameterObjectComputedData, MessageCollector) {
+        if child_parameters.data().is_empty() {
+            return (
+                ParameterObjectComputedData::new(BTreeMap::new()),
+                MessageCollector::new(),
+            );
+        }
         let mut data = self.globals.data().clone();
         data.extend(parameters.data().clone());
         data.extend(variables.data().clone());
@@ -233,7 +248,7 @@ impl ExpressionEngine {
     /// Evaluates declarative boolean constraints against a prebuilt evaluation scope.
     fn evaluate_constraints_with_data(
         &self,
-        data: &std::collections::BTreeMap<ShareableString, crate::ComputedItem>,
+        data: &BTreeMap<ShareableString, crate::ComputedItem>,
         constraints: &ConstraintObjectDefinition,
         messages: ConstraintMessages,
         item_path: &Path,
