@@ -1,0 +1,358 @@
+import json
+import tempfile
+import unittest
+from importlib.resources import files
+from pathlib import Path
+
+from hrafnix import Component, Diagnostic, HrafnixError, Model, Project
+
+
+class PackageTests(unittest.TestCase):
+    def test_installed_package_includes_typing_files(self):
+        package = files("hrafnix")
+        self.assertTrue(package.joinpath("__init__.pyi").is_file())
+        self.assertTrue(package.joinpath("py.typed").is_file())
+
+
+class DesignTests(unittest.TestCase):
+    def setUp(self):
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.root = Path(directory.name)
+
+    def test_build_and_save_spring_mass_model(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("spring_mass.hxm")
+        model.name = "Spring-mass oscillator"
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
+        model.add_builtin_component(
+            "mass", "mechanical", "mass", 1, (160, 0),
+            parameters={"p_initial_position": "0.1"},
+        )
+        model.connect(("support", "mechanical"), ("spring", "a"))
+        model.connect(("spring", "b"), ("mass", "a"))
+
+        self.assertEqual(model.validate(mode="full"), [])
+        project.save()
+        model.save()
+        reopened = Project.open(self.root).open_model("spring_mass.hxm")
+        self.assertEqual(reopened.validate(), [])
+        reopened.check_component_sources()
+
+        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))["model"]
+        components = {item["id"]: item for item in saved["components"]}
+        self.assertEqual(
+            {key: item["source"]["component_key"] for key, item in components.items()},
+            {"support": "fixed_support", "spring": "linear_spring", "mass": "mass"},
+        )
+        self.assertIn(
+            ("p_initial_position", "0.1", "u_length_meter"),
+            [
+                (item["key"], item["value"], item["units"])
+                for item in components["mass"]["parameters"]
+            ],
+        )
+        self.assertEqual(
+            [
+                (
+                    wire["source_component"],
+                    wire["source_port"],
+                    wire["destination_component"],
+                    wire["destination_port"],
+                )
+                for wire in saved["connections"]
+            ],
+            [("support", "mechanical", "spring", "a"), ("spring", "b", "mass", "a")],
+        )
+
+    def test_edit_and_resave_spring_mass_model(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("spring_mass.hxm")
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
+        model.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        model.connect(("support", "mechanical"), ("spring", "a"))
+        model.connect(("spring", "b"), ("mass", "a"))
+        project.save()
+        model.save()
+        path = Path(model.file_path)
+        expected = json.loads(path.read_text(encoding="utf-8"))
+
+        edited = Project.open(self.root).open_model("spring_mass.hxm")
+        self.assertFalse(edited.is_dirty)
+        edited.set_component_parameters("mass", {"p_mass": "0.0"})
+        self.assertTrue(any(item.level == "Error" for item in edited.validate()))
+
+        edited.set_component_parameters(
+            "mass", {"p_mass": "2.0", "p_initial_position": "0.2"}
+        )
+        edited.set_component_parameters("spring", {"p_stiffness": "150.0"})
+        self.assertTrue(edited.is_dirty)
+        self.assertEqual(edited.validate(), [])
+        edited.save()
+
+        reopened = Project.open(self.root).open_model("spring_mass.hxm")
+        self.assertEqual(reopened.validate(), [])
+        overrides = {
+            "mass": {"p_mass": "2.0", "p_initial_position": "0.2"},
+            "spring": {"p_stiffness": "150.0"},
+        }
+        for instance in expected["model"]["components"]:
+            parameters = overrides.get(instance["id"], {})
+            for parameter in instance["parameters"]:
+                if parameter["key"] in parameters:
+                    parameter["value"] = parameters[parameter["key"]]
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
+
+    def test_component_definition_can_edit_nested_instances_and_connections(self):
+        project = Project.create(self.root, "example")
+        component = project.open_component("supported_mass.hxc")
+        component.add_builtin_component(
+            "support", "mechanical", "fixed_support", 1, (0, 4),
+            parameters={"p_position": "0.1"},
+        )
+        component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        component.connect(("support", "mechanical"), ("mass", "a"))
+        component.set_component_parameters("mass", {"p_mass": "2.0"})
+        self.assertEqual(component.validate(), [])
+        component.check_component_sources()
+        component.save()
+
+        with self.assertRaises(KeyError):
+            component.set_component_parameters(
+                "mass", {"p_mass": "3.0", "p_unknown": "4.0"}
+            )
+        self.assertFalse(component.is_dirty)
+
+        reopened = project.open_component("supported_mass.hxc")
+        self.assertEqual(reopened.validate(), [])
+        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))["component"]
+        parameters = {
+            instance["id"]: {item["key"]: item["value"] for item in instance["parameters"]}
+            for instance in saved["components"]
+        }
+        self.assertEqual(parameters["support"]["p_position"], "0.1")
+        self.assertEqual(parameters["mass"]["p_mass"], "2.0")
+        (wire,) = saved["connections"]
+        self.assertEqual((wire["source_component"], wire["source_port"]), ("support", "mechanical"))
+        self.assertEqual((wire["destination_component"], wire["destination_port"]), ("mass", "a"))
+
+    def test_invalid_component_parameter_edit_leaves_model_unchanged(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.save()
+
+        with self.assertRaises(HrafnixError):
+            model.set_component_parameters("missing", {"p_position": "1.0"})
+        with self.assertRaises(KeyError):
+            model.set_component_parameters("support", {"p_position": "1.0", "p_unknown": "2.0"})
+        self.assertFalse(model.is_dirty)
+
+    def test_failed_placement_and_connection_leave_model_unchanged(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.save()
+
+        with self.assertRaises(HrafnixError):
+            model.add_builtin_component("mass", "mechanical", "mass", 999, (80, 0))
+        with self.assertRaises(KeyError):
+            model.add_builtin_component(
+                "mass", "mechanical", "mass", 1, (80, 0), parameters={"p_missing": "1"}
+            )
+        with self.assertRaises(HrafnixError):
+            model.connect(("support", "mechanical"), ("mass", "a"))
+        self.assertFalse(model.is_dirty)
+
+    def test_open_failure_renders_diagnostic_without_a_project(self):
+        with self.assertRaises(HrafnixError) as error:
+            Project.open(self.root)
+        (diagnostic,) = error.exception.diagnostics
+        self.assertIn("hrafnix.toml", diagnostic.message)
+        self.assertNotEqual(diagnostic.message, diagnostic.key)
+
+    def test_project_manifest_and_metadata_round_trip(self):
+        project = Project.create(self.root, "example")
+        self.assertFalse(Path(project.manifest_path).exists())
+        project.name = "@example/demo"
+        project.version = "1.2.3"
+        project.save()
+
+        reopened = Project.open(self.root)
+        self.assertEqual(reopened.working_directory, str(self.root))
+        self.assertEqual(reopened.name, "@example/demo")
+        self.assertEqual(reopened.version, "1.2.3")
+
+        with self.assertRaises(HrafnixError) as error:
+            reopened.version = "not-a-version"
+        (diagnostic,) = error.exception.diagnostics
+        self.assertIsInstance(diagnostic, Diagnostic)
+        self.assertEqual(diagnostic.level, "Error")
+        self.assertNotEqual(diagnostic.message, diagnostic.key)
+        self.assertEqual(diagnostic.occurrence_count, 1)
+        self.assertEqual(reopened.version, "1.2.3")
+
+    def test_document_lifecycle_for_both_document_types(self):
+        project = Project.create(self.root, "example")
+        project.save()
+        for kind, cls, extension in (
+            ("model", Model, "hxm"),
+            ("component", Component, "hxc"),
+        ):
+            with self.subTest(kind=kind):
+                open_document = getattr(project, f"open_{kind}")
+                list_files = getattr(project, f"list_{kind}_files")
+                filename = f"example.{extension}"
+                document = open_document(filename)
+
+                self.assertIsInstance(document, cls)
+                self.assertTrue(document.is_in_memory)
+                self.assertTrue(document.is_dirty)
+                self.assertEqual(list_files(), [])
+                self.assertEqual(document.name, "example")
+                self.assertEqual(document.validate(mode="save"), [])
+                self.assertFalse(Path(document.file_path).exists())
+
+                document.name = "Example design"
+                document.description = "A saved draft."
+                document.author = "Engineering"
+                document.save()
+                self.assertFalse(document.is_in_memory)
+                self.assertFalse(document.is_dirty)
+                self.assertEqual(list_files(), [filename])
+
+                document.name = "Unsaved name"
+                self.assertTrue(document.is_dirty)
+                document.revert_to_last_save()
+                self.assertEqual(document.name, "Example design")
+                self.assertFalse(document.is_dirty)
+
+                with self.assertRaises(HrafnixError) as error:
+                    document.save_as(f"../invalid.{extension}")
+                self.assertTrue(error.exception.diagnostics)
+                self.assertEqual(document.file_name, filename)
+
+                copy_name = f"copy.{extension}"
+                document.save_as(copy_name)
+                self.assertEqual(document.file_name, copy_name)
+                self.assertEqual(list_files(), [copy_name, filename])
+
+                reopened_project = Project.open(self.root)
+                reopened = getattr(reopened_project, f"open_{kind}")(copy_name)
+                self.assertEqual(reopened.name, "Example design")
+                self.assertEqual(reopened.description, "A saved draft.")
+                self.assertEqual(reopened.author, "Engineering")
+
+                reopened.name = "External edit"
+                reopened.save()
+                document.reload()
+                self.assertEqual(document.name, "External edit")
+
+    def test_model_metadata_edits_are_independent_and_reversible(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        model.name = "Original model"
+        model.description = "Original description"
+        model.author = "Original author"
+        model.save()
+        saved_bytes = Path(model.file_path).read_bytes()
+        original = (model.name, model.description, model.author)
+
+        for index, field in enumerate(("name", "description", "author")):
+            with self.subTest(field=field):
+                updated = f"Updated {field}"
+                setattr(model, field, updated)
+                expected = list(original)
+                expected[index] = updated
+                self.assertEqual(
+                    (model.name, model.description, model.author), tuple(expected)
+                )
+                self.assertTrue(model.is_dirty)
+                self.assertEqual(Path(model.file_path).read_bytes(), saved_bytes)
+
+                setattr(model, field, original[index])
+                self.assertEqual((model.name, model.description, model.author), original)
+                self.assertFalse(model.is_dirty)
+
+    def test_saving_model_metadata_preserves_existing_model_contents(self):
+        project = Project.create(self.root, "example")
+        project.save()
+        model = project.open_model("example.hxm")
+        model.save()
+        path = Path(model.file_path)
+        definition = json.loads(path.read_text(encoding="utf-8"))
+        definition["model"]["constraint_definition"] = [
+            {"expression": "true", "message": "Capacity is exceeded."}
+        ]
+        path.write_text(json.dumps(definition), encoding="utf-8")
+        model.reload()
+
+        model.name = "Edited model"
+        model.description = "Edited description"
+        model.author = "Edited author"
+        model.save()
+
+        definition["model"]["metadata"].update(
+            {
+                "display-name": "Edited model",
+                "description": "Edited description",
+                "author": "Edited author",
+            }
+        )
+        self.assertEqual(json.loads(path.read_text(encoding="utf-8")), definition)
+        reopened = Project.open(self.root).open_model("example.hxm")
+        self.assertEqual(reopened.name, "Edited model")
+        self.assertEqual(reopened.description, "Edited description")
+        self.assertEqual(reopened.author, "Edited author")
+        self.assertFalse(model.is_dirty)
+
+    def test_failed_model_reload_preserves_unsaved_edits(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        model.save()
+        model.description = "Unsaved description"
+        Path(model.file_path).write_text("not valid JSON", encoding="utf-8")
+
+        with self.assertRaises(HrafnixError):
+            model.reload()
+
+        self.assertEqual(model.description, "Unsaved description")
+        self.assertTrue(model.is_dirty)
+        model.revert_to_last_save()
+        self.assertEqual(model.description, "")
+        self.assertFalse(model.is_dirty)
+
+    def test_model_validation_modes_and_filename_errors(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        for mode in ("save", "structure", "expression", "full"):
+            with self.subTest(mode=mode):
+                self.assertEqual(model.validate(mode), [])
+        self.assertEqual(model.validate(), [])
+        with self.assertRaises(ValueError):
+            model.validate("unknown")
+        with self.assertRaises(HrafnixError):
+            project.open_model("nested/example.hxm")
+
+    def test_validation_returns_structured_diagnostics(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("example.hxm")
+        model.save()
+        path = Path(model.file_path)
+        definition = json.loads(path.read_text(encoding="utf-8"))
+        definition["model"]["constraint_definition"] = [
+            {"expression": "false", "message": "Capacity is exceeded."}
+        ]
+        path.write_text(json.dumps(definition), encoding="utf-8")
+        model.reload()
+
+        self.assertEqual(model.validate("structure"), [])
+        (diagnostic,) = model.validate()
+        self.assertIsInstance(diagnostic, Diagnostic)
+        self.assertEqual(diagnostic.key, "expression_engine_evaluation_constraint_failed")
+        self.assertEqual(diagnostic.level, "Error")
+        self.assertEqual(diagnostic.file_path, str(path))
+        self.assertIn("Capacity is exceeded.", diagnostic.message)
+        self.assertFalse(model.is_dirty)
