@@ -330,7 +330,12 @@ dependencies = [
 name = "hrafnix"
 version = "0.1.0"
 dependencies = [
+ "camino",
  "clap",
+ "hrafnix_common",
+ "hrafnix_files",
+ "hrafnix_graph",
+ "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",
 ]
