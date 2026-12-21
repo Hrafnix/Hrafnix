@@ -89,6 +89,14 @@ Run the Python integration tests from the repository root:
 uv run --locked python -m unittest discover -s crates/hrafnix_python/tests
 ```
 
+Check Python lint and formatting without building the extension:
+
+```sh
+uv sync --locked --inexact --no-install-workspace
+uv run --no-sync ruff check
+uv run --no-sync ruff format --check
+```
+
 ## License
 
 Dual-licensed under MIT or Apache-2.0, whichever you prefer.
