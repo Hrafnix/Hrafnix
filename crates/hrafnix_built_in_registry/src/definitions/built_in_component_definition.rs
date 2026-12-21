@@ -6,11 +6,17 @@ use hrafnix_datastore::compile_time::{
     ConstraintObjectCompileTime, ParameterObjectCompileTime, VariableObjectCompileTime,
 };
 use hrafnix_datastore::definition::ConstraintObjectDefinition;
+use hrafnix_datastore::frozen::ParameterObjectFrozen;
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::{
+    ComponentInstance, GuiMetadata, Metadata, Port, Position, Rotation,
+};
 use hrafnix_domain::minimum_version::MinimumVersion;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_expression_engine::prelude::{
     ConstraintMessages, ExpressionEngine, ParameterObjectComputedData, VariableObjectComputedData,
 };
-use hrafnix_keys::{ConstBuiltinComponentKey, ConstPaletteCategoryKey};
+use hrafnix_keys::{ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use std::borrow::Cow;
@@ -96,6 +102,50 @@ impl BuiltInComponentDefinition {
     #[must_use]
     pub const fn key(&self) -> ConstBuiltinComponentKey {
         self.key
+    }
+
+    /// Creates a domain snapshot of this built-in with its default parameter values.
+    #[must_use]
+    pub fn instantiate(
+        &self,
+        id: ComponentKey,
+        position: Position,
+        rotation: Rotation,
+    ) -> ComponentInstance {
+        let metadata = Metadata::new(
+            self.display_name().into(),
+            self.description().into(),
+            "".into(),
+            self.minimum_version(),
+        );
+        let ports = self
+            .ports()
+            .iter()
+            .map(|port| {
+                Port::new(
+                    port.id().into(),
+                    port.display_name().into(),
+                    port.port_type(),
+                    port.gui_metadata(),
+                    port.required(),
+                )
+            })
+            .collect();
+        ComponentInstance::new(
+            id,
+            ComponentSource::Builtin {
+                key: self.key().into(),
+            },
+            metadata,
+            position,
+            rotation,
+            GuiMetadata::new(self.icon().dimensions(), Icon::Builtin),
+            ports,
+            ParameterObjectFrozen::new(self.parameters().into_definition()),
+            self.variables().into_definition(),
+            self.constraint_definition().into_owned(),
+            Vec::new(),
+        )
     }
 
     /// Returns the functional category, independent of the component's registry key.
