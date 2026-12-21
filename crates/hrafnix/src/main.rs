@@ -1,7 +1,9 @@
 //! Hrafnix command-line application.
 
 use clap::{FromArgMatches, error::ErrorKind};
-use hrafnix::{Action, Cli, build_command, check::run_check, localized_error, selected_language};
+use hrafnix::{
+    Action, Cli, build_command, check::run_check, localized_error, new::run_new, selected_language,
+};
 use std::io::Write;
 use std::process::ExitCode;
 
@@ -35,8 +37,9 @@ fn main() -> ExitCode {
     };
 
     match cli.command {
+        Some(Action::New(args)) => return run_new(&args, language),
         Some(Action::Check(args)) => return run_check(&args, language),
-        Some(Action::New | Action::Format | Action::Simulate) => {}
+        Some(Action::Format | Action::Simulate) => {}
         None => {
             if command.print_long_help().is_err() || writeln!(std::io::stdout()).is_err() {
                 return ExitCode::FAILURE;

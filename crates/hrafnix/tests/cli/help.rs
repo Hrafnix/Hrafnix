@@ -4,7 +4,7 @@ use std::process::Command;
 
 #[test]
 fn accepts_each_supported_subcommand() {
-    for subcommand in ["new", "format", "simulate"] {
+    for subcommand in ["format", "simulate"] {
         let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg(subcommand)
             .output()

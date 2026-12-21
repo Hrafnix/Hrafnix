@@ -12,6 +12,7 @@ clap.workspace = true
 hrafnix_common.workspace = true
 hrafnix_files.workspace = true
 hrafnix_graph.workspace = true
+hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
 hrafnix_translation.workspace = true
