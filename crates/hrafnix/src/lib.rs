@@ -1,5 +1,13 @@
 //! Command-line interface definitions for Hrafnix.
 
+/// Project validation subcommand.
+pub mod check;
+/// Shared diagnostic formatting and output helpers.
+pub mod diagnostics;
+/// Shared project path resolution helpers.
+pub mod project;
+
+use crate::check::CheckArgs;
 use clap::{
     Arg, ArgAction, Command, CommandFactory, Parser, Subcommand,
     error::{ContextKind, ContextValue, ErrorKind},
@@ -56,6 +64,8 @@ impl Language {
 pub enum Action {
     /// Creates a new Hrafnix project.
     New,
+    /// Checks all models in a Hrafnix project.
+    Check(CheckArgs),
     /// Formats a Hrafnix project.
     Format,
     /// Simulates a Hrafnix project.
@@ -306,12 +316,7 @@ fn localize_arguments(
 ) -> Command {
     let arguments: Vec<(String, bool)> = command
         .get_arguments()
-        .map(|argument| {
-            (
-                argument.get_id().to_string(),
-                argument.get_index().is_some(),
-            )
-        })
+        .map(|argument| (argument.get_id().to_string(), argument.is_positional()))
         .collect();
 
     for (name, is_positional) in arguments {
@@ -355,7 +360,11 @@ fn parse_locale(locale: &str) -> Option<Language> {
     clippy::panic,
     reason = "a missing built-in translation key is a programmer error caught by catalog tests"
 )]
-fn translation(translations: &SharedStringTranslationMap, language: Language, key: &str) -> String {
+pub(crate) fn translation(
+    translations: &SharedStringTranslationMap,
+    language: Language,
+    key: &str,
+) -> String {
     match translations.get_translation(key, language.code(), None) {
         Some(value) => value.to_string(),
         None => panic!("missing built-in translation for `{key}`"),
