@@ -26,6 +26,8 @@
 mod common;
 /// User-component authoring.
 pub mod component;
+/// Shared built-in placement and numeric parameter edits.
+mod instance_edit;
 /// Helpers for refreshing instances from their source definitions.
 mod instance_refresh;
 /// Independently lockable state of open simulation models.
