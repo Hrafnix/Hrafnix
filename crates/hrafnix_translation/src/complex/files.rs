@@ -652,6 +652,30 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         ]),
     );
     translation_map.set_translation_key(
+        "files_empty_constraint_expression",
+        HashMap::from([
+            ("en", "Constraint expression must not be empty."),
+            ("zh", "约束表达式不能为空。"),
+            ("de", "Der Einschränkungsausdruck darf nicht leer sein."),
+            ("es", "La expresión de restricción no puede estar vacía."),
+            ("fr", "L'expression de contrainte ne doit pas être vide."),
+            ("ja", "制約式を空にすることはできません。"),
+            ("ko", "제약 조건 식은 비어 있을 수 없습니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_empty_constraint_message",
+        HashMap::from([
+            ("en", "Constraint message must not be empty."),
+            ("zh", "约束消息不能为空。"),
+            ("de", "Die Einschränkungsmeldung darf nicht leer sein."),
+            ("es", "El mensaje de restricción no puede estar vacío."),
+            ("fr", "Le message de contrainte ne doit pas être vide."),
+            ("ja", "制約メッセージを空にすることはできません。"),
+            ("ko", "제약 조건 메시지는 비어 있을 수 없습니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "files_io_permission_denied",
         HashMap::from([
             ("en", "Permission denied for '%{path}'"),

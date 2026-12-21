@@ -29,6 +29,7 @@
 //! ```
 
 use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
+use hrafnix_datastore::definition::ConstraintObjectDefinition;
 use hrafnix_keys::{
     BuiltinComponentKey, ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey,
     PaletteCategoryKey, PluginKey,
@@ -166,6 +167,38 @@ include!(concat!(env!("OUT_DIR"), "/built_in_registry.rs"));
 
 /// Ordered lookup storage initialized once from the discovered definitions.
 static REGISTRY: LazyLock<Registry> = LazyLock::new(|| Registry::new(COMPONENTS));
+
+/// Registered definitions paired with their runtime constraints, built once on first use.
+static CONSTRAINTS: LazyLock<
+    BTreeMap<
+        ConstBuiltinComponentKey,
+        (
+            &'static BuiltInComponentDefinition,
+            ConstraintObjectDefinition,
+        ),
+    >,
+> = LazyLock::new(|| {
+    REGISTRY
+        .definitions
+        .iter()
+        .map(|&definition| {
+            (
+                definition.key(),
+                (definition, definition.constraints().into_definition()),
+            )
+        })
+        .collect()
+});
+
+/// Returns the cached runtime constraints when `definition` is the registered instance.
+pub(crate) fn cached_constraint_definition(
+    definition: &BuiltInComponentDefinition,
+) -> Option<&'static ConstraintObjectDefinition> {
+    CONSTRAINTS
+        .get(&definition.key())
+        .filter(|(registered, _)| std::ptr::eq(*registered, definition))
+        .map(|(_, constraints)| constraints)
+}
 
 /// Compares identifier bytes in const evaluation, where derived equality is unavailable.
 const fn identifiers_equal(first: &str, second: &str) -> bool {
@@ -740,9 +773,8 @@ mod tests {
             assert!(messages.is_empty(), "{messages:?}");
             let (variables, messages) = engine.evaluate_variables(&parameters, &variables);
             assert!(messages.is_empty(), "{messages:?}");
-            definition
-                .check_constraints(&parameters, &variables)
-                .unwrap();
+            let constraint_messages = definition.check_constraints(&parameters, &variables);
+            assert!(constraint_messages.is_empty(), "{constraint_messages:?}");
             // Map items flatten into one entry per field of each map entry, so
             // built-in maps without default entries contribute nothing.
             let expected_parameters = definition

@@ -62,5 +62,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
-    check_constraints = crate::constraints::check_second_order_denominator,
+    constraints = [crate::constraints::SECOND_ORDER_DENOMINATOR],
 );

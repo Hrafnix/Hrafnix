@@ -52,6 +52,7 @@ mod tests {
                 },
                 "ports": [],
                 "parameter_definition": [], "variable_definition": [],
+                "constraint_definition": [],
                 "foreground_decorations": [], "background_decorations": [],
                 "components": [], "interface_components": [], "connections": [],
                 "translations": {"language": "en", "translations": {}}

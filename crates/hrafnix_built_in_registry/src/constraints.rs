@@ -1,3 +1,5 @@
+use hrafnix_datastore::compile_time::ConstraintCompileTime;
+use hrafnix_datastore::const_constraint;
 use hrafnix_expression_engine::prelude::{
     ComputedItem, ParameterObjectComputedData, VariableObjectComputedData,
 };
@@ -5,244 +7,83 @@ use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use std::collections::HashSet;
 
-/// Extracts a finite numeric value from an evaluated float or float-with-unit parameter.
-const fn numeric_value(item: Option<&ComputedItem>) -> Option<f64> {
-    match item {
-        Some(ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. }) => {
-            Some(*value)
-        }
-        _ => None,
-    }
-}
-
-/// Validates that `lower_key` does not exceed `upper_key`, reporting `message_key` otherwise.
-fn check_bound_order(
-    parameters: &ParameterObjectComputedData,
-    lower_key: &str,
-    upper_key: &str,
-    message_key: &'static str,
-) -> Result<(), MessageCollector> {
-    if let (Some(lower), Some(upper)) = (
-        numeric_value(parameters.get(lower_key)),
-        numeric_value(parameters.get(upper_key)),
-    ) && lower > upper
-    {
-        return Err(MessageBuilder::new(
-            MessageLevel::Error,
-            MessageCategory::Component,
-            message_key,
-        )
-        .build()
-        .into());
-    }
-    Ok(())
-}
-
 /// Validates `p_lower_limit <= p_upper_limit`.
-pub(crate) fn check_lower_upper_limits(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_lower_limit",
-        "p_upper_limit",
-        "built_in_registry_lower_limit_exceeds_upper_limit",
-    )
-}
+pub(crate) const LOWER_UPPER_LIMITS: ConstraintCompileTime = const_constraint!(
+    "p_lower_limit <= p_upper_limit",
+    "built_in_registry_lower_limit_exceeds_upper_limit"
+);
 
 /// Validates `p_minimum_output <= p_maximum_output`.
-pub(crate) fn check_min_max_output(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_minimum_output",
-        "p_maximum_output",
-        "built_in_registry_minimum_output_exceeds_maximum_output",
-    )
-}
+pub(crate) const MIN_MAX_OUTPUT: ConstraintCompileTime = const_constraint!(
+    "p_minimum_output <= p_maximum_output",
+    "built_in_registry_minimum_output_exceeds_maximum_output"
+);
 
 /// Validates `p_dead_zone_start <= p_dead_zone_end`.
-pub(crate) fn check_dead_zone_bounds(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_dead_zone_start",
-        "p_dead_zone_end",
-        "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
-    )
-}
+pub(crate) const DEAD_ZONE_BOUNDS: ConstraintCompileTime = const_constraint!(
+    "p_dead_zone_start <= p_dead_zone_end",
+    "built_in_registry_dead_zone_start_exceeds_dead_zone_end"
+);
 
 /// Validates `p_start_time <= p_stop_time`.
-pub(crate) fn check_start_stop_times(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_start_time",
-        "p_stop_time",
-        "built_in_registry_start_time_exceeds_stop_time",
-    )
-}
+pub(crate) const START_STOP_TIMES: ConstraintCompileTime = const_constraint!(
+    "p_start_time <= p_stop_time",
+    "built_in_registry_start_time_exceeds_stop_time"
+);
 
 /// Validates `p_maximum_decrease_rate <= p_maximum_increase_rate`.
-pub(crate) fn check_rate_limits(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_maximum_decrease_rate",
-        "p_maximum_increase_rate",
-        "built_in_registry_decrease_rate_exceeds_increase_rate",
-    )
-}
+pub(crate) const RATE_LIMITS: ConstraintCompileTime = const_constraint!(
+    "p_maximum_decrease_rate <= p_maximum_increase_rate",
+    "built_in_registry_decrease_rate_exceeds_increase_rate"
+);
 
 /// Validates `p_minimum_angle <= p_maximum_angle`.
-pub(crate) fn check_min_max_angle(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_minimum_angle",
-        "p_maximum_angle",
-        "built_in_registry_minimum_angle_exceeds_maximum_angle",
-    )
-}
+pub(crate) const MIN_MAX_ANGLE: ConstraintCompileTime = const_constraint!(
+    "p_minimum_angle <= p_maximum_angle",
+    "built_in_registry_minimum_angle_exceeds_maximum_angle"
+);
 
 /// Validates `p_minimum_position <= p_maximum_position`.
-pub(crate) fn check_min_max_position(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_minimum_position",
-        "p_maximum_position",
-        "built_in_registry_minimum_position_exceeds_maximum_position",
-    )
-}
+pub(crate) const MIN_MAX_POSITION: ConstraintCompileTime = const_constraint!(
+    "p_minimum_position <= p_maximum_position",
+    "built_in_registry_minimum_position_exceeds_maximum_position"
+);
 
 /// Validates `p_lower_threshold <= p_upper_threshold`.
-pub(crate) fn check_hysteresis_thresholds(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_lower_threshold",
-        "p_upper_threshold",
-        "built_in_registry_lower_threshold_exceeds_upper_threshold",
-    )
-}
+pub(crate) const HYSTERESIS_THRESHOLDS: ConstraintCompileTime = const_constraint!(
+    "p_lower_threshold <= p_upper_threshold",
+    "built_in_registry_lower_threshold_exceeds_upper_threshold"
+);
 
 /// Validates `p_minimum_voltage <= p_maximum_voltage`.
-pub(crate) fn check_min_max_voltage(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_bound_order(
-        parameters,
-        "p_minimum_voltage",
-        "p_maximum_voltage",
-        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
-    )
-}
+pub(crate) const MIN_MAX_VOLTAGE: ConstraintCompileTime = const_constraint!(
+    "p_minimum_voltage <= p_maximum_voltage",
+    "built_in_registry_minimum_voltage_exceeds_maximum_voltage"
+);
 
-/// Validates `p_minimum_voltage <= p_maximum_voltage` and `p_minimum_current <= p_maximum_current`.
-pub(crate) fn check_min_max_voltage_and_current(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    let mut errors = MessageCollector::new();
-    if let Err(voltage_errors) = check_bound_order(
-        parameters,
-        "p_minimum_voltage",
-        "p_maximum_voltage",
-        "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
-    ) {
-        errors.extend(voltage_errors);
-    }
-    if let Err(current_errors) = check_bound_order(
-        parameters,
-        "p_minimum_current",
-        "p_maximum_current",
-        "built_in_registry_minimum_current_exceeds_maximum_current",
-    ) {
-        errors.extend(current_errors);
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors)
-    }
-}
-
-/// Validates that at least one denominator coefficient is non-zero.
-fn check_nonzero_denominator(
-    parameters: &ParameterObjectComputedData,
-    denominator_keys: &[&str],
-) -> Result<(), MessageCollector> {
-    let mut errors = MessageCollector::new();
-    let values: Vec<_> = denominator_keys
-        .iter()
-        .filter_map(|key| numeric_value(parameters.get(*key)))
-        .collect();
-    if values.len() == denominator_keys.len() && values.iter().all(|value| *value == 0.0) {
-        errors.push(
-            MessageBuilder::new(
-                MessageLevel::Error,
-                MessageCategory::Component,
-                "built_in_registry_transfer_function_zero_denominator",
-            )
-            .build(),
-        );
-    }
-    if errors.is_empty() {
-        Ok(())
-    } else {
-        Err(errors)
-    }
-}
+/// Validates `p_minimum_current <= p_maximum_current`.
+pub(crate) const MIN_MAX_CURRENT: ConstraintCompileTime = const_constraint!(
+    "p_minimum_current <= p_maximum_current",
+    "built_in_registry_minimum_current_exceeds_maximum_current"
+);
 
 /// Validates that a first-order transfer function denominator is not identically zero.
-pub(crate) fn check_first_order_denominator(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_nonzero_denominator(parameters, &["p_b_1", "p_b_0"])
-}
+pub(crate) const FIRST_ORDER_DENOMINATOR: ConstraintCompileTime = const_constraint!(
+    "abs(p_b_1) > 0.0 || abs(p_b_0) > 0.0",
+    "built_in_registry_transfer_function_zero_denominator"
+);
 
 /// Validates that a second-order transfer function denominator is not identically zero.
-pub(crate) fn check_second_order_denominator(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    check_nonzero_denominator(parameters, &["p_b_2", "p_b_1", "p_b_0"])
-}
+pub(crate) const SECOND_ORDER_DENOMINATOR: ConstraintCompileTime = const_constraint!(
+    "abs(p_b_2) > 0.0 || abs(p_b_1) > 0.0 || abs(p_b_0) > 0.0",
+    "built_in_registry_transfer_function_zero_denominator"
+);
 
 /// Rejects a zero lead while allowing either screw handedness.
-pub(crate) fn check_ball_screw_lead(
-    parameters: &ParameterObjectComputedData,
-    _variables: &VariableObjectComputedData,
-) -> Result<(), MessageCollector> {
-    if numeric_value(parameters.get("p_screw_lead")) == Some(0.0) {
-        return Err(MessageBuilder::new(
-            MessageLevel::Error,
-            MessageCategory::Component,
-            "built_in_registry_ball_screw_zero_lead",
-        )
-        .build()
-        .into());
-    }
-    Ok(())
-}
+pub(crate) const BALL_SCREW_LEAD: ConstraintCompileTime = const_constraint!(
+    "abs(p_screw_lead) > 0.0",
+    "built_in_registry_ball_screw_zero_lead"
+);
 
 /// Rejects tables that cannot be interpolated on a rectangular grid.
 pub(crate) fn check_lookup_table_2d_grid(
@@ -270,7 +111,7 @@ fn check_lookup_table_grid<const N: usize>(
     {
         return Err(MessageBuilder::new(
             MessageLevel::Error,
-            MessageCategory::Component,
+            MessageCategory::Constraint,
             message_key,
         )
         .build()
@@ -357,9 +198,8 @@ mod tests {
                 let (variables, messages) = engine
                     .evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
                 assert!(messages.is_empty(), "{messages:?}");
-                let errors = definition
-                    .check_constraints(&parameters, &variables)
-                    .unwrap_err();
+                let errors = definition.check_constraints(&parameters, &variables);
+                assert!(!errors.is_empty());
                 assert_eq!(
                     errors.first().unwrap().translate_data().message_key(),
                     message_key
@@ -429,7 +269,12 @@ mod tests {
         if messages.has_errors() {
             return Err(messages);
         }
-        definition.check_constraints(&computed_parameters, &computed_variables)
+        let messages = definition.check_constraints(&computed_parameters, &computed_variables);
+        if messages.is_empty() {
+            Ok(())
+        } else {
+            Err(messages)
+        }
     }
 
     #[test]

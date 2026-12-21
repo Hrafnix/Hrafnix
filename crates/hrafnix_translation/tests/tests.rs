@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 292] = [
+const TRANSLATION_KEYS: [&str; 298] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -86,6 +86,8 @@ const TRANSLATION_KEYS: [&str; 292] = [
     "design_project_version_invalid_format",
     "design_project_working_directory_resolve_failed",
     "expression_engine_evaluation_add_requires_numeric_arguments",
+    "expression_engine_evaluation_constraint_failed",
+    "expression_engine_evaluation_constraint_must_be_boolean",
     "expression_engine_evaluation_custom_function_failed",
     "expression_engine_evaluation_division_by_zero",
     "expression_engine_evaluation_expected_definition_value",
@@ -207,6 +209,8 @@ const TRANSLATION_KEYS: [&str; 292] = [
     "files_duplicate_translation_key",
     "files_duplicate_translation_language",
     "files_duplicate_variable_key",
+    "files_empty_constraint_expression",
+    "files_empty_constraint_message",
     "files_incomplete_utf8",
     "files_interface_component_unknown_port",
     "files_invalid_component_icon_path",
@@ -299,6 +303,8 @@ const TRANSLATION_KEYS: [&str; 292] = [
     "keys_identifier_reserved",
     "keys_project_key_empty",
     "keys_project_key_invalid_format",
+    "model_settings_start_time_not_before_stop_time",
+    "model_settings_time_step_exceeds_duration",
 ];
 
 const TRANSLATION_TEXTS: [&str; 649] = [

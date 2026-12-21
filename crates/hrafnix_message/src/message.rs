@@ -44,6 +44,8 @@ pub enum MessageCategory {
     ExpressionParsing,
     /// A message related to expression evaluation.
     ExpressionEvaluation,
+    /// A message reporting a violated or invalid constraint.
+    Constraint,
 }
 
 impl fmt::Display for MessageCategory {
@@ -55,6 +57,7 @@ impl fmt::Display for MessageCategory {
             MessageCategory::Project => "Project",
             MessageCategory::ExpressionParsing => "Expression Parsing",
             MessageCategory::ExpressionEvaluation => "Expression Evaluation",
+            MessageCategory::Constraint => "Constraint",
         };
         f.write_str(s)
     }

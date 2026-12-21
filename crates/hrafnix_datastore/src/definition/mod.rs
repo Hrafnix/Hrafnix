@@ -18,6 +18,8 @@ pub mod definition_map;
 pub mod definition_number;
 /// Definitions for number-based data structures with units.
 pub mod definition_number_with_units;
+/// Definitions for declarative constraint collections.
+pub mod definition_object_constraint;
 /// Definitions for object-based data structures.
 pub mod definition_object_global;
 /// Definitions for object parameter configurations within data structures.
@@ -45,6 +47,7 @@ pub use definition_item::*;
 pub use definition_map::*;
 pub use definition_number::*;
 pub use definition_number_with_units::*;
+pub use definition_object_constraint::*;
 pub use definition_object_global::*;
 pub use definition_object_parameter::*;
 pub use definition_object_variable::*;

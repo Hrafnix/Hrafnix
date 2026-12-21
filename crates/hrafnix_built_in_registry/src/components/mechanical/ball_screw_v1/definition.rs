@@ -102,5 +102,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             true
         ),
     ],
-    check_constraints = crate::constraints::check_ball_screw_lead,
+    constraints = [crate::constraints::BALL_SCREW_LEAD],
 );

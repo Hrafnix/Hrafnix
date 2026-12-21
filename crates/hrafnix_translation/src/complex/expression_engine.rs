@@ -1171,6 +1171,42 @@ pub(crate) fn add_expression_engine_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "expression_engine_evaluation_constraint_failed",
+        HashMap::from([
+            ("en", "Constraint '%{expression}' failed: %{message}"),
+            ("zh", "约束“%{expression}”未满足：%{message}"),
+            (
+                "de",
+                "Einschränkung '%{expression}' nicht erfüllt: %{message}",
+            ),
+            (
+                "es",
+                "La restricción '%{expression}' no se cumple: %{message}",
+            ),
+            (
+                "fr",
+                "La contrainte « %{expression} » n'est pas respectée : %{message}",
+            ),
+            ("ja", "制約 '%{expression}' を満たしていません: %{message}"),
+            (
+                "ko",
+                "제약 조건 '%{expression}'을(를) 충족하지 않습니다: %{message}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "expression_engine_evaluation_constraint_must_be_boolean",
+        HashMap::from([
+            ("en", "Constraint expression must evaluate to a boolean, but got %{actual}."),
+            ("zh", "约束表达式必须求值为布尔值，但得到的是 %{actual}。"),
+            ("de", "Der Einschränkungsausdruck muss einen booleschen Wert ergeben, erhalten wurde jedoch %{actual}."),
+            ("es", "La expresión de restricción debe evaluarse como un valor booleano, pero se recibió %{actual}."),
+            ("fr", "L'expression de contrainte doit s'évaluer en un booléen ; valeur reçue : %{actual}."),
+            ("ja", "制約式はブール値として評価される必要がありますが、%{actual} が得られました。"),
+            ("ko", "제약 조건 식은 불리언으로 평가되어야 하지만 %{actual}이(가) 반환되었습니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "expression_engine_evaluation_table_unit_conversion_failed",
         HashMap::from([
             ("en", "Cannot convert parameter '%{parameter}' column '%{column}' from %{source_unit} to %{target_unit}: %{error}"),

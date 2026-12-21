@@ -3,6 +3,7 @@ use crate::scheme::writer::component_instance::ComponentInstanceWriter;
 use crate::scheme::writer::connection::ConnectionWriter;
 use crate::scheme::writer::decoration_background::BackgroundDecorationWriter;
 use crate::scheme::writer::decoration_foreground::ForegroundDecorationWriter;
+use crate::scheme::writer::definition_constraint::ConstraintDefinitionWriter;
 use crate::scheme::writer::definition_parameter::ParameterDefinitionWriter;
 use crate::scheme::writer::definition_variable::VariableDefinitionWriter;
 use crate::scheme::writer::interface_component::InterfaceComponentWriter;
@@ -35,6 +36,8 @@ struct ComponentDataWriter {
     parameter_definition: ParameterDefinitionWriter,
     /// Variable definitions in datastore iteration order.
     variable_definition: VariableDefinitionWriter,
+    /// Declarative constraint definitions in declaration order.
+    constraint_definition: ConstraintDefinitionWriter,
     /// Decorations drawn in front of component contents.
     foreground_decorations: Vec<ForegroundDecorationWriter>,
     /// Decorations drawn behind component contents.
@@ -67,6 +70,9 @@ impl From<&ComponentFile> for ComponentWriter {
                 variable_definition: VariableDefinitionWriter::from(
                     component.variable_definition(),
                 ),
+                constraint_definition: ConstraintDefinitionWriter::from(
+                    component.constraint_definition(),
+                ),
                 foreground_decorations: component
                     .foreground_decorations()
                     .iter()
@@ -96,7 +102,9 @@ mod tests {
     use crate::data::component::ComponentFile;
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
-    use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+    use hrafnix_datastore::definition::{
+        ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+    };
     use hrafnix_domain::constant::dimension::Dimension;
     use hrafnix_domain::constant::metadata_gui::GuiMetadata;
     use hrafnix_domain::minimum_version::MinimumVersion;
@@ -129,6 +137,7 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::builder().finish(),
             VariableObjectDefinition::builder().finish(),
+            ConstraintObjectDefinition::default(),
         )
         .unwrap();
         assert_eq!(
@@ -146,6 +155,7 @@ mod tests {
                     },
                     "ports": [],
                     "parameter_definition": [], "variable_definition": [],
+                    "constraint_definition": [],
                     "foreground_decorations": [], "background_decorations": [],
                     "components": [], "interface_components": [], "connections": [],
                     "translations": {"language": "en", "translations": {}}

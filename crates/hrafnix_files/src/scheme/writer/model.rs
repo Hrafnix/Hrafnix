@@ -3,6 +3,7 @@ use crate::scheme::writer::component_instance::ComponentInstanceWriter;
 use crate::scheme::writer::connection::ConnectionWriter;
 use crate::scheme::writer::decoration_background::BackgroundDecorationWriter;
 use crate::scheme::writer::decoration_foreground::ForegroundDecorationWriter;
+use crate::scheme::writer::definition_constraint::ConstraintDefinitionWriter;
 use crate::scheme::writer::definition_parameter::ParameterDefinitionWriter;
 use crate::scheme::writer::definition_variable::VariableDefinitionWriter;
 use crate::scheme::writer::frozen_global::GlobalFrozenWriter;
@@ -29,6 +30,8 @@ struct ModelDataWriter {
     parameter_definition: ParameterDefinitionWriter,
     /// Variable definitions in datastore iteration order.
     variable_definition: VariableDefinitionWriter,
+    /// Declarative constraint definitions in declaration order.
+    constraint_definition: ConstraintDefinitionWriter,
     /// Decorations drawn in front of model contents.
     foreground_decorations: Vec<ForegroundDecorationWriter>,
     /// Decorations drawn behind model contents.
@@ -51,6 +54,9 @@ impl From<&ModelFile> for ModelWriter {
                 metadata: MetadataWriter::from(model.metadata()),
                 parameter_definition: ParameterDefinitionWriter::from(model.parameter_definition()),
                 variable_definition: VariableDefinitionWriter::from(model.variable_definition()),
+                constraint_definition: ConstraintDefinitionWriter::from(
+                    model.constraint_definition(),
+                ),
                 foreground_decorations: model
                     .foreground_decorations()
                     .iter()
@@ -77,7 +83,8 @@ mod tests {
     use crate::data::model::ModelFile;
     use crate::data::translations::TranslationsFile;
     use hrafnix_datastore::definition::{
-        GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+        ConstraintObjectDefinition, GlobalObjectDefinition, ParameterObjectDefinition,
+        VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::GlobalObjectFrozen;
     use hrafnix_domain::minimum_version::MinimumVersion;
@@ -101,6 +108,7 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::builder().finish(),
             VariableObjectDefinition::builder().finish(),
+            ConstraintObjectDefinition::default(),
         );
         assert_eq!(
             serde_json::to_value(ModelWriter::from(&model)).unwrap(),
@@ -112,6 +120,7 @@ mod tests {
                         "minimum-version-major": 0, "minimum-version-minor": 1
                     },
                     "parameter_definition": [], "variable_definition": [],
+                    "constraint_definition": [],
                     "foreground_decorations": [], "background_decorations": [],
                     "global_settings": [
                         {

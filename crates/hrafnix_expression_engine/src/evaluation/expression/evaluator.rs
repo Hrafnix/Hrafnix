@@ -11,7 +11,7 @@ use crate::{
     BasicInputData, ComputedItem, ComputedTable, ComputedTableWithUnits, ObjectItemInputData,
     TableInputData, TableWithUnitsInputData,
 };
-use hrafnix_common::math::canonicalize_f64;
+use hrafnix_common::math::{canonicalize_f64, f64_to_ordered_bits};
 use hrafnix_datastore::definition::{
     IntegerConstraintEnum, NumberConstraintEnum, NumberWithUnitsDefinition, TableColumnRequirement,
 };
@@ -1329,6 +1329,36 @@ fn evaluate_expression(
     }
 }
 
+/// Evaluates a single expression string and requires a boolean result.
+pub(crate) fn evaluate_boolean_expression(
+    computed_data: &BTreeMap<ShareableString, ComputedItem>,
+    functions: &FunctionDefinitions,
+    source: &ShareableString,
+) -> Result<bool, Message> {
+    let expression = string_to_expression(source)?;
+    let span = expression_span(&expression);
+    let computed = evaluate_expression(computed_data, functions, source, expression)?;
+    match computed {
+        ComputedItem::Boolean(value) => Ok(value),
+        other @ (ComputedItem::Integer(_)
+        | ComputedItem::Float(_)
+        | ComputedItem::FloatWithUnit { .. }
+        | ComputedItem::String(_)
+        | ComputedItem::Identifier(_)
+        | ComputedItem::Path(_)
+        | ComputedItem::Table(_)
+        | ComputedItem::TableWithUnits(_)
+        | ComputedItem::Unit(_)) => Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::ExpressionEvaluation,
+            "expression_engine_evaluation_constraint_must_be_boolean",
+        )
+        .with_param("actual", other.describe())
+        .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
+        .build()),
+    }
+}
+
 /// Validates a bare-identifier choice value (e.g. `option_1`) directly against the choice
 /// definition's list of valid choices, without treating it as a variable reference.
 fn evaluate_bare_identifier_choice(
@@ -1633,16 +1663,6 @@ fn unit_conversion_error(
     .with_param("error", error)
     .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
     .build()
-}
-
-/// Maps a finite `f64` to a `u64` whose natural order matches numerical order.
-const fn f64_to_ordered_bits(value: f64) -> u64 {
-    let bits = canonicalize_f64(value).to_bits();
-    if (bits >> 63) != 0 {
-        !bits
-    } else {
-        bits ^ (1_u64 << 63)
-    }
 }
 
 /// Reverses [`f64_to_ordered_bits`] for any bit pattern in `f64::MIN..=f64::MAX`.

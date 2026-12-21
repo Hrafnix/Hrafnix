@@ -1,16 +1,20 @@
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_built_in_registry::registry;
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen, VariableObjectFrozen};
 use hrafnix_domain::constant::{Component, ComponentInstance, Model};
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_expression_engine::prelude::{
-    ExpressionEngine, GlobalObjectInputData, ParameterObjectComputedData, ParameterObjectInputData,
-    VariableObjectComputedData, VariableObjectInputData,
+    ConstraintMessages, ExpressionEngine, GlobalObjectInputData, ParameterObjectComputedData,
+    ParameterObjectInputData, VariableObjectComputedData, VariableObjectInputData,
 };
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::data::component_instance::ComponentInstance as FileComponentInstance;
 use hrafnix_files::data::model::ModelFile;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_model_settings::default_model_global_settings;
+use hrafnix_model_settings::{default_model_global_settings, model_global_settings_constraints};
 
 /// Selects which checks to run against a model or component snapshot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +43,7 @@ pub fn validate_model_file(file: &ModelFile, mode: FileValidationMode) -> Messag
     if let Some((engine, parameters, variables)) = verify_model_document_expressions(
         file.parameter_definition(),
         file.variable_definition(),
+        file.constraint_definition(),
         file.global_settings(),
         &mut diagnostics,
     ) {
@@ -67,6 +72,7 @@ pub fn validate_component_file(file: &ComponentFile, mode: FileValidationMode) -
     if let Some((engine, parameters, variables)) = verify_component_document_expressions(
         file.parameter_definition(),
         file.variable_definition(),
+        file.constraint_definition(),
         default_model_global_settings(),
         &mut diagnostics,
     ) {
@@ -108,6 +114,7 @@ pub fn validate_model_snapshot(snapshot: &Model, mode: FileValidationMode) -> Me
     if let Some((engine, parameters, variables)) = verify_model_document_expressions(
         snapshot.parameter_definition(),
         snapshot.variable_definition(),
+        snapshot.constraint_definition(),
         snapshot.global_settings(),
         &mut diagnostics,
     ) {
@@ -155,6 +162,7 @@ pub fn validate_component_snapshot(
     if let Some((engine, parameters, variables)) = verify_component_document_expressions(
         snapshot.parameter_definition(),
         snapshot.variable_definition(),
+        snapshot.constraint_definition(),
         default_model_global_settings(),
         &mut diagnostics,
     ) {
@@ -183,8 +191,10 @@ fn verify_file_children(
             parameters,
             variables,
             component.id().as_str(),
+            component.source(),
             component.parameters(),
             component.variables(),
+            component.constraints(),
             diagnostics,
         );
     }
@@ -204,17 +214,20 @@ fn verify_snapshot_children(
             parameters,
             variables,
             component.id().as_str(),
+            component.source(),
             component.parameters(),
             component.variables(),
+            component.constraints(),
             diagnostics,
         );
     }
 }
 
-/// Evaluates model parameters, variables, and global settings in dependency order.
+/// Evaluates model parameters, variables, global settings, and declarative constraints in dependency order.
 fn verify_model_document_expressions(
     parameter_definition: &ParameterObjectDefinition,
     variable_definition: &VariableObjectDefinition,
+    constraint_definition: &ConstraintObjectDefinition,
     global_settings: &GlobalObjectFrozen,
     diagnostics: &mut MessageCollector,
 ) -> Option<(
@@ -237,13 +250,26 @@ fn verify_model_document_expressions(
     if extend_messages(diagnostics, messages) {
         return None;
     }
+    diagnostics.extend(engine.evaluate_global_constraints(
+        model_global_settings_constraints(),
+        ConstraintMessages::TranslationKeys,
+        &Path::new("global_settings").with_segment("constraints"),
+    ));
+    diagnostics.extend(engine.evaluate_constraints(
+        &parameters,
+        &variables,
+        constraint_definition,
+        ConstraintMessages::Text,
+        &Path::new("constraints"),
+    ));
     Some((engine, parameters, variables))
 }
 
-/// Evaluates default model global settings, then component parameters and variables.
+/// Evaluates default model global settings, then component parameters, variables, and declarative constraints.
 fn verify_component_document_expressions(
     parameter_definition: &ParameterObjectDefinition,
     variable_definition: &VariableObjectDefinition,
+    constraint_definition: &ConstraintObjectDefinition,
     global_settings: &GlobalObjectFrozen,
     diagnostics: &mut MessageCollector,
 ) -> Option<(
@@ -262,6 +288,13 @@ fn verify_component_document_expressions(
         variable_definition,
         diagnostics,
     )?;
+    diagnostics.extend(engine.evaluate_constraints(
+        &parameters,
+        &variables,
+        constraint_definition,
+        ConstraintMessages::Text,
+        &Path::new("constraints"),
+    ));
     Some((engine, parameters, variables))
 }
 
@@ -294,14 +327,17 @@ fn extend_messages(diagnostics: &mut MessageCollector, messages: MessageCollecto
     has_errors
 }
 
-/// Evaluates one child instance's parameters and variables against the parent document context.
+/// Evaluates one child instance's parameters, variables, and constraints against the parent document context.
+#[allow(clippy::too_many_arguments)]
 fn verify_child_expressions(
     engine: &ExpressionEngine,
     parameters: &ParameterObjectComputedData,
     variables: &VariableObjectComputedData,
     id: &str,
+    component_source: &ComponentSource,
     component_parameters: &ParameterObjectFrozen,
     component_variables: &VariableObjectDefinition,
+    component_constraints: &ConstraintObjectDefinition,
     diagnostics: &mut MessageCollector,
 ) {
     let object_path = Path::new(id);
@@ -315,8 +351,32 @@ fn verify_child_expressions(
     }
     let child_variables =
         VariableObjectInputData::new(&VariableObjectFrozen::new(component_variables.clone()));
-    if !child_variables.data().is_empty() {
-        let (_, messages) = engine.evaluate_variables(&child_parameters, &child_variables);
-        diagnostics.extend_with_object_path_prefix(&object_path, messages);
+    let (child_variables, messages) =
+        engine.evaluate_variables(&child_parameters, &child_variables);
+    let has_errors = messages.has_errors();
+    diagnostics.extend_with_object_path_prefix(&object_path, messages);
+    if has_errors {
+        return;
     }
+    // Unregistered built-ins, often from newer releases, may carry translation keys unknown
+    // to this catalog, so their saved messages are reported as text like file components.
+    let messages = match component_source {
+        ComponentSource::Builtin { key } => registry::get(key),
+        ComponentSource::ExternalFile { .. } | ComponentSource::File { .. } => None,
+    }
+    .map_or_else(
+        || {
+            engine.evaluate_constraints(
+                &child_parameters,
+                &child_variables,
+                component_constraints,
+                ConstraintMessages::Text,
+                &Path::new("constraints"),
+            )
+        },
+        |definition| {
+            definition.check_constraints_with_engine(engine, &child_parameters, &child_variables)
+        },
+    );
+    diagnostics.extend_with_object_path_prefix(&object_path, messages);
 }

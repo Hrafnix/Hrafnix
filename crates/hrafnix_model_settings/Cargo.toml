@@ -12,6 +12,7 @@ hrafnix_units.workspace = true
 
 [dev-dependencies]
 hrafnix_expression_engine.workspace = true
+hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
 hrafnix_translation.workspace = true
 

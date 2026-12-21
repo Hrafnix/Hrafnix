@@ -14,7 +14,7 @@ pub use hrafnix_message::message_collector::MessageCollector;
 pub use crate::BasicDefinition;
 
 // Engine
-pub use crate::evaluation::engine::ExpressionEngine;
+pub use crate::evaluation::engine::{ConstraintMessages, ExpressionEngine};
 pub use crate::evaluation::expression::function_definition::{
     ArgumentCount, FunctionDefinition, FunctionDefinitions,
 };

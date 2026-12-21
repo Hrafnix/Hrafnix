@@ -329,7 +329,8 @@ mod tests {
     use crate::data::translations::TranslationsFile;
     use camino::Utf8PathBuf;
     use hrafnix_datastore::definition::{
-        GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+        ConstraintObjectDefinition, GlobalObjectDefinition, ParameterObjectDefinition,
+        VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
     use hrafnix_domain::constant::PortGuiMetadata;
@@ -436,6 +437,7 @@ mod tests {
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let duplicate = ComponentInstance::new(
@@ -448,6 +450,7 @@ mod tests {
                 Vec::new(),
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let instances = vec![instance, duplicate];
@@ -464,6 +467,7 @@ mod tests {
                         translations,
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
+                        ConstraintObjectDefinition::default(),
                     ),
                     &directory.path,
                     &directory.file_name(subdir),
@@ -483,6 +487,7 @@ mod tests {
                         translations,
                         ParameterObjectDefinition::default(),
                         VariableObjectDefinition::default(),
+                        ConstraintObjectDefinition::default(),
                     )
                     .unwrap(),
                     &directory.path,
@@ -587,6 +592,7 @@ mod tests {
                 },
                 ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             );
             let translations = TranslationsFile::new("en".into(), BTreeMap::new());
@@ -601,6 +607,7 @@ mod tests {
                     translations,
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 );
                 (
                     model.validate().unwrap_err(),
@@ -625,6 +632,7 @@ mod tests {
                     translations,
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 )
                 .unwrap();
                 (
@@ -686,6 +694,7 @@ mod tests {
             Vec::new(),
             ParameterObjectFrozen::new(ParameterObjectDefinition::default()),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         );
         let cases = [
@@ -744,6 +753,7 @@ mod tests {
                     TranslationsFile::new("en".into(), BTreeMap::new()),
                     ParameterObjectDefinition::default(),
                     VariableObjectDefinition::default(),
+                    ConstraintObjectDefinition::default(),
                 )
                 .unwrap(),
                 &directory.path,
@@ -787,6 +797,7 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::default(),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
         )
         .unwrap()
     }

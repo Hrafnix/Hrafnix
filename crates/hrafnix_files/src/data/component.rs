@@ -6,7 +6,9 @@ use crate::data::interface_component::InterfaceComponent;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::port::Port;
 use crate::data::translations::TranslationsFile;
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
 use hrafnix_domain::constant::metadata_gui::GuiMetadata;
@@ -46,6 +48,8 @@ pub struct ComponentFile {
     parameter_definition: ParameterObjectDefinition,
     /// Ordered variable definitions, including defaults and descriptions.
     variable_definition: VariableObjectDefinition,
+    /// Ordered declarative boolean constraints.
+    constraint_definition: ConstraintObjectDefinition,
     /// BLAKE3 hash of all validated component data, including source provenance.
     file_hash: [u8; 32],
     /// BLAKE3 hash of the external interface shared with matching saved instances.
@@ -74,6 +78,7 @@ impl ComponentFile {
         translations: TranslationsFile,
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
+        constraint_definition: ConstraintObjectDefinition,
     ) -> Result<Self, Message> {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
@@ -94,6 +99,7 @@ impl ComponentFile {
             &ports,
             &parameter_definition,
             &variable_definition,
+            &constraint_definition,
             &required_port_groups,
         );
         let mut component = Self {
@@ -110,6 +116,7 @@ impl ComponentFile {
             translations,
             parameter_definition,
             variable_definition,
+            constraint_definition,
             file_hash: [0; 32],
             interface_hash,
         };
@@ -235,6 +242,12 @@ impl ComponentFile {
         &self.variable_definition
     }
 
+    /// Returns the ordered declarative boolean constraints.
+    #[must_use]
+    pub const fn constraint_definition(&self) -> &ConstraintObjectDefinition {
+        &self.constraint_definition
+    }
+
     /// Returns the BLAKE3 hash of all validated component data, including source provenance.
     #[must_use]
     pub const fn file_hash(&self) -> [u8; 32] {
@@ -242,7 +255,8 @@ impl ComponentFile {
     }
 
     /// Returns the BLAKE3 hash of the external interface: metadata, GUI metadata,
-    /// ports, parameter definitions, and derived required-port groups.
+    /// ports, parameter and variable definitions, declarative constraints, and
+    /// derived required-port groups.
     ///
     /// Equals [`ComponentInstance::interface_hash`] for an instance whose snapshot
     /// matches this component. Source provenance affects only [`Self::file_hash`].
@@ -266,6 +280,7 @@ impl ComponentFile {
         self.translations.launder(store);
         self.parameter_definition.launder(store);
         self.variable_definition.launder(store);
+        self.constraint_definition.launder(store);
         for value in &mut self.foreground_decorations {
             value.launder(store);
         }
@@ -301,5 +316,6 @@ impl PartialEq for ComponentFile {
             && self.translations == other.translations
             && self.parameter_definition == other.parameter_definition
             && self.variable_definition == other.variable_definition
+            && self.constraint_definition == other.constraint_definition
     }
 }

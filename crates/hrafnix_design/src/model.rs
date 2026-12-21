@@ -2,7 +2,9 @@ use crate::common;
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
@@ -56,6 +58,8 @@ pub(crate) struct ModelData {
     parameter_definition: Arc<RwLock<ParameterObjectDefinition>>,
     /// Ordered variable definitions, including defaults and descriptions.
     variable_definition: Arc<RwLock<VariableObjectDefinition>>,
+    /// Ordered declarative boolean constraints.
+    constraint_definition: Arc<RwLock<ConstraintObjectDefinition>>,
 }
 
 impl ModelData {
@@ -85,6 +89,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(file.translations().into())),
             parameter_definition: Arc::new(RwLock::new(file.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(file.variable_definition().clone())),
+            constraint_definition: Arc::new(RwLock::new(file.constraint_definition().clone())),
             project_data,
         }
     }
@@ -108,6 +113,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(self.translations())),
             parameter_definition: Arc::new(RwLock::new(self.parameter_definition())),
             variable_definition: Arc::new(RwLock::new(self.variable_definition())),
+            constraint_definition: Arc::new(RwLock::new(self.constraint_definition())),
         }
     }
 
@@ -142,6 +148,7 @@ impl ModelData {
             translations: Arc::new(RwLock::new(snapshot.translations().clone())),
             parameter_definition: Arc::new(RwLock::new(snapshot.parameter_definition().clone())),
             variable_definition: Arc::new(RwLock::new(snapshot.variable_definition().clone())),
+            constraint_definition: Arc::new(RwLock::new(snapshot.constraint_definition().clone())),
             project_data,
         })
     }
@@ -744,6 +751,19 @@ impl ModelData {
         *self.variable_definition.write() = definition;
     }
 
+    /// Returns a detached constraint definition snapshot.
+    #[must_use]
+    pub(crate) fn constraint_definition(&self) -> ConstraintObjectDefinition {
+        self.constraint_definition.read().clone()
+    }
+
+    /// Replaces declarative constraint definitions with an interned snapshot.
+    pub(crate) fn set_constraint_definition(&self, mut definition: ConstraintObjectDefinition) {
+        definition.launder(self.shared_string_store());
+        let _mutation = self.mutation_lock.lock();
+        *self.constraint_definition.write() = definition;
+    }
+
     /// Returns a coherent snapshot of the current editing state.
     pub(crate) fn snapshot(&self) -> constant::Model {
         let _mutation = self.mutation_lock.lock();
@@ -775,6 +795,7 @@ impl ModelData {
         *self.translations.write() = snapshot.translations().clone();
         *self.parameter_definition.write() = snapshot.parameter_definition().clone();
         *self.variable_definition.write() = snapshot.variable_definition().clone();
+        *self.constraint_definition.write() = snapshot.constraint_definition().clone();
     }
 
     /// Restores the saved fields under the document mutation lock.
@@ -823,6 +844,7 @@ impl ModelData {
             self.translations(),
             self.parameter_definition(),
             self.variable_definition(),
+            self.constraint_definition(),
         )
     }
 
@@ -1057,8 +1079,9 @@ impl Model {
     /// Runs the selected validation checks on one snapshot without touching disk.
     ///
     /// Expression checks evaluate parameter and variable defaults, model global settings,
-    /// and immediate instances' parameter expressions and variables in that order. If a stage
-    /// fails, dependent stages are skipped. Referenced component sources are not loaded.
+    /// declarative constraints, and immediate instances' parameter expressions, variables, and
+    /// constraints in that order. If a stage fails, dependent stages are skipped. Referenced
+    /// component sources are not loaded.
     ///
     /// Returns the collected diagnostics for the selected mode, attributed to this model's file.
     #[must_use]
@@ -1674,6 +1697,17 @@ impl Model {
     pub fn set_variable_definition(&self, definition: VariableObjectDefinition) {
         self.data.set_variable_definition(definition);
     }
+
+    /// Returns a detached constraint definition snapshot.
+    #[must_use]
+    pub fn constraint_definition(&self) -> ConstraintObjectDefinition {
+        self.data.constraint_definition()
+    }
+
+    /// Replaces declarative constraint definitions with an interned snapshot.
+    pub fn set_constraint_definition(&self, definition: ConstraintObjectDefinition) {
+        self.data.set_constraint_definition(definition);
+    }
 }
 
 #[cfg(test)]
@@ -1707,7 +1741,8 @@ mod tests {
             "connections": [],
             "translations": {"language": "en", "translations": {}},
             "parameter_definition": [],
-            "variable_definition": []
+            "variable_definition": [],
+            "constraint_definition": []
         }
     }"#;
 
@@ -1783,6 +1818,7 @@ mod tests {
                 ParameterObjectDefinition::builder().finish(),
             ),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )
     }
@@ -1846,6 +1882,94 @@ mod tests {
             "design_instance_source_stale"
         );
         assert_eq!(model.snapshot(), before);
+    }
+
+    #[test]
+    fn expression_validation_evaluates_local_instance_constraints() {
+        use hrafnix_datastore::definition::{ConstraintDefinition, NumberDefinition};
+        use hrafnix_datastore::editable::ItemEditable;
+        use hrafnix_domain::constant::Rotation;
+        use hrafnix_keys::{parameter_key, variable_key};
+
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        model.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_limit"),
+                    NumberDefinition::new_with_default("Limit", "10.0"),
+                )
+                .finish(),
+        );
+        let definition = project.open_component(Utf8Path::new("child.hxc")).unwrap();
+        definition.set_parameter_definition(
+            ParameterObjectDefinition::builder()
+                .with(
+                    parameter_key!("p_min"),
+                    NumberDefinition::new_with_default("Min", "1.0"),
+                )
+                .with(
+                    parameter_key!("p_max"),
+                    NumberDefinition::new_with_default("Max", "2.0"),
+                )
+                .finish(),
+        );
+        definition.set_variable_definition(
+            VariableObjectDefinition::builder()
+                .with(
+                    variable_key!("v_range"),
+                    NumberDefinition::new_with_default("Range", "p_max - p_min"),
+                )
+                .finish(),
+        );
+        definition.set_constraint_definition(
+            ConstraintObjectDefinition::builder()
+                .with(ConstraintDefinition::new(
+                    "v_range >= 0.0",
+                    "Minimum must not exceed maximum.",
+                ))
+                .finish(),
+        );
+        let instance = definition
+            .instantiate(
+                component_key!("first").into(),
+                Position::new(0, 0),
+                Rotation::Degrees0,
+            )
+            .unwrap();
+        model.add_component(instance.clone()).unwrap();
+        assert!(model.validate(FileValidationMode::Expression).is_empty());
+
+        let mut parameters = instance.parameters().thaw();
+        parameters
+            .edit_item("p_min", |item| {
+                let ItemEditable::Number(number) = item else {
+                    panic!("expected number parameter");
+                };
+                number.set("p_limit");
+                Ok(())
+            })
+            .unwrap();
+        let mut updated: editable::ComponentInstance = instance.into();
+        updated.merge_parameters(&parameters.freeze());
+        model.set_components(vec![updated.into()]);
+        let diagnostics = model.validate(FileValidationMode::Expression);
+        assert_eq!(diagnostics.len(), 1);
+        let message = diagnostics.first().unwrap();
+        assert_eq!(
+            message.translate_data().message_key(),
+            "expression_engine_evaluation_constraint_failed"
+        );
+        assert_eq!(
+            message.translate_data().message_params()["message"],
+            "Minimum must not exceed maximum."
+        );
+        assert_eq!(message.category(), MessageCategory::Constraint);
+        assert_eq!(
+            message.object_path().unwrap().object_key().as_str(),
+            "first"
+        );
     }
 
     #[test]
@@ -1938,6 +2062,7 @@ mod tests {
                 template.ports().to_vec(),
                 template.parameters().clone(),
                 template.variables().clone(),
+                template.constraints().clone(),
                 template.required_port_groups().to_vec(),
             )
         };
@@ -3290,6 +3415,7 @@ mod tests {
                 ParameterObjectDefinition::builder().finish(),
             ),
             VariableObjectDefinition::default(),
+            ConstraintObjectDefinition::default(),
             Vec::new(),
         )]);
         let mut component: editable::ComponentInstance =
@@ -4188,6 +4314,7 @@ mod tests {
                         .finish(),
                 ),
                 VariableObjectDefinition::default(),
+                ConstraintObjectDefinition::default(),
                 Vec::new(),
             )
         };
@@ -4406,6 +4533,7 @@ mod tests {
                 vec![stale_port.clone()],
                 template.parameters().clone(),
                 template.variables().clone(),
+                template.constraints().clone(),
                 template.required_port_groups().to_vec(),
             )
         };

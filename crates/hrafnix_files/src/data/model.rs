@@ -4,7 +4,9 @@ use crate::data::component_instance::{ComponentInstance, lowest_minimum_version}
 use crate::data::connection::Connection;
 use crate::data::metadata_general::MetadataFile;
 use crate::data::translations::TranslationsFile;
-use hrafnix_datastore::definition::{ParameterObjectDefinition, VariableObjectDefinition};
+use hrafnix_datastore::definition::{
+    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant::decoration_background::BackgroundDecoration;
 use hrafnix_domain::constant::decoration_foreground::ForegroundDecoration;
@@ -33,6 +35,8 @@ pub struct ModelFile {
     parameter_definition: ParameterObjectDefinition,
     /// Ordered variable definitions, including defaults and descriptions.
     variable_definition: VariableObjectDefinition,
+    /// Ordered declarative boolean constraints.
+    constraint_definition: ConstraintObjectDefinition,
     /// BLAKE3 hash of all validated model data.
     file_hash: [u8; 32],
 }
@@ -52,6 +56,7 @@ impl ModelFile {
         translations: TranslationsFile,
         parameter_definition: ParameterObjectDefinition,
         variable_definition: VariableObjectDefinition,
+        constraint_definition: ConstraintObjectDefinition,
     ) -> Self {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
@@ -65,6 +70,7 @@ impl ModelFile {
             translations,
             parameter_definition,
             variable_definition,
+            constraint_definition,
             file_hash: [0; 32],
         };
         model.file_hash = model_file_hash(&model);
@@ -159,6 +165,12 @@ impl ModelFile {
         &self.variable_definition
     }
 
+    /// Returns the ordered declarative boolean constraints.
+    #[must_use]
+    pub const fn constraint_definition(&self) -> &ConstraintObjectDefinition {
+        &self.constraint_definition
+    }
+
     /// Returns the BLAKE3 hash of all validated model data.
     #[must_use]
     pub const fn file_hash(&self) -> [u8; 32] {
@@ -172,6 +184,7 @@ impl ModelFile {
         self.translations.launder(store);
         self.parameter_definition.launder(store);
         self.variable_definition.launder(store);
+        self.constraint_definition.launder(store);
         for value in &mut self.foreground_decorations {
             value.launder(store);
         }
@@ -199,6 +212,7 @@ impl PartialEq for ModelFile {
             && self.translations == other.translations
             && self.parameter_definition == other.parameter_definition
             && self.variable_definition == other.variable_definition
+            && self.constraint_definition == other.constraint_definition
     }
 }
 
@@ -209,7 +223,8 @@ mod tests {
     use crate::data::metadata_general::MetadataFile;
     use crate::data::translations::TranslationsFile;
     use hrafnix_datastore::definition::{
-        GlobalObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
+        ConstraintObjectDefinition, GlobalObjectDefinition, ParameterObjectDefinition,
+        VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::GlobalObjectFrozen;
     use hrafnix_domain::minimum_version::MinimumVersion;
@@ -226,6 +241,7 @@ mod tests {
             TranslationsFile::new("en".into(), BTreeMap::new()),
             ParameterObjectDefinition::builder().finish(),
             VariableObjectDefinition::builder().finish(),
+            ConstraintObjectDefinition::default(),
         )
     }
 
