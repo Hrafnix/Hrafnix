@@ -1,0 +1,29 @@
+//! Python bindings for the Hrafnix design API.
+
+/// Component definition bindings.
+mod component;
+/// Shared diagnostic and validation conversions.
+mod diagnostics;
+/// Shared component instance and connection conversions.
+mod instance;
+/// Model bindings.
+mod model;
+/// Project bindings.
+mod project;
+
+use component::PyComponent;
+use diagnostics::{Diagnostic, HrafnixError};
+use model::PyModel;
+use project::PyProject;
+use pyo3::prelude::*;
+
+/// Author Hrafnix projects, models, and components from Python.
+#[pymodule]
+fn hrafnix(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<PyProject>()?;
+    module.add_class::<PyModel>()?;
+    module.add_class::<PyComponent>()?;
+    module.add_class::<Diagnostic>()?;
+    module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
+    Ok(())
+}

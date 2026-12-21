@@ -1,0 +1,193 @@
+use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
+use super::instance::{builtin_key, component_edit_error, connection_endpoint};
+use camino::Utf8Path;
+use hrafnix_design::component::Component;
+use hrafnix_domain::constant::{Position, Rotation};
+use hrafnix_keys::ComponentKey;
+use pyo3::prelude::*;
+use std::collections::BTreeMap;
+
+/// An open Hrafnix component definition.
+#[pyclass(module = "hrafnix", name = "Component")]
+#[derive(Debug)]
+pub(super) struct PyComponent {
+    /// The underlying design component.
+    inner: Component,
+}
+
+impl PyComponent {
+    /// Wraps an open design component.
+    pub(super) const fn new(inner: Component) -> Self {
+        Self { inner }
+    }
+}
+
+#[pymethods]
+impl PyComponent {
+    /// The document's local filename.
+    #[getter]
+    fn file_name(&self) -> &str {
+        self.inner.file_name().as_str()
+    }
+
+    /// The absolute path where the document is saved.
+    #[getter]
+    fn file_path(&self) -> &str {
+        self.inner.file_path().as_str()
+    }
+
+    /// Whether the document has never been loaded or successfully saved.
+    #[getter]
+    fn is_in_memory(&self) -> bool {
+        self.inner.is_in_memory()
+    }
+
+    /// Whether the document has unsaved edits or is an unsaved draft.
+    #[getter]
+    fn is_dirty(&self) -> bool {
+        self.inner.is_dirty()
+    }
+
+    /// The document's display name, independent of its filename.
+    #[getter]
+    fn name(&self) -> String {
+        self.inner.name().to_string()
+    }
+
+    /// Changes the document's display name.
+    #[setter]
+    fn set_name(&self, name: String) {
+        self.inner.set_name(name);
+    }
+
+    /// The document's description.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.description().to_string()
+    }
+
+    /// Changes the document's description.
+    #[setter]
+    fn set_description(&self, description: String) {
+        self.inner.set_description(description);
+    }
+
+    /// The document's author.
+    #[getter]
+    fn author(&self) -> String {
+        self.inner.author().to_string()
+    }
+
+    /// Changes the document's author.
+    #[setter]
+    fn set_author(&self, author: String) {
+        self.inner.set_author(author);
+    }
+
+    /// The minimum Hrafnix version recorded in the document metadata.
+    #[getter]
+    fn minimum_version(&self) -> String {
+        self.inner.minimum_version().to_string()
+    }
+
+    /// Places a registered built-in using defaults and optional numeric parameter expressions.
+    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, parameters = None))]
+    fn add_builtin_component(
+        &self,
+        instance_id: &str,
+        plugin: &str,
+        component_key: &str,
+        version: u32,
+        position: (i32, i32),
+        parameters: Option<BTreeMap<String, String>>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let key = builtin_key(plugin, component_key, version)
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .add_builtin_component(
+                &key,
+                id,
+                Position::new(position.0, position.1),
+                Rotation::Degrees0,
+                parameters.unwrap_or_default(),
+            )
+            .map_err(|error| component_edit_error(error, translations))
+    }
+
+    /// Updates numeric parameter expressions on an existing nested component instance.
+    ///
+    /// Leaves the component definition unchanged if any parameter cannot be edited.
+    /// Use `validate()` to check the resulting expressions and constraints.
+    fn set_component_parameters(
+        &self,
+        instance_id: &str,
+        parameters: BTreeMap<String, String>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .set_component_parameters(&id, parameters)
+            .map_err(|error| component_edit_error(error, translations))
+    }
+
+    /// Connects two ports specified as (component ID, port ID) pairs.
+    fn connect(&self, source: (String, String), destination: (String, String)) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                self.inner
+                    .add_connection(source, connection_endpoint(destination)?)
+            })
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Saves the document to its current path.
+    fn save(&self) -> PyResult<()> {
+        self.inner
+            .save()
+            .map_err(|errors| collector_error(&errors, self.inner.translation_map()))
+    }
+
+    /// Saves to another local filename and adopts it on success.
+    fn save_as(&mut self, file_name: &str) -> PyResult<()> {
+        self.inner
+            .save_as(Utf8Path::new(file_name))
+            .map_err(|errors| collector_error(&errors, self.inner.translation_map()))
+    }
+
+    /// Reloads from disk, replacing unsaved changes on success.
+    fn reload(&self) -> PyResult<()> {
+        self.inner
+            .reload()
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Discards changes since the last load or save without reading disk.
+    fn revert_to_last_save(&self) -> PyResult<()> {
+        self.inner
+            .revert_to_last_save()
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Returns diagnostics for the requested mode without changing the document.
+    #[pyo3(signature = (mode = "full"))]
+    fn validate(&self, mode: &str) -> PyResult<Vec<Diagnostic>> {
+        let diagnostics = self.inner.validate(validation_mode(mode)?);
+        let translations = self.inner.translation_map();
+        Ok(diagnostics
+            .iter()
+            .map(|message| Diagnostic::render(message, translations))
+            .collect())
+    }
+
+    /// Checks immediate component source references against their definitions.
+    fn check_component_sources(&self) -> PyResult<()> {
+        self.inner
+            .check_component_sources()
+            .map_err(|errors| collector_error(&errors, self.inner.translation_map()))
+    }
+}
