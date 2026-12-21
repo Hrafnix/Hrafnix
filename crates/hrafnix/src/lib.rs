@@ -4,10 +4,13 @@
 pub mod check;
 /// Shared diagnostic formatting and output helpers.
 pub mod diagnostics;
+/// Project creation subcommand.
+pub mod new;
 /// Shared project path resolution helpers.
 pub mod project;
 
 use crate::check::CheckArgs;
+use crate::new::NewArgs;
 use clap::{
     Arg, ArgAction, Command, CommandFactory, Parser, Subcommand,
     error::{ContextKind, ContextValue, ErrorKind},
@@ -63,7 +66,7 @@ impl Language {
 #[derive(Debug, Subcommand)]
 pub enum Action {
     /// Creates a new Hrafnix project.
-    New,
+    New(NewArgs),
     /// Checks all models in a Hrafnix project.
     Check(CheckArgs),
     /// Formats a Hrafnix project.

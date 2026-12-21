@@ -91,7 +91,7 @@ fn invalid_utf8_path_error(path: &Path) -> Message {
 }
 
 /// Maps an I/O error on `path` to a localized file diagnostic.
-fn io_error(path: &str, error: &io::Error) -> Message {
+pub(crate) fn io_error(path: &str, error: &io::Error) -> Message {
     #[allow(
         clippy::wildcard_enum_match_arm,
         reason = "Only common filesystem error kinds are mapped individually; remaining variants use the generic I/O diagnostic."

@@ -335,6 +335,7 @@ dependencies = [
  "hrafnix_common",
  "hrafnix_files",
  "hrafnix_graph",
+ "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_translation",

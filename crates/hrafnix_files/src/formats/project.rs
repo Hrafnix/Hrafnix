@@ -28,16 +28,18 @@
 //! Writers atomically replace the destination with pretty-printed TOML.
 
 use crate::common::deserialize::RootObject;
-use crate::common::error::{toml_error, toml_serialization_error};
+use crate::common::error::{file_io_error, toml_error, toml_serialization_error};
 use crate::common::file::{
-    WriteFailure, ensure_absolute_path, read_file_to_string, write_string_to_file,
+    WriteFailure, ensure_absolute_path, read_file_to_string, regular_file_exists,
+    write_new_string_to_file, write_string_to_file,
 };
 use crate::data::project::ProjectFile;
 use crate::scheme::reader::project::ProjectReader;
 use crate::scheme::writer::package::ProjectWriter;
 use camino::Utf8Path;
-use hrafnix_common::paths::get_manifest_file;
-use hrafnix_message::message::Message;
+use hrafnix_common::paths::{get_components_dir, get_data_dir, get_manifest_file, get_models_dir};
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use std::fs;
 
 /// Checks that `root` is an absolute project root path.
 ///
@@ -46,6 +48,62 @@ use hrafnix_message::message::Message;
 /// Returns a localized error if `root` is relative.
 pub fn validate_root_path(root: &Utf8Path) -> Result<(), Message> {
     ensure_absolute_path(root)
+}
+
+/// Checks whether `<root>/hrafnix.toml` is a regular file on disk.
+///
+/// Does not consult the cache or read file contents. Returns `Ok(false)` if missing.
+///
+/// # Errors
+///
+/// Returns a localized error for an invalid root, a non-file entry, or an I/O error
+/// while checking the path.
+pub fn project_file_exists(root: &Utf8Path) -> Result<bool, Message> {
+    validate_root_path(root)?;
+    regular_file_exists(&get_manifest_file(root))
+}
+
+/// Creates a new Hrafnix project directory layout at an absolute `root` path and
+/// writes `<root>/hrafnix.toml`.
+///
+/// Creates `<root>` (with any missing ancestors), `models/`, `components/`, and
+/// `data/`, reusing directories that already exist, then exclusively creates the
+/// manifest. Never overwrites an existing `hrafnix.toml`. Directories are not removed
+/// on failure, so concurrent initializers cannot delete each other's layout; empty
+/// leftovers are harmless and a retry reuses them.
+///
+/// # Errors
+///
+/// Returns a localized error if `root` is relative, `<root>/hrafnix.toml` already
+/// exists or is not a regular file, any directory cannot be created, serialization
+/// fails, or the manifest cannot be exclusively created. A
+/// `files_io_replaced_sync_failed` error means the manifest was created but syncing
+/// its parent directory failed.
+pub fn initialize_project(project_file: &ProjectFile, root: &Utf8Path) -> Result<(), Message> {
+    let manifest_path = get_manifest_file(root);
+    if project_file_exists(root)? {
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_already_exists",
+        )
+        .with_param("path", manifest_path.as_str())
+        .build());
+    }
+
+    for directory in [
+        root.to_path_buf(),
+        get_models_dir(root),
+        get_components_dir(root),
+        get_data_dir(root),
+    ] {
+        fs::create_dir_all(&directory).map_err(|error| file_io_error(&directory, &error))?;
+    }
+
+    let writer = ProjectWriter::from(project_file);
+    let contents = toml::to_string_pretty(&writer)
+        .map_err(|error| toml_serialization_error(&manifest_path, &error))?;
+    write_new_string_to_file(&contents, &manifest_path)
 }
 
 /// Reads a project manifest (`<root>/hrafnix.toml`) from an absolute project root.

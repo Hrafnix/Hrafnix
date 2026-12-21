@@ -58,6 +58,63 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         ]),
     );
     translation_map.set_translation_key(
+        "hrafnix_new_created",
+        HashMap::from([
+            ("en", "Created Hrafnix project '%{name}' at '%{path}'"),
+            ("zh", "已在“%{path}”创建 Hrafnix 项目“%{name}”"),
+            ("de", "Hrafnix-Projekt „%{name}“ unter „%{path}“ erstellt"),
+            ("es", "Proyecto de Hrafnix «%{name}» creado en «%{path}»"),
+            ("fr", "Projet Hrafnix « %{name} » créé dans « %{path} »"),
+            (
+                "ja",
+                "Hrafnix プロジェクト「%{name}」を「%{path}」に作成しました",
+            ),
+            (
+                "ko",
+                "'%{path}'에 Hrafnix 프로젝트 '%{name}'을(를) 생성했습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_new_path",
+        HashMap::from([
+            ("en", "Path where the new Hrafnix project will be created"),
+            ("zh", "创建新 Hrafnix 项目的路径"),
+            (
+                "de",
+                "Pfad, unter dem das neue Hrafnix-Projekt erstellt wird",
+            ),
+            ("es", "Ruta donde se creará el nuevo proyecto de Hrafnix"),
+            ("fr", "Chemin où le nouveau projet Hrafnix sera créé"),
+            ("ja", "新しい Hrafnix プロジェクトを作成するパス"),
+            ("ko", "새 Hrafnix 프로젝트를 생성할 경로"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_new_name",
+        HashMap::from([
+            (
+                "en",
+                "Package name for the project (defaults to the directory name)",
+            ),
+            ("zh", "项目的包名（默认为目录名）"),
+            (
+                "de",
+                "Paketname für das Projekt (Standard: Verzeichnisname)",
+            ),
+            (
+                "es",
+                "Nombre del paquete del proyecto (predeterminado: nombre del directorio)",
+            ),
+            (
+                "fr",
+                "Nom du paquet du projet (par défaut : nom du répertoire)",
+            ),
+            ("ja", "プロジェクトのパッケージ名（既定: ディレクトリ名）"),
+            ("ko", "프로젝트의 패키지 이름(기본값: 디렉터리 이름)"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "hrafnix_check",
         HashMap::from([
             ("en", "Checks all models in a Hrafnix project"),
@@ -424,6 +481,72 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
             ("ja", "現在の作業ディレクトリを特定できませんでした"),
             ("ko", "현재 작업 디렉터리를 확인할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_error_project_name_missing",
+        HashMap::from([
+            (
+                "en",
+                "could not infer a package name from '%{path}'; supply one with '--name'",
+            ),
+            (
+                "zh",
+                "无法从“%{path}”推断包名；请使用“--name”指定",
+            ),
+            (
+                "de",
+                "Paketname konnte nicht aus „%{path}“ abgeleitet werden; geben Sie ihn mit „--name“ an",
+            ),
+            (
+                "es",
+                "no se pudo deducir un nombre de paquete de «%{path}»; indique uno con «--name»",
+            ),
+            (
+                "fr",
+                "impossible de déduire un nom de paquet depuis « %{path} » ; précisez-en un avec « --name »",
+            ),
+            (
+                "ja",
+                "「%{path}」からパッケージ名を推測できませんでした。「--name」で指定してください",
+            ),
+            (
+                "ko",
+                "'%{path}'에서 패키지 이름을 유추할 수 없습니다. '--name'으로 지정하세요",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_hint_project_name",
+        HashMap::from([
+            (
+                "en",
+                "the package name defaults to the directory name '%{name}'; supply a valid one with '--name'",
+            ),
+            (
+                "zh",
+                "包名默认为目录名“%{name}”；请使用“--name”指定有效的包名",
+            ),
+            (
+                "de",
+                "der Paketname entspricht standardmäßig dem Verzeichnisnamen „%{name}“; geben Sie mit „--name“ einen gültigen an",
+            ),
+            (
+                "es",
+                "el nombre del paquete es, por defecto, el nombre del directorio «%{name}»; indique uno válido con «--name»",
+            ),
+            (
+                "fr",
+                "le nom du paquet est par défaut le nom du répertoire « %{name} » ; précisez-en un valide avec « --name »",
+            ),
+            (
+                "ja",
+                "パッケージ名は既定でディレクトリ名「%{name}」になります。「--name」で有効な名前を指定してください",
+            ),
+            (
+                "ko",
+                "패키지 이름은 기본적으로 디렉터리 이름 '%{name}'입니다. '--name'으로 유효한 이름을 지정하세요",
+            ),
         ]),
     );
     translation_map.set_translation_key(
