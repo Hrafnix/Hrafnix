@@ -3,6 +3,7 @@ import tempfile
 import unittest
 from importlib.resources import files
 from pathlib import Path
+from typing import get_type_hints
 
 from hrafnix import Component, Diagnostic, HrafnixError, Model, Project
 
@@ -10,8 +11,14 @@ from hrafnix import Component, Diagnostic, HrafnixError, Model, Project
 class PackageTests(unittest.TestCase):
     def test_installed_package_includes_typing_files(self):
         package = files("hrafnix")
-        self.assertTrue(package.joinpath("__init__.pyi").is_file())
+        self.assertTrue(package.joinpath("_internal.pyi").is_file())
         self.assertTrue(package.joinpath("py.typed").is_file())
+
+    def test_public_wrapper_annotations_are_available_at_runtime(self):
+        self.assertIs(get_type_hints(Project.open_model)["return"], Model)
+        self.assertIs(get_type_hints(Project.open_component)["return"], Component)
+        self.assertEqual(get_type_hints(Model.validate)["return"], list[Diagnostic])
+        self.assertIn("parameters", get_type_hints(Component.add_builtin_component))
 
 
 class DesignTests(unittest.TestCase):
@@ -27,7 +34,11 @@ class DesignTests(unittest.TestCase):
         model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
         model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
         model.add_builtin_component(
-            "mass", "mechanical", "mass", 1, (160, 0),
+            "mass",
+            "mechanical",
+            "mass",
+            1,
+            (160, 0),
             parameters={"p_initial_position": "0.1"},
         )
         model.connect(("support", "mechanical"), ("spring", "a"))
@@ -40,7 +51,9 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(reopened.validate(), [])
         reopened.check_component_sources()
 
-        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))["model"]
+        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))[
+            "model"
+        ]
         components = {item["id"]: item for item in saved["components"]}
         self.assertEqual(
             {key: item["source"]["component_key"] for key, item in components.items()},
@@ -109,7 +122,11 @@ class DesignTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
         component.add_builtin_component(
-            "support", "mechanical", "fixed_support", 1, (0, 4),
+            "support",
+            "mechanical",
+            "fixed_support",
+            1,
+            (0, 4),
             parameters={"p_position": "0.1"},
         )
         component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
@@ -127,16 +144,24 @@ class DesignTests(unittest.TestCase):
 
         reopened = project.open_component("supported_mass.hxc")
         self.assertEqual(reopened.validate(), [])
-        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))["component"]
+        saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))[
+            "component"
+        ]
         parameters = {
-            instance["id"]: {item["key"]: item["value"] for item in instance["parameters"]}
+            instance["id"]: {
+                item["key"]: item["value"] for item in instance["parameters"]
+            }
             for instance in saved["components"]
         }
         self.assertEqual(parameters["support"]["p_position"], "0.1")
         self.assertEqual(parameters["mass"]["p_mass"], "2.0")
         (wire,) = saved["connections"]
-        self.assertEqual((wire["source_component"], wire["source_port"]), ("support", "mechanical"))
-        self.assertEqual((wire["destination_component"], wire["destination_port"]), ("mass", "a"))
+        self.assertEqual(
+            (wire["source_component"], wire["source_port"]), ("support", "mechanical")
+        )
+        self.assertEqual(
+            (wire["destination_component"], wire["destination_port"]), ("mass", "a")
+        )
 
     def test_invalid_component_parameter_edit_leaves_model_unchanged(self):
         project = Project.create(self.root, "example")
@@ -147,7 +172,9 @@ class DesignTests(unittest.TestCase):
         with self.assertRaises(HrafnixError):
             model.set_component_parameters("missing", {"p_position": "1.0"})
         with self.assertRaises(KeyError):
-            model.set_component_parameters("support", {"p_position": "1.0", "p_unknown": "2.0"})
+            model.set_component_parameters(
+                "support", {"p_position": "1.0", "p_unknown": "2.0"}
+            )
         self.assertFalse(model.is_dirty)
 
     def test_failed_placement_and_connection_leave_model_unchanged(self):
@@ -273,7 +300,9 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(Path(model.file_path).read_bytes(), saved_bytes)
 
                 setattr(model, field, original[index])
-                self.assertEqual((model.name, model.description, model.author), original)
+                self.assertEqual(
+                    (model.name, model.description, model.author), original
+                )
                 self.assertFalse(model.is_dirty)
 
     def test_saving_model_metadata_preserves_existing_model_contents(self):
@@ -351,7 +380,9 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(model.validate("structure"), [])
         (diagnostic,) = model.validate()
         self.assertIsInstance(diagnostic, Diagnostic)
-        self.assertEqual(diagnostic.key, "expression_engine_evaluation_constraint_failed")
+        self.assertEqual(
+            diagnostic.key, "expression_engine_evaluation_constraint_failed"
+        )
         self.assertEqual(diagnostic.level, "Error")
         self.assertEqual(diagnostic.file_path, str(path))
         self.assertIn("Capacity is exceeded.", diagnostic.message)

@@ -1,0 +1,130 @@
+"""Typed interface to native models."""
+
+from __future__ import annotations
+
+from typing import Literal, NoReturn, Optional, final
+
+from . import _internal
+
+_ValidationMode = Literal["save", "structure", "expression", "full"]
+
+__all__ = ["Model"]
+
+
+@final
+class Model:
+    """An open Hrafnix model."""
+
+    __slots__ = ("_inner",)
+    _inner: _internal.Model
+
+    def __init__(self, _private: NoReturn, /) -> None:
+        raise TypeError("Open a Model through Project")
+
+    @staticmethod
+    def _from_native(inner: _internal.Model) -> Model:
+        model = object.__new__(Model)
+        model._inner = inner
+        return model
+
+    @property
+    def file_name(self) -> str:
+        """Return the local filename."""
+        return self._inner.file_name
+
+    @property
+    def file_path(self) -> str:
+        """Return the absolute path where the document is saved."""
+        return self._inner.file_path
+
+    @property
+    def is_in_memory(self) -> bool:
+        """Return whether the document has never been loaded or saved."""
+        return self._inner.is_in_memory
+
+    @property
+    def is_dirty(self) -> bool:
+        """Return whether the document is a draft or has unsaved edits."""
+        return self._inner.is_dirty
+
+    @property
+    def name(self) -> str:
+        """Return the display name, independent of the filename."""
+        return self._inner.name
+
+    @name.setter
+    def name(self, value: str) -> None:
+        self._inner.name = value
+
+    @property
+    def description(self) -> str:
+        """Return the document's description."""
+        return self._inner.description
+
+    @description.setter
+    def description(self, value: str) -> None:
+        self._inner.description = value
+
+    @property
+    def author(self) -> str:
+        """Return the document's author."""
+        return self._inner.author
+
+    @author.setter
+    def author(self, value: str) -> None:
+        self._inner.author = value
+
+    @property
+    def minimum_version(self) -> str:
+        """Return the minimum Hrafnix version recorded in the metadata."""
+        return self._inner.minimum_version
+
+    def add_builtin_component(
+        self,
+        /,
+        instance_id: str,
+        plugin: str,
+        component_key: str,
+        version: int,
+        position: tuple[int, int],
+        *,
+        parameters: Optional[dict[str, str]] = None,
+    ) -> None:
+        """Place a registered built-in with optional numeric expression overrides."""
+        self._inner.add_builtin_component(
+            instance_id, plugin, component_key, version, position, parameters=parameters
+        )
+
+    def set_component_parameters(
+        self, /, instance_id: str, parameters: dict[str, str]
+    ) -> None:
+        """Update numeric parameter expressions on an existing instance."""
+        self._inner.set_component_parameters(instance_id, parameters)
+
+    def connect(self, /, source: tuple[str, str], destination: tuple[str, str]) -> None:
+        """Connect two ports specified as (component ID, port ID) pairs."""
+        self._inner.connect(source, destination)
+
+    def save(self, /) -> None:
+        """Save the document to its current path."""
+        self._inner.save()
+
+    def save_as(self, /, file_name: str) -> None:
+        """Save to another local filename and adopt it on success."""
+        self._inner.save_as(file_name)
+
+    def reload(self, /) -> None:
+        """Reload the document from disk, replacing unsaved changes on success."""
+        self._inner.reload()
+
+    def revert_to_last_save(self, /) -> None:
+        """Discard changes since the last load or save without reading disk."""
+        self._inner.revert_to_last_save()
+
+    def validate(self, /, mode: _ValidationMode = "full") -> list[_internal.Diagnostic]:
+        """Return diagnostics for the requested mode without changing the document."""
+        return self._inner.validate(mode)
+
+    def check_component_sources(self, /) -> None:
+        """Check immediate component source references against their definitions."""
+        self._inner.check_component_sources()

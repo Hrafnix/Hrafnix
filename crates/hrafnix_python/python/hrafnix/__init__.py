@@ -1,5 +1,8 @@
 """Author Hrafnix projects, models, and components from Python."""
 
-from ._internal import Component, Diagnostic, HrafnixError, Model, Project
+from ._component import Component
+from ._internal import Diagnostic, HrafnixError
+from ._model import Model
+from ._project import Project
 
 __all__ = ["Project", "Model", "Component", "Diagnostic", "HrafnixError"]

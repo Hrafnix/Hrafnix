@@ -1,9 +1,9 @@
 from os import PathLike
-from typing import Literal, NoReturn, Optional, Union, final
+from typing import Literal, NoReturn, final
 
 __all__ = ["Project", "Model", "Component", "Diagnostic", "HrafnixError"]
 
-_ProjectPath = Union[str, PathLike[str]]
+_ProjectPath = str | PathLike[str]
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 
 @final
@@ -65,7 +65,7 @@ class Model:
         version: int,
         position: tuple[int, int],
         *,
-        parameters: Optional[dict[str, str]] = None,
+        parameters: dict[str, str] | None = None,
     ) -> None: ...
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]
@@ -114,7 +114,7 @@ class Component:
         version: int,
         position: tuple[int, int],
         *,
-        parameters: Optional[dict[str, str]] = None,
+        parameters: dict[str, str] | None = None,
     ) -> None: ...
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]
@@ -143,13 +143,13 @@ class Diagnostic:
     @property
     def occurrence_count(self) -> int: ...
     @property
-    def file_path(self) -> Optional[str]: ...
+    def file_path(self) -> str | None: ...
     @property
-    def object_path(self) -> Optional[str]: ...
+    def object_path(self) -> str | None: ...
     @property
-    def item_path(self) -> Optional[str]: ...
+    def item_path(self) -> str | None: ...
     @property
-    def extra_detail(self) -> Optional[str]: ...
+    def extra_detail(self) -> str | None: ...
 
 class HrafnixError(Exception):
     diagnostics: list[Diagnostic]
