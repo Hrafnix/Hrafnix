@@ -6,7 +6,7 @@ use hrafnix_keys::store_key;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::ShareableString;
 use hrafnix_units::{UnitId, conversion::convert};
-use std::ops::{Div, Mul};
+use std::ops::{Div, Mul, Sub};
 
 /// Creates a translated error for a failed built-in function.
 fn function_error(
@@ -310,6 +310,70 @@ fn unit_aligned_floats(
         }
     }
     Ok((values, reference_unit.unwrap_or(UnitId::None)))
+}
+
+/// Default relative tolerance used by `approx_le` and `approx_ge`, scaled to `max(|a|, |b|)`.
+#[allow(clippy::float_arithmetic)]
+const APPROX_RELATIVE_TOLERANCE: f64 = f64::EPSILON * 100.0;
+
+/// Compares two floats with `<=`, allowing a scale-based relative tolerance.
+fn approx_le(args: &[ComputedItem]) -> Result<ComputedItem, Message> {
+    let name = "approx_le";
+    for operand in args {
+        if !as_float(operand, name)?.is_finite() {
+            return Err(function_argument_error(
+                "expression_engine_function_argument_must_be_finite",
+                name,
+            ));
+        }
+    }
+    let (values, _) = unit_aligned_floats(args, name)?;
+    let [left, right] = values.as_slice() else {
+        return Err(function_argument_error(
+            "expression_engine_function_missing_expected_argument",
+            name,
+        ));
+    };
+    if left <= right {
+        return Ok(ComputedItem::Boolean(true));
+    }
+
+    let diff = left.sub(*right);
+    if !diff.is_finite() {
+        return Ok(ComputedItem::Boolean(false));
+    }
+    let tolerance = left.abs().max(right.abs()).mul(APPROX_RELATIVE_TOLERANCE);
+    Ok(ComputedItem::Boolean(diff <= tolerance))
+}
+
+/// Compares two floats with `>=`, allowing a scale-based relative tolerance.
+fn approx_ge(args: &[ComputedItem]) -> Result<ComputedItem, Message> {
+    let name = "approx_ge";
+    for operand in args {
+        if !as_float(operand, name)?.is_finite() {
+            return Err(function_argument_error(
+                "expression_engine_function_argument_must_be_finite",
+                name,
+            ));
+        }
+    }
+    let (values, _) = unit_aligned_floats(args, name)?;
+    let [left, right] = values.as_slice() else {
+        return Err(function_argument_error(
+            "expression_engine_function_missing_expected_argument",
+            name,
+        ));
+    };
+    if left >= right {
+        return Ok(ComputedItem::Boolean(true));
+    }
+
+    let diff = right.sub(*left);
+    if !diff.is_finite() {
+        return Ok(ComputedItem::Boolean(false));
+    }
+    let tolerance = left.abs().max(right.abs()).mul(APPROX_RELATIVE_TOLERANCE);
+    Ok(ComputedItem::Boolean(diff <= tolerance))
 }
 
 /// Wraps a float result in unit metadata only when the unit is concrete.
@@ -706,6 +770,18 @@ pub(crate) fn default_function_definitions() -> FunctionDefinitions {
             "clamps a value between a minimum and maximum",
             ArgumentCount::Exact { count: 3 },
             clamp,
+        ))
+        .with(FunctionDefinition::new(
+            store_key!("approx_le"),
+            "compares two floats with <=, allowing a scale-based relative tolerance",
+            ArgumentCount::Exact { count: 2 },
+            approx_le,
+        ))
+        .with(FunctionDefinition::new(
+            store_key!("approx_ge"),
+            "compares two floats with >=, allowing a scale-based relative tolerance",
+            ArgumentCount::Exact { count: 2 },
+            approx_ge,
         ))
         .with(FunctionDefinition::new(
             store_key!("log"),
@@ -1371,6 +1447,109 @@ mod tests {
             0.9144,
             UnitId::Length_Meter,
         );
+    }
+
+    #[test]
+    fn approximate_comparisons_scale_tolerance_with_operand_magnitude() {
+        for (scale, within, beyond) in [
+            (1.0, 1.0 + 1e-14, 1.0 + 5e-14),
+            (1e-6, 1e-6 + 1e-20, 1e-6 + 5e-20),
+            (1e6, 1e6 + 1e-8, 1e6 + 5e-8),
+        ] {
+            assert_eq!(
+                call(
+                    "approx_le",
+                    &[ComputedItem::Float(within), ComputedItem::Float(scale)],
+                ),
+                ComputedItem::Boolean(true),
+            );
+            assert_eq!(
+                call(
+                    "approx_le",
+                    &[ComputedItem::Float(beyond), ComputedItem::Float(scale)],
+                ),
+                ComputedItem::Boolean(false),
+            );
+            assert_eq!(
+                call(
+                    "approx_ge",
+                    &[ComputedItem::Float(scale), ComputedItem::Float(within)],
+                ),
+                ComputedItem::Boolean(true),
+            );
+            assert_eq!(
+                call(
+                    "approx_ge",
+                    &[ComputedItem::Float(scale), ComputedItem::Float(beyond)],
+                ),
+                ComputedItem::Boolean(false),
+            );
+        }
+        assert_eq!(
+            call(
+                "approx_le",
+                &[
+                    ComputedItem::Float(f64::MAX),
+                    ComputedItem::Float(-f64::MAX)
+                ],
+            ),
+            ComputedItem::Boolean(false),
+        );
+        assert_eq!(
+            call(
+                "approx_ge",
+                &[
+                    ComputedItem::Float(-f64::MAX),
+                    ComputedItem::Float(f64::MAX)
+                ],
+            ),
+            ComputedItem::Boolean(false),
+        );
+    }
+
+    #[test]
+    fn approximate_comparisons_align_units_and_report_invalid_arguments() {
+        let seconds = ComputedItem::FloatWithUnit {
+            value: 1.0_f64.next_up(),
+            unit: UnitId::Time_Second,
+        };
+        let milliseconds = ComputedItem::FloatWithUnit {
+            value: 1000.0,
+            unit: UnitId::Time_Millisecond,
+        };
+        assert_eq!(
+            call("approx_le", &[seconds.clone(), milliseconds]),
+            ComputedItem::Boolean(true),
+        );
+
+        let definitions = default_function_definitions();
+        let function = definitions.get("approx_ge").unwrap();
+        for (operand, key) in [
+            (
+                ComputedItem::FloatWithUnit {
+                    value: 1.0,
+                    unit: UnitId::Length_Meter,
+                },
+                "expression_engine_function_incompatible_units",
+            ),
+            (
+                ComputedItem::Float(f64::INFINITY),
+                "expression_engine_function_argument_must_be_finite",
+            ),
+            (
+                ComputedItem::Integer(1),
+                "expression_engine_function_argument_must_be_float",
+            ),
+        ] {
+            assert_eq!(
+                function
+                    .call(&[seconds.clone(), operand])
+                    .unwrap_err()
+                    .translate_data()
+                    .message_key(),
+                key,
+            );
+        }
     }
 
     #[test]
