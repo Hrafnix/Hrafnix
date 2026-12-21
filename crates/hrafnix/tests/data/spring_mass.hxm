@@ -1,0 +1,300 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Spring-mass oscillator",
+      "description": "A translating mass attached to a fixed support through a linear spring.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "10.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.001",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "support",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "fixed_support",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Fixed support",
+          "description": "A stationary boundary for translational mechanical motion.",
+          "author": "Hrafnix",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": { "x": 0, "y": 4 },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": { "width": 24, "height": 16 },
+          "icon": { "type": "builtin" }
+        },
+        "required_port_groups": [],
+        "ports": [
+          {
+            "id": "mechanical",
+            "display_name": "Attachment",
+            "required": true,
+            "type": "power",
+            "kind": "translational_mechanical",
+            "gui_metadata": { "location": { "x": 24, "y": 8 } }
+          }
+        ],
+        "parameters": [
+          {
+            "key": "p_position",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Fixed position",
+              "default": "0.0",
+              "constraint": { "type": "none" },
+              "preferred_unit": "length_meter"
+            },
+            "value": "0.0",
+            "units": "u_length_meter"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "spring",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "linear_spring",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Linear spring",
+          "description": "A linear spring connecting two translational mechanical attachment points.",
+          "author": "Hrafnix",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": { "x": 80, "y": 4 },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": { "width": 32, "height": 16 },
+          "icon": { "type": "builtin" }
+        },
+        "required_port_groups": [],
+        "ports": [
+          {
+            "id": "a",
+            "display_name": "Left end",
+            "required": true,
+            "type": "power",
+            "kind": "translational_mechanical",
+            "gui_metadata": { "location": { "x": 0, "y": 8 } }
+          },
+          {
+            "id": "b",
+            "display_name": "Right end",
+            "required": true,
+            "type": "power",
+            "kind": "translational_mechanical",
+            "gui_metadata": { "location": { "x": 32, "y": 8 } }
+          }
+        ],
+        "parameters": [
+          {
+            "key": "p_stiffness",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stiffness",
+              "default": "100.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              },
+              "preferred_unit": "linear_stiffness_newton_per_meter"
+            },
+            "value": "100.0",
+            "units": "u_linear_stiffness_newton_per_meter"
+          },
+          {
+            "key": "p_rest_length",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Unstretched length",
+              "default": "0.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              },
+              "preferred_unit": "length_meter"
+            },
+            "value": "0.0",
+            "units": "u_length_meter"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "mass",
+        "source": {
+          "type": "builtin",
+          "plugin": "mechanical",
+          "component_key": "mass",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Mass",
+          "description": "A translating mass with two mechanical attachment points.",
+          "author": "Hrafnix",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": { "x": 160, "y": 0 },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": { "width": 32, "height": 24 },
+          "icon": { "type": "builtin" }
+        },
+        "required_port_groups": [],
+        "ports": [
+          {
+            "id": "a",
+            "display_name": "Left attachment",
+            "required": true,
+            "type": "power",
+            "kind": "translational_mechanical",
+            "gui_metadata": { "location": { "x": 0, "y": 12 } }
+          },
+          {
+            "id": "b",
+            "display_name": "Right attachment",
+            "required": false,
+            "type": "power",
+            "kind": "translational_mechanical",
+            "gui_metadata": { "location": { "x": 32, "y": 12 } }
+          }
+        ],
+        "parameters": [
+          {
+            "key": "p_mass",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Mass",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "mass_kilogram"
+            },
+            "value": "1.0",
+            "units": "u_mass_kilogram"
+          },
+          {
+            "key": "p_initial_position",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Initial position",
+              "default": "0.0",
+              "constraint": { "type": "none" },
+              "preferred_unit": "length_meter"
+            },
+            "value": "0.1",
+            "units": "u_length_meter"
+          },
+          {
+            "key": "p_initial_velocity",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Initial velocity",
+              "default": "0.0",
+              "constraint": { "type": "none" },
+              "preferred_unit": "speed_meter_per_second"
+            },
+            "value": "0.0",
+            "units": "u_speed_meter_per_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "support",
+        "source_port": "mechanical",
+        "destination_component": "spring",
+        "destination_port": "a",
+        "line": { "midpoints": [] }
+      },
+      {
+        "source_component": "spring",
+        "source_port": "b",
+        "destination_component": "mass",
+        "destination_port": "a",
+        "line": { "midpoints": [] }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}
