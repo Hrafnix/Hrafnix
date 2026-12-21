@@ -11,7 +11,7 @@ use crate::{
     BasicInputData, ComputedItem, ComputedTable, ComputedTableWithUnits, ObjectItemInputData,
     TableInputData, TableWithUnitsInputData,
 };
-use hrafnix_common::math::canonicalize_f64;
+use hrafnix_common::math::{canonicalize_f64, f64_to_ordered_bits};
 use hrafnix_datastore::definition::{
     IntegerConstraintEnum, NumberConstraintEnum, NumberWithUnitsDefinition, TableColumnRequirement,
 };
@@ -1633,16 +1633,6 @@ fn unit_conversion_error(
     .with_param("error", error)
     .with_extra_detail(underline_string(source.clone(), &SpanSet::from_span(span)))
     .build()
-}
-
-/// Maps a finite `f64` to a `u64` whose natural order matches numerical order.
-const fn f64_to_ordered_bits(value: f64) -> u64 {
-    let bits = canonicalize_f64(value).to_bits();
-    if (bits >> 63) != 0 {
-        !bits
-    } else {
-        bits ^ (1_u64 << 63)
-    }
 }
 
 /// Reverses [`f64_to_ordered_bits`] for any bit pattern in `f64::MIN..=f64::MAX`.
