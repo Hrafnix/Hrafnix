@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 298] = [
+const TRANSLATION_KEYS: [&str; 305] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -277,9 +277,14 @@ const TRANSLATION_KEYS: [&str; 298] = [
     "files_unknown_port_type",
     "hrafnix_about",
     "hrafnix_arguments",
+    "hrafnix_check",
+    "hrafnix_check_path",
     "hrafnix_commands",
+    "hrafnix_debug",
     "hrafnix_error",
+    "hrafnix_error_current_dir",
     "hrafnix_error_invalid_input",
+    "hrafnix_error_invalid_utf8_path",
     "hrafnix_error_invalid_value",
     "hrafnix_error_similar_argument",
     "hrafnix_error_similar_subcommand",
@@ -288,6 +293,7 @@ const TRANSLATION_KEYS: [&str; 298] = [
     "hrafnix_error_value_required",
     "hrafnix_format",
     "hrafnix_help",
+    "hrafnix_info",
     "hrafnix_language",
     "hrafnix_more_information",
     "hrafnix_new",
@@ -297,6 +303,7 @@ const TRANSLATION_KEYS: [&str; 298] = [
     "hrafnix_tip",
     "hrafnix_usage",
     "hrafnix_version",
+    "hrafnix_warning",
     "keys_identifier_empty",
     "keys_identifier_invalid_character",
     "keys_identifier_invalid_prefix",

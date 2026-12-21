@@ -1,4 +1,4 @@
-//! Integration tests for the Hrafnix command-line interface.
+//! Integration tests for CLI help, version, subcommand dispatch, and localization.
 
 use std::process::Command;
 
@@ -42,21 +42,30 @@ fn reports_the_package_name_and_version() {
 #[test]
 fn localizes_help_for_each_supported_language() {
     for (language, expected_description) in [
-        ("en", "Create, format, and simulate Hrafnix projects."),
-        ("zh", "创建、格式化和模拟 Hrafnix 项目。"),
+        (
+            "en",
+            "Create, check, format, and simulate Hrafnix projects.",
+        ),
+        ("zh", "创建、检查、格式化和模拟 Hrafnix 项目。"),
         (
             "de",
-            "Hrafnix-Projekte erstellen, formatieren und simulieren.",
+            "Hrafnix-Projekte erstellen, prüfen, formatieren und simulieren.",
         ),
-        ("es", "Cree, dé formato y simule proyectos de Hrafnix."),
-        ("fr", "Crée, formate et simule des projets Hrafnix."),
+        (
+            "es",
+            "Cree, compruebe, dé formato y simule proyectos de Hrafnix.",
+        ),
+        (
+            "fr",
+            "Crée, vérifie, formate et simule des projets Hrafnix.",
+        ),
         (
             "ja",
-            "Hrafnix プロジェクトを作成、整形、シミュレートします。",
+            "Hrafnix プロジェクトを作成、検証、整形、シミュレートします。",
         ),
         (
             "ko",
-            "Hrafnix 프로젝트를 생성, 서식 지정 및 시뮬레이션합니다.",
+            "Hrafnix 프로젝트를 생성, 검사, 서식 지정 및 시뮬레이션합니다.",
         ),
     ] {
         let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
@@ -186,7 +195,7 @@ fn selects_the_first_supported_language_from_language_preferences() {
     assert!(output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stdout)
-            .contains("Hrafnix-Projekte erstellen, formatieren und simulieren.")
+            .contains("Hrafnix-Projekte erstellen, prüfen, formatieren und simulieren.")
     );
 }
 
@@ -205,7 +214,7 @@ fn shows_localized_help_when_no_command_is_given() {
     assert!(output.status.success());
     assert!(
         String::from_utf8_lossy(&output.stdout)
-            .contains("Hrafnix-Projekte erstellen, formatieren und simulieren.")
+            .contains("Hrafnix-Projekte erstellen, prüfen, formatieren und simulieren.")
     );
     assert!(String::from_utf8_lossy(&output.stdout).contains("Befehle:"));
     assert!(String::from_utf8_lossy(&output.stdout).contains("Optionen:"));

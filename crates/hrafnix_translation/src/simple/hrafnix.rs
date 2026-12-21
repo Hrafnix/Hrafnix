@@ -6,21 +6,30 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
     translation_map.set_translation_key(
         "hrafnix_about",
         HashMap::from([
-            ("en", "Create, format, and simulate Hrafnix projects."),
-            ("zh", "创建、格式化和模拟 Hrafnix 项目。"),
+            (
+                "en",
+                "Create, check, format, and simulate Hrafnix projects.",
+            ),
+            ("zh", "创建、检查、格式化和模拟 Hrafnix 项目。"),
             (
                 "de",
-                "Hrafnix-Projekte erstellen, formatieren und simulieren.",
+                "Hrafnix-Projekte erstellen, prüfen, formatieren und simulieren.",
             ),
-            ("es", "Cree, dé formato y simule proyectos de Hrafnix."),
-            ("fr", "Crée, formate et simule des projets Hrafnix."),
+            (
+                "es",
+                "Cree, compruebe, dé formato y simule proyectos de Hrafnix.",
+            ),
+            (
+                "fr",
+                "Crée, vérifie, formate et simule des projets Hrafnix.",
+            ),
             (
                 "ja",
-                "Hrafnix プロジェクトを作成、整形、シミュレートします。",
+                "Hrafnix プロジェクトを作成、検証、整形、シミュレートします。",
             ),
             (
                 "ko",
-                "Hrafnix 프로젝트를 생성, 서식 지정 및 시뮬레이션합니다.",
+                "Hrafnix 프로젝트를 생성, 검사, 서식 지정 및 시뮬레이션합니다.",
             ),
         ]),
     );
@@ -46,6 +55,51 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("fr", "Crée un nouveau projet Hrafnix"),
             ("ja", "新しい Hrafnix プロジェクトを作成します"),
             ("ko", "새 Hrafnix 프로젝트를 생성합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_check",
+        HashMap::from([
+            ("en", "Checks all models in a Hrafnix project"),
+            ("zh", "检查 Hrafnix 项目中的所有模型"),
+            ("de", "Prüft alle Modelle in einem Hrafnix-Projekt"),
+            (
+                "es",
+                "Comprueba todos los modelos de un proyecto de Hrafnix",
+            ),
+            ("fr", "Vérifie tous les modèles d’un projet Hrafnix"),
+            ("ja", "Hrafnix プロジェクト内のすべてのモデルを検証します"),
+            ("ko", "Hrafnix 프로젝트의 모든 모델을 검사합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_check_path",
+        HashMap::from([
+            (
+                "en",
+                "Path to the Hrafnix project directory (defaults to the current directory)",
+            ),
+            ("zh", "Hrafnix 项目目录的路径（默认为当前目录）"),
+            (
+                "de",
+                "Pfad zum Hrafnix-Projektverzeichnis (Standard: aktuelles Verzeichnis)",
+            ),
+            (
+                "es",
+                "Ruta al directorio del proyecto de Hrafnix (predeterminada: directorio actual)",
+            ),
+            (
+                "fr",
+                "Chemin vers le répertoire du projet Hrafnix (par défaut : répertoire courant)",
+            ),
+            (
+                "ja",
+                "Hrafnix プロジェクトディレクトリへのパス（既定: 現在のディレクトリ）",
+            ),
+            (
+                "ko",
+                "Hrafnix 프로젝트 디렉터리 경로(기본값: 현재 디렉터리)",
+            ),
         ]),
     );
     translation_map.set_translation_key(
@@ -178,6 +232,42 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         ]),
     );
     translation_map.set_translation_key(
+        "hrafnix_debug",
+        HashMap::from([
+            ("en", "debug"),
+            ("zh", "调试"),
+            ("de", "Debug"),
+            ("es", "depuración"),
+            ("fr", "débogage"),
+            ("ja", "デバッグ"),
+            ("ko", "디버그"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_info",
+        HashMap::from([
+            ("en", "info"),
+            ("zh", "信息"),
+            ("de", "Info"),
+            ("es", "información"),
+            ("fr", "info"),
+            ("ja", "情報"),
+            ("ko", "정보"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_warning",
+        HashMap::from([
+            ("en", "warning"),
+            ("zh", "警告"),
+            ("de", "Warnung"),
+            ("es", "advertencia"),
+            ("fr", "avertissement"),
+            ("ja", "警告"),
+            ("ko", "경고"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "hrafnix_error",
         HashMap::from([
             ("en", "error"),
@@ -301,6 +391,39 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("fr", "un argument similaire existe : %{values}"),
             ("ja", "似た引数があります: %{values}"),
             ("ko", "비슷한 인수가 있습니다: %{values}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_error_invalid_utf8_path",
+        HashMap::from([
+            ("en", "path '%{path}' is not valid UTF-8"),
+            ("zh", "路径“%{path}”不是有效的 UTF-8"),
+            ("de", "Pfad „%{path}“ ist kein gültiges UTF-8"),
+            ("es", "la ruta «%{path}» no es UTF-8 válida"),
+            ("fr", "le chemin « %{path} » n’est pas un UTF-8 valide"),
+            ("ja", "パス「%{path}」は有効な UTF-8 ではありません"),
+            ("ko", "경로 '%{path}'은(는) 유효한 UTF-8이 아닙니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_error_current_dir",
+        HashMap::from([
+            ("en", "failed to determine the current working directory"),
+            ("zh", "无法确定当前工作目录"),
+            (
+                "de",
+                "aktuelles Arbeitsverzeichnis konnte nicht ermittelt werden",
+            ),
+            (
+                "es",
+                "no se pudo determinar el directorio de trabajo actual",
+            ),
+            (
+                "fr",
+                "impossible de déterminer le répertoire de travail courant",
+            ),
+            ("ja", "現在の作業ディレクトリを特定できませんでした"),
+            ("ko", "현재 작업 디렉터리를 확인할 수 없습니다"),
         ]),
     );
     translation_map.set_translation_key(
