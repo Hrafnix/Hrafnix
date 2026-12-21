@@ -102,9 +102,8 @@ confidence-threshold = 0.8
 # Allow 1 or more licenses on a per-crate basis, so that particular licenses
 # aren't accepted for every possible crate as with the normal allow list
 exceptions = [
-    # Each entry is the crate and version constraint, and its specific allow
-    # list
-    #{ allow = ["Zlib"], crate = "adler32" },
+    # PyO3's build-time target detection dependency.
+    { crate = "target-lexicon@0.13.6", allow = ["Apache-2.0 WITH LLVM-exception"] },
 ]
 
 # Some crates don't have (easily) machine readable licensing information,
