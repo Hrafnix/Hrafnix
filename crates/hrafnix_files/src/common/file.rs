@@ -304,6 +304,148 @@ pub(crate) fn write_string_to_file(
     Ok(())
 }
 
+/// Atomically and exclusively creates a new file at `path` containing the exact UTF-8
+/// bytes of `contents`, failing with `files_io_already_exists` if `path` already exists.
+///
+/// The contents are written and synced to a hidden temporary file beside `path`, which
+/// is then hard-linked into place. Linking fails if `path` exists (including dangling
+/// symbolic links), so concurrent creators cannot overwrite each other and readers never
+/// observe a partially written file. File systems without hard-link support fall back to
+/// exclusive direct creation, which is still never-overwriting but not atomic.
+///
+/// A `files_io_replaced_sync_failed` error means `path` was created but syncing its
+/// parent directory failed.
+pub(crate) fn write_new_string_to_file(contents: &str, path: &Utf8Path) -> Result<(), Message> {
+    if u64::try_from(contents.len()).map_or(true, |length| length > MAX_FILE_SIZE) {
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::File,
+            "files_io_file_too_large",
+        )
+        .with_param("path", path.as_str())
+        .with_extra_detail(Some(
+            format!("file exceeds the {MAX_FILE_SIZE}-byte size limit").into(),
+        ))
+        .build());
+    }
+
+    #[cfg(unix)]
+    let parent_directory =
+        open_parent_directory(path).map_err(|error| file_io_error(path, &error))?;
+    #[cfg(not(unix))]
+    check_parent_directory(path).map_err(|error| file_io_error(path, &error))?;
+
+    let (temporary_path, mut file) = create_temporary_file(path)?;
+    let write_result = file
+        .write_all(contents.as_bytes())
+        .and_then(|()| sync_best_effort(&file));
+    drop(file);
+    let link_result = match write_result {
+        Ok(()) => fs::hard_link(&temporary_path, path).map_err(LinkFailure::Link),
+        Err(error) => Err(LinkFailure::Write(error)),
+    };
+    let cleanup_result = fs::remove_file(&temporary_path);
+    match link_result {
+        Ok(()) => {}
+        Err(LinkFailure::Link(error)) if is_hard_link_unsupported(&error) => {
+            write_new_string_directly(contents, path)?;
+        }
+        Err(LinkFailure::Link(error) | LinkFailure::Write(error)) => {
+            if let Err(cleanup_error) = cleanup_result {
+                return Err(file_io_error(
+                    path,
+                    &io::Error::new(
+                        error.kind(),
+                        format!("{error}; temporary file cleanup failed: {cleanup_error}"),
+                    ),
+                ));
+            }
+            return Err(file_io_error(path, &error));
+        }
+    }
+
+    #[cfg(unix)]
+    sync_parent_directory(path, &parent_directory)?;
+
+    Ok(())
+}
+
+/// Distinguishes a temporary-file write or sync failure from a hard-link failure.
+enum LinkFailure {
+    /// Writing or syncing the temporary file failed.
+    Write(io::Error),
+    /// Hard-linking the temporary file into place failed.
+    Link(io::Error),
+}
+
+/// Recognizes hard-link errors from file systems that cannot create hard links.
+///
+/// FAT and exFAT report `EPERM` on Linux and `ENOTSUP` on Apple platforms; Windows
+/// reports `ERROR_INVALID_FUNCTION` or `ERROR_NOT_SUPPORTED`. Treating permission errors
+/// as unsupported is safe because the fallback still uses exclusive creation.
+fn is_hard_link_unsupported(error: &io::Error) -> bool {
+    if matches!(
+        error.kind(),
+        ErrorKind::Unsupported | ErrorKind::PermissionDenied
+    ) {
+        return true;
+    }
+    #[cfg(target_vendor = "apple")]
+    {
+        const ENOTSUP: i32 = 45;
+        const EOPNOTSUPP: i32 = 102;
+        if matches!(error.raw_os_error(), Some(ENOTSUP | EOPNOTSUPP)) {
+            return true;
+        }
+    }
+    #[cfg(target_os = "linux")]
+    {
+        const EOPNOTSUPP: i32 = 95;
+        if error.raw_os_error() == Some(EOPNOTSUPP) {
+            return true;
+        }
+    }
+    #[cfg(windows)]
+    {
+        const ERROR_INVALID_FUNCTION: i32 = 1;
+        const ERROR_NOT_SUPPORTED: i32 = 50;
+        if matches!(
+            error.raw_os_error(),
+            Some(ERROR_INVALID_FUNCTION | ERROR_NOT_SUPPORTED)
+        ) {
+            return true;
+        }
+    }
+    false
+}
+
+/// Exclusively creates `path` and writes `contents` into it, removing the partial file
+/// if writing or syncing fails.
+fn write_new_string_directly(contents: &str, path: &Utf8Path) -> Result<(), Message> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(path)
+        .map_err(|error| file_io_error(path, &error))?;
+    let write_result = file
+        .write_all(contents.as_bytes())
+        .and_then(|()| sync_best_effort(&file));
+    drop(file);
+    if let Err(error) = write_result {
+        if let Err(cleanup_error) = fs::remove_file(path) {
+            return Err(file_io_error(
+                path,
+                &io::Error::new(
+                    error.kind(),
+                    format!("{error}; cleanup failed: {cleanup_error}"),
+                ),
+            ));
+        }
+        return Err(file_io_error(path, &error));
+    }
+    Ok(())
+}
+
 /// Refuses to replace an existing regular file or symbolic link target marked read-only.
 ///
 /// Directory write access otherwise allows replacing a read-only file on Unix.
@@ -913,6 +1055,26 @@ mod tests {
                 assert_ne!(translated, english, "{language}");
             }
         }
+    }
+
+    #[test]
+    fn only_link_capability_errors_fall_back_to_direct_creation() {
+        assert!(is_hard_link_unsupported(&io::Error::from(
+            ErrorKind::Unsupported
+        )));
+        assert!(is_hard_link_unsupported(&io::Error::from(
+            ErrorKind::PermissionDenied
+        )));
+        #[cfg(target_vendor = "apple")]
+        assert!(is_hard_link_unsupported(&io::Error::from_raw_os_error(45)));
+        #[cfg(target_os = "linux")]
+        assert!(is_hard_link_unsupported(&io::Error::from_raw_os_error(95)));
+        assert!(!is_hard_link_unsupported(&io::Error::from(
+            ErrorKind::AlreadyExists
+        )));
+        assert!(!is_hard_link_unsupported(&io::Error::from(
+            ErrorKind::NotFound
+        )));
     }
 
     #[test]

@@ -3,7 +3,9 @@
 use super::common::{self, TestDirectory};
 use hrafnix_domain::project::PackageVersion;
 use hrafnix_files::data::project::{ProjectFile, ProjectPackage};
-use hrafnix_files::formats::project::{read_project_file, write_project_file};
+use hrafnix_files::formats::project::{
+    initialize_project, project_file_exists, read_project_file, write_project_file,
+};
 use hrafnix_keys::ProjectKey;
 use hrafnix_message::message::{MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
@@ -13,6 +15,111 @@ use std::{collections::BTreeMap, fs};
 /// A minimal version 1 project manifest.
 const MANIFEST: &str =
     "file-version = \"1\"\n\n[package]\nname = \"example\"\nversion = \"3.2.1\"\n";
+
+#[test]
+fn initialize_project_scaffolds_layout_and_rejects_existing_manifest() {
+    let directory = TestDirectory::new();
+    let root = directory.path.join("oscillator");
+    let project = ProjectFile::new(
+        ProjectPackage::new(
+            ProjectKey::new("oscillator".into()).unwrap(),
+            PackageVersion::new(),
+        ),
+        BTreeMap::new(),
+    );
+
+    assert_eq!(project_file_exists(&root), Ok(false));
+    initialize_project(&project, &root).unwrap();
+    assert_eq!(project_file_exists(&root), Ok(true));
+    assert!(root.join("models").is_dir());
+    assert!(root.join("components").is_dir());
+    assert!(root.join("data").is_dir());
+    assert_eq!(read_project_file(&root), Ok(project.clone()));
+
+    let error = initialize_project(&project, &root).unwrap_err();
+    assert_eq!(
+        error.translate_data().message_key().as_str(),
+        "files_io_already_exists"
+    );
+}
+
+#[test]
+fn initialize_project_can_be_retried_after_layout_failure() {
+    let directory = TestDirectory::new();
+    let root = directory.path.join("blocked");
+    fs::create_dir(&root).unwrap();
+    fs::write(root.join("data"), "not a directory").unwrap();
+    let project = ProjectFile::new(
+        ProjectPackage::new(
+            ProjectKey::new("blocked".into()).unwrap(),
+            PackageVersion::new(),
+        ),
+        BTreeMap::new(),
+    );
+
+    assert!(initialize_project(&project, &root).is_err());
+    assert_eq!(project_file_exists(&root), Ok(false));
+
+    fs::remove_file(root.join("data")).unwrap();
+    initialize_project(&project, &root).unwrap();
+    assert!(root.join("models").is_dir());
+    assert!(root.join("components").is_dir());
+    assert!(root.join("data").is_dir());
+    assert_eq!(read_project_file(&root), Ok(project));
+}
+
+#[test]
+fn concurrent_initialize_project_never_overwrites_winner() {
+    let directory = TestDirectory::new();
+    let root = directory.path.join("raced_project");
+    let barrier = std::sync::Barrier::new(2);
+    let alpha = ProjectFile::new(
+        ProjectPackage::new(
+            ProjectKey::new("alpha".into()).unwrap(),
+            PackageVersion::new(),
+        ),
+        BTreeMap::new(),
+    );
+    let beta = ProjectFile::new(
+        ProjectPackage::new(
+            ProjectKey::new("beta".into()).unwrap(),
+            PackageVersion::new(),
+        ),
+        BTreeMap::new(),
+    );
+
+    let (first, second) = std::thread::scope(|scope| {
+        let handle = scope.spawn(|| {
+            barrier.wait();
+            initialize_project(&alpha, &root)
+        });
+        barrier.wait();
+        let second = initialize_project(&beta, &root);
+        let first = handle.join().unwrap();
+        (first, second)
+    });
+
+    match (first, second) {
+        (Ok(()), Err(error)) => {
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_already_exists"
+            );
+            assert_eq!(read_project_file(&root), Ok(alpha));
+        }
+        (Err(error), Ok(())) => {
+            assert_eq!(
+                error.translate_data().message_key().as_str(),
+                "files_io_already_exists"
+            );
+            assert_eq!(read_project_file(&root), Ok(beta));
+        }
+        (first, second) => panic!("expected exactly one winner, got ({first:?}, {second:?})"),
+    }
+    assert!(root.join("models").is_dir());
+    assert!(root.join("components").is_dir());
+    assert!(root.join("data").is_dir());
+}
 
 #[test]
 fn validate_accepts_constructed_projects_without_changing_file_data() {
