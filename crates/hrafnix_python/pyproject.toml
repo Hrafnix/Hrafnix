@@ -1,0 +1,14 @@
+[build-system]
+requires = ["maturin>=1.9,<2"]
+build-backend = "maturin"
+
+[project]
+name = "hrafnix"
+description = "Python API for authoring Hrafnix projects, models, and components"
+requires-python = ">=3.9"
+dynamic = ["version"]
+
+[tool.maturin]
+python-source = "python"
+module-name = "hrafnix._native"
+locked = true

@@ -1,4 +1,6 @@
 use crate::common;
+pub use crate::instance_edit::ComponentEditError;
+use crate::instance_edit::{instantiate_builtin, set_parameters};
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
 use camino::{Utf8Path, Utf8PathBuf};
@@ -8,7 +10,8 @@ use hrafnix_datastore::definition::{
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
     BackgroundDecoration, ComponentInstance, Connection, ConnectionEndpoint, ConnectionLine,
-    ForegroundDecoration, GuiMetadata, InterfaceComponent, Metadata, Port, Translations,
+    ForegroundDecoration, GuiMetadata, InterfaceComponent, Metadata, Port, Position, Rotation,
+    Translations,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
@@ -17,13 +20,14 @@ use hrafnix_domain::{
 };
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::component_file_exists;
-use hrafnix_keys::{ComponentKey, PortKey};
+use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PortKey};
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::{ShareableString, SharedStringStore, SharedStringTranslationMap};
 use hrafnix_validation::file_level_validation::{FileValidationMode, validate_component_snapshot};
 use parking_lot::{Mutex, RwLock};
+use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// Shared user-component snapshots, with an independent lock for each editable field.
@@ -669,6 +673,22 @@ impl ComponentData {
             common::remove_dangling_connections(&mut connections, updated);
         }
         Ok(())
+    }
+
+    /// Edits only the identified instance's parameters under the document edit lock.
+    fn set_component_parameters(
+        &self,
+        id: &ComponentKey,
+        parameters: BTreeMap<String, String>,
+    ) -> Result<(), ComponentEditError> {
+        let _edits = self.edits.lock();
+        let mut components = self.components.write();
+        let interfaces = self.interface_components.read();
+        let index = Self::removable_instance_index(&components, &interfaces, id)?;
+        let instance = components.get_mut(index).ok_or_else(|| {
+            common::component_not_found(id, "design_component_instance_not_found")
+        })?;
+        set_parameters(instance, parameters, self.shared_string_store())
     }
 
     /// Refreshes a nested instance from its local file or registered built-in under the edit lock.
@@ -1626,6 +1646,37 @@ impl Component {
         self.data.add_component(component)
     }
 
+    /// Places an exact built-in version with defaults and numeric expression overrides.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an unregistered built-in, an invalid override, or an occupied instance ID.
+    pub fn add_builtin_component(
+        &self,
+        key: &BuiltinComponentKey,
+        id: ComponentKey,
+        position: Position,
+        rotation: Rotation,
+        parameters: BTreeMap<String, String>,
+    ) -> Result<(), ComponentEditError> {
+        let instance = instantiate_builtin(key, id, position, rotation, parameters)?;
+        self.add_component(instance)?;
+        Ok(())
+    }
+
+    /// Updates numeric expressions on a nested instance without changing its connections.
+    ///
+    /// # Errors
+    ///
+    /// Rejects an unknown or ambiguous instance or an invalid override without changing state.
+    pub fn set_component_parameters(
+        &self,
+        id: &ComponentKey,
+        parameters: BTreeMap<String, String>,
+    ) -> Result<(), ComponentEditError> {
+        self.data.set_component_parameters(id, parameters)
+    }
+
     /// Removes a nested instance and its incident connections atomically.
     ///
     /// # Errors
@@ -1742,6 +1793,12 @@ impl Component {
     #[must_use]
     pub const fn shared_string_store(&self) -> &SharedStringStore {
         self.data.shared_string_store()
+    }
+
+    /// Returns the owning project's translation catalog.
+    #[must_use]
+    pub const fn translation_map(&self) -> &SharedStringTranslationMap {
+        self.data.project_data.translation_map()
     }
 
     /// Returns detached descriptive metadata.

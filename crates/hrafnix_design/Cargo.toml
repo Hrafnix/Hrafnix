@@ -10,6 +10,7 @@ publish.workspace = true
 camino.workspace = true
 parking_lot.workspace = true
 
+hrafnix_built_in_registry.workspace = true
 hrafnix_common.workspace = true
 hrafnix_datastore.workspace = true
 hrafnix_domain.workspace = true

@@ -1,0 +1,14 @@
+[project]
+name = "hrafnix-workspace"
+version = "0.1.0"
+requires-python = ">=3.9"
+dependencies = ["hrafnix"]
+
+[tool.uv]
+package = false
+
+[tool.uv.sources]
+hrafnix = { workspace = true }
+
+[tool.uv.workspace]
+members = ["crates/hrafnix_python"]

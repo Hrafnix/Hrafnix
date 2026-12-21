@@ -23,6 +23,53 @@ It's a Cargo workspace with these crates:
 - `hrafnix_translation` – the application's built-in English translation catalog.
 - `hrafnix_files` – project, model, and component files.
 - `hrafnix_built_in_registry` – registry of the application's built-in components.
+- `hrafnix_design` – editing, persistence, and validation for projects, models, and components.
+- `hrafnix_python` – PyO3 bindings for the design API.
+
+## Python API
+
+With [uv](https://docs.astral.sh/uv/) and the Rust toolchain installed, run
+these commands from the repository root. uv creates `.venv` with Python 3.9
+or later and builds the local PyO3 bindings.
+
+```sh
+uv sync --locked
+uv run --locked python
+```
+
+After changing Rust sources, rebuild the bindings with
+`uv sync --locked --reinstall-package hrafnix`. To install without uv, use:
+
+```sh
+python -m pip install ./crates/hrafnix_python
+```
+
+```python
+from hrafnix import Project
+
+project = Project.create("demo", "demo")
+project.save()
+model = project.open_model("example.hxm")
+model.name = "Example"
+model.author = "Engineering"
+model.save()
+
+for diagnostic in model.validate():
+    print(diagnostic.level, diagnostic.message)
+```
+
+Use `Project.open()` for existing projects and `open_component("example.hxc")`
+for component definitions. Opening a missing document creates an in-memory
+draft; it is not written until `save()` or `save_as()`. Both document types
+support `reload()`, `revert_to_last_save()`, and `is_dirty`.
+
+`validate(mode="full")` returns `Diagnostic` objects without saving. The other
+modes are `"save"`, `"structure"`, and `"expression"`. Failed design
+operations raise `HrafnixError` with a `diagnostics` list.
+
+The Python package in `crates/hrafnix_python/python/hrafnix/` re-exports the
+Rust bindings and ships type stubs for IDE completion and type checking.
+Keep its `__init__.pyi` in sync with changes to the public Python API.
 
 ## Status
 
@@ -34,6 +81,12 @@ Don't expect much. This may not be stable anytime soon.
 
 ```
 cargo test --workspace
+```
+
+Run the Python integration tests from the repository root:
+
+```sh
+uv run --locked python -m unittest discover -s crates/hrafnix_python/tests
 ```
 
 ## License
