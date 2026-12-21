@@ -19,7 +19,8 @@ use pyo3::prelude::*;
 
 /// Author Hrafnix projects, models, and components from Python.
 #[pymodule]
-fn hrafnix(module: &Bound<'_, PyModule>) -> PyResult<()> {
+#[pyo3(name = "_native")]
+fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyProject>()?;
     module.add_class::<PyModel>()?;
     module.add_class::<PyComponent>()?;
