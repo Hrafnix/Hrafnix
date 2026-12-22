@@ -1,7 +1,14 @@
 from os import PathLike
 from typing import Literal, NoReturn, final
 
-__all__ = ["Project", "Model", "Component", "Diagnostic", "HrafnixError"]
+__all__ = [
+    "Project",
+    "Model",
+    "Component",
+    "Connection",
+    "Diagnostic",
+    "HrafnixError",
+]
 
 _ProjectPath = str | PathLike[str]
 _ValidationMode = Literal["save", "structure", "expression", "full"]
@@ -70,8 +77,27 @@ class Model:
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]
     ) -> None: ...
+    def connections(self, /) -> list[Connection]: ...
     def connect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> None: ...
+    def disconnect(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> Connection: ...
+    def set_connection_endpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        new_source: tuple[str, str],
+        new_destination: tuple[str, str],
+    ) -> None: ...
+    def set_connection_midpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        midpoints: list[tuple[int, int]],
     ) -> None: ...
     def save(self, /) -> None: ...
     def save_as(self, /, file_name: str) -> None: ...
@@ -119,8 +145,27 @@ class Component:
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]
     ) -> None: ...
+    def connections(self, /) -> list[Connection]: ...
     def connect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> None: ...
+    def disconnect(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> Connection: ...
+    def set_connection_endpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        new_source: tuple[str, str],
+        new_destination: tuple[str, str],
+    ) -> None: ...
+    def set_connection_midpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        midpoints: list[tuple[int, int]],
     ) -> None: ...
     def save(self, /) -> None: ...
     def save_as(self, /, file_name: str) -> None: ...
@@ -128,6 +173,16 @@ class Component:
     def revert_to_last_save(self, /) -> None: ...
     def validate(self, /, mode: _ValidationMode = "full") -> list[Diagnostic]: ...
     def check_component_sources(self, /) -> None: ...
+
+@final
+class Connection:
+    def __new__(cls, _private: NoReturn, /) -> Connection: ...
+    @property
+    def source(self) -> tuple[str, str]: ...
+    @property
+    def destination(self) -> tuple[str, str]: ...
+    @property
+    def midpoints(self) -> list[tuple[int, int]]: ...
 
 @final
 class Diagnostic:

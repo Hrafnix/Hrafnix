@@ -5,7 +5,7 @@ from importlib.resources import files
 from pathlib import Path
 from typing import get_type_hints
 
-from hrafnix import Component, Diagnostic, HrafnixError, Model, Project
+from hrafnix import Component, Connection, Diagnostic, HrafnixError, Model, Project
 
 
 class PackageTests(unittest.TestCase):
@@ -387,3 +387,48 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(diagnostic.file_path, str(path))
         self.assertIn("Capacity is exceeded.", diagnostic.message)
         self.assertFalse(model.is_dirty)
+
+    def test_inspect_and_edit_connections_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+        for kind, filename in (("model", "wires.hxm"), ("component", "wires.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                doc.add_builtin_component(
+                    "support", "mechanical", "fixed_support", 1, (0, 4)
+                )
+                doc.add_builtin_component(
+                    "spring", "mechanical", "linear_spring", 1, (80, 4)
+                )
+                doc.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+                doc.connect(("support", "mechanical"), ("spring", "a"))
+
+                (wire,) = doc.connections()
+                self.assertIsInstance(wire, Connection)
+                self.assertEqual(wire.source, ("support", "mechanical"))
+                self.assertEqual(wire.destination, ("spring", "a"))
+                self.assertEqual(wire.midpoints, [])
+
+                doc.set_connection_midpoints(
+                    ("support", "mechanical"),
+                    ("spring", "a"),
+                    [(40, 4), (40, 4), (60, 4)],
+                )
+                (routed,) = doc.connections()
+                self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
+
+                doc.set_connection_endpoints(
+                    ("support", "mechanical"),
+                    ("spring", "a"),
+                    ("support", "mechanical"),
+                    ("mass", "a"),
+                )
+                (reconnected,) = doc.connections()
+                self.assertEqual(reconnected.destination, ("mass", "a"))
+
+                removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
+                self.assertEqual(removed, reconnected)
+                self.assertEqual(doc.connections(), [])
+
+                with self.assertRaises(HrafnixError):
+                    doc.disconnect(("support", "mechanical"), ("mass", "a"))

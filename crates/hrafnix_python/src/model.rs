@@ -1,5 +1,7 @@
 use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
-use super::instance::{builtin_key, component_edit_error, connection_endpoint};
+use super::instance::{
+    Connection, builtin_key, component_edit_error, connection_endpoint, positions,
+};
 use camino::Utf8Path;
 use hrafnix_design::model::Model;
 use hrafnix_domain::constant::{Position, Rotation};
@@ -134,6 +136,15 @@ impl PyModel {
             .map_err(|error| component_edit_error(error, translations))
     }
 
+    /// Returns snapshots of all connections in the model.
+    fn connections(&self) -> Vec<Connection> {
+        self.inner
+            .connections()
+            .iter()
+            .map(Connection::from_domain)
+            .collect()
+    }
+
     /// Connects two ports specified as (component ID, port ID) pairs.
     fn connect(&self, source: (String, String), destination: (String, String)) -> PyResult<()> {
         let translations = self.inner.translation_map();
@@ -141,6 +152,63 @@ impl PyModel {
             .and_then(|source| {
                 self.inner
                     .add_connection(source, connection_endpoint(destination)?)
+            })
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Removes and returns the connection matching the directed endpoints.
+    fn disconnect(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+    ) -> PyResult<Connection> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                let destination = connection_endpoint(destination)?;
+                self.inner.remove_connection(&source, &destination)
+            })
+            .map(|removed| Connection::from_domain(&removed))
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Reconnects an existing connection to new endpoints.
+    fn set_connection_endpoints(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+        new_source: (String, String),
+        new_destination: (String, String),
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                let destination = connection_endpoint(destination)?;
+                let new_source = connection_endpoint(new_source)?;
+                let new_destination = connection_endpoint(new_destination)?;
+                self.inner.set_connection_endpoints(
+                    &source,
+                    &destination,
+                    new_source,
+                    new_destination,
+                )
+            })
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Updates the drawing midpoints on an existing connection.
+    fn set_connection_midpoints(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+        midpoints: Vec<(i32, i32)>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                let destination = connection_endpoint(destination)?;
+                self.inner
+                    .set_connection_midpoints(&source, &destination, positions(midpoints))
             })
             .map_err(|error| message_error(&error, translations))
     }
