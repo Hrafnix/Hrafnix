@@ -96,6 +96,14 @@ class Model:
         """Update selected unit IDs for unit-bearing global settings atomically."""
         self._inner.set_global_setting_units(units)
 
+    def constraints(self, /) -> list[_internal.Constraint]:
+        """Return the model's declarative constraints."""
+        return self._inner.constraints()
+
+    def set_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+        """Replace the model's declarative constraints."""
+        self._inner.set_constraints(constraints)
+
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return snapshots of all component instances in the model."""
         return self._inner.components()

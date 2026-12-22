@@ -1,3 +1,4 @@
+use super::constraint::Constraint;
 use super::diagnostics::{
     Diagnostic, collector_error, message_error, standalone_message_error, validation_mode,
 };
@@ -255,6 +256,16 @@ impl ComponentSnapshot {
             .map(Connection::from_domain)
             .collect()
     }
+
+    /// Declarative constraints captured in the snapshot.
+    #[getter]
+    fn constraints(&self) -> Vec<Constraint> {
+        self.inner
+            .constraint_definition()
+            .iter()
+            .map(Constraint::from_domain)
+            .collect()
+    }
 }
 
 /// An open Hrafnix component definition.
@@ -364,6 +375,21 @@ impl PyComponent {
     #[getter]
     fn minimum_version(&self) -> String {
         self.inner.minimum_version().to_string()
+    }
+
+    /// Returns the component's declarative constraints.
+    fn constraints(&self) -> Vec<Constraint> {
+        self.inner
+            .constraint_definition()
+            .iter()
+            .map(Constraint::from_domain)
+            .collect()
+    }
+
+    /// Replaces the component's declarative constraints.
+    fn set_constraints(&self, constraints: Vec<Constraint>) {
+        self.inner
+            .set_constraint_definition(Constraint::to_definition(constraints));
     }
 
     /// Returns the component's drawing dimensions and icon reference.

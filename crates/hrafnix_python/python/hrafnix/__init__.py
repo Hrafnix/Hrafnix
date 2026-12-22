@@ -5,6 +5,7 @@ from ._internal import (
     ComponentInstance,
     ComponentSnapshot,
     Connection,
+    Constraint,
     Diagnostic,
     GuiMetadata,
     HrafnixError,
@@ -26,6 +27,7 @@ __all__ = [
     "Port",
     "InterfaceComponent",
     "GuiMetadata",
+    "Constraint",
     "Diagnostic",
     "HrafnixError",
 ]

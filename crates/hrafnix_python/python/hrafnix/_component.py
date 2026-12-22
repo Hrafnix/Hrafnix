@@ -90,6 +90,14 @@ class Component:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
+    def constraints(self, /) -> list[_internal.Constraint]:
+        """Return the component's declarative constraints."""
+        return self._inner.constraints()
+
+    def set_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+        """Replace the component's declarative constraints."""
+        self._inner.set_constraints(constraints)
+
     def gui_metadata(self, /) -> _internal.GuiMetadata:
         """Return the component's drawing dimensions and icon reference."""
         return self._inner.gui_metadata()

@@ -2,6 +2,8 @@
 
 /// Component definition bindings.
 mod component;
+/// Declarative constraint bindings.
+mod constraint;
 /// Shared diagnostic and validation conversions.
 mod diagnostics;
 /// Shared component instance and connection conversions.
@@ -12,6 +14,7 @@ mod model;
 mod project;
 
 use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
+use constraint::Constraint;
 use diagnostics::{Diagnostic, HrafnixError};
 use instance::{ComponentInstance, Connection};
 use model::{ModelSnapshot, PyModel};
@@ -32,6 +35,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Port>()?;
     module.add_class::<InterfaceComponent>()?;
     module.add_class::<GuiMetadata>()?;
+    module.add_class::<Constraint>()?;
     module.add_class::<Diagnostic>()?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())

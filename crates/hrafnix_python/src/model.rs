@@ -1,4 +1,5 @@
 use super::component::PyComponent;
+use super::constraint::Constraint;
 use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
 use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
@@ -86,6 +87,16 @@ impl ModelSnapshot {
             .global_settings()
             .iter()
             .filter_map(|(key, item)| Some((key.to_string(), item_units(item)?)))
+            .collect()
+    }
+
+    /// Declarative constraints captured in the snapshot.
+    #[getter]
+    fn constraints(&self) -> Vec<Constraint> {
+        self.inner
+            .constraint_definition()
+            .iter()
+            .map(Constraint::from_domain)
             .collect()
     }
 }
@@ -235,6 +246,21 @@ impl PyModel {
         }
         self.inner.merge_global_settings(&editable.freeze());
         Ok(())
+    }
+
+    /// Returns the model's declarative constraints.
+    fn constraints(&self) -> Vec<Constraint> {
+        self.inner
+            .constraint_definition()
+            .iter()
+            .map(Constraint::from_domain)
+            .collect()
+    }
+
+    /// Replaces the model's declarative constraints.
+    fn set_constraints(&self, constraints: Vec<Constraint>) {
+        self.inner
+            .set_constraint_definition(Constraint::to_definition(constraints));
     }
 
     /// Returns snapshots of all component instances in the model.

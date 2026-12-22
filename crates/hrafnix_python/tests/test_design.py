@@ -10,6 +10,7 @@ from hrafnix import (
     ComponentInstance,
     ComponentSnapshot,
     Connection,
+    Constraint,
     Diagnostic,
     GuiMetadata,
     HrafnixError,
@@ -818,3 +819,29 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(
             reopened.global_setting_units()["g_time_step"], "u_time_millisecond"
         )
+
+    def test_edit_constraints_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        for kind, filename in (("model", "rules.hxm"), ("component", "rules.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                constraint = Constraint("false", "Must hold.")
+                doc.set_constraints([constraint])
+                self.assertEqual(doc.constraints(), [constraint])
+                diagnostics = doc.validate()
+                self.assertTrue(
+                    any("Must hold." in item.message for item in diagnostics)
+                )
+
+                ok_constraint = Constraint("true", "Always holds.")
+                doc.set_constraints([ok_constraint])
+                self.assertEqual(doc.validate(), [])
+
+                snap = doc.snapshot()
+                self.assertEqual(snap.constraints, [ok_constraint])
+
+                doc.save()
+                reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
+                self.assertEqual(reopened.constraints(), [ok_constraint])
