@@ -1036,6 +1036,14 @@ impl ComponentData {
         Ok(())
     }
 
+    /// Replaces all editable fields from a constant snapshot, interning its strings.
+    fn restore_snapshot(&self, snapshot: &constant::Component) {
+        let mut snapshot = snapshot.clone();
+        snapshot.launder(self.shared_string_store());
+        let _edits = self.edits.lock();
+        self.apply_snapshot(&snapshot);
+    }
+
     /// Re-reads the component file from disk, refreshing the cache and saved baseline.
     fn reload(&self) -> Result<(), Message> {
         let _edits = self.edits.lock();
@@ -1742,6 +1750,12 @@ impl Component {
     /// Returns a localized error without modifying an unsaved draft or project copy.
     pub fn revert_to_last_save(&self) -> Result<(), Message> {
         self.data.revert_to_last_save()
+    }
+
+    /// Restores all editable fields from a previously captured component snapshot without
+    /// modifying the saved baseline or reading from disk.
+    pub fn restore_snapshot(&self, snapshot: &constant::Component) {
+        self.data.restore_snapshot(snapshot);
     }
 
     /// Re-reads the component file from disk, replacing current edits and refreshing

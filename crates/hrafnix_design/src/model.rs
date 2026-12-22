@@ -832,6 +832,14 @@ impl ModelData {
         Ok(())
     }
 
+    /// Replaces all editable fields from a constant snapshot, interning its strings.
+    fn restore_snapshot(&self, snapshot: &constant::Model) {
+        let mut snapshot = snapshot.clone();
+        snapshot.launder(self.shared_string_store());
+        let _mutation = self.mutation_lock.lock();
+        self.apply_snapshot(&snapshot);
+    }
+
     /// Re-reads the model file from disk, refreshing the cache and saved baseline.
     fn reload(&self) -> Result<(), Message> {
         let _mutation = self.mutation_lock.lock();
@@ -1269,6 +1277,12 @@ impl Model {
     /// Returns a localized error without modifying an unsaved draft or project copy.
     pub fn revert_to_last_save(&self) -> Result<(), Message> {
         self.data.revert_to_last_save()
+    }
+
+    /// Restores all editable fields from a previously captured model snapshot without
+    /// modifying the saved baseline or reading from disk.
+    pub fn restore_snapshot(&self, snapshot: &constant::Model) {
+        self.data.restore_snapshot(snapshot);
     }
 
     /// Re-reads the model file from disk, replacing current edits and refreshing
