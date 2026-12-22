@@ -1762,6 +1762,12 @@ impl Component {
         self.data.file_path()
     }
 
+    /// Returns the root of the project that owns the component.
+    #[must_use]
+    pub fn project_directory(&self) -> &Utf8Path {
+        self.data.project_data.working_directory()
+    }
+
     /// Returns the local provenance used for snapshots and generated instances.
     #[must_use]
     pub fn source(&self) -> &ComponentSource {

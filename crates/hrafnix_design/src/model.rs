@@ -1289,6 +1289,12 @@ impl Model {
         self.data.file_path()
     }
 
+    /// Returns the root of the project that owns the model.
+    #[must_use]
+    pub fn project_directory(&self) -> &Utf8Path {
+        self.data.project_data.working_directory()
+    }
+
     /// Returns the hash of the last loaded, saved, or initial snapshot, updated by
     /// [`Self::save`], [`Self::save_as`], and [`Self::reload`].
     #[must_use]

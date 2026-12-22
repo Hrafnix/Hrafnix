@@ -7,6 +7,7 @@ from typing import Literal, NoReturn, Optional, final
 from . import _internal
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
+_Rotation = Literal[0, 90, 180, 270]
 
 __all__ = ["Component"]
 
@@ -79,6 +80,14 @@ class Component:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
+    def components(self, /) -> list[_internal.ComponentInstance]:
+        """Return snapshots of all nested component instances."""
+        return self._inner.components()
+
+    def component(self, /, instance_id: str) -> _internal.ComponentInstance:
+        """Return a snapshot of one nested component instance by ID."""
+        return self._inner.component(instance_id)
+
     def add_builtin_component(
         self,
         /,
@@ -88,12 +97,58 @@ class Component:
         version: int,
         position: tuple[int, int],
         *,
+        rotation: _Rotation = 0,
         parameters: Optional[dict[str, str]] = None,
     ) -> None:
-        """Place a registered built-in with optional numeric expression overrides."""
+        """Place a registered built-in with optional rotation and numeric overrides."""
         self._inner.add_builtin_component(
-            instance_id, plugin, component_key, version, position, parameters=parameters
+            instance_id,
+            plugin,
+            component_key,
+            version,
+            position,
+            rotation=rotation,
+            parameters=parameters,
         )
+
+    def add_component(
+        self,
+        /,
+        instance_id: str,
+        component: Component,
+        position: tuple[int, int],
+        *,
+        rotation: _Rotation = 0,
+        parameters: Optional[dict[str, str]] = None,
+    ) -> None:
+        """Place an instance of a component definition from this project."""
+        self._inner.add_component(
+            instance_id,
+            component._inner,
+            position,
+            rotation=rotation,
+            parameters=parameters,
+        )
+
+    def move_component(self, /, instance_id: str, position: tuple[int, int]) -> None:
+        """Move an existing nested component instance to a new drawing position."""
+        self._inner.move_component(instance_id, position)
+
+    def rotate_component(self, /, instance_id: str, rotation: _Rotation) -> None:
+        """Rotate an existing nested component instance to 0, 90, 180, or 270 degrees."""
+        self._inner.rotate_component(instance_id, rotation)
+
+    def rename_component(self, /, instance_id: str, new_id: str) -> None:
+        """Rename an existing nested component instance and rewrite its connections."""
+        self._inner.rename_component(instance_id, new_id)
+
+    def remove_component(self, /, instance_id: str) -> _internal.ComponentInstance:
+        """Remove and return a nested component instance and its connections."""
+        return self._inner.remove_component(instance_id)
+
+    def refresh_component(self, /, instance_id: str) -> list[_internal.Connection]:
+        """Refresh a nested instance from its source definition; return removed wires."""
+        return self._inner.refresh_component(instance_id)
 
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]

@@ -1,11 +1,14 @@
 use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
 use super::instance::{
-    Connection, builtin_key, component_edit_error, connection_endpoint, positions,
+    ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
+    positions, rotation_from_degrees, with_numeric_parameters,
 };
 use camino::Utf8Path;
 use hrafnix_design::component::Component;
-use hrafnix_domain::constant::{Position, Rotation};
+use hrafnix_domain::constant::{self, Position};
+use hrafnix_domain::editable;
 use hrafnix_keys::ComponentKey;
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
@@ -21,6 +24,24 @@ impl PyComponent {
     /// Wraps an open design component.
     pub(super) const fn new(inner: Component) -> Self {
         Self { inner }
+    }
+
+    /// Creates a local instance only if the definition belongs to the destination project.
+    pub(super) fn instantiate_local(
+        &self,
+        project_directory: &Utf8Path,
+        id: ComponentKey,
+        position: Position,
+        rotation: constant::Rotation,
+    ) -> PyResult<constant::ComponentInstance> {
+        if self.inner.project_directory() != project_directory {
+            return Err(PyValueError::new_err(
+                "component definition must belong to the destination project",
+            ));
+        }
+        self.inner
+            .instantiate(id, position, rotation)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 }
 
@@ -92,8 +113,29 @@ impl PyComponent {
         self.inner.minimum_version().to_string()
     }
 
+    /// Returns snapshots of all nested component instances in the component.
+    fn components(&self) -> Vec<ComponentInstance> {
+        self.inner
+            .components()
+            .iter()
+            .map(ComponentInstance::from_domain)
+            .collect()
+    }
+
+    /// Returns a snapshot of one nested component instance by ID.
+    fn component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .component(&id)
+            .map(|instance| ComponentInstance::from_domain(&instance))
+            .map_err(|error| message_error(&error, translations))
+    }
+
     /// Places a registered built-in using defaults and optional numeric parameter expressions.
-    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, parameters = None))]
+    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, rotation = 0, parameters = None))]
+    #[allow(clippy::too_many_arguments)]
     fn add_builtin_component(
         &self,
         instance_id: &str,
@@ -101,6 +143,7 @@ impl PyComponent {
         component_key: &str,
         version: u32,
         position: (i32, i32),
+        rotation: i32,
         parameters: Option<BTreeMap<String, String>>,
     ) -> PyResult<()> {
         let translations = self.inner.translation_map();
@@ -108,15 +151,110 @@ impl PyComponent {
             .map_err(|error| message_error(&error, translations))?;
         let key = builtin_key(plugin, component_key, version)
             .map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(rotation)?;
         self.inner
             .add_builtin_component(
                 &key,
                 id,
                 Position::new(position.0, position.1),
-                Rotation::Degrees0,
+                rotation,
                 parameters.unwrap_or_default(),
             )
             .map_err(|error| component_edit_error(error, translations))
+    }
+
+    /// Places an instance of a local component definition.
+    #[pyo3(signature = (instance_id, component, position, *, rotation = 0, parameters = None))]
+    fn add_component(
+        &self,
+        instance_id: &str,
+        component: &Self,
+        position: (i32, i32),
+        rotation: i32,
+        parameters: Option<BTreeMap<String, String>>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(rotation)?;
+        let instance = component.instantiate_local(
+            self.inner.project_directory(),
+            id,
+            Position::new(position.0, position.1),
+            rotation,
+        )?;
+        let instance = with_numeric_parameters(instance, parameters.unwrap_or_default())
+            .map_err(|error| component_edit_error(error, translations))?;
+        self.inner
+            .add_component(instance)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Moves an existing nested component instance to a new drawing position.
+    fn move_component(&self, instance_id: &str, position: (i32, i32)) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let instance = self
+            .inner
+            .component(&id)
+            .map_err(|error| message_error(&error, translations))?;
+        let mut edited: editable::ComponentInstance = instance.into();
+        edited.set_position(Position::new(position.0, position.1).into());
+        self.inner
+            .update_component(edited.into())
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Rotates an existing nested component instance to an exact quarter turn (0, 90, 180, or 270).
+    fn rotate_component(&self, instance_id: &str, rotation: i32) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(rotation)?;
+        let instance = self
+            .inner
+            .component(&id)
+            .map_err(|error| message_error(&error, translations))?;
+        let mut edited: editable::ComponentInstance = instance.into();
+        edited.set_rotation(rotation.into());
+        self.inner
+            .update_component(edited.into())
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Renames an existing nested component instance and rewrites its connected endpoints.
+    fn rename_component(&self, instance_id: &str, new_id: &str) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let new_id = ComponentKey::new(new_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .rename_component(&id, new_id)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Removes and returns a nested component instance and cleans up its connections.
+    fn remove_component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .remove_component(&id)
+            .map(|removed| ComponentInstance::from_domain(&removed))
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Refreshes a nested instance from its source definition and returns any removed connections.
+    fn refresh_component(&self, instance_id: &str) -> PyResult<Vec<Connection>> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .refresh_instance(&id)
+            .map(|removed| removed.iter().map(Connection::from_domain).collect())
+            .map_err(|error| message_error(&error, translations))
     }
 
     /// Updates numeric parameter expressions on an existing nested component instance.
