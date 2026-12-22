@@ -1,4 +1,6 @@
-use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
+use super::diagnostics::{
+    Diagnostic, collector_error, message_error, standalone_message_error, validation_mode,
+};
 use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
     positions, rotation_from_degrees, with_numeric_parameters,
@@ -175,6 +177,83 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
             Ok(PortType::PetriNetMulti)
         }
         _ => Err(PyValueError::new_err(format!("unknown port role '{role}'"))),
+    }
+}
+
+/// An immutable point-in-time snapshot of a Hrafnix component definition.
+#[pyclass(module = "hrafnix", frozen, eq)]
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ComponentSnapshot {
+    /// The underlying constant component snapshot.
+    inner: constant::Component,
+}
+
+#[pymethods]
+impl ComponentSnapshot {
+    /// The component display name captured in the snapshot.
+    #[getter]
+    fn name(&self) -> String {
+        self.inner.metadata().display_name().to_string()
+    }
+
+    /// The component description captured in the snapshot.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.metadata().description().to_string()
+    }
+
+    /// The component author captured in the snapshot.
+    #[getter]
+    fn author(&self) -> String {
+        self.inner.metadata().author().to_string()
+    }
+
+    /// The minimum Hrafnix version captured in the snapshot.
+    #[getter]
+    fn minimum_version(&self) -> String {
+        self.inner.metadata().minimum_version().to_string()
+    }
+
+    /// The component GUI metadata captured in the snapshot.
+    #[getter]
+    fn gui_metadata(&self) -> GuiMetadata {
+        GuiMetadata::from_domain(self.inner.gui_metadata())
+    }
+
+    /// Exposed ports captured in the snapshot.
+    #[getter]
+    fn ports(&self) -> PyResult<Vec<Port>> {
+        Port::from_snapshot(&self.inner).map_err(standalone_message_error)
+    }
+
+    /// Interface components captured in the snapshot.
+    #[getter]
+    fn interface_components(&self) -> Vec<InterfaceComponent> {
+        self.inner
+            .interface_components()
+            .iter()
+            .map(InterfaceComponent::from_domain)
+            .collect()
+    }
+
+    /// Nested component instances captured in the snapshot.
+    #[getter]
+    fn components(&self) -> Vec<ComponentInstance> {
+        self.inner
+            .components()
+            .iter()
+            .map(ComponentInstance::from_domain)
+            .collect()
+    }
+
+    /// Internal connections captured in the snapshot.
+    #[getter]
+    fn connections(&self) -> Vec<Connection> {
+        self.inner
+            .connections()
+            .iter()
+            .map(Connection::from_domain)
+            .collect()
     }
 }
 
@@ -796,6 +875,18 @@ impl PyComponent {
         self.inner
             .revert_to_last_save()
             .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Captures an immutable point-in-time snapshot of the component.
+    fn snapshot(&self) -> ComponentSnapshot {
+        ComponentSnapshot {
+            inner: self.inner.snapshot(),
+        }
+    }
+
+    /// Restores the component's editable state from a previously captured component snapshot.
+    fn restore_snapshot(&self, snapshot: &ComponentSnapshot) {
+        self.inner.restore_snapshot(&snapshot.inner);
     }
 
     /// Creates an independent in-memory copy of the component within the same project.

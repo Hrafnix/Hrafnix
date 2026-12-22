@@ -8,12 +8,14 @@ from typing import get_type_hints
 from hrafnix import (
     Component,
     ComponentInstance,
+    ComponentSnapshot,
     Connection,
     Diagnostic,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
     Model,
+    ModelSnapshot,
     Port,
     Project,
 )
@@ -654,12 +656,16 @@ class DesignTests(unittest.TestCase):
 
         block.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
         block.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        unwired_snapshot = block.snapshot()
         self.assertFalse(block.port("anchor").required)
         block.connect(("anchor_node", "anchor"), ("spring", "a"))
         block.connect(("spring", "b"), ("mass", "a"))
         self.assertEqual(block.required_port_groups(), [["anchor"]])
         self.assertTrue(block.port("anchor").required)
         self.assertTrue(block.ports()[0].required)
+        self.assertTrue(block.snapshot().ports[0].required)
+        self.assertFalse(unwired_snapshot.ports[0].required)
+        self.assertTrue(block.fork().remove_port("anchor").required)
         self.assertEqual(block.validate(), [])
         block.save()
         reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
@@ -715,3 +721,70 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(copied.name, "Original")
                 copied.save()
                 self.assertEqual(getattr(target, f"list_{kind}_files")(), [copy_name])
+
+    def test_distinct_model_and_component_snapshot_restore(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        model = project.open_model("snap.hxm")
+        model.name = "Initial model"
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.save()
+
+        saved_model_snap = model.snapshot()
+        self.assertIsInstance(saved_model_snap, ModelSnapshot)
+        self.assertEqual(saved_model_snap.name, "Initial model")
+        self.assertEqual([c.id for c in saved_model_snap.components], ["support"])
+
+        model.name = "Intermediate model"
+        model.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        model.connect(("support", "mechanical"), ("mass", "a"))
+        mid_model_snap = model.snapshot()
+        self.assertEqual(len(mid_model_snap.connections), 1)
+
+        model.name = "Later model"
+        model.remove_component("mass")
+        self.assertEqual([c.id for c in model.components()], ["support"])
+
+        model.restore_snapshot(mid_model_snap)
+        self.assertEqual(model.name, "Intermediate model")
+        self.assertEqual([c.id for c in model.components()], ["support", "mass"])
+        self.assertEqual(len(model.connections()), 1)
+        self.assertTrue(model.is_dirty)
+
+        model.restore_snapshot(saved_model_snap)
+        self.assertEqual(model.name, "Initial model")
+        self.assertEqual([c.id for c in model.components()], ["support"])
+        self.assertEqual(model.connections(), [])
+        self.assertFalse(model.is_dirty)
+
+        component = project.open_component("snap.hxc")
+        component.name = "Initial component"
+        component.add_port(
+            "anchor", "Anchor", "power", domain="translational_mechanical"
+        )
+        component.add_interface_component("if_anchor", "anchor", (0, 0))
+        component.save()
+
+        comp_snap = component.snapshot()
+        self.assertIsInstance(comp_snap, ComponentSnapshot)
+        self.assertEqual(comp_snap.name, "Initial component")
+        self.assertEqual([p.id for p in comp_snap.ports], ["anchor"])
+        self.assertEqual([i.id for i in comp_snap.interface_components], ["if_anchor"])
+
+        component.name = "Changed component"
+        component.remove_port("anchor")
+        self.assertEqual(component.ports(), [])
+
+        with self.assertRaises(TypeError):
+            model.restore_snapshot(comp_snap)  # type: ignore[arg-type]
+        with self.assertRaises(TypeError):
+            component.restore_snapshot(saved_model_snap)  # type: ignore[arg-type]
+
+        component.restore_snapshot(comp_snap)
+        self.assertEqual(component.name, "Initial component")
+        self.assertEqual([p.id for p in component.ports()], ["anchor"])
+        self.assertEqual(
+            [i.id for i in component.interface_components()], ["if_anchor"]
+        )
+        self.assertFalse(component.is_dirty)

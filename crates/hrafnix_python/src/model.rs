@@ -7,11 +7,66 @@ use super::instance::{
 use super::project::PyProject;
 use camino::Utf8Path;
 use hrafnix_design::model::Model;
-use hrafnix_domain::constant::Position;
+use hrafnix_domain::constant::{self, Position};
 use hrafnix_domain::editable;
 use hrafnix_keys::ComponentKey;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
+
+/// An immutable point-in-time snapshot of a Hrafnix model.
+#[pyclass(module = "hrafnix", frozen, eq)]
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct ModelSnapshot {
+    /// The underlying constant model snapshot.
+    inner: constant::Model,
+}
+
+#[pymethods]
+impl ModelSnapshot {
+    /// The model display name captured in the snapshot.
+    #[getter]
+    fn name(&self) -> String {
+        self.inner.metadata().display_name().to_string()
+    }
+
+    /// The model description captured in the snapshot.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.metadata().description().to_string()
+    }
+
+    /// The model author captured in the snapshot.
+    #[getter]
+    fn author(&self) -> String {
+        self.inner.metadata().author().to_string()
+    }
+
+    /// The minimum Hrafnix version captured in the snapshot.
+    #[getter]
+    fn minimum_version(&self) -> String {
+        self.inner.metadata().minimum_version().to_string()
+    }
+
+    /// Component instances captured in the snapshot.
+    #[getter]
+    fn components(&self) -> Vec<ComponentInstance> {
+        self.inner
+            .components()
+            .iter()
+            .map(ComponentInstance::from_domain)
+            .collect()
+    }
+
+    /// Connections captured in the snapshot.
+    #[getter]
+    fn connections(&self) -> Vec<Connection> {
+        self.inner
+            .connections()
+            .iter()
+            .map(Connection::from_domain)
+            .collect()
+    }
+}
 
 /// An open Hrafnix model.
 #[pyclass(module = "hrafnix", name = "Model")]
@@ -360,6 +415,18 @@ impl PyModel {
         self.inner
             .revert_to_last_save()
             .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Captures an immutable point-in-time snapshot of the model.
+    fn snapshot(&self) -> ModelSnapshot {
+        ModelSnapshot {
+            inner: self.inner.snapshot(),
+        }
+    }
+
+    /// Restores the model's editable state from a previously captured model snapshot.
+    fn restore_snapshot(&self, snapshot: &ModelSnapshot) {
+        self.inner.restore_snapshot(&snapshot.inner);
     }
 
     /// Creates an independent in-memory copy of the model within the same project.

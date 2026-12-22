@@ -209,6 +209,14 @@ class Model:
         """Discard changes since the last load or save without reading disk."""
         self._inner.revert_to_last_save()
 
+    def snapshot(self, /) -> _internal.ModelSnapshot:
+        """Capture an immutable point-in-time snapshot of this model."""
+        return self._inner.snapshot()
+
+    def restore_snapshot(self, /, snapshot: _internal.ModelSnapshot) -> None:
+        """Restore editable state from a previously captured ModelSnapshot."""
+        self._inner.restore_snapshot(snapshot)
+
     def fork(self, /) -> Model:
         """Create an independent in-memory copy of this model in the same project."""
         return Model._from_native(self._inner.fork())
