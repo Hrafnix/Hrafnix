@@ -13,8 +13,10 @@ crate-type = ["cdylib"]
 camino.workspace = true
 pyo3 = { version = "0.30.1", features = ["abi3-py39"] }
 
+hrafnix_datastore.workspace = true
 hrafnix_design = { path = "../hrafnix_design" }
 hrafnix_domain.workspace = true
+hrafnix_files.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true

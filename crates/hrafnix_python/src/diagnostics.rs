@@ -79,9 +79,9 @@ fn design_error<'a>(
     })
 }
 
-/// Converts a failure that occurred before a project handle existed.
+/// Converts a failure without a project handle's translation catalog.
 #[allow(clippy::needless_pass_by_value, reason = "Adapter for Result::map_err")]
-pub(super) fn project_init_error(message: Message) -> PyErr {
+pub(super) fn standalone_message_error(message: Message) -> PyErr {
     let translations = generate_translation_map(&SharedStringStore::new());
     message_error(&message, &translations)
 }

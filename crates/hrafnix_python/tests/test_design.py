@@ -5,7 +5,18 @@ from importlib.resources import files
 from pathlib import Path
 from typing import get_type_hints
 
-from hrafnix import Component, Diagnostic, HrafnixError, Model, Project
+from hrafnix import (
+    Component,
+    ComponentInstance,
+    Connection,
+    Diagnostic,
+    GuiMetadata,
+    HrafnixError,
+    InterfaceComponent,
+    Model,
+    Port,
+    Project,
+)
 
 
 class PackageTests(unittest.TestCase):
@@ -387,3 +398,281 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(diagnostic.file_path, str(path))
         self.assertIn("Capacity is exceeded.", diagnostic.message)
         self.assertFalse(model.is_dirty)
+
+    def test_inspect_and_edit_connections_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+        for kind, filename in (("model", "wires.hxm"), ("component", "wires.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                doc.add_builtin_component(
+                    "support", "mechanical", "fixed_support", 1, (0, 4)
+                )
+                doc.add_builtin_component(
+                    "spring", "mechanical", "linear_spring", 1, (80, 4)
+                )
+                doc.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+                doc.connect(("support", "mechanical"), ("spring", "a"))
+
+                (wire,) = doc.connections()
+                self.assertIsInstance(wire, Connection)
+                self.assertEqual(wire.source, ("support", "mechanical"))
+                self.assertEqual(wire.destination, ("spring", "a"))
+                self.assertEqual(wire.midpoints, [])
+
+                doc.set_connection_midpoints(
+                    ("support", "mechanical"),
+                    ("spring", "a"),
+                    [(40, 4), (40, 4), (60, 4)],
+                )
+                (routed,) = doc.connections()
+                self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
+
+                doc.set_connection_endpoints(
+                    ("support", "mechanical"),
+                    ("spring", "a"),
+                    ("support", "mechanical"),
+                    ("mass", "a"),
+                )
+                (reconnected,) = doc.connections()
+                self.assertEqual(reconnected.destination, ("mass", "a"))
+
+                removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
+                self.assertEqual(removed, reconnected)
+                self.assertEqual(doc.connections(), [])
+
+                with self.assertRaises(HrafnixError):
+                    doc.disconnect(("support", "mechanical"), ("mass", "a"))
+
+    def test_inspect_and_edit_component_instances_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+        for kind, filename in (
+            ("model", "instances.hxm"),
+            ("component", "instances.hxc"),
+        ):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                doc.add_builtin_component(
+                    "support", "mechanical", "fixed_support", 1, (0, 4), rotation=90
+                )
+                doc.add_builtin_component(
+                    "mass",
+                    "mechanical",
+                    "mass",
+                    1,
+                    (80, 0),
+                    parameters={"p_mass": "3.0"},
+                )
+                doc.connect(("support", "mechanical"), ("mass", "a"))
+
+                support = doc.component("support")
+                self.assertIsInstance(support, ComponentInstance)
+                self.assertEqual(support.id, "support")
+                self.assertEqual(support.source_kind, "builtin")
+                self.assertEqual(support.plugin, "mechanical")
+                self.assertEqual(support.component_key, "fixed_support")
+                self.assertEqual(support.version, 1)
+                self.assertIsNone(support.source_path)
+                self.assertEqual(support.position, (0, 4))
+                self.assertEqual(support.rotation, 90)
+                self.assertEqual(support.port_ids, ["mechanical"])
+
+                mass = doc.component("mass")
+                self.assertEqual(mass.parameters["p_mass"], "3.0")
+                self.assertEqual(
+                    [item.id for item in doc.components()], ["support", "mass"]
+                )
+
+                doc.move_component("support", (10, 20))
+                doc.rotate_component("support", 180)
+                moved = doc.component("support")
+                self.assertEqual(moved.position, (10, 20))
+                self.assertEqual(moved.rotation, 180)
+
+                with self.assertRaises(ValueError):
+                    doc.rotate_component("support", 45)
+                with self.assertRaises(ValueError):
+                    doc.add_builtin_component(
+                        "bad", "mechanical", "mass", 1, (0, 0), rotation=45
+                    )
+
+                doc.rename_component("mass", "body")
+                self.assertEqual(doc.component("body").id, "body")
+                (wire,) = doc.connections()
+                self.assertEqual(wire.destination, ("body", "a"))
+
+                removed = doc.remove_component("body")
+                self.assertEqual(removed.id, "body")
+                self.assertEqual(doc.connections(), [])
+                self.assertEqual([item.id for item in doc.components()], ["support"])
+
+    def test_place_and_refresh_local_component_instance(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        sub = project.open_component("sub.hxc")
+        sub.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        sub.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        sub.connect(("support", "mechanical"), ("mass", "a"))
+        sub.save()
+
+        model = project.open_model("top.hxm")
+        model.add_component("block", sub, (10, 20), rotation=270)
+        placed = model.component("block")
+        self.assertEqual(placed.source_kind, "file")
+        self.assertEqual(placed.source_path, "sub.hxc")
+        self.assertIsNone(placed.plugin)
+        self.assertEqual(placed.position, (10, 20))
+        self.assertEqual(placed.rotation, 270)
+        self.assertEqual(model.validate(), [])
+
+        sub.name = "Updated subcomponent"
+        sub.save()
+        removed_wires = model.refresh_component("block")
+        self.assertEqual(removed_wires, [])
+        model.check_component_sources()
+
+    def test_edit_component_gui_metadata(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("spring_mass_block.hxc")
+        block.set_gui_metadata(48, 32, "spring_mass.svg")
+        gui = block.gui_metadata()
+        self.assertIsInstance(gui, GuiMetadata)
+        self.assertEqual((gui.width, gui.height, gui.icon), (48, 32, "spring_mass.svg"))
+        block.save()
+
+        reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
+        self.assertEqual(reopened.gui_metadata(), gui)
+        self.assertEqual(reopened.validate(), [])
+
+        with self.assertRaises(TypeError):
+            reopened.set_gui_metadata(48, 32)  # type: ignore[call-arg]
+        with self.assertRaises(TypeError):
+            reopened.set_gui_metadata(48, 32, None)  # type: ignore[arg-type]
+
+    def test_placement_requires_definition_from_destination_project(self):
+        source = Project.create(self.root / "source", "source-project")
+        source.save()
+        foreign = source.open_component("part.hxc")
+        foreign.save()
+        target = Project.create(self.root / "target", "target-project")
+        target.save()
+        local = target.open_component("part.hxc")
+        local.save()
+        reopened = Project.open(self.root / "target")
+        for doc in (reopened.open_model("top.hxm"), reopened.open_component("top.hxc")):
+            with self.subTest(file=doc.file_name):
+                with self.assertRaisesRegex(ValueError, "destination project"):
+                    doc.add_component("part", foreign, (0, 0))
+                self.assertEqual(doc.components(), [])
+
+                doc.add_component("part", local, (0, 0))
+                self.assertEqual(doc.component("part").source_path, "part.hxc")
+                doc.check_component_sources()
+
+    def test_edit_component_ports(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("ports.hxc")
+        block.add_port(
+            "mount",
+            "Mount",
+            "power",
+            domain="translational_mechanical",
+            location=(0, 16),
+        )
+        block.add_port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        with self.assertRaises(ValueError):
+            block.add_port("bad", "Bad", "power")
+        with self.assertRaises(ValueError):
+            block.add_port("bad", "Bad", "petri-net", domain="signal")
+
+        mount = block.port("mount")
+        self.assertIsInstance(mount, Port)
+        self.assertEqual(mount.display_name, "Mount")
+        self.assertEqual(mount.role, "power")
+        self.assertEqual(mount.domain, "translational_mechanical")
+        self.assertEqual(mount.location, (0, 16))
+        self.assertFalse(mount.required)
+
+        block.update_port("extra", role="output")
+        self.assertEqual(
+            (block.port("extra").role, block.port("extra").domain), ("output", "signal")
+        )
+        with self.assertRaises(ValueError):
+            block.update_port("extra", role="power")
+
+        block.update_port("mount", display_name="Anchor", location=(0, 12))
+        self.assertEqual(block.port("mount").display_name, "Anchor")
+        self.assertEqual(block.port("mount").location, (0, 12))
+
+        block.rename_port("mount", "anchor")
+        self.assertEqual([item.id for item in block.ports()], ["anchor", "extra"])
+        removed_port = block.remove_port("extra")
+        self.assertEqual(removed_port.id, "extra")
+
+    def test_edit_component_interface_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("spring_mass_block.hxc")
+        block.add_port(
+            "anchor",
+            "Anchor",
+            "power",
+            domain="translational_mechanical",
+            location=(0, 12),
+        )
+        block.add_interface_component("if_anchor", "anchor", (0, 4), rotation=90)
+        iface = block.interface_component("if_anchor")
+        self.assertIsInstance(iface, InterfaceComponent)
+        self.assertEqual(
+            (iface.id, iface.port, iface.position, iface.rotation),
+            ("if_anchor", "anchor", (0, 4), 90),
+        )
+        block.update_interface_component("if_anchor", position=(0, 8), rotation=0)
+        block.rename_interface_component("if_anchor", "anchor_node")
+        self.assertEqual(
+            [item.id for item in block.interface_components()], ["anchor_node"]
+        )
+
+        block.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
+        block.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        self.assertFalse(block.port("anchor").required)
+        block.connect(("anchor_node", "anchor"), ("spring", "a"))
+        block.connect(("spring", "b"), ("mass", "a"))
+        self.assertEqual(block.required_port_groups(), [["anchor"]])
+        self.assertTrue(block.port("anchor").required)
+        self.assertTrue(block.ports()[0].required)
+        self.assertEqual(block.validate(), [])
+        block.save()
+        reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
+        self.assertTrue(reopened.port("anchor").required)
+
+        model = project.open_model("assembled.hxm")
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_component("assembly", block, (80, 0))
+        model.connect(("support", "mechanical"), ("assembly", "anchor"))
+        self.assertEqual(model.validate(), [])
+        model.save()
+
+        removed_iface = block.remove_interface_component("anchor_node")
+        self.assertEqual(removed_iface.id, "anchor_node")
+        self.assertEqual(block.interface_components(), [])
+        self.assertFalse(block.port("anchor").required)
+
+    def test_project_directory_and_dependency_properties(self):
+        project = Project.create(self.root / "src", "source-project")
+        project.save()
+        self.assertEqual(project.models_dir, str(self.root / "src" / "models"))
+        self.assertEqual(project.components_dir, str(self.root / "src" / "components"))
+        self.assertEqual(project.data_dir, str(self.root / "src" / "data"))
+        self.assertEqual(
+            project.dependencies_dir,
+            str(self.root / "src" / ".hrafnix" / "dependencies"),
+        )
+        self.assertEqual(project.dependencies, {})

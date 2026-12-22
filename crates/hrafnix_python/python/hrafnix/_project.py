@@ -55,6 +55,31 @@ class Project:
         return self._inner.manifest_path
 
     @property
+    def models_dir(self) -> str:
+        """Return the absolute models directory path."""
+        return self._inner.models_dir
+
+    @property
+    def components_dir(self) -> str:
+        """Return the absolute components directory path."""
+        return self._inner.components_dir
+
+    @property
+    def data_dir(self) -> str:
+        """Return the absolute data directory path."""
+        return self._inner.data_dir
+
+    @property
+    def dependencies_dir(self) -> str:
+        """Return the absolute dependencies directory path."""
+        return self._inner.dependencies_dir
+
+    @property
+    def dependencies(self) -> dict[str, str]:
+        """Return declared package dependencies keyed by project key."""
+        return self._inner.dependencies
+
+    @property
     def name(self) -> str:
         """Return the package name."""
         return self._inner.name

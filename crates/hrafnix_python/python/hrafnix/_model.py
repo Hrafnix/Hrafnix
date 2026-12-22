@@ -5,8 +5,10 @@ from __future__ import annotations
 from typing import Literal, NoReturn, Optional, final
 
 from . import _internal
+from ._component import Component
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
+_Rotation = Literal[0, 90, 180, 270]
 
 __all__ = ["Model"]
 
@@ -79,6 +81,14 @@ class Model:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
+    def components(self, /) -> list[_internal.ComponentInstance]:
+        """Return snapshots of all component instances in the model."""
+        return self._inner.components()
+
+    def component(self, /, instance_id: str) -> _internal.ComponentInstance:
+        """Return a snapshot of one component instance by ID."""
+        return self._inner.component(instance_id)
+
     def add_builtin_component(
         self,
         /,
@@ -88,12 +98,58 @@ class Model:
         version: int,
         position: tuple[int, int],
         *,
+        rotation: _Rotation = 0,
         parameters: Optional[dict[str, str]] = None,
     ) -> None:
-        """Place a registered built-in with optional numeric expression overrides."""
+        """Place a registered built-in with optional rotation and numeric overrides."""
         self._inner.add_builtin_component(
-            instance_id, plugin, component_key, version, position, parameters=parameters
+            instance_id,
+            plugin,
+            component_key,
+            version,
+            position,
+            rotation=rotation,
+            parameters=parameters,
         )
+
+    def add_component(
+        self,
+        /,
+        instance_id: str,
+        component: Component,
+        position: tuple[int, int],
+        *,
+        rotation: _Rotation = 0,
+        parameters: Optional[dict[str, str]] = None,
+    ) -> None:
+        """Place an instance of a component definition from this project."""
+        self._inner.add_component(
+            instance_id,
+            component._inner,
+            position,
+            rotation=rotation,
+            parameters=parameters,
+        )
+
+    def move_component(self, /, instance_id: str, position: tuple[int, int]) -> None:
+        """Move an existing component instance to a new drawing position."""
+        self._inner.move_component(instance_id, position)
+
+    def rotate_component(self, /, instance_id: str, rotation: _Rotation) -> None:
+        """Rotate an existing component instance to 0, 90, 180, or 270 degrees."""
+        self._inner.rotate_component(instance_id, rotation)
+
+    def rename_component(self, /, instance_id: str, new_id: str) -> None:
+        """Rename an existing component instance and rewrite its connections."""
+        self._inner.rename_component(instance_id, new_id)
+
+    def remove_component(self, /, instance_id: str) -> _internal.ComponentInstance:
+        """Remove and return a component instance and its connections."""
+        return self._inner.remove_component(instance_id)
+
+    def refresh_component(self, /, instance_id: str) -> list[_internal.Connection]:
+        """Refresh an instance from its source definition; return removed wires."""
+        return self._inner.refresh_component(instance_id)
 
     def set_component_parameters(
         self, /, instance_id: str, parameters: dict[str, str]
@@ -101,9 +157,42 @@ class Model:
         """Update numeric parameter expressions on an existing instance."""
         self._inner.set_component_parameters(instance_id, parameters)
 
+    def connections(self, /) -> list[_internal.Connection]:
+        """Return snapshots of all connections in the model."""
+        return self._inner.connections()
+
     def connect(self, /, source: tuple[str, str], destination: tuple[str, str]) -> None:
         """Connect two ports specified as (component ID, port ID) pairs."""
         self._inner.connect(source, destination)
+
+    def disconnect(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> _internal.Connection:
+        """Remove and return the connection matching the directed endpoints."""
+        return self._inner.disconnect(source, destination)
+
+    def set_connection_endpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        new_source: tuple[str, str],
+        new_destination: tuple[str, str],
+    ) -> None:
+        """Reconnect an existing connection to new endpoints."""
+        self._inner.set_connection_endpoints(
+            source, destination, new_source, new_destination
+        )
+
+    def set_connection_midpoints(
+        self,
+        /,
+        source: tuple[str, str],
+        destination: tuple[str, str],
+        midpoints: list[tuple[int, int]],
+    ) -> None:
+        """Update the drawing midpoints on an existing connection."""
+        self._inner.set_connection_midpoints(source, destination, midpoints)
 
     def save(self, /) -> None:
         """Save the document to its current path."""
