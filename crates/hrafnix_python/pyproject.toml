@@ -10,5 +10,5 @@ dynamic = ["version"]
 
 [tool.maturin]
 python-source = "python"
-module-name = "hrafnix._native"
+module-name = "hrafnix._internal"
 locked = true

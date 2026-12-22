@@ -67,9 +67,9 @@ support `reload()`, `revert_to_last_save()`, and `is_dirty`.
 modes are `"save"`, `"structure"`, and `"expression"`. Failed design
 operations raise `HrafnixError` with a `diagnostics` list.
 
-The Python package in `crates/hrafnix_python/python/hrafnix/` re-exports the
-Rust bindings and ships type stubs for IDE completion and type checking.
-Keep its `__init__.pyi` in sync with changes to the public Python API.
+The public Python wrappers in `crates/hrafnix_python/python/hrafnix/` have
+inline type annotations for IDE completion and type checking. Keep the
+private `_internal.pyi` stub in sync with changes to the Rust extension.
 
 ## Status
 
@@ -87,6 +87,14 @@ Run the Python integration tests from the repository root:
 
 ```sh
 uv run --locked python -m unittest discover -s crates/hrafnix_python/tests
+```
+
+Check Python lint and formatting without building the extension:
+
+```sh
+uv sync --locked --inexact --no-install-workspace
+uv run --no-sync ruff check
+uv run --no-sync ruff format --check
 ```
 
 ## License

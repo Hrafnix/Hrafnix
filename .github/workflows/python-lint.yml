@@ -1,0 +1,29 @@
+name: Python - Lint
+on:
+  pull_request:
+  push:
+    branches: [ main ]
+
+permissions:
+  contents: read
+
+jobs:
+  python-lint:
+    name: Python lint and formatting
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.14.0'
+          python-version: '3.13'
+          enable-cache: false
+      - name: Check lint and formatting
+        run: |
+          uv sync --locked --inexact --no-install-workspace
+          uv run --no-sync ruff check
+          uv run --no-sync ruff format --check
