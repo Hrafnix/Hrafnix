@@ -1,5 +1,6 @@
 use super::component::PyComponent;
 use super::constraint::Constraint;
+use super::decoration::{BackgroundDecoration, ForegroundDecoration};
 use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
 use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
@@ -105,6 +106,26 @@ impl ModelSnapshot {
     #[getter]
     fn translations(&self) -> Translations {
         Translations::from_domain(self.inner.translations())
+    }
+
+    /// Foreground decorations captured in the snapshot.
+    #[getter]
+    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+        self.inner
+            .foreground_decorations()
+            .iter()
+            .map(ForegroundDecoration::from_domain)
+            .collect()
+    }
+
+    /// Background decorations captured in the snapshot.
+    #[getter]
+    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+        self.inner
+            .background_decorations()
+            .iter()
+            .map(BackgroundDecoration::from_domain)
+            .collect()
     }
 }
 
@@ -278,6 +299,98 @@ impl PyModel {
     /// Replaces the model's source language and translations.
     fn set_translations(&self, translations: &Translations) {
         self.inner.set_translations(translations.to_domain());
+    }
+
+    /// Returns snapshots of all foreground decorations in the model.
+    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+        self.inner
+            .foreground_decorations()
+            .iter()
+            .map(ForegroundDecoration::from_domain)
+            .collect()
+    }
+
+    /// Returns a snapshot of one foreground decoration by ID.
+    fn foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+        self.inner
+            .foreground_decoration(id)
+            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Adds a foreground decoration to the model.
+    fn add_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+        self.inner
+            .add_foreground_decoration(decoration.to_domain()?)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Updates an existing foreground decoration matching the snapshot's ID.
+    fn update_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+        self.inner
+            .update_foreground_decoration(decoration.to_domain()?)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Renames a foreground decoration ID.
+    fn rename_foreground_decoration(&self, id: &str, new_id: &str) -> PyResult<()> {
+        self.inner
+            .rename_foreground_decoration(id, new_id)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Removes and returns a foreground decoration by ID.
+    fn remove_foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+        self.inner
+            .remove_foreground_decoration(id)
+            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Returns snapshots of all background decorations in the model.
+    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+        self.inner
+            .background_decorations()
+            .iter()
+            .map(BackgroundDecoration::from_domain)
+            .collect()
+    }
+
+    /// Returns a snapshot of one background decoration by ID.
+    fn background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+        self.inner
+            .background_decoration(id)
+            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Adds a background decoration to the model.
+    fn add_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+        self.inner
+            .add_background_decoration(decoration.to_domain()?)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Updates an existing background decoration matching the snapshot's ID.
+    fn update_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+        self.inner
+            .update_background_decoration(decoration.to_domain()?)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Renames a background decoration ID.
+    fn rename_background_decoration(&self, id: &str, new_id: &str) -> PyResult<()> {
+        self.inner
+            .rename_background_decoration(id, new_id)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Removes and returns a background decoration by ID.
+    fn remove_background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+        self.inner
+            .remove_background_decoration(id)
+            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Returns snapshots of all component instances in the model.

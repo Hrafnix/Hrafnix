@@ -4,6 +4,8 @@
 mod component;
 /// Declarative constraint bindings.
 mod constraint;
+/// Foreground and background decoration bindings.
+mod decoration;
 /// Shared diagnostic and validation conversions.
 mod diagnostics;
 /// Shared component instance and connection conversions.
@@ -17,6 +19,7 @@ mod translations;
 
 use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
 use constraint::Constraint;
+use decoration::{BackgroundDecoration, ForegroundDecoration};
 use diagnostics::{Diagnostic, HrafnixError};
 use instance::{ComponentInstance, Connection};
 use model::{ModelSnapshot, PyModel};
@@ -40,6 +43,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<GuiMetadata>()?;
     module.add_class::<Constraint>()?;
     module.add_class::<Translations>()?;
+    module.add_class::<ForegroundDecoration>()?;
+    module.add_class::<BackgroundDecoration>()?;
     module.add_class::<Diagnostic>()?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())

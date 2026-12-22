@@ -2,11 +2,13 @@
 
 from ._component import Component
 from ._internal import (
+    BackgroundDecoration,
     ComponentInstance,
     ComponentSnapshot,
     Connection,
     Constraint,
     Diagnostic,
+    ForegroundDecoration,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
@@ -30,6 +32,8 @@ __all__ = [
     "GuiMetadata",
     "Constraint",
     "Translations",
+    "ForegroundDecoration",
+    "BackgroundDecoration",
     "Diagnostic",
     "HrafnixError",
 ]
