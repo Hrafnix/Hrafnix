@@ -38,6 +38,97 @@ pub(super) struct ComponentInstance {
     parameters: BTreeMap<String, String>,
 }
 
+/// Extracts the string expression or value from a scalar frozen item.
+pub(super) fn scalar_item_value(item: &ItemFrozen) -> Option<String> {
+    let value = match item {
+        ItemFrozen::Boolean(v) => v.value(),
+        ItemFrozen::Choice(v) => v.value(),
+        ItemFrozen::File(v) => v.value(),
+        ItemFrozen::Folder(v) => v.value(),
+        ItemFrozen::Integer(v) => v.value(),
+        ItemFrozen::Number(v) => v.value(),
+        ItemFrozen::NumberWithUnits(v) => v.value(),
+        ItemFrozen::String(v) => v.value(),
+        ItemFrozen::Unit(v) => v.value(),
+        ItemFrozen::Map(_)
+        | ItemFrozen::Table(_)
+        | ItemFrozen::TableWithUnits(_)
+        | ItemFrozen::Separator(_) => return None,
+    };
+    Some(value.to_string())
+}
+
+/// Extracts the selected unit identifier from a unit-bearing frozen item.
+pub(super) fn item_units(item: &ItemFrozen) -> Option<String> {
+    match item {
+        ItemFrozen::NumberWithUnits(v) => Some(v.units().to_string()),
+        ItemFrozen::Boolean(_)
+        | ItemFrozen::Choice(_)
+        | ItemFrozen::File(_)
+        | ItemFrozen::Folder(_)
+        | ItemFrozen::Integer(_)
+        | ItemFrozen::Map(_)
+        | ItemFrozen::Number(_)
+        | ItemFrozen::String(_)
+        | ItemFrozen::Table(_)
+        | ItemFrozen::TableWithUnits(_)
+        | ItemFrozen::Unit(_)
+        | ItemFrozen::Separator(_) => None,
+    }
+}
+
+/// Sets a scalar editable item's string value or expression.
+pub(super) fn set_scalar_item_value(
+    key: &str,
+    item: &mut ItemEditable,
+    value: String,
+) -> PyResult<()> {
+    match item {
+        ItemEditable::Boolean(v) => v.set(value),
+        ItemEditable::Choice(v) => v.set(value),
+        ItemEditable::File(v) => v.set(value),
+        ItemEditable::Folder(v) => v.set(value),
+        ItemEditable::Integer(v) => v.set(value),
+        ItemEditable::Number(v) => v.set(value),
+        ItemEditable::NumberWithUnits(v) => v.set(value),
+        ItemEditable::String(v) => v.set(value),
+        ItemEditable::Unit(v) => v.set(value),
+        ItemEditable::Map(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Separator(_) => {
+            return Err(PyTypeError::new_err(format!(
+                "setting '{key}' is not a scalar value"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Sets the selected unit identifier on a unit-bearing editable item.
+pub(super) fn set_item_units(key: &str, item: &mut ItemEditable, units: String) -> PyResult<()> {
+    match item {
+        ItemEditable::NumberWithUnits(v) => {
+            v.set_units(units);
+            Ok(())
+        }
+        ItemEditable::Boolean(_)
+        | ItemEditable::Choice(_)
+        | ItemEditable::File(_)
+        | ItemEditable::Folder(_)
+        | ItemEditable::Integer(_)
+        | ItemEditable::Map(_)
+        | ItemEditable::Number(_)
+        | ItemEditable::String(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Unit(_)
+        | ItemEditable::Separator(_) => Err(PyTypeError::new_err(format!(
+            "item '{key}' does not have units"
+        ))),
+    }
+}
+
 impl ComponentInstance {
     /// Converts a domain component instance snapshot into its Python representation.
     pub(super) fn from_domain(instance: &constant::ComponentInstance) -> Self {
@@ -63,24 +154,7 @@ impl ComponentInstance {
         let parameters = instance
             .parameters()
             .iter()
-            .filter_map(|(key, item)| {
-                let value = match item {
-                    ItemFrozen::Boolean(v) => v.value(),
-                    ItemFrozen::Choice(v) => v.value(),
-                    ItemFrozen::File(v) => v.value(),
-                    ItemFrozen::Folder(v) => v.value(),
-                    ItemFrozen::Integer(v) => v.value(),
-                    ItemFrozen::Number(v) => v.value(),
-                    ItemFrozen::NumberWithUnits(v) => v.value(),
-                    ItemFrozen::String(v) => v.value(),
-                    ItemFrozen::Unit(v) => v.value(),
-                    ItemFrozen::Map(_)
-                    | ItemFrozen::Table(_)
-                    | ItemFrozen::TableWithUnits(_)
-                    | ItemFrozen::Separator(_) => return None,
-                };
-                Some((key.to_string(), value.to_string()))
-            })
+            .filter_map(|(key, item)| Some((key.to_string(), scalar_item_value(item)?)))
             .collect();
         Self {
             id: instance.id().to_string(),

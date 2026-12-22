@@ -788,3 +788,33 @@ class DesignTests(unittest.TestCase):
             [i.id for i in component.interface_components()], ["if_anchor"]
         )
         self.assertFalse(component.is_dirty)
+
+    def test_inspect_and_edit_model_global_settings(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        model = project.open_model("timing.hxm")
+        defaults = model.global_settings()
+        self.assertEqual(defaults["g_start_time"], "0.0")
+        self.assertEqual(defaults["g_stop_time"], "10.0")
+        self.assertEqual(defaults["g_time_step"], "0.001")
+        self.assertEqual(model.global_setting_units()["g_time_step"], "u_time_second")
+        model.save()
+
+        with self.assertRaises(KeyError):
+            model.set_global_settings({"g_stop_time": "20.0", "g_missing": "1.0"})
+        self.assertFalse(model.is_dirty)
+
+        model.set_global_settings({"g_stop_time": "5.0", "g_time_step": "10.0"})
+        model.set_global_setting_units({"g_time_step": "u_time_millisecond"})
+        self.assertEqual(model.validate(), [])
+        snap = model.snapshot()
+        self.assertEqual(snap.global_settings["g_stop_time"], "5.0")
+        self.assertEqual(snap.global_setting_units["g_time_step"], "u_time_millisecond")
+        model.save()
+
+        reopened = Project.open(self.root).open_model("timing.hxm")
+        self.assertEqual(reopened.global_settings()["g_stop_time"], "5.0")
+        self.assertEqual(
+            reopened.global_setting_units()["g_time_step"], "u_time_millisecond"
+        )
