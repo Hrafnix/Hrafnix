@@ -19,6 +19,7 @@ from hrafnix import (
     ModelSnapshot,
     Port,
     Project,
+    Translations,
 )
 
 
@@ -845,3 +846,21 @@ class DesignTests(unittest.TestCase):
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
                 self.assertEqual(reopened.constraints(), [ok_constraint])
+
+    def test_edit_translations_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        for kind, filename in (("model", "i18n.hxm"), ("component", "i18n.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                translations = Translations("en", {"Hello": {"de": "Hallo"}})
+                doc.set_translations(translations)
+                self.assertEqual(doc.translations(), translations)
+
+                snap = doc.snapshot()
+                self.assertEqual(snap.translations, translations)
+
+                doc.save()
+                reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
+                self.assertEqual(reopened.translations(), translations)

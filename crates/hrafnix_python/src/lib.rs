@@ -12,6 +12,8 @@ mod instance;
 mod model;
 /// Project bindings.
 mod project;
+/// Document translation bindings.
+mod translations;
 
 use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
 use constraint::Constraint;
@@ -20,6 +22,7 @@ use instance::{ComponentInstance, Connection};
 use model::{ModelSnapshot, PyModel};
 use project::PyProject;
 use pyo3::prelude::*;
+use translations::Translations;
 
 /// Author Hrafnix projects, models, and components from Python.
 #[pymodule]
@@ -36,6 +39,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<InterfaceComponent>()?;
     module.add_class::<GuiMetadata>()?;
     module.add_class::<Constraint>()?;
+    module.add_class::<Translations>()?;
     module.add_class::<Diagnostic>()?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())

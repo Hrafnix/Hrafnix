@@ -98,6 +98,14 @@ class Component:
         """Replace the component's declarative constraints."""
         self._inner.set_constraints(constraints)
 
+    def translations(self, /) -> _internal.Translations:
+        """Return the component's source language and translations."""
+        return self._inner.translations()
+
+    def set_translations(self, /, translations: _internal.Translations) -> None:
+        """Replace the component's source language and translations."""
+        self._inner.set_translations(translations)
+
     def gui_metadata(self, /) -> _internal.GuiMetadata:
         """Return the component's drawing dimensions and icon reference."""
         return self._inner.gui_metadata()

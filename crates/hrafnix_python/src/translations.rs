@@ -1,0 +1,65 @@
+use hrafnix_domain::constant;
+use pyo3::prelude::*;
+use std::collections::BTreeMap;
+
+/// Source language and translated text entries for a document.
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Translations {
+    /// Source language code of translation keys.
+    language: String,
+    /// Original text mapped to `{target_language: translated_text}`.
+    entries: BTreeMap<String, BTreeMap<String, String>>,
+}
+
+#[pymethods]
+impl Translations {
+    /// Creates a translations table with a source language and optional entries.
+    #[new]
+    #[pyo3(signature = (language, entries = None))]
+    fn new(language: String, entries: Option<BTreeMap<String, BTreeMap<String, String>>>) -> Self {
+        Self {
+            language,
+            entries: entries.unwrap_or_default(),
+        }
+    }
+}
+
+impl Translations {
+    /// Converts domain translations into their Python representation.
+    pub(super) fn from_domain(translations: &constant::Translations) -> Self {
+        let entries = translations
+            .translations()
+            .iter()
+            .map(|(text, map)| {
+                (
+                    text.to_string(),
+                    map.iter()
+                        .map(|(lang, value)| (lang.to_string(), value.to_string()))
+                        .collect(),
+                )
+            })
+            .collect();
+        Self {
+            language: translations.language().to_string(),
+            entries,
+        }
+    }
+
+    /// Converts Python translations into a constant domain snapshot.
+    pub(super) fn to_domain(&self) -> constant::Translations {
+        let entries = self
+            .entries
+            .iter()
+            .map(|(text, map)| {
+                (
+                    text.as_str().into(),
+                    map.iter()
+                        .map(|(lang, value)| (lang.as_str().into(), value.as_str().into()))
+                        .collect(),
+                )
+            })
+            .collect();
+        constant::Translations::new(self.language.as_str().into(), entries)
+    }
+}

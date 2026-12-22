@@ -12,6 +12,7 @@ from ._internal import (
     InterfaceComponent,
     ModelSnapshot,
     Port,
+    Translations,
 )
 from ._model import Model
 from ._project import Project
@@ -28,6 +29,7 @@ __all__ = [
     "InterfaceComponent",
     "GuiMetadata",
     "Constraint",
+    "Translations",
     "Diagnostic",
     "HrafnixError",
 ]

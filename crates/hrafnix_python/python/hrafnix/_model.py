@@ -104,6 +104,14 @@ class Model:
         """Replace the model's declarative constraints."""
         self._inner.set_constraints(constraints)
 
+    def translations(self, /) -> _internal.Translations:
+        """Return the model's source language and translations."""
+        return self._inner.translations()
+
+    def set_translations(self, /, translations: _internal.Translations) -> None:
+        """Replace the model's source language and translations."""
+        self._inner.set_translations(translations)
+
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return snapshots of all component instances in the model."""
         return self._inner.components()

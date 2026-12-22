@@ -7,6 +7,7 @@ use super::instance::{
     set_scalar_item_value, with_numeric_parameters,
 };
 use super::project::PyProject;
+use super::translations::Translations;
 use camino::Utf8Path;
 use hrafnix_design::model::Model;
 use hrafnix_domain::constant::{self, Position};
@@ -98,6 +99,12 @@ impl ModelSnapshot {
             .iter()
             .map(Constraint::from_domain)
             .collect()
+    }
+
+    /// Document translations captured in the snapshot.
+    #[getter]
+    fn translations(&self) -> Translations {
+        Translations::from_domain(self.inner.translations())
     }
 }
 
@@ -261,6 +268,16 @@ impl PyModel {
     fn set_constraints(&self, constraints: Vec<Constraint>) {
         self.inner
             .set_constraint_definition(Constraint::to_definition(constraints));
+    }
+
+    /// Returns the model's source language and translations.
+    fn translations(&self) -> Translations {
+        Translations::from_domain(&self.inner.translations())
+    }
+
+    /// Replaces the model's source language and translations.
+    fn set_translations(&self, translations: &Translations) {
+        self.inner.set_translations(translations.to_domain());
     }
 
     /// Returns snapshots of all component instances in the model.

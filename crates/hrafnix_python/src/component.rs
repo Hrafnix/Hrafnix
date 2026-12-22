@@ -7,6 +7,7 @@ use super::instance::{
     positions, rotation_from_degrees, with_numeric_parameters,
 };
 use super::project::PyProject;
+use super::translations::Translations;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
 use hrafnix_domain::Icon;
@@ -266,6 +267,12 @@ impl ComponentSnapshot {
             .map(Constraint::from_domain)
             .collect()
     }
+
+    /// Document translations captured in the snapshot.
+    #[getter]
+    fn translations(&self) -> Translations {
+        Translations::from_domain(self.inner.translations())
+    }
 }
 
 /// An open Hrafnix component definition.
@@ -390,6 +397,16 @@ impl PyComponent {
     fn set_constraints(&self, constraints: Vec<Constraint>) {
         self.inner
             .set_constraint_definition(Constraint::to_definition(constraints));
+    }
+
+    /// Returns the component's source language and translations.
+    fn translations(&self) -> Translations {
+        Translations::from_domain(&self.inner.translations())
+    }
+
+    /// Replaces the component's source language and translations.
+    fn set_translations(&self, translations: &Translations) {
+        self.inner.set_translations(translations.to_domain());
     }
 
     /// Returns the component's drawing dimensions and icon reference.
