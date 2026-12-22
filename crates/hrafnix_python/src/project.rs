@@ -6,6 +6,7 @@ use super::{
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::project::Project;
 use pyo3::{exceptions::PyValueError, prelude::*};
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 /// Converts Python path-like input without changing the filesystem path.
@@ -57,6 +58,40 @@ impl PyProject {
     #[getter]
     fn manifest_path(&self) -> String {
         self.inner.manifest_path().into_string()
+    }
+
+    /// Absolute path of the project's models directory.
+    #[getter]
+    fn models_dir(&self) -> String {
+        self.inner.models_dir().into_string()
+    }
+
+    /// Absolute path of the project's components directory.
+    #[getter]
+    fn components_dir(&self) -> String {
+        self.inner.components_dir().into_string()
+    }
+
+    /// Absolute path of the project's data directory.
+    #[getter]
+    fn data_dir(&self) -> String {
+        self.inner.data_dir().into_string()
+    }
+
+    /// Absolute path of the project's dependencies directory.
+    #[getter]
+    fn dependencies_dir(&self) -> String {
+        self.inner.dependencies_dir().into_string()
+    }
+
+    /// Declared package dependencies keyed by project key.
+    #[getter]
+    fn dependencies(&self) -> BTreeMap<String, String> {
+        self.inner
+            .dependencies()
+            .iter()
+            .map(|(key, version)| (key.to_string(), version.to_string()))
+            .collect()
     }
 
     /// The project package name.

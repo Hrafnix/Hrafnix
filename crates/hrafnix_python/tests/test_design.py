@@ -664,3 +664,15 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(removed_iface.id, "anchor_node")
         self.assertEqual(block.interface_components(), [])
         self.assertFalse(block.port("anchor").required)
+
+    def test_project_directory_and_dependency_properties(self):
+        project = Project.create(self.root / "src", "source-project")
+        project.save()
+        self.assertEqual(project.models_dir, str(self.root / "src" / "models"))
+        self.assertEqual(project.components_dir, str(self.root / "src" / "components"))
+        self.assertEqual(project.data_dir, str(self.root / "src" / "data"))
+        self.assertEqual(
+            project.dependencies_dir,
+            str(self.root / "src" / ".hrafnix" / "dependencies"),
+        )
+        self.assertEqual(project.dependencies, {})
