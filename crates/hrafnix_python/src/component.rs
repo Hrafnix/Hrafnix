@@ -7,7 +7,8 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::{
-    self, Dimension, GuiMetadata as DomainGuiMetadata, Port as DomainPort, PortGuiMetadata,
+    self, Dimension, GuiMetadata as DomainGuiMetadata,
+    InterfaceComponent as DomainInterfaceComponent, Port as DomainPort, PortGuiMetadata,
     PortLocation, Position,
 };
 use hrafnix_domain::editable;
@@ -61,6 +62,32 @@ impl Port {
             .iter()
             .map(|port| Self::from_domain(&port.into(), port.required()))
             .collect())
+    }
+}
+
+/// An immutable snapshot of an internal interface component bound to an exposed port.
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct InterfaceComponent {
+    /// Internal node identifier.
+    id: String,
+    /// Bound exposed port identifier.
+    port: String,
+    /// Position inside the component canvas.
+    position: (i32, i32),
+    /// Clockwise rotation in degrees (`0`, `90`, `180`, or `270`).
+    rotation: u16,
+}
+
+impl InterfaceComponent {
+    /// Converts a domain interface component snapshot into its Python representation.
+    pub(super) fn from_domain(interface: &DomainInterfaceComponent) -> Self {
+        Self {
+            id: interface.id().to_string(),
+            port: interface.port().to_string(),
+            position: (interface.position().x(), interface.position().y()),
+            rotation: interface.rotation().degrees(),
+        }
     }
 }
 
@@ -392,6 +419,116 @@ impl PyComponent {
                     .collect()
             })
             .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Returns snapshots of all interface components in the component definition.
+    fn interface_components(&self) -> Vec<InterfaceComponent> {
+        self.inner
+            .interface_components()
+            .iter()
+            .map(InterfaceComponent::from_domain)
+            .collect()
+    }
+
+    /// Returns a snapshot of one interface component by ID.
+    fn interface_component(&self, instance_id: &str) -> PyResult<InterfaceComponent> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .interface_component(&id)
+            .map(|interface| InterfaceComponent::from_domain(&interface))
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Adds an internal interface component bound to an exposed port.
+    #[pyo3(signature = (instance_id, port_id, position, *, rotation = 0))]
+    fn add_interface_component(
+        &self,
+        instance_id: &str,
+        port_id: &str,
+        position: (i32, i32),
+        rotation: i32,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let port =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(rotation)?;
+        let interface = DomainInterfaceComponent::new(
+            id,
+            port,
+            Position::new(position.0, position.1),
+            rotation,
+        );
+        self.inner
+            .add_interface_component(interface)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Updates an existing interface component's bound port, position, or rotation.
+    #[pyo3(signature = (instance_id, *, port_id = None, position = None, rotation = None))]
+    fn update_interface_component(
+        &self,
+        instance_id: &str,
+        port_id: Option<&str>,
+        position: Option<(i32, i32)>,
+        rotation: Option<i32>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let current = self
+            .inner
+            .interface_component(&id)
+            .map_err(|error| message_error(&error, translations))?;
+        let new_port = match port_id {
+            Some(port_id) => {
+                PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?
+            }
+            None => current.port().clone(),
+        };
+        let new_position = match position {
+            Some((x, y)) => Position::new(x, y),
+            None => current.position(),
+        };
+        let new_rotation = match rotation {
+            Some(degrees) => rotation_from_degrees(degrees)?,
+            None => current.rotation(),
+        };
+        let updated = constant::InterfaceComponent::new(
+            current.id().clone(),
+            new_port,
+            new_position,
+            new_rotation,
+        );
+        self.inner
+            .update_interface_component(updated)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Renames an interface component and rewrites its connected endpoints.
+    fn rename_interface_component(&self, instance_id: &str, new_id: &str) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        let new_id = ComponentKey::new(new_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .rename_interface_component(&id, new_id)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Removes and returns an interface component and cleans up its connections.
+    fn remove_interface_component(&self, instance_id: &str) -> PyResult<InterfaceComponent> {
+        let translations = self.inner.translation_map();
+        let id = ComponentKey::new(instance_id.into())
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .remove_interface_component(&id)
+            .map(|removed| InterfaceComponent::from_domain(&removed))
+            .map_err(|error| message_error(&error, translations))
     }
 
     /// Returns snapshots of all nested component instances in the component.

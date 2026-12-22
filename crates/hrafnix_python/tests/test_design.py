@@ -12,6 +12,7 @@ from hrafnix import (
     Diagnostic,
     GuiMetadata,
     HrafnixError,
+    InterfaceComponent,
     Model,
     Port,
     Project,
@@ -613,3 +614,53 @@ class DesignTests(unittest.TestCase):
         self.assertEqual([item.id for item in block.ports()], ["anchor", "extra"])
         removed_port = block.remove_port("extra")
         self.assertEqual(removed_port.id, "extra")
+
+    def test_edit_component_interface_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("spring_mass_block.hxc")
+        block.add_port(
+            "anchor",
+            "Anchor",
+            "power",
+            domain="translational_mechanical",
+            location=(0, 12),
+        )
+        block.add_interface_component("if_anchor", "anchor", (0, 4), rotation=90)
+        iface = block.interface_component("if_anchor")
+        self.assertIsInstance(iface, InterfaceComponent)
+        self.assertEqual(
+            (iface.id, iface.port, iface.position, iface.rotation),
+            ("if_anchor", "anchor", (0, 4), 90),
+        )
+        block.update_interface_component("if_anchor", position=(0, 8), rotation=0)
+        block.rename_interface_component("if_anchor", "anchor_node")
+        self.assertEqual(
+            [item.id for item in block.interface_components()], ["anchor_node"]
+        )
+
+        block.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
+        block.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        self.assertFalse(block.port("anchor").required)
+        block.connect(("anchor_node", "anchor"), ("spring", "a"))
+        block.connect(("spring", "b"), ("mass", "a"))
+        self.assertEqual(block.required_port_groups(), [["anchor"]])
+        self.assertTrue(block.port("anchor").required)
+        self.assertTrue(block.ports()[0].required)
+        self.assertEqual(block.validate(), [])
+        block.save()
+        reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
+        self.assertTrue(reopened.port("anchor").required)
+
+        model = project.open_model("assembled.hxm")
+        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_component("assembly", block, (80, 0))
+        model.connect(("support", "mechanical"), ("assembly", "anchor"))
+        self.assertEqual(model.validate(), [])
+        model.save()
+
+        removed_iface = block.remove_interface_component("anchor_node")
+        self.assertEqual(removed_iface.id, "anchor_node")
+        self.assertEqual(block.interface_components(), [])
+        self.assertFalse(block.port("anchor").required)
