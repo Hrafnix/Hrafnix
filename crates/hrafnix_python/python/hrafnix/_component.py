@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, NoReturn, Optional, final
 
-from . import _internal
+from . import _internal, _project
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
@@ -330,6 +330,26 @@ class Component:
     def revert_to_last_save(self, /) -> None:
         """Discard changes since the last load or save without reading disk."""
         self._inner.revert_to_last_save()
+
+    def snapshot(self, /) -> _internal.ComponentSnapshot:
+        """Capture an immutable point-in-time snapshot of this component."""
+        return self._inner.snapshot()
+
+    def restore_snapshot(self, /, snapshot: _internal.ComponentSnapshot) -> None:
+        """Restore editable state from a previously captured ComponentSnapshot."""
+        self._inner.restore_snapshot(snapshot)
+
+    def fork(self, /) -> Component:
+        """Create an independent in-memory copy of this component in the same project."""
+        return Component._from_native(self._inner.fork())
+
+    def copy_to_project(
+        self, /, project: _project.Project, file_name: str
+    ) -> Component:
+        """Copy this component into another project as an unsaved draft."""
+        return Component._from_native(
+            self._inner.copy_to_project(project._inner, file_name)
+        )
 
     def validate(self, /, mode: _ValidationMode = "full") -> list[_internal.Diagnostic]:
         """Return diagnostics for the requested mode without changing the component."""

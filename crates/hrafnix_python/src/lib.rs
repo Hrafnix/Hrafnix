@@ -11,10 +11,10 @@ mod model;
 /// Project bindings.
 mod project;
 
-use component::{GuiMetadata, InterfaceComponent, Port, PyComponent};
+use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
 use diagnostics::{Diagnostic, HrafnixError};
 use instance::{ComponentInstance, Connection};
-use model::PyModel;
+use model::{ModelSnapshot, PyModel};
 use project::PyProject;
 use pyo3::prelude::*;
 
@@ -24,7 +24,9 @@ use pyo3::prelude::*;
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyProject>()?;
     module.add_class::<PyModel>()?;
+    module.add_class::<ModelSnapshot>()?;
     module.add_class::<PyComponent>()?;
+    module.add_class::<ComponentSnapshot>()?;
     module.add_class::<ComponentInstance>()?;
     module.add_class::<Connection>()?;
     module.add_class::<Port>()?;

@@ -5,9 +5,7 @@ from __future__ import annotations
 from os import PathLike
 from typing import NoReturn, Union, final
 
-from . import _internal
-from ._component import Component
-from ._model import Model
+from . import _component, _internal, _model
 
 _ProjectPath = Union[str, PathLike[str]]
 
@@ -105,10 +103,10 @@ class Project:
         """List saved local component filenames."""
         return self._inner.list_component_files()
 
-    def open_model(self, /, file_name: str) -> Model:
+    def open_model(self, /, file_name: str) -> _model.Model:
         """Open a local .hxm file, or start a draft if it does not exist."""
-        return Model._from_native(self._inner.open_model(file_name))
+        return _model.Model._from_native(self._inner.open_model(file_name))
 
-    def open_component(self, /, file_name: str) -> Component:
+    def open_component(self, /, file_name: str) -> _component.Component:
         """Open a local .hxc file, or start a draft if it does not exist."""
-        return Component._from_native(self._inner.open_component(file_name))
+        return _component.Component._from_native(self._inner.open_component(file_name))

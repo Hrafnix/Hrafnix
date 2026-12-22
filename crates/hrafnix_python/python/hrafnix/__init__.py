@@ -3,11 +3,13 @@
 from ._component import Component
 from ._internal import (
     ComponentInstance,
+    ComponentSnapshot,
     Connection,
     Diagnostic,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
+    ModelSnapshot,
     Port,
 )
 from ._model import Model
@@ -16,7 +18,9 @@ from ._project import Project
 __all__ = [
     "Project",
     "Model",
+    "ModelSnapshot",
     "Component",
+    "ComponentSnapshot",
     "ComponentInstance",
     "Connection",
     "Port",
