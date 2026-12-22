@@ -21,7 +21,7 @@ use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComp
 use constraint::Constraint;
 use decoration::{BackgroundDecoration, ForegroundDecoration};
 use diagnostics::{Diagnostic, HrafnixError};
-use instance::{ComponentInstance, Connection};
+use instance::{BuiltinComponentInfo, ComponentInstance, Connection, list_builtin_components};
 use model::{ModelSnapshot, PyModel};
 use project::PyProject;
 use pyo3::prelude::*;
@@ -36,6 +36,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<ModelSnapshot>()?;
     module.add_class::<PyComponent>()?;
     module.add_class::<ComponentSnapshot>()?;
+    module.add_class::<BuiltinComponentInfo>()?;
     module.add_class::<ComponentInstance>()?;
     module.add_class::<Connection>()?;
     module.add_class::<Port>()?;
@@ -46,6 +47,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<ForegroundDecoration>()?;
     module.add_class::<BackgroundDecoration>()?;
     module.add_class::<Diagnostic>()?;
+    module.add_function(wrap_pyfunction!(list_builtin_components, module)?)?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())
 }

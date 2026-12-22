@@ -1,4 +1,5 @@
 use super::diagnostics::message_error;
+use hrafnix_built_in_registry::registry;
 use hrafnix_datastore::editable::ItemEditable;
 use hrafnix_datastore::frozen::ItemFrozen;
 use hrafnix_design::component::ComponentEditError;
@@ -11,6 +12,60 @@ use hrafnix_shareable_string::SharedStringTranslationMap;
 use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
+
+/// Metadata describing a registered built-in component definition.
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct BuiltinComponentInfo {
+    /// Plugin identifier.
+    plugin: String,
+    /// Component identifier within the plugin.
+    component_key: String,
+    /// Built-in definition version.
+    version: u32,
+    /// Palette category identifier.
+    category: String,
+    /// English display name.
+    display_name: String,
+    /// English description.
+    description: String,
+    /// Ordered functional port identifiers.
+    port_ids: Vec<String>,
+    /// Ordered parameter identifiers.
+    parameter_keys: Vec<String>,
+}
+
+/// Lists all registered built-in components, optionally filtered by plugin name.
+#[pyfunction]
+#[pyo3(signature = (plugin = None))]
+pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<BuiltinComponentInfo> {
+    registry::definitions()
+        .filter(|definition| plugin.is_none_or(|name| definition.key().plugin().as_str() == name))
+        .map(|definition| {
+            let key = definition.key();
+            let parameter_keys = definition
+                .parameters()
+                .into_definition()
+                .iter()
+                .map(|(param_key, _)| param_key.to_string())
+                .collect();
+            BuiltinComponentInfo {
+                plugin: key.plugin().as_str().to_owned(),
+                component_key: key.component_key().as_str().to_owned(),
+                version: key.version(),
+                category: definition.category_key().category().to_owned(),
+                display_name: definition.display_name().to_owned(),
+                description: definition.description().to_owned(),
+                port_ids: definition
+                    .ports()
+                    .iter()
+                    .map(|port| port.id().as_str().to_owned())
+                    .collect(),
+                parameter_keys,
+            }
+        })
+        .collect()
+}
 
 /// An immutable snapshot of a placed component instance.
 #[pyclass(module = "hrafnix", frozen, get_all, eq)]

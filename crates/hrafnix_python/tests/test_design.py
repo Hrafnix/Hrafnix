@@ -7,6 +7,7 @@ from typing import get_type_hints
 
 from hrafnix import (
     BackgroundDecoration,
+    BuiltinComponentInfo,
     Component,
     ComponentInstance,
     ComponentSnapshot,
@@ -22,6 +23,7 @@ from hrafnix import (
     Port,
     Project,
     Translations,
+    list_builtin_components,
 )
 
 
@@ -935,3 +937,19 @@ class DesignTests(unittest.TestCase):
                 removed_bg = doc.remove_background_decoration("panel")
                 self.assertEqual(removed_bg.id, "panel")
                 self.assertEqual(doc.background_decorations(), [])
+
+    def test_list_builtin_components(self):
+        all_builtins = list_builtin_components()
+        self.assertTrue(all_builtins)
+        self.assertIsInstance(all_builtins[0], BuiltinComponentInfo)
+
+        mechanical = list_builtin_components(plugin="mechanical")
+        self.assertTrue(mechanical)
+        self.assertTrue(all(item.plugin == "mechanical" for item in mechanical))
+        mass_info = next(
+            item
+            for item in mechanical
+            if item.component_key == "mass" and item.version == 1
+        )
+        self.assertIn("a", mass_info.port_ids)
+        self.assertIn("p_mass", mass_info.parameter_keys)

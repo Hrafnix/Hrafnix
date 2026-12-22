@@ -7,6 +7,7 @@ __all__ = [
     "ModelSnapshot",
     "Component",
     "ComponentSnapshot",
+    "BuiltinComponentInfo",
     "ComponentInstance",
     "Connection",
     "Port",
@@ -18,6 +19,7 @@ __all__ = [
     "BackgroundDecoration",
     "Diagnostic",
     "HrafnixError",
+    "list_builtin_components",
 ]
 
 _ProjectPath = str | PathLike[str]
@@ -413,6 +415,30 @@ class ComponentSnapshot:
     def foreground_decorations(self) -> list[ForegroundDecoration]: ...
     @property
     def background_decorations(self) -> list[BackgroundDecoration]: ...
+
+@final
+class BuiltinComponentInfo:
+    def __new__(cls, _private: NoReturn, /) -> BuiltinComponentInfo: ...
+    @property
+    def plugin(self) -> str: ...
+    @property
+    def component_key(self) -> str: ...
+    @property
+    def version(self) -> int: ...
+    @property
+    def category(self) -> str: ...
+    @property
+    def display_name(self) -> str: ...
+    @property
+    def description(self) -> str: ...
+    @property
+    def port_ids(self) -> list[str]: ...
+    @property
+    def parameter_keys(self) -> list[str]: ...
+
+def list_builtin_components(
+    plugin: str | None = None,
+) -> list[BuiltinComponentInfo]: ...
 
 @final
 class ComponentInstance:

@@ -3,6 +3,7 @@
 from ._component import Component
 from ._internal import (
     BackgroundDecoration,
+    BuiltinComponentInfo,
     ComponentInstance,
     ComponentSnapshot,
     Connection,
@@ -15,6 +16,7 @@ from ._internal import (
     ModelSnapshot,
     Port,
     Translations,
+    list_builtin_components,
 )
 from ._model import Model
 from ._project import Project
@@ -25,6 +27,7 @@ __all__ = [
     "ModelSnapshot",
     "Component",
     "ComponentSnapshot",
+    "BuiltinComponentInfo",
     "ComponentInstance",
     "Connection",
     "Port",
@@ -36,4 +39,5 @@ __all__ = [
     "BackgroundDecoration",
     "Diagnostic",
     "HrafnixError",
+    "list_builtin_components",
 ]
