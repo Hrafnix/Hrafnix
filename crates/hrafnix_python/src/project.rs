@@ -23,6 +23,13 @@ pub(super) struct PyProject {
     inner: Project,
 }
 
+impl PyProject {
+    /// Returns the underlying design project handle.
+    pub(super) const fn inner(&self) -> &Project {
+        &self.inner
+    }
+}
+
 #[pymethods]
 impl PyProject {
     /// Opens a project from an existing manifest.

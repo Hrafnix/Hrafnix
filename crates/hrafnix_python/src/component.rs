@@ -3,6 +3,7 @@ use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
     positions, rotation_from_degrees, with_numeric_parameters,
 };
+use super::project::PyProject;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
 use hrafnix_domain::Icon;
@@ -794,6 +795,19 @@ impl PyComponent {
     fn revert_to_last_save(&self) -> PyResult<()> {
         self.inner
             .revert_to_last_save()
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Creates an independent in-memory copy of the component within the same project.
+    fn fork(&self) -> Self {
+        Self::new(self.inner.fork())
+    }
+
+    /// Copies the component's current state into another project as an unsaved draft.
+    fn copy_to_project(&self, project: &PyProject, file_name: &str) -> PyResult<Self> {
+        self.inner
+            .copy_to_project(project.inner(), Utf8Path::new(file_name))
+            .map(Self::new)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 

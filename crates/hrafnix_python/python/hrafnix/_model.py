@@ -4,8 +4,7 @@ from __future__ import annotations
 
 from typing import Literal, NoReturn, Optional, final
 
-from . import _internal
-from ._component import Component
+from . import _component, _internal, _project
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
@@ -116,7 +115,7 @@ class Model:
         self,
         /,
         instance_id: str,
-        component: Component,
+        component: _component.Component,
         position: tuple[int, int],
         *,
         rotation: _Rotation = 0,
@@ -209,6 +208,16 @@ class Model:
     def revert_to_last_save(self, /) -> None:
         """Discard changes since the last load or save without reading disk."""
         self._inner.revert_to_last_save()
+
+    def fork(self, /) -> Model:
+        """Create an independent in-memory copy of this model in the same project."""
+        return Model._from_native(self._inner.fork())
+
+    def copy_to_project(self, /, project: _project.Project, file_name: str) -> Model:
+        """Copy this model into another project as an unsaved draft."""
+        return Model._from_native(
+            self._inner.copy_to_project(project._inner, file_name)
+        )
 
     def validate(self, /, mode: _ValidationMode = "full") -> list[_internal.Diagnostic]:
         """Return diagnostics for the requested mode without changing the document."""

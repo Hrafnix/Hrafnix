@@ -29,7 +29,19 @@ class PackageTests(unittest.TestCase):
         self.assertIs(get_type_hints(Project.open_model)["return"], Model)
         self.assertIs(get_type_hints(Project.open_component)["return"], Component)
         self.assertEqual(get_type_hints(Model.validate)["return"], list[Diagnostic])
+        self.assertIs(get_type_hints(Model.copy_to_project)["project"], Project)
+        self.assertIs(get_type_hints(Component.copy_to_project)["project"], Project)
         self.assertIn("parameters", get_type_hints(Component.add_builtin_component))
+
+        for cls in (Project, Model, Component):
+            for name, member in vars(cls).items():
+                if name.startswith("_"):
+                    continue
+                target = member.fget if isinstance(member, property) else member
+                if isinstance(target, (classmethod, staticmethod)):
+                    target = target.__func__
+                with self.subTest(cls=cls.__name__, member=name):
+                    self.assertTrue(get_type_hints(target))
 
 
 class DesignTests(unittest.TestCase):
@@ -676,3 +688,30 @@ class DesignTests(unittest.TestCase):
             str(self.root / "src" / ".hrafnix" / "dependencies"),
         )
         self.assertEqual(project.dependencies, {})
+
+    def test_document_fork_and_copy_to_project(self):
+        project = Project.create(self.root / "src", "source-project")
+        project.save()
+        target = Project.create(self.root / "dst", "target-project")
+        target.save()
+
+        for kind, filename, copy_name in (
+            ("model", "example.hxm", "copied.hxm"),
+            ("component", "example.hxc", "copied.hxc"),
+        ):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                doc.name = "Original"
+                doc.save()
+
+                forked = doc.fork()
+                forked.name = "Forked"
+                self.assertEqual(doc.name, "Original")
+                self.assertEqual(forked.name, "Forked")
+
+                copied = doc.copy_to_project(target, copy_name)
+                self.assertTrue(copied.is_in_memory)
+                self.assertEqual(copied.file_name, copy_name)
+                self.assertEqual(copied.name, "Original")
+                copied.save()
+                self.assertEqual(getattr(target, f"list_{kind}_files")(), [copy_name])
