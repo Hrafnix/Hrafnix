@@ -1,6 +1,6 @@
 use super::{
     component::PyComponent,
-    diagnostics::{message_error, project_init_error},
+    diagnostics::{message_error, standalone_message_error},
     model::PyModel,
 };
 use camino::{Utf8Path, Utf8PathBuf};
@@ -29,7 +29,7 @@ impl PyProject {
     fn open(working_directory: PathBuf) -> PyResult<Self> {
         Project::open(project_path(working_directory)?)
             .map(|inner| Self { inner })
-            .map_err(project_init_error)
+            .map_err(standalone_message_error)
     }
 
     /// Creates a project draft. Call `save()` to write its manifest.
@@ -37,7 +37,7 @@ impl PyProject {
     fn create(working_directory: PathBuf, name: String) -> PyResult<Self> {
         Project::create(project_path(working_directory)?, name)
             .map(|inner| Self { inner })
-            .map_err(project_init_error)
+            .map_err(standalone_message_error)
     }
 
     /// Writes the project manifest.

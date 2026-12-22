@@ -6,12 +6,63 @@ use super::instance::{
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
 use hrafnix_domain::Icon;
-use hrafnix_domain::constant::{self, Dimension, GuiMetadata as DomainGuiMetadata, Position};
+use hrafnix_domain::constant::{
+    self, Dimension, GuiMetadata as DomainGuiMetadata, Port as DomainPort, PortGuiMetadata,
+    PortLocation, Position,
+};
 use hrafnix_domain::editable;
-use hrafnix_keys::ComponentKey;
+use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_files::data::component::ComponentFile;
+use hrafnix_keys::{ComponentKey, PortKey};
+use hrafnix_message::message::Message;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
+
+/// An immutable snapshot of an exposed component port.
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct Port {
+    /// Port identifier.
+    id: String,
+    /// Human-readable display name.
+    display_name: String,
+    /// Connection role identifier (for example `"power"`, `"input"`, or `"petri-net"`).
+    role: String,
+    /// Signal or power domain identifier, or `None` for domainless roles.
+    domain: Option<String>,
+    /// Icon-local drawing coordinates `(x, y)`.
+    location: (u16, u16),
+    /// Whether this port belongs to a required-port group derived from the component's wiring.
+    required: bool,
+}
+
+impl Port {
+    /// Converts a domain port snapshot into its Python representation.
+    fn from_domain(port: &DomainPort, required: bool) -> Self {
+        let port_type = port.port_type();
+        let domain = port_domain(port_type).map(str::to_owned);
+        let location = port.gui_metadata().location();
+        Self {
+            id: port.id().to_string(),
+            display_name: port.display_name().to_string(),
+            role: port_type.as_str().to_owned(),
+            domain,
+            location: (location.x(), location.y()),
+            required,
+        }
+    }
+
+    /// Builds port views using the same derived flags as the file writer.
+    fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+        let file = ComponentFile::try_from(snapshot)?;
+        Ok(file
+            .ports()
+            .iter()
+            .map(|port| Self::from_domain(&port.into(), port.required()))
+            .collect())
+    }
+}
 
 /// An immutable snapshot of a component's drawing dimensions and icon reference.
 #[pyclass(module = "hrafnix", frozen, get_all, eq)]
@@ -37,6 +88,65 @@ impl GuiMetadata {
             height: metadata.dimensions().height(),
             icon,
         }
+    }
+}
+
+/// Returns the signal or power domain identifier of a port type, if it has one.
+const fn port_domain(port_type: PortType) -> Option<&'static str> {
+    match port_type {
+        PortType::Input(kind)
+        | PortType::Output(kind)
+        | PortType::BidirectionalSignal(kind)
+        | PortType::InputMulti(kind) => Some(kind.as_str()),
+        PortType::Power(kind) | PortType::PowerMulti(kind) => Some(kind.as_str()),
+        PortType::PetriNet | PortType::PetriNetMulti | PortType::Unknown => None,
+    }
+}
+
+/// Parses a `(role, domain)` pair into a concrete domain [`PortType`].
+fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
+    let parse_signal = || -> PyResult<SignalKind> {
+        let Some(name) = domain else {
+            return Err(PyValueError::new_err(format!(
+                "role '{role}' requires a signal domain"
+            )));
+        };
+        SignalKind::from_id(name)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown signal domain '{name}'")))
+    };
+    let parse_power = || -> PyResult<PowerKind> {
+        let Some(name) = domain else {
+            return Err(PyValueError::new_err(format!(
+                "role '{role}' requires a power domain"
+            )));
+        };
+        PowerKind::from_id(name)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown power domain '{name}'")))
+    };
+    match role {
+        "input" => Ok(PortType::Input(parse_signal()?)),
+        "output" => Ok(PortType::Output(parse_signal()?)),
+        "bidirectional-signal" => Ok(PortType::BidirectionalSignal(parse_signal()?)),
+        "input-multi" => Ok(PortType::InputMulti(parse_signal()?)),
+        "power" => Ok(PortType::Power(parse_power()?)),
+        "power-multi" => Ok(PortType::PowerMulti(parse_power()?)),
+        "petri-net" => {
+            if domain.is_some() {
+                return Err(PyValueError::new_err(
+                    "role 'petri-net' does not accept a domain",
+                ));
+            }
+            Ok(PortType::PetriNet)
+        }
+        "petri-net-multi" => {
+            if domain.is_some() {
+                return Err(PyValueError::new_err(
+                    "role 'petri-net-multi' does not accept a domain",
+                ));
+            }
+            Ok(PortType::PetriNetMulti)
+        }
+        _ => Err(PyValueError::new_err(format!("unknown port role '{role}'"))),
     }
 }
 
@@ -69,6 +179,14 @@ impl PyComponent {
         }
         self.inner
             .instantiate(id, position, rotation)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Checks whether the identified port belongs to any current required-port group.
+    fn derived_port_required(&self, id: &PortKey) -> PyResult<bool> {
+        self.inner
+            .required_port_groups()
+            .map(|groups| groups.iter().flatten().any(|member| member == id))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 }
@@ -152,6 +270,128 @@ impl PyComponent {
             Dimension::new(width, height),
             Icon::File(Utf8PathBuf::from(icon)),
         ));
+    }
+
+    /// Returns snapshots of all exposed ports on the component.
+    fn ports(&self) -> PyResult<Vec<Port>> {
+        Port::from_snapshot(&self.inner.snapshot())
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Returns a snapshot of one exposed port by ID.
+    fn port(&self, port_id: &str) -> PyResult<Port> {
+        let translations = self.inner.translation_map();
+        let id =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let port = self
+            .inner
+            .port(&id)
+            .map_err(|error| message_error(&error, translations))?;
+        Ok(Port::from_domain(&port, self.derived_port_required(&id)?))
+    }
+
+    /// Adds a new exposed port to the component definition.
+    #[pyo3(signature = (port_id, display_name, role, *, domain = None, location = (0, 0)))]
+    fn add_port(
+        &self,
+        port_id: &str,
+        display_name: &str,
+        role: &str,
+        domain: Option<&str>,
+        location: (u16, u16),
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let port_type = parse_port_type(role, domain)?;
+        let port = DomainPort::new(
+            id,
+            display_name.into(),
+            port_type,
+            PortGuiMetadata::new(PortLocation::new(location.0, location.1)),
+            false,
+        );
+        self.inner
+            .add_port(port)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Updates fields on an existing exposed port.
+    #[pyo3(signature = (port_id, *, display_name = None, role = None, domain = None, location = None))]
+    fn update_port(
+        &self,
+        port_id: &str,
+        display_name: Option<&str>,
+        role: Option<&str>,
+        domain: Option<&str>,
+        location: Option<(u16, u16)>,
+    ) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let current = self
+            .inner
+            .port(&id)
+            .map_err(|error| message_error(&error, translations))?;
+        let current_type = current.port_type();
+        let port_type = match (role, domain) {
+            (Some(role), Some(domain)) => parse_port_type(role, Some(domain))?,
+            (Some(role), None) => parse_port_type(role, None).or_else(|error| {
+                parse_port_type(role, port_domain(current_type)).map_err(|_| error)
+            })?,
+            (None, Some(domain)) => parse_port_type(current_type.as_str(), Some(domain))?,
+            (None, None) => current_type,
+        };
+        let updated = DomainPort::new(
+            current.id().clone(),
+            display_name.map_or_else(|| current.display_name().clone(), Into::into),
+            port_type,
+            location.map_or_else(
+                || *current.gui_metadata(),
+                |(x, y)| PortGuiMetadata::new(PortLocation::new(x, y)),
+            ),
+            current.required(),
+        );
+        self.inner
+            .update_port(updated)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Renames an exposed port and rewrites matching interface bindings and connections.
+    fn rename_port(&self, port_id: &str, new_id: &str) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let id =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let new_id =
+            PortKey::new(new_id.into()).map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .rename_port(&id, new_id)
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Removes and returns an exposed port and any interface node bound to it.
+    fn remove_port(&self, port_id: &str) -> PyResult<Port> {
+        let translations = self.inner.translation_map();
+        let id =
+            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
+        let required = self.derived_port_required(&id)?;
+        self.inner
+            .remove_port(&id)
+            .map(|removed| Port::from_domain(&removed, required))
+            .map_err(|error| message_error(&error, translations))
+    }
+
+    /// Returns the derived required-port groups for this component definition.
+    fn required_port_groups(&self) -> PyResult<Vec<Vec<String>>> {
+        self.inner
+            .required_port_groups()
+            .map(|groups| {
+                groups
+                    .into_iter()
+                    .map(|group| group.into_iter().map(|key| key.to_string()).collect())
+                    .collect()
+            })
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Returns snapshots of all nested component instances in the component.

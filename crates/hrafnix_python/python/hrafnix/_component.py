@@ -8,6 +8,16 @@ from . import _internal
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
+_PortRole = Literal[
+    "input",
+    "output",
+    "power",
+    "bidirectional-signal",
+    "power-multi",
+    "input-multi",
+    "petri-net",
+    "petri-net-multi",
+]
 
 __all__ = ["Component"]
 
@@ -87,6 +97,64 @@ class Component:
     def set_gui_metadata(self, /, width: int, height: int, icon: str) -> None:
         """Replace the component's drawing dimensions and icon file reference."""
         self._inner.set_gui_metadata(width, height, icon)
+
+    def ports(self, /) -> list[_internal.Port]:
+        """Return exposed port snapshots with requiredness derived from the wiring."""
+        return self._inner.ports()
+
+    def port(self, /, port_id: str) -> _internal.Port:
+        """Return one exposed port with requiredness derived from the wiring."""
+        return self._inner.port(port_id)
+
+    def add_port(
+        self,
+        /,
+        port_id: str,
+        display_name: str,
+        role: _PortRole,
+        *,
+        domain: Optional[str] = None,
+        location: tuple[int, int] = (0, 0),
+    ) -> None:
+        """Add an exposed port to the component definition."""
+        self._inner.add_port(
+            port_id,
+            display_name,
+            role,
+            domain=domain,
+            location=location,
+        )
+
+    def update_port(
+        self,
+        /,
+        port_id: str,
+        *,
+        display_name: Optional[str] = None,
+        role: Optional[_PortRole] = None,
+        domain: Optional[str] = None,
+        location: Optional[tuple[int, int]] = None,
+    ) -> None:
+        """Update fields on an existing exposed port."""
+        self._inner.update_port(
+            port_id,
+            display_name=display_name,
+            role=role,
+            domain=domain,
+            location=location,
+        )
+
+    def rename_port(self, /, port_id: str, new_id: str) -> None:
+        """Rename an exposed port and rewrite matching bindings and wires."""
+        self._inner.rename_port(port_id, new_id)
+
+    def remove_port(self, /, port_id: str) -> _internal.Port:
+        """Remove and return an exposed port and any interface node bound to it."""
+        return self._inner.remove_port(port_id)
+
+    def required_port_groups(self, /) -> list[list[str]]:
+        """Return the derived required-port groups for this component."""
+        return self._inner.required_port_groups()
 
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return snapshots of all nested component instances."""

@@ -13,6 +13,7 @@ from hrafnix import (
     GuiMetadata,
     HrafnixError,
     Model,
+    Port,
     Project,
 )
 
@@ -570,3 +571,45 @@ class DesignTests(unittest.TestCase):
                 doc.add_component("part", local, (0, 0))
                 self.assertEqual(doc.component("part").source_path, "part.hxc")
                 doc.check_component_sources()
+
+    def test_edit_component_ports(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("ports.hxc")
+        block.add_port(
+            "mount",
+            "Mount",
+            "power",
+            domain="translational_mechanical",
+            location=(0, 16),
+        )
+        block.add_port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        with self.assertRaises(ValueError):
+            block.add_port("bad", "Bad", "power")
+        with self.assertRaises(ValueError):
+            block.add_port("bad", "Bad", "petri-net", domain="signal")
+
+        mount = block.port("mount")
+        self.assertIsInstance(mount, Port)
+        self.assertEqual(mount.display_name, "Mount")
+        self.assertEqual(mount.role, "power")
+        self.assertEqual(mount.domain, "translational_mechanical")
+        self.assertEqual(mount.location, (0, 16))
+        self.assertFalse(mount.required)
+
+        block.update_port("extra", role="output")
+        self.assertEqual(
+            (block.port("extra").role, block.port("extra").domain), ("output", "signal")
+        )
+        with self.assertRaises(ValueError):
+            block.update_port("extra", role="power")
+
+        block.update_port("mount", display_name="Anchor", location=(0, 12))
+        self.assertEqual(block.port("mount").display_name, "Anchor")
+        self.assertEqual(block.port("mount").location, (0, 12))
+
+        block.rename_port("mount", "anchor")
+        self.assertEqual([item.id for item in block.ports()], ["anchor", "extra"])
+        removed_port = block.remove_port("extra")
+        self.assertEqual(removed_port.id, "extra")

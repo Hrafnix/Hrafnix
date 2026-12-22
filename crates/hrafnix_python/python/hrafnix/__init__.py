@@ -7,6 +7,7 @@ from ._internal import (
     Diagnostic,
     GuiMetadata,
     HrafnixError,
+    Port,
 )
 from ._model import Model
 from ._project import Project
@@ -17,6 +18,7 @@ __all__ = [
     "Component",
     "ComponentInstance",
     "Connection",
+    "Port",
     "GuiMetadata",
     "Diagnostic",
     "HrafnixError",

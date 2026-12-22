@@ -11,7 +11,7 @@ mod model;
 /// Project bindings.
 mod project;
 
-use component::{GuiMetadata, PyComponent};
+use component::{GuiMetadata, Port, PyComponent};
 use diagnostics::{Diagnostic, HrafnixError};
 use instance::{ComponentInstance, Connection};
 use model::PyModel;
@@ -27,6 +27,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyComponent>()?;
     module.add_class::<ComponentInstance>()?;
     module.add_class::<Connection>()?;
+    module.add_class::<Port>()?;
     module.add_class::<GuiMetadata>()?;
     module.add_class::<Diagnostic>()?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;

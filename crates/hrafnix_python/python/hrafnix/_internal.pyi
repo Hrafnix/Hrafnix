@@ -7,6 +7,7 @@ __all__ = [
     "Component",
     "ComponentInstance",
     "Connection",
+    "Port",
     "GuiMetadata",
     "Diagnostic",
     "HrafnixError",
@@ -16,6 +17,16 @@ _ProjectPath = str | PathLike[str]
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
 _SourceKind = Literal["builtin", "file", "external_file"]
+_PortRole = Literal[
+    "input",
+    "output",
+    "power",
+    "bidirectional-signal",
+    "power-multi",
+    "input-multi",
+    "petri-net",
+    "petri-net-multi",
+]
 
 @final
 class Project:
@@ -157,6 +168,31 @@ class Component:
     def minimum_version(self) -> str: ...
     def gui_metadata(self, /) -> GuiMetadata: ...
     def set_gui_metadata(self, /, width: int, height: int, icon: str) -> None: ...
+    def ports(self, /) -> list[Port]: ...
+    def port(self, /, port_id: str) -> Port: ...
+    def add_port(
+        self,
+        /,
+        port_id: str,
+        display_name: str,
+        role: _PortRole,
+        *,
+        domain: str | None = None,
+        location: tuple[int, int] = (0, 0),
+    ) -> None: ...
+    def update_port(
+        self,
+        /,
+        port_id: str,
+        *,
+        display_name: str | None = None,
+        role: _PortRole | None = None,
+        domain: str | None = None,
+        location: tuple[int, int] | None = None,
+    ) -> None: ...
+    def rename_port(self, /, port_id: str, new_id: str) -> None: ...
+    def remove_port(self, /, port_id: str) -> Port: ...
+    def required_port_groups(self, /) -> list[list[str]]: ...
     def components(self, /) -> list[ComponentInstance]: ...
     def component(self, /, instance_id: str) -> ComponentInstance: ...
     def add_builtin_component(
@@ -253,6 +289,22 @@ class Connection:
     def destination(self) -> tuple[str, str]: ...
     @property
     def midpoints(self) -> list[tuple[int, int]]: ...
+
+@final
+class Port:
+    def __new__(cls, _private: NoReturn, /) -> Port: ...
+    @property
+    def id(self) -> str: ...
+    @property
+    def display_name(self) -> str: ...
+    @property
+    def role(self) -> str: ...
+    @property
+    def domain(self) -> str | None: ...
+    @property
+    def location(self) -> tuple[int, int]: ...
+    @property
+    def required(self) -> bool: ...
 
 @final
 class GuiMetadata:

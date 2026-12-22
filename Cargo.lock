@@ -499,6 +499,7 @@ dependencies = [
  "hrafnix_datastore",
  "hrafnix_design",
  "hrafnix_domain",
+ "hrafnix_files",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
