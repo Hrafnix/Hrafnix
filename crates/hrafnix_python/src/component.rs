@@ -3,14 +3,42 @@ use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
     positions, rotation_from_degrees, with_numeric_parameters,
 };
-use camino::Utf8Path;
+use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
-use hrafnix_domain::constant::{self, Position};
+use hrafnix_domain::Icon;
+use hrafnix_domain::constant::{self, Dimension, GuiMetadata as DomainGuiMetadata, Position};
 use hrafnix_domain::editable;
 use hrafnix_keys::ComponentKey;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
+
+/// An immutable snapshot of a component's drawing dimensions and icon reference.
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct GuiMetadata {
+    /// Unrotated drawing width.
+    width: u16,
+    /// Unrotated drawing height.
+    height: u16,
+    /// Relative icon filename, or `None` when backed by a built-in icon.
+    icon: Option<String>,
+}
+
+impl GuiMetadata {
+    /// Converts domain GUI metadata into its Python representation.
+    pub(super) fn from_domain(metadata: &DomainGuiMetadata) -> Self {
+        let icon = match metadata.icon() {
+            Icon::File(path) => Some(path.to_string()),
+            Icon::Builtin => None,
+        };
+        Self {
+            width: metadata.dimensions().width(),
+            height: metadata.dimensions().height(),
+            icon,
+        }
+    }
+}
 
 /// An open Hrafnix component definition.
 #[pyclass(module = "hrafnix", name = "Component")]
@@ -111,6 +139,19 @@ impl PyComponent {
     #[getter]
     fn minimum_version(&self) -> String {
         self.inner.minimum_version().to_string()
+    }
+
+    /// Returns the component's drawing dimensions and icon reference.
+    fn gui_metadata(&self) -> GuiMetadata {
+        GuiMetadata::from_domain(&self.inner.gui_metadata())
+    }
+
+    /// Replaces the component's drawing dimensions and icon file reference.
+    fn set_gui_metadata(&self, width: u16, height: u16, icon: &str) {
+        self.inner.set_gui_metadata(DomainGuiMetadata::new(
+            Dimension::new(width, height),
+            Icon::File(Utf8PathBuf::from(icon)),
+        ));
     }
 
     /// Returns snapshots of all nested component instances in the component.

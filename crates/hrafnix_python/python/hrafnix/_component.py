@@ -80,6 +80,14 @@ class Component:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
+    def gui_metadata(self, /) -> _internal.GuiMetadata:
+        """Return the component's drawing dimensions and icon reference."""
+        return self._inner.gui_metadata()
+
+    def set_gui_metadata(self, /, width: int, height: int, icon: str) -> None:
+        """Replace the component's drawing dimensions and icon file reference."""
+        self._inner.set_gui_metadata(width, height, icon)
+
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return snapshots of all nested component instances."""
         return self._inner.components()

@@ -10,6 +10,7 @@ from hrafnix import (
     ComponentInstance,
     Connection,
     Diagnostic,
+    GuiMetadata,
     HrafnixError,
     Model,
     Project,
@@ -529,6 +530,26 @@ class DesignTests(unittest.TestCase):
         removed_wires = model.refresh_component("block")
         self.assertEqual(removed_wires, [])
         model.check_component_sources()
+
+    def test_edit_component_gui_metadata(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("spring_mass_block.hxc")
+        block.set_gui_metadata(48, 32, "spring_mass.svg")
+        gui = block.gui_metadata()
+        self.assertIsInstance(gui, GuiMetadata)
+        self.assertEqual((gui.width, gui.height, gui.icon), (48, 32, "spring_mass.svg"))
+        block.save()
+
+        reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
+        self.assertEqual(reopened.gui_metadata(), gui)
+        self.assertEqual(reopened.validate(), [])
+
+        with self.assertRaises(TypeError):
+            reopened.set_gui_metadata(48, 32)  # type: ignore[call-arg]
+        with self.assertRaises(TypeError):
+            reopened.set_gui_metadata(48, 32, None)  # type: ignore[arg-type]
 
     def test_placement_requires_definition_from_destination_project(self):
         source = Project.create(self.root / "source", "source-project")

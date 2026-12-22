@@ -1,7 +1,13 @@
 """Author Hrafnix projects, models, and components from Python."""
 
 from ._component import Component
-from ._internal import ComponentInstance, Connection, Diagnostic, HrafnixError
+from ._internal import (
+    ComponentInstance,
+    Connection,
+    Diagnostic,
+    GuiMetadata,
+    HrafnixError,
+)
 from ._model import Model
 from ._project import Project
 
@@ -11,6 +17,7 @@ __all__ = [
     "Component",
     "ComponentInstance",
     "Connection",
+    "GuiMetadata",
     "Diagnostic",
     "HrafnixError",
 ]
