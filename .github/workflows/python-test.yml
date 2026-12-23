@@ -7,6 +7,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   python-test:
     name: ${{ matrix.os }} - Python ${{ matrix.python-version }}
@@ -31,4 +35,4 @@ jobs:
       - name: Build and install Python bindings
         run: uv sync --locked
       - name: Run Python integration tests
-        run: uv run --locked python -m unittest discover -s crates/hrafnix_python/tests -v
+        run: uv run --locked pytest -v

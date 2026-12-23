@@ -392,7 +392,7 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(model.validate(mode), [])
         self.assertEqual(model.validate(), [])
         with self.assertRaises(ValueError):
-            model.validate("unknown")
+            model.validate("unknown")  # ty: ignore[invalid-argument-type]
         with self.assertRaises(HrafnixError):
             project.open_model("nested/example.hxm")
 
@@ -569,9 +569,9 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(reopened.validate(), [])
 
         with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32)  # type: ignore[call-arg]
+            reopened.set_gui_metadata(48, 32)  # ty: ignore[missing-argument]
         with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32, None)  # type: ignore[arg-type]
+            reopened.set_gui_metadata(48, 32, None)  # ty: ignore[invalid-argument-type]
 
     def test_placement_requires_definition_from_destination_project(self):
         source = Project.create(self.root / "source", "source-project")
@@ -783,9 +783,9 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(component.ports(), [])
 
         with self.assertRaises(TypeError):
-            model.restore_snapshot(comp_snap)  # type: ignore[arg-type]
+            model.restore_snapshot(comp_snap)  # ty: ignore[invalid-argument-type]
         with self.assertRaises(TypeError):
-            component.restore_snapshot(saved_model_snap)  # type: ignore[arg-type]
+            component.restore_snapshot(saved_model_snap)  # ty: ignore[invalid-argument-type]
 
         component.restore_snapshot(comp_snap)
         self.assertEqual(component.name, "Initial component")
@@ -874,7 +874,7 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         with self.assertRaises(ValueError):
-            ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")
+            ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")  # ty: ignore[invalid-argument-type]
 
         for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
             with self.subTest(kind=kind):

@@ -86,15 +86,16 @@ cargo test --workspace
 Run the Python integration tests from the repository root:
 
 ```sh
-uv run --locked python -m unittest discover -s crates/hrafnix_python/tests
+uv run --locked pytest
 ```
 
-Check Python lint and formatting without building the extension:
+Check Python lint, formatting, and types without building the extension:
 
 ```sh
 uv sync --locked --inexact --no-install-workspace
 uv run --no-sync ruff check
 uv run --no-sync ruff format --check
+uv run --no-sync ty check
 ```
 
 ## License
