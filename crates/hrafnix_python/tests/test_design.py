@@ -653,6 +653,46 @@ class DesignTests(unittest.TestCase):
         removed_port = block.remove_port("extra")
         self.assertEqual(removed_port.id, "extra")
 
+    def test_update_port_preserves_required_without_dirtying_saved_component(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("wired.hxc")
+        block.add_port(
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 10),
+            )
+        )
+        block.add_interface_component(InterfaceComponent("if_mount", "mount", (0, 0)))
+        block.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        block.connect(("if_mount", "mount"), ("mass", "a"))
+        block.save()
+
+        self.assertFalse(block.is_dirty)
+        self.assertTrue(block.port("mount").required)
+        block.update_port(block.port("mount"))
+        self.assertFalse(block.is_dirty)
+        self.assertTrue(block.port("mount").required)
+
+        reopened = Project.open(self.root).open_component("wired.hxc")
+        self.assertFalse(reopened.is_dirty)
+        self.assertTrue(reopened.port("mount").required)
+        reopened.update_port(
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 10),
+            )
+        )
+        self.assertFalse(reopened.is_dirty)
+        self.assertTrue(reopened.port("mount").required)
+
     def test_edit_component_interface_components(self):
         project = Project.create(self.root, "example")
         project.save()

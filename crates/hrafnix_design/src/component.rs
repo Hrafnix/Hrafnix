@@ -396,14 +396,17 @@ impl ComponentData {
         self.replace_port(&mut self.ports.write(), port)
     }
 
-    /// Replaces an exposed port.
-    fn replace_port(&self, ports: &mut [Port], mut port: Port) -> Result<(), Message> {
+    /// Replaces an exposed port while preserving its stored `required` flag.
+    fn replace_port(&self, ports: &mut [Port], port: Port) -> Result<(), Message> {
         let index = common::port_index(ports, port.id())?;
         let existing = ports
             .get_mut(index)
             .ok_or_else(|| common::port_not_found(port.id()))?;
-        port.launder(self.shared_string_store());
-        *existing = port;
+        let mut edited: editable::Port = port.into();
+        edited.set_required(existing.required());
+        let mut updated: Port = edited.into();
+        updated.launder(self.shared_string_store());
+        *existing = updated;
         Ok(())
     }
 
@@ -1973,7 +1976,7 @@ impl Component {
 
     /// Updates only the exposed port matching the constant snapshot's identifier.
     ///
-    /// Does not insert a port or rename an existing identifier.
+    /// Does not insert a port, rename an existing identifier, or change its stored `required` flag.
     ///
     /// # Errors
     ///
@@ -3276,9 +3279,11 @@ mod tests {
         component.set_components(vec![child.clone(), other.clone()]);
         let mut port: editable::Port = input.clone().into();
         port.set_display_name("Updated Input".into());
+        port.set_required(!input.required());
         assert_eq!(clone.port(input.id()).unwrap(), input);
         component.update_port(port.into()).unwrap();
         assert_eq!(clone.ports(), vec![clone.port(input.id()).unwrap(), output]);
+        assert_eq!(clone.port(input.id()).unwrap().required(), input.required());
         assert!(
             clone
                 .port(input.id())
