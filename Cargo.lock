@@ -496,6 +496,7 @@ name = "hrafnix_python"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hrafnix_built_in_registry",
  "hrafnix_datastore",
  "hrafnix_design",
  "hrafnix_domain",

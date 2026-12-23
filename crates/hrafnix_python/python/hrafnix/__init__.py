@@ -2,15 +2,21 @@
 
 from ._component import Component
 from ._internal import (
+    BackgroundDecoration,
+    BuiltinComponentInfo,
     ComponentInstance,
     ComponentSnapshot,
     Connection,
+    Constraint,
     Diagnostic,
+    ForegroundDecoration,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
     ModelSnapshot,
     Port,
+    Translations,
+    list_builtin_components,
 )
 from ._model import Model
 from ._project import Project
@@ -21,11 +27,17 @@ __all__ = [
     "ModelSnapshot",
     "Component",
     "ComponentSnapshot",
+    "BuiltinComponentInfo",
     "ComponentInstance",
     "Connection",
     "Port",
     "InterfaceComponent",
     "GuiMetadata",
+    "Constraint",
+    "Translations",
+    "ForegroundDecoration",
+    "BackgroundDecoration",
     "Diagnostic",
     "HrafnixError",
+    "list_builtin_components",
 ]

@@ -90,6 +90,82 @@ class Component:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
+    def constraints(self, /) -> list[_internal.Constraint]:
+        """Return the component's declarative constraints."""
+        return self._inner.constraints()
+
+    def set_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+        """Replace the component's declarative constraints."""
+        self._inner.set_constraints(constraints)
+
+    def translations(self, /) -> _internal.Translations:
+        """Return the component's source language and translations."""
+        return self._inner.translations()
+
+    def set_translations(self, /, translations: _internal.Translations) -> None:
+        """Replace the component's source language and translations."""
+        self._inner.set_translations(translations)
+
+    def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
+        """Return snapshots of all foreground decorations in the component."""
+        return self._inner.foreground_decorations()
+
+    def foreground_decoration(self, /, id: str) -> _internal.ForegroundDecoration:
+        """Return a snapshot of one foreground decoration by ID."""
+        return self._inner.foreground_decoration(id)
+
+    def add_foreground_decoration(
+        self, /, decoration: _internal.ForegroundDecoration
+    ) -> None:
+        """Add a foreground decoration to the component."""
+        self._inner.add_foreground_decoration(decoration)
+
+    def update_foreground_decoration(
+        self, /, decoration: _internal.ForegroundDecoration
+    ) -> None:
+        """Update an existing foreground decoration matching the snapshot's ID."""
+        self._inner.update_foreground_decoration(decoration)
+
+    def rename_foreground_decoration(self, /, id: str, new_id: str) -> None:
+        """Rename a foreground decoration ID."""
+        self._inner.rename_foreground_decoration(id, new_id)
+
+    def remove_foreground_decoration(
+        self, /, id: str
+    ) -> _internal.ForegroundDecoration:
+        """Remove and return a foreground decoration by ID."""
+        return self._inner.remove_foreground_decoration(id)
+
+    def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
+        """Return snapshots of all background decorations in the component."""
+        return self._inner.background_decorations()
+
+    def background_decoration(self, /, id: str) -> _internal.BackgroundDecoration:
+        """Return a snapshot of one background decoration by ID."""
+        return self._inner.background_decoration(id)
+
+    def add_background_decoration(
+        self, /, decoration: _internal.BackgroundDecoration
+    ) -> None:
+        """Add a background decoration to the component."""
+        self._inner.add_background_decoration(decoration)
+
+    def update_background_decoration(
+        self, /, decoration: _internal.BackgroundDecoration
+    ) -> None:
+        """Update an existing background decoration matching the snapshot's ID."""
+        self._inner.update_background_decoration(decoration)
+
+    def rename_background_decoration(self, /, id: str, new_id: str) -> None:
+        """Rename a background decoration ID."""
+        self._inner.rename_background_decoration(id, new_id)
+
+    def remove_background_decoration(
+        self, /, id: str
+    ) -> _internal.BackgroundDecoration:
+        """Remove and return a background decoration by ID."""
+        return self._inner.remove_background_decoration(id)
+
     def gui_metadata(self, /) -> _internal.GuiMetadata:
         """Return the component's drawing dimensions and icon reference."""
         return self._inner.gui_metadata()

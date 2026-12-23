@@ -6,11 +6,15 @@ from pathlib import Path
 from typing import get_type_hints
 
 from hrafnix import (
+    BackgroundDecoration,
+    BuiltinComponentInfo,
     Component,
     ComponentInstance,
     ComponentSnapshot,
     Connection,
+    Constraint,
     Diagnostic,
+    ForegroundDecoration,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
@@ -18,6 +22,8 @@ from hrafnix import (
     ModelSnapshot,
     Port,
     Project,
+    Translations,
+    list_builtin_components,
 )
 
 
@@ -788,3 +794,162 @@ class DesignTests(unittest.TestCase):
             [i.id for i in component.interface_components()], ["if_anchor"]
         )
         self.assertFalse(component.is_dirty)
+
+    def test_inspect_and_edit_model_global_settings(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        model = project.open_model("timing.hxm")
+        defaults = model.global_settings()
+        self.assertEqual(defaults["g_start_time"], "0.0")
+        self.assertEqual(defaults["g_stop_time"], "10.0")
+        self.assertEqual(defaults["g_time_step"], "0.001")
+        self.assertEqual(model.global_setting_units()["g_time_step"], "u_time_second")
+        model.save()
+
+        with self.assertRaises(KeyError):
+            model.set_global_settings({"g_stop_time": "20.0", "g_missing": "1.0"})
+        self.assertFalse(model.is_dirty)
+
+        model.set_global_settings({"g_stop_time": "5.0", "g_time_step": "10.0"})
+        model.set_global_setting_units({"g_time_step": "u_time_millisecond"})
+        self.assertEqual(model.validate(), [])
+        snap = model.snapshot()
+        self.assertEqual(snap.global_settings["g_stop_time"], "5.0")
+        self.assertEqual(snap.global_setting_units["g_time_step"], "u_time_millisecond")
+        model.save()
+
+        reopened = Project.open(self.root).open_model("timing.hxm")
+        self.assertEqual(reopened.global_settings()["g_stop_time"], "5.0")
+        self.assertEqual(
+            reopened.global_setting_units()["g_time_step"], "u_time_millisecond"
+        )
+
+    def test_edit_constraints_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        for kind, filename in (("model", "rules.hxm"), ("component", "rules.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                constraint = Constraint("false", "Must hold.")
+                doc.set_constraints([constraint])
+                self.assertEqual(doc.constraints(), [constraint])
+                diagnostics = doc.validate()
+                self.assertTrue(
+                    any("Must hold." in item.message for item in diagnostics)
+                )
+
+                ok_constraint = Constraint("true", "Always holds.")
+                doc.set_constraints([ok_constraint])
+                self.assertEqual(doc.validate(), [])
+
+                snap = doc.snapshot()
+                self.assertEqual(snap.constraints, [ok_constraint])
+
+                doc.save()
+                reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
+                self.assertEqual(reopened.constraints(), [ok_constraint])
+
+    def test_edit_translations_for_models_and_components(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        for kind, filename in (("model", "i18n.hxm"), ("component", "i18n.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                translations = Translations("en", {"Hello": {"de": "Hallo"}})
+                doc.set_translations(translations)
+                self.assertEqual(doc.translations(), translations)
+
+                snap = doc.snapshot()
+                self.assertEqual(snap.translations, translations)
+
+                doc.save()
+                reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
+                self.assertEqual(reopened.translations(), translations)
+
+    def test_edit_foreground_and_background_decorations(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        with self.assertRaises(ValueError):
+            ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")
+
+        for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
+            with self.subTest(kind=kind):
+                doc = getattr(project, f"open_{kind}")(filename)
+                label = ForegroundDecoration.from_text(
+                    "title", (10, 20), (100, 30), "Oscillator", 1400
+                )
+                diagram = ForegroundDecoration.from_image(
+                    "diagram", (10, 60), (80, 40), "diagram.png", "cover"
+                )
+                frame = BackgroundDecoration.from_frame("box", (0, 0), (200, 120))
+
+                doc.add_foreground_decoration(label)
+                doc.add_foreground_decoration(diagram)
+                doc.add_background_decoration(frame)
+
+                with self.assertRaises(HrafnixError):
+                    doc.add_background_decoration(
+                        BackgroundDecoration.from_frame("title", (0, 0), (10, 10))
+                    )
+
+                self.assertEqual(doc.foreground_decoration("title"), label)
+                self.assertEqual(doc.background_decoration("box"), frame)
+
+                updated_label = ForegroundDecoration.from_text(
+                    "title", (12, 24), (110, 32), "Spring-Mass", 1600
+                )
+                doc.update_foreground_decoration(updated_label)
+                doc.rename_foreground_decoration("title", "heading")
+                self.assertEqual(
+                    doc.foreground_decoration("heading").text, "Spring-Mass"
+                )
+
+                updated_frame = BackgroundDecoration.from_frame(
+                    "box", (5, 5), (220, 140)
+                )
+                doc.update_background_decoration(updated_frame)
+                doc.rename_background_decoration("box", "panel")
+                self.assertEqual(
+                    doc.background_decoration("panel").dimensions, (220, 140)
+                )
+
+                snap = doc.snapshot()
+                self.assertEqual(
+                    [d.id for d in snap.foreground_decorations], ["heading", "diagram"]
+                )
+                self.assertEqual([d.id for d in snap.background_decorations], ["panel"])
+
+                doc.save()
+                reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
+                self.assertEqual(
+                    reopened.foreground_decoration("diagram").image_fit, "cover"
+                )
+                self.assertEqual(
+                    reopened.background_decoration("panel").position, (5, 5)
+                )
+
+                removed_fg = doc.remove_foreground_decoration("diagram")
+                self.assertEqual(removed_fg.id, "diagram")
+                removed_bg = doc.remove_background_decoration("panel")
+                self.assertEqual(removed_bg.id, "panel")
+                self.assertEqual(doc.background_decorations(), [])
+
+    def test_list_builtin_components(self):
+        all_builtins = list_builtin_components()
+        self.assertTrue(all_builtins)
+        self.assertIsInstance(all_builtins[0], BuiltinComponentInfo)
+
+        mechanical = list_builtin_components(plugin="mechanical")
+        self.assertTrue(mechanical)
+        self.assertTrue(all(item.plugin == "mechanical" for item in mechanical))
+        mass_info = next(
+            item
+            for item in mechanical
+            if item.component_key == "mass" and item.version == 1
+        )
+        self.assertIn("a", mass_info.port_ids)
+        self.assertIn("p_mass", mass_info.parameter_keys)
