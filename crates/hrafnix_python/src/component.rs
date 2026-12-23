@@ -100,6 +100,13 @@ impl PyPort {
         Ok(())
     }
 
+    /// Returns the valid domain identifiers for `role`; empty for domainless roles.
+    #[staticmethod]
+    fn domains(role: &str) -> PyResult<Vec<&'static str>> {
+        role_domains(role)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown port role '{role}'")))
+    }
+
     /// Returns a concise debug representation.
     fn __repr__(&self) -> String {
         format!(
@@ -345,25 +352,45 @@ const fn port_domain(port_type: PortType) -> Option<&'static str> {
     }
 }
 
+/// Returns the valid domain identifiers for a port role, or `None` for an unknown role.
+fn role_domains(role: &str) -> Option<Vec<&'static str>> {
+    match role {
+        "input" | "output" | "bidirectional-signal" | "input-multi" => {
+            Some(SignalKind::ALL.iter().map(|kind| kind.as_str()).collect())
+        }
+        "power" | "power-multi" => Some(PowerKind::ALL.iter().map(|kind| kind.as_str()).collect()),
+        "petri-net" | "petri-net-multi" => Some(Vec::new()),
+        _ => None,
+    }
+}
+
 /// Parses a `(role, domain)` pair into a concrete domain [`PortType`].
 fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
     let parse_signal = || -> PyResult<SignalKind> {
+        let options = role_domains(role).unwrap_or_default().join(", ");
         let Some(name) = domain else {
             return Err(PyValueError::new_err(format!(
-                "role '{role}' requires a signal domain"
+                "role '{role}' requires a signal domain (one of: {options})"
             )));
         };
-        SignalKind::from_id(name)
-            .ok_or_else(|| PyValueError::new_err(format!("unknown signal domain '{name}'")))
+        SignalKind::from_id(name).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "unknown signal domain '{name}' (expected one of: {options})"
+            ))
+        })
     };
     let parse_power = || -> PyResult<PowerKind> {
+        let options = role_domains(role).unwrap_or_default().join(", ");
         let Some(name) = domain else {
             return Err(PyValueError::new_err(format!(
-                "role '{role}' requires a power domain"
+                "role '{role}' requires a power domain (one of: {options})"
             )));
         };
-        PowerKind::from_id(name)
-            .ok_or_else(|| PyValueError::new_err(format!("unknown power domain '{name}'")))
+        PowerKind::from_id(name).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "unknown power domain '{name}' (expected one of: {options})"
+            ))
+        })
     };
     match role {
         "input" => Ok(PortType::Input(parse_signal()?)),
@@ -388,7 +415,10 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
             }
             Ok(PortType::PetriNetMulti)
         }
-        _ => Err(PyValueError::new_err(format!("unknown port role '{role}'"))),
+        _ => Err(PyValueError::new_err(format!(
+            "unknown port role '{role}' (expected one of: input, output, power, \
+             bidirectional-signal, power-multi, input-multi, petri-net, petri-net-multi)"
+        ))),
     }
 }
 
@@ -427,19 +457,16 @@ impl PyComponentSnapshot {
     }
 
     /// The component GUI metadata captured in the snapshot.
-    #[getter]
     fn gui_metadata(&self) -> PyGuiMetadata {
         PyGuiMetadata::from_domain(self.inner.gui_metadata())
     }
 
     /// Exposed ports captured in the snapshot.
-    #[getter]
     fn ports(&self) -> PyResult<Vec<PyPort>> {
         PyPort::from_snapshot(&self.inner).map_err(standalone_message_error)
     }
 
     /// Interface components captured in the snapshot.
-    #[getter]
     fn interface_components(&self) -> Vec<PyInterfaceComponent> {
         self.inner
             .interface_components()
@@ -449,7 +476,6 @@ impl PyComponentSnapshot {
     }
 
     /// Nested component instances captured in the snapshot.
-    #[getter]
     fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
@@ -459,7 +485,6 @@ impl PyComponentSnapshot {
     }
 
     /// Internal connections captured in the snapshot.
-    #[getter]
     fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
@@ -469,7 +494,6 @@ impl PyComponentSnapshot {
     }
 
     /// Declarative constraints captured in the snapshot.
-    #[getter]
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
@@ -479,13 +503,11 @@ impl PyComponentSnapshot {
     }
 
     /// Document translations captured in the snapshot.
-    #[getter]
     fn translations(&self) -> PyTranslations {
         PyTranslations::from_domain(self.inner.translations())
     }
 
     /// Foreground decorations captured in the snapshot.
-    #[getter]
     fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
@@ -495,7 +517,6 @@ impl PyComponentSnapshot {
     }
 
     /// Background decorations captured in the snapshot.
-    #[getter]
     fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()
@@ -923,14 +944,14 @@ impl PyComponent {
     }
 
     /// Places a registered built-in component and returns its editable instance.
-    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, rotation = 0))]
+    #[pyo3(signature = (instance_id, plugin, component_key, position, *, version = None, rotation = 0))]
     fn add_builtin_component(
         &self,
         instance_id: &str,
         plugin: &str,
         component_key: &str,
-        version: u32,
         position: (i32, i32),
+        version: Option<u32>,
         rotation: i32,
     ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();

@@ -4,7 +4,8 @@ use hrafnix_domain::constant::{self, ConnectionEndpoint, Position, Rotation};
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey, PortKey};
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
+use hrafnix_message::message_builder::MessageBuilder;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -395,9 +396,23 @@ pub(super) fn connection_endpoint(
 pub(super) fn builtin_key(
     plugin: &str,
     component_key: &str,
-    version: u32,
+    version: Option<u32>,
 ) -> Result<BuiltinComponentKey, Message> {
     let plugin = PluginKey::new(plugin.into())?;
     let component = ComponentKey::new(component_key.into())?;
+    let version = match version {
+        Some(version) => version,
+        None => registry::latest(&plugin, &component)
+            .map(|definition| definition.key().version())
+            .ok_or_else(|| {
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "design_instance_builtin_source_missing",
+                )
+                .with_param("source", format!("{plugin}.{component}"))
+                .build()
+            })?,
+    };
     Ok(BuiltinComponentKey::new(plugin, component, version))
 }

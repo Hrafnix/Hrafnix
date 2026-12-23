@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, NoReturn, final
+from typing import Literal, NoReturn, Optional, final
 
 from . import _component, _internal, _project
 
@@ -178,18 +178,21 @@ class Model:
         instance_id: str,
         plugin: str,
         component_key: str,
-        version: int,
         position: tuple[int, int],
         *,
+        version: Optional[int] = None,
         rotation: _Rotation = 0,
     ) -> _internal.ComponentInstance:
-        """Place a registered built-in component and return its editable instance."""
+        """Place a registered built-in component and return its editable instance.
+
+        When ``version`` is omitted, the latest registered version is used.
+        """
         return self._inner.add_builtin_component(
             instance_id,
             plugin,
             component_key,
-            version,
             position,
+            version=version,
             rotation=rotation,
         )
 

@@ -18,7 +18,7 @@ pyo3::create_exception!(
 pub(super) struct PyDiagnostic {
     /// Stable translation key.
     key: String,
-    /// Severity: Debug, Info, Warning, or Error.
+    /// Severity: `"debug"`, `"info"`, `"warning"`, or `"error"`.
     level: String,
     /// Diagnostic category.
     category: String,
@@ -56,7 +56,7 @@ impl PyDiagnostic {
                 .translated_message(translations, "en")
                 .map_or_else(|| key.clone(), |text| text.to_string()),
             key,
-            level: message.level().to_string(),
+            level: message.level().to_string().to_lowercase(),
             category: message.category().to_string(),
             occurrence_count: message.occurrence_count(),
             file_path: message.file_path().map(ToString::to_string),
