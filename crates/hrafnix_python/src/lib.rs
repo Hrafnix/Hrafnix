@@ -30,6 +30,11 @@ use project::PyProject;
 use pyo3::prelude::*;
 use translations::Translations;
 
+/// Formats an optional string like Python's `repr`, printing `None` instead of `Some(...)`.
+fn repr_option(value: Option<&str>) -> String {
+    value.map_or_else(|| "None".to_owned(), |value| format!("{value:?}"))
+}
+
 /// Author Hrafnix projects, models, and components from Python.
 #[pymodule]
 #[pyo3(name = "_internal")]

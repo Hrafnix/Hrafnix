@@ -601,17 +601,21 @@ class DesignTests(unittest.TestCase):
 
         block = project.open_component("ports.hxc")
         block.add_port(
-            "mount",
-            "Mount",
-            "power",
-            domain="translational_mechanical",
-            location=(0, 16),
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 16),
+            )
         )
-        block.add_port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        block.add_port(
+            Port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        )
         with self.assertRaises(ValueError):
-            block.add_port("bad", "Bad", "power")
+            Port("bad", "Bad", "power")
         with self.assertRaises(ValueError):
-            block.add_port("bad", "Bad", "petri-net", domain="signal")
+            Port("bad", "Bad", "petri-net", domain="signal")
 
         mount = block.port("mount")
         self.assertIsInstance(mount, Port)
@@ -621,14 +625,19 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(mount.location, (0, 16))
         self.assertFalse(mount.required)
 
-        block.update_port("extra", role="output")
+        extra = block.port("extra")
+        extra.role = "output"
+        block.update_port(extra)
         self.assertEqual(
             (block.port("extra").role, block.port("extra").domain), ("output", "signal")
         )
+        extra.role = "power"
         with self.assertRaises(ValueError):
-            block.update_port("extra", role="power")
+            block.update_port(extra)
 
-        block.update_port("mount", display_name="Anchor", location=(0, 12))
+        mount.display_name = "Anchor"
+        mount.location = (0, 12)
+        block.update_port(mount)
         self.assertEqual(block.port("mount").display_name, "Anchor")
         self.assertEqual(block.port("mount").location, (0, 12))
 
@@ -643,11 +652,13 @@ class DesignTests(unittest.TestCase):
 
         block = project.open_component("spring_mass_block.hxc")
         block.add_port(
-            "anchor",
-            "Anchor",
-            "power",
-            domain="translational_mechanical",
-            location=(0, 12),
+            Port(
+                "anchor",
+                "Anchor",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 12),
+            )
         )
         block.add_interface_component("if_anchor", "anchor", (0, 4), rotation=90)
         iface = block.interface_component("if_anchor")
@@ -769,7 +780,7 @@ class DesignTests(unittest.TestCase):
         component = project.open_component("snap.hxc")
         component.name = "Initial component"
         component.add_port(
-            "anchor", "Anchor", "power", domain="translational_mechanical"
+            Port("anchor", "Anchor", "power", domain="translational_mechanical")
         )
         component.add_interface_component("if_anchor", "anchor", (0, 0))
         component.save()
@@ -952,6 +963,15 @@ class DesignTests(unittest.TestCase):
                 removed_bg = doc.remove_background_decoration("panel")
                 self.assertEqual(removed_bg.id, "panel")
                 self.assertEqual(doc.background_decorations(), [])
+
+    def test_optional_fields_repr_like_python(self):
+        port = Port("a", "A", "petri-net")
+        self.assertEqual(
+            repr(port),
+            'Port(id="a", display_name="A", role="petri-net", domain=None, '
+            "location=(0, 0), required=False)",
+        )
+        self.assertNotIn("Some(", repr(Port("b", "B", "input", domain="signal")))
 
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()

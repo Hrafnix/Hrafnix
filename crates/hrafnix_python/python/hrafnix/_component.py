@@ -8,16 +8,6 @@ from . import _internal, _project
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
-_PortRole = Literal[
-    "input",
-    "output",
-    "power",
-    "bidirectional-signal",
-    "power-multi",
-    "input-multi",
-    "petri-net",
-    "petri-net-multi",
-]
 
 __all__ = ["Component"]
 
@@ -175,50 +165,20 @@ class Component:
         self._inner.set_gui_metadata(width, height, icon)
 
     def ports(self, /) -> list[_internal.Port]:
-        """Return exposed port snapshots with requiredness derived from the wiring."""
+        """Return editable port snapshots with requiredness derived from the wiring."""
         return self._inner.ports()
 
     def port(self, /, port_id: str) -> _internal.Port:
-        """Return one exposed port with requiredness derived from the wiring."""
+        """Return one editable port with requiredness derived from the wiring."""
         return self._inner.port(port_id)
 
-    def add_port(
-        self,
-        /,
-        port_id: str,
-        display_name: str,
-        role: _PortRole,
-        *,
-        domain: Optional[str] = None,
-        location: tuple[int, int] = (0, 0),
-    ) -> None:
-        """Add an exposed port to the component definition."""
-        self._inner.add_port(
-            port_id,
-            display_name,
-            role,
-            domain=domain,
-            location=location,
-        )
+    def add_port(self, /, port: _internal.Port) -> _internal.Port:
+        """Add and return a new unbound port, with ``required`` set to false."""
+        return self._inner.add_port(port)
 
-    def update_port(
-        self,
-        /,
-        port_id: str,
-        *,
-        display_name: Optional[str] = None,
-        role: Optional[_PortRole] = None,
-        domain: Optional[str] = None,
-        location: Optional[tuple[int, int]] = None,
-    ) -> None:
-        """Update fields on an existing exposed port."""
-        self._inner.update_port(
-            port_id,
-            display_name=display_name,
-            role=role,
-            domain=domain,
-            location=location,
-        )
+    def update_port(self, /, port: _internal.Port) -> None:
+        """Submit an edited exposed port back to the component definition."""
+        self._inner.update_port(port)
 
     def rename_port(self, /, port_id: str, new_id: str) -> None:
         """Rename an exposed port and rewrite matching bindings and wires."""

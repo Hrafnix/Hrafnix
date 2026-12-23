@@ -8,6 +8,7 @@ use super::instance::{
     positions, rotation_from_degrees, with_numeric_parameters,
 };
 use super::project::PyProject;
+use super::repr_option;
 use super::translations::Translations;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::Component;
@@ -26,8 +27,8 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
-/// An immutable snapshot of an exposed component port.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// An editable detached exposed component port. Submit edits via `add_port()` or `update_port()`.
+#[pyclass(module = "hrafnix", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Port {
     /// Port identifier.
@@ -42,6 +43,76 @@ pub(super) struct Port {
     location: (u16, u16),
     /// Whether this port belongs to a required-port group derived from the component's wiring.
     required: bool,
+}
+
+#[pymethods]
+impl Port {
+    /// Creates a new exposed port definition ready to pass to `add_port()`.
+    #[new]
+    #[pyo3(signature = (id, display_name, role, *, domain = None, location = (0, 0)))]
+    fn new(
+        id: String,
+        display_name: String,
+        role: &str,
+        domain: Option<&str>,
+        location: (u16, u16),
+    ) -> PyResult<Self> {
+        let port_type = parse_port_type(role, domain)?;
+        Ok(Self {
+            id,
+            display_name,
+            role: port_type.as_str().to_owned(),
+            domain: port_domain(port_type).map(str::to_owned),
+            location,
+            required: false,
+        })
+    }
+
+    /// Sets the human-readable display name.
+    #[setter]
+    fn set_display_name(&mut self, display_name: String) {
+        self.display_name = display_name;
+    }
+
+    /// Sets the connection role identifier.
+    #[setter]
+    fn set_role(&mut self, role: String) {
+        self.role = role;
+    }
+
+    /// Sets the signal or power domain identifier.
+    #[setter]
+    fn set_domain(&mut self, domain: Option<String>) {
+        self.domain = domain;
+    }
+
+    /// Sets the icon-local drawing coordinates `(x, y)`.
+    #[setter]
+    const fn set_location(&mut self, location: (u16, u16)) {
+        self.location = location;
+    }
+
+    /// Updates `(role, domain)` atomically and validates that the pair is valid.
+    #[pyo3(signature = (role, domain = None))]
+    fn set_type(&mut self, role: &str, domain: Option<&str>) -> PyResult<()> {
+        let port_type = parse_port_type(role, domain)?;
+        port_type.as_str().clone_into(&mut self.role);
+        self.domain = port_domain(port_type).map(str::to_owned);
+        Ok(())
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Port(id={:?}, display_name={:?}, role={:?}, domain={}, location={:?}, required={})",
+            self.id,
+            self.display_name,
+            self.role,
+            repr_option(self.domain.as_deref()),
+            self.location,
+            if self.required { "True" } else { "False" }
+        )
+    }
 }
 
 impl Port {
@@ -68,6 +139,23 @@ impl Port {
             .iter()
             .map(|port| Self::from_domain(&port.into(), port.required()))
             .collect())
+    }
+
+    /// Converts this Python port into a domain [`DomainPort`], validating key and `(role, domain)`.
+    fn to_domain(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+    ) -> PyResult<DomainPort> {
+        let id = PortKey::new(self.id.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let port_type = parse_port_type(&self.role, self.domain.as_deref())?;
+        Ok(DomainPort::new(
+            id,
+            self.display_name.as_str().into(),
+            port_type,
+            PortGuiMetadata::new(PortLocation::new(self.location.0, self.location.1)),
+            self.required,
+        ))
     }
 }
 
@@ -563,70 +651,23 @@ impl PyComponent {
         Ok(Port::from_domain(&port, self.derived_port_required(&id)?))
     }
 
-    /// Adds a new exposed port to the component definition.
-    #[pyo3(signature = (port_id, display_name, role, *, domain = None, location = (0, 0)))]
-    fn add_port(
-        &self,
-        port_id: &str,
-        display_name: &str,
-        role: &str,
-        domain: Option<&str>,
-        location: (u16, u16),
-    ) -> PyResult<()> {
+    /// Adds a new unbound exposed port and returns it with `required` set to false.
+    fn add_port(&self, port: &Port) -> PyResult<Port> {
         let translations = self.inner.translation_map();
-        let id =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let port_type = parse_port_type(role, domain)?;
-        let port = DomainPort::new(
-            id,
-            display_name.into(),
-            port_type,
-            PortGuiMetadata::new(PortLocation::new(location.0, location.1)),
-            false,
-        );
+        let domain = port.to_domain(translations)?;
+        let added = Port::from_domain(&domain, false);
         self.inner
-            .add_port(port)
+            .add_port(domain)
+            .map(|()| added)
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Updates fields on an existing exposed port.
-    #[pyo3(signature = (port_id, *, display_name = None, role = None, domain = None, location = None))]
-    fn update_port(
-        &self,
-        port_id: &str,
-        display_name: Option<&str>,
-        role: Option<&str>,
-        domain: Option<&str>,
-        location: Option<(u16, u16)>,
-    ) -> PyResult<()> {
+    /// Submits an edited exposed port back to the component definition.
+    fn update_port(&self, port: &Port) -> PyResult<()> {
         let translations = self.inner.translation_map();
-        let id =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let current = self
-            .inner
-            .port(&id)
-            .map_err(|error| message_error(&error, translations))?;
-        let current_type = current.port_type();
-        let port_type = match (role, domain) {
-            (Some(role), Some(domain)) => parse_port_type(role, Some(domain))?,
-            (Some(role), None) => parse_port_type(role, None).or_else(|error| {
-                parse_port_type(role, port_domain(current_type)).map_err(|_| error)
-            })?,
-            (None, Some(domain)) => parse_port_type(current_type.as_str(), Some(domain))?,
-            (None, None) => current_type,
-        };
-        let updated = DomainPort::new(
-            current.id().clone(),
-            display_name.map_or_else(|| current.display_name().clone(), Into::into),
-            port_type,
-            location.map_or_else(
-                || *current.gui_metadata(),
-                |(x, y)| PortGuiMetadata::new(PortLocation::new(x, y)),
-            ),
-            current.required(),
-        );
+        let domain = port.to_domain(translations)?;
         self.inner
-            .update_port(updated)
+            .update_port(domain)
             .map_err(|error| message_error(&error, translations))
     }
 
