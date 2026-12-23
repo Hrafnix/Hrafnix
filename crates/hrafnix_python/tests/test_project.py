@@ -23,6 +23,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.root = Path(directory.name)
 
     def test_open_failure_renders_diagnostic_without_a_project(self):
+        # Why: Opening a directory without a project manifest should still render a localized diagnostic message.
+
+        # Attempt to open an empty directory and inspect the returned diagnostic.
         with self.assertRaises(HrafnixError) as error:
             Project.open(self.root)
         (diagnostic,) = error.exception.diagnostics
@@ -30,17 +33,22 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertNotEqual(diagnostic.message, diagnostic.key)
 
     def test_project_manifest_and_metadata_round_trip(self):
+        # Why: Project metadata should stay in memory until saved, round-trip through disk, and reject invalid versions cleanly.
+
+        # Create a project, set name and version, and save the manifest.
         project = Project.create(self.root, "example")
         self.assertFalse(Path(project.manifest_path).exists())
         project.name = "@example/demo"
         project.version = "1.2.3"
         project.save()
 
+        # Reopen from disk and confirm manifest metadata persisted.
         reopened = Project.open(self.root)
         self.assertEqual(reopened.working_directory, str(self.root))
         self.assertEqual(reopened.name, "@example/demo")
         self.assertEqual(reopened.version, "1.2.3")
 
+        # Verify an invalid semver string raises a structured error and leaves version unchanged.
         with self.assertRaises(HrafnixError) as error:
             reopened.version = "not-a-version"
         (diagnostic,) = error.exception.diagnostics
@@ -51,6 +59,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertEqual(reopened.version, "1.2.3")
 
     def test_project_directory_and_dependency_properties(self):
+        # Why: Project path and dependency properties should reflect the standard workspace directory layout.
+
+        # Create a project and check all derived directory paths and empty dependencies.
         project = Project.create(self.root / "src", "source-project")
         project.save()
         self.assertEqual(project.models_dir, str(self.root / "src" / "models"))
@@ -63,6 +74,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertEqual(project.dependencies, {})
 
     def test_document_lifecycle_for_both_document_types(self):
+        # Why: Models and components should share a consistent save, revert, save_as, reopen, and reload lifecycle.
         project = Project.create(self.root, "example")
         project.save()
         for kind, cls, extension in (
@@ -70,6 +82,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
             ("component", Component, "hxc"),
         ):
             with self.subTest(kind=kind):
+                # Open a new document and verify its initial in-memory dirty state.
                 open_document = getattr(project, f"open_{kind}")
                 list_files = getattr(project, f"list_{kind}_files")
                 filename = f"example.{extension}"
@@ -83,6 +96,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertEqual(document.validate(mode="save"), [])
                 self.assertFalse(Path(document.file_path).exists())
 
+                # Edit metadata, save to disk, and confirm clean persisted state.
                 document.name = "Example design"
                 document.description = "A saved draft."
                 document.author = "Engineering"
@@ -91,12 +105,14 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertFalse(document.is_dirty)
                 self.assertEqual(list_files(), [filename])
 
+                # Modify and revert to confirm unsaved edits roll back cleanly.
                 document.name = "Unsaved name"
                 self.assertTrue(document.is_dirty)
                 document.revert_to_last_save()
                 self.assertEqual(document.name, "Example design")
                 self.assertFalse(document.is_dirty)
 
+                # Reject invalid save_as paths and succeed on a valid sibling filename.
                 with self.assertRaises(HrafnixError) as error:
                     document.save_as(f"../invalid.{extension}")
                 self.assertTrue(error.exception.diagnostics)
@@ -107,6 +123,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertEqual(document.file_name, copy_name)
                 self.assertEqual(list_files(), [copy_name, filename])
 
+                # Reopen the saved copy, edit it externally, and reload into the original handle.
                 reopened_project = Project.open(self.root)
                 reopened = getattr(reopened_project, f"open_{kind}")(copy_name)
                 self.assertEqual(reopened.name, "Example design")
@@ -119,6 +136,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertEqual(document.name, "External edit")
 
     def test_model_metadata_edits_are_independent_and_reversible(self):
+        # Why: Editing one metadata field should not affect others, write prematurely to disk, or stay dirty when reverted.
+
+        # Save a model with baseline metadata and snapshot its raw bytes.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         model.name = "Original model"
@@ -128,6 +148,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         saved_bytes = Path(model.file_path).read_bytes()
         original = (model.name, model.description, model.author)
 
+        # Mutate and restore each metadata field independently, checking dirty state and disk bytes.
         for index, field in enumerate(("name", "description", "author")):
             with self.subTest(field=field):
                 updated = f"Updated {field}"
@@ -147,6 +168,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertFalse(model.is_dirty)
 
     def test_saving_model_metadata_preserves_existing_model_contents(self):
+        # Why: Updating and saving model metadata should not drop unrelated sections such as constraints.
+
+        # Save a model, inject a constraint into its JSON on disk, and reload.
         project = Project.create(self.root, "example")
         project.save()
         model = project.open_model("example.hxm")
@@ -159,11 +183,13 @@ class ProjectAndDocumentTests(unittest.TestCase):
         path.write_text(json.dumps(definition), encoding="utf-8")
         model.reload()
 
+        # Edit and save metadata fields.
         model.name = "Edited model"
         model.description = "Edited description"
         model.author = "Edited author"
         model.save()
 
+        # Verify the saved JSON matches with only metadata updated, and reopen cleanly.
         definition["model"]["metadata"].update(
             {
                 "display-name": "Edited model",
@@ -179,12 +205,16 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertFalse(model.is_dirty)
 
     def test_failed_model_reload_preserves_unsaved_edits(self):
+        # Why: A failed reload from corrupt disk content must not discard in-memory edits or break revert.
+
+        # Save a model, make an unsaved edit, and corrupt the file on disk.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         model.save()
         model.description = "Unsaved description"
         Path(model.file_path).write_text("not valid JSON", encoding="utf-8")
 
+        # Verify reload raises HrafnixError while preserving the unsaved edit and revert history.
         with self.assertRaises(HrafnixError):
             model.reload()
 
@@ -195,6 +225,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertFalse(model.is_dirty)
 
     def test_document_fork_and_copy_to_project(self):
+        # Why: Forking should isolate in-memory edits from the original, and copying to another project should create an unsaved target document.
         project = Project.create(self.root / "src", "source-project")
         project.save()
         target = Project.create(self.root / "dst", "target-project")
@@ -205,6 +236,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
             ("component", "example.hxc", "copied.hxc"),
         ):
             with self.subTest(kind=kind):
+                # Save a source document and verify fork isolates edits.
                 doc = getattr(project, f"open_{kind}")(filename)
                 doc.name = "Original"
                 doc.save()
@@ -214,6 +246,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertEqual(doc.name, "Original")
                 self.assertEqual(forked.name, "Forked")
 
+                # Copy the document into the target project and verify it saves there.
                 copied = doc.copy_to_project(target, copy_name)
                 self.assertTrue(copied.is_in_memory)
                 self.assertEqual(copied.file_name, copy_name)
@@ -222,6 +255,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
                 self.assertEqual(getattr(target, f"list_{kind}_files")(), [copy_name])
 
     def test_distinct_model_and_component_snapshot_restore(self):
+        # Why: Model and component snapshots should restore full state, track dirty status accurately, and reject cross-type restores.
+
+        # Capture saved and intermediate snapshots of a model across edits.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -245,6 +281,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         model.remove_component("mass")
         self.assertEqual([c.id for c in model.components()], ["support"])
 
+        # Restore the intermediate and saved model snapshots and verify dirty tracking.
         model.restore_snapshot(mid_model_snap)
         self.assertEqual(model.name, "Intermediate model")
         self.assertEqual([c.id for c in model.components()], ["support", "mass"])
@@ -257,6 +294,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertEqual(model.connections(), [])
         self.assertFalse(model.is_dirty)
 
+        # Capture a saved component snapshot, mutate the component, and reject cross-type restores.
         component = project.open_component("snap.hxc")
         component.name = "Initial component"
         component.add_port(
@@ -284,6 +322,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         with self.assertRaises(TypeError):
             component.restore_snapshot(saved_model_snap)  # ty: ignore[invalid-argument-type]
 
+        # Restore the component snapshot and confirm ports, interface nodes, and clean state.
         component.restore_snapshot(comp_snap)
         self.assertEqual(component.name, "Initial component")
         self.assertEqual([p.id for p in component.ports()], ["anchor"])

@@ -19,11 +19,13 @@ class DocumentContentsTests(unittest.TestCase):
         self.root = Path(directory.name)
 
     def test_edit_constraints_for_models_and_components(self):
+        # Why: Both models and components should evaluate, update, snapshot, and persist constraint definitions.
         project = Project.create(self.root, "example")
         project.save()
 
         for kind, filename in (("model", "rules.hxm"), ("component", "rules.hxc")):
             with self.subTest(kind=kind):
+                # Add a failing constraint and confirm validation reports its message.
                 doc = getattr(project, f"open_{kind}")(filename)
                 constraint = Constraint("false", "Must hold.")
                 doc.update_constraints([constraint])
@@ -33,25 +35,30 @@ class DocumentContentsTests(unittest.TestCase):
                     any("Must hold." in item.message for item in diagnostics)
                 )
 
+                # Update the constraint to pass and verify validation succeeds.
                 (fetched,) = doc.constraints()
                 fetched.expression = "true"
                 fetched.message = "Always holds."
                 doc.update_constraints([fetched])
                 self.assertEqual(doc.validate(), [])
 
+                # Verify the updated constraint appears in snapshots.
                 snap = doc.snapshot()
                 self.assertEqual(snap.constraints(), [fetched])
 
+                # Save and reopen to confirm persistence on disk.
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
                 self.assertEqual(reopened.constraints(), [fetched])
 
     def test_edit_translations_for_models_and_components(self):
+        # Why: Translation tables should be editable, snapshotted, and persisted for both models and components.
         project = Project.create(self.root, "example")
         project.save()
 
         for kind, filename in (("model", "i18n.hxm"), ("component", "i18n.hxc")):
             with self.subTest(kind=kind):
+                # Set the base language and add a translated entry.
                 doc = getattr(project, f"open_{kind}")(filename)
                 translations = doc.translations()
                 self.assertIsInstance(translations, Translations)
@@ -60,22 +67,27 @@ class DocumentContentsTests(unittest.TestCase):
                 doc.update_translations(translations)
                 self.assertEqual(doc.translations(), translations)
 
+                # Verify snapshots capture the updated translations.
                 snap = doc.snapshot()
                 self.assertEqual(snap.translations(), translations)
 
+                # Save and reopen to confirm persistence on disk.
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
                 self.assertEqual(reopened.translations(), translations)
 
     def test_edit_foreground_and_background_decorations(self):
+        # Why: Foreground and background decorations should enforce unique IDs, support full CRUD, and persist across saves.
         project = Project.create(self.root, "example")
         project.save()
 
+        # Verify invalid image fit modes are rejected on construction.
         with self.assertRaises(ValueError):
             ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")  # ty: ignore[invalid-argument-type]
 
         for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
             with self.subTest(kind=kind):
+                # Add text, image, and frame decorations and verify duplicate IDs fail.
                 doc = getattr(project, f"open_{kind}")(filename)
                 label = doc.add_foreground_decoration(
                     ForegroundDecoration.from_text(
@@ -100,6 +112,7 @@ class DocumentContentsTests(unittest.TestCase):
                 self.assertEqual(doc.foreground_decoration("diagram"), diagram)
                 self.assertEqual(doc.background_decoration("box"), frame)
 
+                # Update and rename the foreground text decoration.
                 label.position = (12, 24)
                 label.dimensions = (110, 32)
                 label.text = "Spring-Mass"
@@ -110,6 +123,7 @@ class DocumentContentsTests(unittest.TestCase):
                     doc.foreground_decoration("heading").text, "Spring-Mass"
                 )
 
+                # Update and rename the background frame decoration.
                 frame.position = (5, 5)
                 frame.dimensions = (220, 140)
                 doc.update_background_decoration(frame)
@@ -118,6 +132,7 @@ class DocumentContentsTests(unittest.TestCase):
                     doc.background_decoration("panel").dimensions, (220, 140)
                 )
 
+                # Verify snapshots reflect both foreground and background decoration IDs.
                 snap = doc.snapshot()
                 self.assertEqual(
                     [d.id for d in snap.foreground_decorations()],
@@ -127,6 +142,7 @@ class DocumentContentsTests(unittest.TestCase):
                     [d.id for d in snap.background_decorations()], ["panel"]
                 )
 
+                # Save and reopen to confirm decoration properties persist.
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
                 self.assertEqual(
@@ -136,6 +152,7 @@ class DocumentContentsTests(unittest.TestCase):
                     reopened.background_decoration("panel").position, (5, 5)
                 )
 
+                # Remove decorations and confirm they are deleted.
                 removed_fg = doc.remove_foreground_decoration("diagram")
                 self.assertEqual(removed_fg.id, "diagram")
                 removed_bg = doc.remove_background_decoration("panel")
