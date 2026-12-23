@@ -17,6 +17,7 @@ use hrafnix_datastore::definition::{
 };
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
 use hrafnix_units::{UnitId, base_unit_bound_in_unit, compare_to_base_unit_bound, convert};
@@ -2524,9 +2525,10 @@ pub(crate) fn evaluator(
     input_data: &BTreeMap<ShareableString, ObjectItemInputData>,
 ) -> (BTreeMap<ShareableString, ComputedItem>, MessageCollector) {
     let mut result = BTreeMap::new();
-    let mut messages = MessageCollector::new();
+    let mut all_messages = MessageCollector::new();
 
     for (key, data) in input_data {
+        let mut messages = MessageCollector::new();
         match data {
             ObjectItemInputData::Basic(basic_data) => {
                 match evaluate_basic_expression(computed_data, functions, basic_data) {
@@ -2606,14 +2608,32 @@ pub(crate) fn evaluator(
                 }
             }
         }
+        let item_path = Path::new(key.clone());
+        all_messages.extend(
+            messages
+                .into_iter()
+                .map(|message| scope_item_path(message, &item_path)),
+        );
     }
 
     debug_assert_eq!(
-        messages.has_errors(),
+        all_messages.has_errors(),
         result.len() != input_data.len(),
         "every input item must produce either a computed value or an error",
     );
-    (result, messages)
+    (result, all_messages)
+}
+
+/// Prefixes `message`'s item path with `item_path`, the item that produced it.
+fn scope_item_path(message: Message, item_path: &Path) -> Message {
+    let mut scoped = item_path.clone();
+    if let Some(path) = message.item_path() {
+        scoped = scoped.with_segment(path.object_key().clone());
+        for segment in path.segments() {
+            scoped = scoped.with_segment(segment.clone());
+        }
+    }
+    message.into_builder().with_item_path(scoped).build()
 }
 
 #[cfg(test)]
