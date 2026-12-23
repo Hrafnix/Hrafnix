@@ -131,6 +131,83 @@ impl ScalarInput<'_> {
     }
 }
 
+/// Returns an editable item's human-readable description.
+fn editable_item_description(item: &ItemEditable) -> String {
+    let description = match item {
+        ItemEditable::Boolean(v) => v.definition().description(),
+        ItemEditable::Choice(v) => v.definition().description(),
+        ItemEditable::File(v) => v.definition().description(),
+        ItemEditable::Folder(v) => v.definition().description(),
+        ItemEditable::Integer(v) => v.definition().description(),
+        ItemEditable::Map(v) => v.definition().description(),
+        ItemEditable::Number(v) => v.definition().description(),
+        ItemEditable::NumberWithUnits(v) => v.definition().description(),
+        ItemEditable::String(v) => v.definition().description(),
+        ItemEditable::Table(v) => v.definition().description(),
+        ItemEditable::TableWithUnits(v) => v.definition().description(),
+        ItemEditable::Unit(v) => v.definition().description(),
+        ItemEditable::Separator(v) => v.definition().description(),
+    };
+    description.to_string()
+}
+
+/// Returns the unit identifiers accepted by a unit-bearing editable item.
+fn editable_item_allowed_units(key: &str, item: &ItemEditable) -> PyResult<Vec<String>> {
+    match item {
+        ItemEditable::NumberWithUnits(v) => Ok(v
+            .definition()
+            .unit_keys()
+            .iter()
+            .map(ToString::to_string)
+            .collect()),
+        ItemEditable::Unit(v) => Ok(v
+            .definition()
+            .ids()
+            .iter()
+            .map(|id| id.string_id().to_string())
+            .collect()),
+        ItemEditable::Boolean(_)
+        | ItemEditable::Choice(_)
+        | ItemEditable::File(_)
+        | ItemEditable::Folder(_)
+        | ItemEditable::Integer(_)
+        | ItemEditable::Map(_)
+        | ItemEditable::Number(_)
+        | ItemEditable::String(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Separator(_) => Err(PyTypeError::new_err(format!(
+            "item '{key}' does not have units"
+        ))),
+    }
+}
+
+/// Returns the choice identifiers accepted by a choice editable item.
+fn editable_item_choices(key: &str, item: &ItemEditable) -> PyResult<Vec<String>> {
+    match item {
+        ItemEditable::Choice(v) => Ok(v
+            .definition()
+            .ids()
+            .iter()
+            .map(ToString::to_string)
+            .collect()),
+        ItemEditable::Boolean(_)
+        | ItemEditable::File(_)
+        | ItemEditable::Folder(_)
+        | ItemEditable::Integer(_)
+        | ItemEditable::Map(_)
+        | ItemEditable::Number(_)
+        | ItemEditable::NumberWithUnits(_)
+        | ItemEditable::String(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Unit(_)
+        | ItemEditable::Separator(_) => Err(PyTypeError::new_err(format!(
+            "item '{key}' is not a choice"
+        ))),
+    }
+}
+
 /// Sets the selected unit identifier on a unit-bearing editable item.
 fn set_item_units(key: &str, item: &mut ItemEditable, units: String) -> PyResult<()> {
     match item {
@@ -288,6 +365,33 @@ macro_rules! define_datastore_object {
                         Ok(())
                     })
                     .map_err(|_| PyKeyError::new_err(key.to_owned()))
+            }
+
+            /// Returns the human-readable description for the given key.
+            fn description(&self, key: &str) -> PyResult<String> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                Ok(editable_item_description(item))
+            }
+
+            /// Returns the unit IDs accepted by a unit-bearing item.
+            fn allowed_units(&self, key: &str) -> PyResult<Vec<String>> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                editable_item_allowed_units(key, item)
+            }
+
+            /// Returns the choice IDs accepted by a choice item.
+            fn choices(&self, key: &str) -> PyResult<Vec<String>> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                editable_item_choices(key, item)
             }
 
             /// Returns the scalar value for `key`, or `default` if the key is missing.

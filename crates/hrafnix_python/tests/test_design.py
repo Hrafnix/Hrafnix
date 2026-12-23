@@ -1071,6 +1071,10 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(dict(settings.items()), settings.to_dict())
         self.assertEqual(settings.values(), list(settings.to_dict().values()))
         self.assertEqual(settings.get("missing", "fallback"), "fallback")
+        self.assertEqual(settings.description("g_time_step"), "Simulation time step")
+        self.assertIn("u_time_millisecond", settings.allowed_units("g_time_step"))
+        with self.assertRaises(KeyError):
+            settings.allowed_units("missing")
 
         settings["g_stop_time"] = 5
         settings["g_time_step"] = 0.25
@@ -1117,6 +1121,28 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(instance.parameters["p_count"], "-9223372036854775807 - 1")
         model.update_component(instance)
         self.assertEqual(model.validate(), [])
+
+    def test_datastore_separator_description(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("separator.hxc")
+        block.save()
+        raw = json.loads(Path(block.file_path).read_text(encoding="utf-8"))
+        raw["component"]["parameter_definition"] = [
+            {
+                "key": "p_section",
+                "type": "separator",
+                "description": "Integer bounds",
+            },
+        ]
+        Path(block.file_path).write_text(json.dumps(raw), encoding="utf-8")
+        block.reload()
+
+        model = project.open_model("separator.hxm")
+        instance = model.add_component("sep", block, (0, 0))
+        self.assertEqual(instance.parameters.item_kind("p_section"), "separator")
+        self.assertEqual(instance.parameters.description("p_section"), "Integer bounds")
 
     def test_datastore_scalar_views_follow_definition_order(self):
         model = Project.create(self.root, "example").open_model("order.hxm")
