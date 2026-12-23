@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Generator
+from contextlib import contextmanager
 from typing import Literal, NoReturn, Optional, final
 
-from . import _component, _internal, _project
+from . import _component, _connection, _internal, _project
 
 _ValidationMode = Literal["save", "structure", "expression", "full"]
 _Rotation = Literal[0, 90, 180, 270]
@@ -14,7 +16,11 @@ __all__ = ["Model"]
 
 @final
 class Model:
-    """An open Hrafnix model."""
+    """An open Hrafnix model.
+
+    ``edit_*`` blocks commit on clean exit and raise ``HrafnixError`` if a
+    conflicting change was committed after the block began.
+    """
 
     __slots__ = ("_inner",)
     _inner: _internal.Model
@@ -296,6 +302,73 @@ class Model:
     def check_component_sources(self, /) -> None:
         """Check immediate component source references against their definitions."""
         self._inner.check_component_sources()
+
+    @contextmanager
+    def edit_component(
+        self, /, instance_id: str
+    ) -> Generator[_internal.ComponentInstance, None, None]:
+        """Yield an editable component instance and submit it when the block exits cleanly."""
+        component = self._inner.component(instance_id)
+        baseline = _internal._copy_edit_value(component)
+        yield component
+        self._inner._commit_edit(baseline, component)
+
+    @contextmanager
+    def edit_connection(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> Generator[_internal.Connection, None, None]:
+        """Yield an editable connection and submit it when the block exits cleanly."""
+        connection = _connection.find_connection(
+            self._inner.connections(), source, destination
+        )
+        baseline = _internal._copy_edit_value(connection)
+        yield connection
+        self._inner._commit_edit(baseline, connection)
+
+    @contextmanager
+    def edit_constraints(self, /) -> Generator[list[_internal.Constraint], None, None]:
+        """Yield the editable constraint list and submit it when the block exits cleanly."""
+        constraints = self._inner.constraints()
+        baseline = _internal._copy_edit_value(constraints)
+        yield constraints
+        self._inner._commit_edit(baseline, constraints)
+
+    @contextmanager
+    def edit_translations(self, /) -> Generator[_internal.Translations, None, None]:
+        """Yield editable translations and submit them when the block exits cleanly."""
+        translations = self._inner.translations()
+        baseline = _internal._copy_edit_value(translations)
+        yield translations
+        self._inner._commit_edit(baseline, translations)
+
+    @contextmanager
+    def edit_foreground_decoration(
+        self, /, id: str
+    ) -> Generator[_internal.ForegroundDecoration, None, None]:
+        """Yield an editable foreground decoration and submit it when the block exits cleanly."""
+        decoration = self._inner.foreground_decoration(id)
+        baseline = _internal._copy_edit_value(decoration)
+        yield decoration
+        self._inner._commit_edit(baseline, decoration)
+
+    @contextmanager
+    def edit_background_decoration(
+        self, /, id: str
+    ) -> Generator[_internal.BackgroundDecoration, None, None]:
+        """Yield an editable background decoration and submit it when the block exits cleanly."""
+        decoration = self._inner.background_decoration(id)
+        baseline = _internal._copy_edit_value(decoration)
+        yield decoration
+        self._inner._commit_edit(baseline, decoration)
+
+    @contextmanager
+    def edit_global_settings(
+        self, /
+    ) -> Generator[_internal.GlobalSettings, None, None]:
+        """Commit changed settings on clean exit, raising HrafnixError on a conflict."""
+        baseline, settings = self._inner._begin_global_settings_edit()
+        yield settings
+        self._inner._commit_global_settings_edit(baseline, settings)
 
     def __repr__(self) -> str:
         return repr(self._inner)

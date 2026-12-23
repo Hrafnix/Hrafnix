@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 314] = [
+const TRANSLATION_KEYS: [&str; 316] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -70,6 +70,7 @@ const TRANSLATION_KEYS: [&str; 314] = [
     "design_component_interface_component_not_found",
     "design_component_no_saved_snapshot",
     "design_component_port_not_found",
+    "design_edit_conflict",
     "design_instance_builtin_source_missing",
     "design_instance_external_source_unresolved",
     "design_instance_source_cycle",
@@ -78,6 +79,7 @@ const TRANSLATION_KEYS: [&str; 314] = [
     "design_model_component_not_found",
     "design_model_connection_not_found",
     "design_model_foreground_decoration_not_found",
+    "design_model_global_setting_edit_conflict",
     "design_model_no_saved_snapshot",
     "design_project_create_manifest_check_failed",
     "design_project_create_manifest_exists",

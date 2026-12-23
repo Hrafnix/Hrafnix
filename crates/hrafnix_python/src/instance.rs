@@ -6,6 +6,7 @@ use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey, PortKey};
 use hrafnix_message::message::{Message, MessageCategory, MessageLevel};
 use hrafnix_message::message_builder::MessageBuilder;
+use hrafnix_shareable_string::SharedStringTranslationMap;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
@@ -317,6 +318,22 @@ impl PyConnection {
     /// Returns the current drawing midpoints.
     pub(super) fn current_midpoints(&self) -> Vec<(i32, i32)> {
         self.midpoints.clone()
+    }
+
+    /// Converts the current endpoints and route together for a checked edit.
+    pub(super) fn to_domain(
+        &self,
+        translations: &SharedStringTranslationMap,
+    ) -> PyResult<constant::Connection> {
+        let source = connection_endpoint(self.source.clone())
+            .map_err(|error| super::diagnostics::message_error(&error, translations))?;
+        let destination = connection_endpoint(self.destination.clone())
+            .map_err(|error| super::diagnostics::message_error(&error, translations))?;
+        Ok(constant::Connection::from_endpoints(
+            source,
+            destination,
+            constant::ConnectionLine::new(positions(self.midpoints.clone())),
+        ))
     }
 
     /// Marks the current endpoints as committed after a successful `update_connection()`.

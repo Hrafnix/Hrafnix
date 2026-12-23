@@ -7,6 +7,18 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
     add_component_translation_map(translation_map);
     add_project_translation_map(translation_map);
     translation_map.set_translation_key(
+        "design_edit_conflict",
+        HashMap::from([
+            ("en", "'%{path}' changed during the edit"),
+            ("zh", "“%{path}”在编辑期间发生了更改"),
+            ("de", "'%{path}' wurde während der Bearbeitung geändert"),
+            ("es", "'%{path}' cambió durante la edición"),
+            ("fr", "« %{path} » a été modifié pendant l’édition"),
+            ("ja", "編集中に '%{path}' が変更されました"),
+            ("ko", "편집 중에 '%{path}'이(가) 변경되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "design_instance_source_cycle",
         HashMap::from([
             (
@@ -167,6 +179,24 @@ fn add_model_translation_map(translation_map: &mut SharedStringTranslationMap) {
             ("fr", "Le composant '%{id}' est introuvable dans le modèle"),
             ("ja", "モデル内にコンポーネント '%{id}' が見つかりません"),
             ("ko", "모델에서 구성 요소 '%{id}'을(를) 찾을 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "design_model_global_setting_edit_conflict",
+        HashMap::from([
+            ("en", "Global setting '%{key}' changed during the edit"),
+            ("zh", "全局设置“%{key}”在编辑期间发生了更改"),
+            (
+                "de",
+                "Globale Einstellung '%{key}' wurde während der Bearbeitung geändert",
+            ),
+            ("es", "El ajuste global '%{key}' cambió durante la edición"),
+            (
+                "fr",
+                "Le paramètre global '%{key}' a été modifié pendant l’édition",
+            ),
+            ("ja", "編集中にグローバル設定 '%{key}' が変更されました"),
+            ("ko", "편집 중에 전역 설정 '%{key}'이(가) 변경되었습니다"),
         ]),
     );
     translation_map.set_translation_key(

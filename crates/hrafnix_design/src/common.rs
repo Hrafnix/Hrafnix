@@ -365,7 +365,7 @@ pub(super) fn add_connection(
 }
 
 /// Rejects an existing connection between the two endpoints in either direction.
-fn ensure_connection_pair_available<'a>(
+pub(super) fn ensure_connection_pair_available<'a>(
     mut connections: impl Iterator<Item = &'a Connection>,
     source: &ConnectionEndpoint,
     destination: &ConnectionEndpoint,

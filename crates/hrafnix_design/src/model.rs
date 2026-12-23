@@ -1,5 +1,6 @@
 use crate::common;
 use crate::component::ComponentEditError;
+use crate::edit::{self, DocumentEdit, DocumentFields};
 use crate::instance_edit::{instantiate_builtin, set_parameters};
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
 use crate::project::{Project, ProjectData};
@@ -7,6 +8,7 @@ use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_datastore::definition::{
     ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
 };
+use hrafnix_datastore::editable::ItemEditable;
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
 use hrafnix_domain::constant;
 use hrafnix_domain::constant::{
@@ -498,6 +500,77 @@ impl ModelData {
         let mut value = self.global_settings.write();
         value.merge_from(settings);
         value.launder(self.shared_string_store());
+    }
+
+    /// Applies only settings changed since `baseline`, rejecting conflicting edits atomically.
+    fn commit_global_settings_edit(
+        &self,
+        baseline: &GlobalObjectFrozen,
+        edited: &GlobalObjectFrozen,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let mut current = self.global_settings.write();
+        let mut staged = None;
+        for (key, proposed) in edited.iter() {
+            let original = baseline.get(key.as_str());
+            let latest = current.get(key.as_str());
+            if original == Some(proposed) || latest == Some(proposed) {
+                continue;
+            }
+            if latest != original {
+                return Err(MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Datastore,
+                    "design_model_global_setting_edit_conflict",
+                )
+                .with_param("key", key.as_str())
+                .with_item_path(Path::new("global_settings").with_segment(key.as_str()))
+                .build());
+            }
+            staged
+                .get_or_insert_with(|| current.thaw())
+                .edit_item(key.as_str(), |item| {
+                    *item = ItemEditable::new_from_frozen(proposed);
+                    Ok(())
+                })?;
+        }
+        if let Some(staged) = staged {
+            let mut committed = staged.freeze();
+            committed.launder(self.shared_string_store());
+            *current = committed;
+        }
+        Ok(())
+    }
+
+    /// Checks and applies a detached edit under the document mutation lock.
+    fn commit_edit(&self, edit: DocumentEdit) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        let store = self.shared_string_store();
+        DocumentFields {
+            constraints: &self.constraint_definition,
+            translations: &self.translations,
+            foreground: &self.foreground_decorations,
+            background: &self.background_decorations,
+            missing_foreground: "design_model_foreground_decoration_not_found",
+            missing_background: "design_model_background_decoration_not_found",
+            store,
+        }
+        .commit(
+            edit,
+            |edit| {
+                edit::commit_instance(&mut self.components.write(), edit, store, |values, id| {
+                    common::component_index(values, id, "design_model_component_not_found")
+                })
+            },
+            |edit| {
+                edit::commit_connection(&mut self.connections.write(), edit, store, |wire| {
+                    self.validate_connection_endpoints(
+                        wire.source_endpoint(),
+                        wire.destination_endpoint(),
+                    )
+                })
+            },
+        )
     }
 
     /// Returns detached component instance snapshots.
@@ -1582,6 +1655,32 @@ impl Model {
     /// pass it here. Uses [`GlobalObjectFrozen::merge_from`].
     pub fn merge_global_settings(&self, settings: &GlobalObjectFrozen) {
         self.data.merge_global_settings(settings);
+    }
+
+    /// Applies changes from an edited copy of `baseline`, preserving unrelated current settings.
+    ///
+    /// Each setting is compared as a whole, including its units. Changes already present are
+    /// accepted without modifying the model.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic without changing the model if a changed setting has a conflicting
+    /// current value or cannot be applied to the current schema.
+    pub fn commit_global_settings_edit(
+        &self,
+        baseline: &GlobalObjectFrozen,
+        edited: &GlobalObjectFrozen,
+    ) -> Result<(), Message> {
+        self.data.commit_global_settings_edit(baseline, edited)
+    }
+
+    /// Commits a detached edit without overwriting newer conflicting changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic on conflict or validation failure without changing the model.
+    pub fn commit_edit(&self, edit: DocumentEdit) -> Result<(), Message> {
+        self.data.commit_edit(edit)
     }
 
     /// Returns detached component instance snapshots.

@@ -1,4 +1,5 @@
 use crate::common;
+use crate::edit::{self, DocumentEdit, DocumentFields, Edit};
 pub use crate::instance_edit::ComponentEditError;
 use crate::instance_edit::{instantiate_builtin, set_parameters};
 use crate::instance_refresh::{commit_refresh, connection_removals, refreshed_instance};
@@ -782,15 +783,38 @@ impl ComponentData {
     /// Rejects ambiguous node IDs and missing, ambiguous, or already bound new ports.
     pub(crate) fn update_interface_component(
         &self,
-        mut interface: InterfaceComponent,
+        interface: InterfaceComponent,
     ) -> Result<(), Message> {
         let _edits = self.edits.lock();
+        self.update_interface_locked(interface, None)
+    }
+
+    /// Rebinds the interface and its incident wires while holding the document edit lock.
+    fn update_interface_locked(
+        &self,
+        mut interface: InterfaceComponent,
+        baseline: Option<InterfaceComponent>,
+    ) -> Result<(), Message> {
         let components = self.components.read();
         let mut interfaces = self.interface_components.write();
         let index = Self::checked_interface_index(&components, &interfaces, interface.id())?;
         let existing = interfaces
             .get(index)
             .ok_or_else(|| common::interface_component_not_found(interface.id()))?;
+        if let Some(baseline) = baseline {
+            let path = Path::new("interface_components").with_segment(baseline.id().as_str());
+            interface = edit::merge_interface(
+                existing,
+                &Edit {
+                    baseline,
+                    proposed: interface,
+                },
+                &path,
+            )?;
+            if interface == *existing {
+                return Ok(());
+            }
+        }
         let old_port = existing.port().clone();
         if old_port != *interface.port() {
             common::port_index(&self.ports.read(), interface.port())?;
@@ -813,6 +837,89 @@ impl ComponentData {
         }
         *existing = interface;
         Ok(())
+    }
+
+    /// Checks and applies a detached edit under the document edit lock.
+    fn commit_edit(&self, edit: DocumentEdit) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        let store = self.shared_string_store();
+        DocumentFields {
+            constraints: &self.constraint_definition,
+            translations: &self.translations,
+            foreground: &self.foreground_decorations,
+            background: &self.background_decorations,
+            missing_foreground: "design_component_foreground_decoration_not_found",
+            missing_background: "design_component_background_decoration_not_found",
+            store,
+        }
+        .commit(
+            edit,
+            |edit| {
+                edit::commit_instance(&mut self.components.write(), edit, store, |values, id| {
+                    Self::removable_instance_index(values, &self.interface_components.read(), id)
+                })
+            },
+            |edit| {
+                edit::commit_connection(&mut self.connections.write(), edit, store, |wire| {
+                    self.validate_connection_endpoints(
+                        wire.source_endpoint(),
+                        wire.destination_endpoint(),
+                    )
+                })
+            },
+        )
+    }
+
+    /// Merges GUI fields independently under the document edit lock.
+    fn commit_gui_edit(&self, edit: &Edit<GuiMetadata>) -> Result<(), Message> {
+        if edit.baseline == edit.proposed {
+            return Ok(());
+        }
+        let _edits = self.edits.lock();
+        let mut current = self.gui_metadata.write();
+        let merged = edit::merge_gui(&current, edit)?;
+        if *current != merged {
+            *current = merged;
+        }
+        Ok(())
+    }
+
+    /// Merges exposed port fields, keeping the current derived required flag.
+    fn commit_port_edit(&self, edit: &Edit<Port>) -> Result<(), Message> {
+        if edit.baseline == edit.proposed {
+            return Ok(());
+        }
+        let _edits = self.edits.lock();
+        let id = edit.baseline.id();
+        let path = Path::new("ports").with_segment(id.as_str());
+        if id != edit.proposed.id() {
+            return Err(edit::conflict(&path));
+        }
+        let mut ports = self.ports.write();
+        let index = common::port_index(&ports, id)?;
+        let current = ports
+            .get_mut(index)
+            .ok_or_else(|| common::port_not_found(id))?;
+        let mut merged = edit::merge_port(current, edit, &path)?;
+        if *current != merged {
+            merged.launder(self.shared_string_store());
+            *current = merged;
+        }
+        Ok(())
+    }
+
+    /// Merges interface fields and rewrites wires only if the port binding changed.
+    fn commit_interface_edit(&self, edit: Edit<InterfaceComponent>) -> Result<(), Message> {
+        if edit.baseline == edit.proposed {
+            return Ok(());
+        }
+        let _edits = self.edits.lock();
+        if edit.baseline.id() != edit.proposed.id() {
+            return Err(edit::conflict(
+                &Path::new("interface_components").with_segment(edit.baseline.id().as_str()),
+            ));
+        }
+        self.update_interface_locked(edit.proposed, Some(edit.baseline))
     }
 
     /// Returns detached internal connections.
@@ -2257,6 +2364,42 @@ impl Component {
     /// destination ports without modifying state.
     pub fn update_interface_component(&self, interface: InterfaceComponent) -> Result<(), Message> {
         self.data.update_interface_component(interface)
+    }
+
+    /// Commits a detached edit without overwriting newer conflicting changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic on conflict or validation failure without changing the component.
+    pub fn commit_edit(&self, edit: DocumentEdit) -> Result<(), Message> {
+        self.data.commit_edit(edit)
+    }
+
+    /// Commits independent GUI metadata changes.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic on conflict without changing the component.
+    pub fn commit_gui_edit(&self, edit: &Edit<GuiMetadata>) -> Result<(), Message> {
+        self.data.commit_gui_edit(edit)
+    }
+
+    /// Commits independent fields of an exposed port.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic on conflict or an invalid port identifier.
+    pub fn commit_port_edit(&self, edit: &Edit<Port>) -> Result<(), Message> {
+        self.data.commit_port_edit(edit)
+    }
+
+    /// Commits independent fields of an interface node, including port rebinding.
+    ///
+    /// # Errors
+    ///
+    /// Returns a diagnostic on conflict or an invalid port binding.
+    pub fn commit_interface_edit(&self, edit: Edit<InterfaceComponent>) -> Result<(), Message> {
+        self.data.commit_interface_edit(edit)
     }
 
     /// Returns detached internal connections.

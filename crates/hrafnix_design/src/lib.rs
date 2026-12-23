@@ -26,6 +26,8 @@
 mod common;
 /// User-component authoring.
 pub mod component;
+/// Conflict-aware edits to detached document values.
+pub mod edit;
 /// Shared built-in placement and numeric parameter edits.
 mod instance_edit;
 /// Helpers for refreshing instances from their source definitions.
