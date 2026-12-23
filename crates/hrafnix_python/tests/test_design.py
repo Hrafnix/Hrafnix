@@ -884,17 +884,19 @@ class DesignTests(unittest.TestCase):
         for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
-                label = ForegroundDecoration.from_text(
-                    "title", (10, 20), (100, 30), "Oscillator", 1400
+                label = doc.add_foreground_decoration(
+                    ForegroundDecoration.from_text(
+                        "title", (10, 20), (100, 30), "Oscillator", 1400
+                    )
                 )
-                diagram = ForegroundDecoration.from_image(
-                    "diagram", (10, 60), (80, 40), "diagram.png", "cover"
+                diagram = doc.add_foreground_decoration(
+                    ForegroundDecoration.from_image(
+                        "diagram", (10, 60), (80, 40), "diagram.png", "cover"
+                    )
                 )
-                frame = BackgroundDecoration.from_frame("box", (0, 0), (200, 120))
-
-                doc.add_foreground_decoration(label)
-                doc.add_foreground_decoration(diagram)
-                doc.add_background_decoration(frame)
+                frame = doc.add_background_decoration(
+                    BackgroundDecoration.from_frame("box", (0, 0), (200, 120))
+                )
 
                 with self.assertRaises(HrafnixError):
                     doc.add_background_decoration(
@@ -902,21 +904,22 @@ class DesignTests(unittest.TestCase):
                     )
 
                 self.assertEqual(doc.foreground_decoration("title"), label)
+                self.assertEqual(doc.foreground_decoration("diagram"), diagram)
                 self.assertEqual(doc.background_decoration("box"), frame)
 
-                updated_label = ForegroundDecoration.from_text(
-                    "title", (12, 24), (110, 32), "Spring-Mass", 1600
-                )
-                doc.update_foreground_decoration(updated_label)
+                label.position = (12, 24)
+                label.dimensions = (110, 32)
+                label.text = "Spring-Mass"
+                label.font_size = 1600
+                doc.update_foreground_decoration(label)
                 doc.rename_foreground_decoration("title", "heading")
                 self.assertEqual(
                     doc.foreground_decoration("heading").text, "Spring-Mass"
                 )
 
-                updated_frame = BackgroundDecoration.from_frame(
-                    "box", (5, 5), (220, 140)
-                )
-                doc.update_background_decoration(updated_frame)
+                frame.position = (5, 5)
+                frame.dimensions = (220, 140)
+                doc.update_background_decoration(frame)
                 doc.rename_background_decoration("box", "panel")
                 self.assertEqual(
                     doc.background_decoration("panel").dimensions, (220, 140)

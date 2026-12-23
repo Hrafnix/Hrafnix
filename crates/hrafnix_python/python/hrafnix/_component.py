@@ -107,18 +107,18 @@ class Component:
         self._inner.update_translations(translations)
 
     def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
-        """Return snapshots of all foreground decorations in the component."""
+        """Return editable snapshots of all foreground decorations in the component."""
         return self._inner.foreground_decorations()
 
     def foreground_decoration(self, /, id: str) -> _internal.ForegroundDecoration:
-        """Return a snapshot of one foreground decoration by ID."""
+        """Return an editable snapshot of one foreground decoration by ID."""
         return self._inner.foreground_decoration(id)
 
     def add_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
-    ) -> None:
-        """Add a foreground decoration to the component."""
-        self._inner.add_foreground_decoration(decoration)
+    ) -> _internal.ForegroundDecoration:
+        """Add a foreground decoration to the component and return it."""
+        return self._inner.add_foreground_decoration(decoration)
 
     def update_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
@@ -137,18 +137,18 @@ class Component:
         return self._inner.remove_foreground_decoration(id)
 
     def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
-        """Return snapshots of all background decorations in the component."""
+        """Return editable snapshots of all background decorations in the component."""
         return self._inner.background_decorations()
 
     def background_decoration(self, /, id: str) -> _internal.BackgroundDecoration:
-        """Return a snapshot of one background decoration by ID."""
+        """Return an editable snapshot of one background decoration by ID."""
         return self._inner.background_decoration(id)
 
     def add_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration
-    ) -> None:
-        """Add a background decoration to the component."""
-        self._inner.add_background_decoration(decoration)
+    ) -> _internal.BackgroundDecoration:
+        """Add a background decoration to the component and return it."""
+        return self._inner.add_background_decoration(decoration)
 
     def update_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration

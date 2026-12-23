@@ -447,10 +447,15 @@ impl PyComponent {
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Adds a foreground decoration to the component.
-    fn add_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+    /// Adds a foreground decoration to the component and returns it.
+    fn add_foreground_decoration(
+        &self,
+        decoration: &ForegroundDecoration,
+    ) -> PyResult<ForegroundDecoration> {
+        let domain = decoration.to_domain()?;
         self.inner
-            .add_foreground_decoration(decoration.to_domain()?)
+            .add_foreground_decoration(domain.clone())
+            .map(|()| ForegroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
@@ -493,10 +498,15 @@ impl PyComponent {
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Adds a background decoration to the component.
-    fn add_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+    /// Adds a background decoration to the component and returns it.
+    fn add_background_decoration(
+        &self,
+        decoration: &BackgroundDecoration,
+    ) -> PyResult<BackgroundDecoration> {
+        let domain = decoration.to_domain()?;
         self.inner
-            .add_background_decoration(decoration.to_domain()?)
+            .add_background_decoration(domain.clone())
+            .map(|()| BackgroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
