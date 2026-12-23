@@ -352,6 +352,8 @@ impl PyConnection {
     }
 
     /// Ordered intermediate drawing points.
+    ///
+    /// Returns a detached copy; assign a new list to `midpoints` to change the route.
     #[getter]
     fn midpoints(&self) -> Vec<(i32, i32)> {
         self.midpoints.clone()

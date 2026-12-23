@@ -449,10 +449,18 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
 
                 routed.destination = ("mass", "a")
+                routed.midpoints = [(40, 8), (80, 8)]
                 doc.update_connection(routed)
                 (reconnected,) = doc.connections()
                 self.assertEqual(reconnected.destination, ("mass", "a"))
-                self.assertEqual(reconnected.midpoints, [(40, 4), (60, 4)])
+                self.assertEqual(reconnected.midpoints, [(40, 8), (80, 8)])
+
+                invalid = doc.connections()[0]
+                invalid.destination = ("missing", "a")
+                invalid.midpoints = [(10, 10)]
+                with self.assertRaises(HrafnixError):
+                    doc.update_connection(invalid)
+                self.assertEqual(doc.connections(), [reconnected])
 
                 removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
                 self.assertEqual(removed, reconnected)
@@ -686,7 +694,17 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(block.ports()[0].required)
         self.assertTrue(block.snapshot().ports[0].required)
         self.assertFalse(unwired_snapshot.ports[0].required)
-        self.assertTrue(block.fork().remove_port("anchor").required)
+        removed_required = block.fork().remove_port("anchor")
+        self.assertTrue(removed_required.required)
+        other = project.open_component("reused_port.hxc")
+        readded = other.add_port(removed_required)
+        self.assertFalse(readded.required)
+        self.assertFalse(other.port("anchor").required)
+        other.save()
+        saved_other = json.loads(Path(other.file_path).read_text(encoding="utf-8"))[
+            "component"
+        ]
+        self.assertFalse(saved_other["ports"][0]["required"])
         self.assertEqual(block.validate(), [])
         block.save()
         reopened = Project.open(self.root).open_component("spring_mass_block.hxc")

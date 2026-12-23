@@ -9,6 +9,8 @@ pub(super) struct PyTranslations {
     /// Source language code of translation keys.
     language: String,
     /// Original text mapped to `{target_language: translated_text}`.
+    ///
+    /// Reading `entries` returns a detached copy; reassign `entries` or use `set_entry()` to edit.
     entries: BTreeMap<String, BTreeMap<String, String>>,
 }
 

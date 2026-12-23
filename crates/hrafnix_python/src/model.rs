@@ -545,26 +545,21 @@ impl PyModel {
         let (orig_source, orig_destination) = connection.original_endpoints();
         let (new_source, new_destination) = connection.current_endpoints();
         let midpoints = connection.current_midpoints();
-        let orig_src_ep = connection_endpoint(orig_source.clone())
+        let orig_src_ep = connection_endpoint(orig_source)
             .map_err(|error| message_error(&error, translations))?;
-        let orig_dst_ep = connection_endpoint(orig_destination.clone())
+        let orig_dst_ep = connection_endpoint(orig_destination)
             .map_err(|error| message_error(&error, translations))?;
-        let new_src_ep = connection_endpoint(new_source.clone())
+        let new_src_ep =
+            connection_endpoint(new_source).map_err(|error| message_error(&error, translations))?;
+        let new_dst_ep = connection_endpoint(new_destination)
             .map_err(|error| message_error(&error, translations))?;
-        let new_dst_ep = connection_endpoint(new_destination.clone())
-            .map_err(|error| message_error(&error, translations))?;
-        if (orig_source, orig_destination) != (new_source, new_destination) {
-            self.inner
-                .set_connection_endpoints(
-                    &orig_src_ep,
-                    &orig_dst_ep,
-                    new_src_ep.clone(),
-                    new_dst_ep.clone(),
-                )
-                .map_err(|error| message_error(&error, translations))?;
-        }
+        let updated = constant::Connection::from_endpoints(
+            new_src_ep,
+            new_dst_ep,
+            constant::ConnectionLine::new(positions(midpoints)),
+        );
         self.inner
-            .set_connection_midpoints(&new_src_ep, &new_dst_ep, positions(midpoints))
+            .update_connection(&orig_src_ep, &orig_dst_ep, updated)
             .map_err(|error| message_error(&error, translations))?;
         connection.mark_committed();
         Ok(())

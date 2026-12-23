@@ -145,6 +145,15 @@ impl PyPort {
         &self,
         translations: &hrafnix_shareable_string::SharedStringTranslationMap,
     ) -> PyResult<Port> {
+        self.to_domain_with_required(translations, self.required)
+    }
+
+    /// Converts this Python port into a domain [`Port`] with an explicit stored `required` flag.
+    fn to_domain_with_required(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+        required: bool,
+    ) -> PyResult<Port> {
         let id = PortKey::new(self.id.as_str().into())
             .map_err(|error| message_error(&error, translations))?;
         let port_type = parse_port_type(&self.role, self.domain.as_deref())?;
@@ -153,7 +162,7 @@ impl PyPort {
             self.display_name.as_str().into(),
             port_type,
             PortGuiMetadata::new(PortLocation::new(self.location.0, self.location.1)),
-            self.required,
+            required,
         ))
     }
 }
@@ -774,7 +783,7 @@ impl PyComponent {
     /// Adds a new unbound exposed port and returns it with `required` set to false.
     fn add_port(&self, port: &PyPort) -> PyResult<PyPort> {
         let translations = self.inner.translation_map();
-        let domain = port.to_domain(translations)?;
+        let domain = port.to_domain_with_required(translations, false)?;
         let added = PyPort::from_domain(&domain, false);
         self.inner
             .add_port(domain)
@@ -1093,26 +1102,21 @@ impl PyComponent {
         let (orig_source, orig_destination) = connection.original_endpoints();
         let (new_source, new_destination) = connection.current_endpoints();
         let midpoints = connection.current_midpoints();
-        let orig_src_ep = connection_endpoint(orig_source.clone())
+        let orig_src_ep = connection_endpoint(orig_source)
             .map_err(|error| message_error(&error, translations))?;
-        let orig_dst_ep = connection_endpoint(orig_destination.clone())
+        let orig_dst_ep = connection_endpoint(orig_destination)
             .map_err(|error| message_error(&error, translations))?;
-        let new_src_ep = connection_endpoint(new_source.clone())
+        let new_src_ep =
+            connection_endpoint(new_source).map_err(|error| message_error(&error, translations))?;
+        let new_dst_ep = connection_endpoint(new_destination)
             .map_err(|error| message_error(&error, translations))?;
-        let new_dst_ep = connection_endpoint(new_destination.clone())
-            .map_err(|error| message_error(&error, translations))?;
-        if (orig_source, orig_destination) != (new_source, new_destination) {
-            self.inner
-                .set_connection_endpoints(
-                    &orig_src_ep,
-                    &orig_dst_ep,
-                    new_src_ep.clone(),
-                    new_dst_ep.clone(),
-                )
-                .map_err(|error| message_error(&error, translations))?;
-        }
+        let updated = constant::Connection::from_endpoints(
+            new_src_ep,
+            new_dst_ep,
+            constant::ConnectionLine::new(positions(midpoints)),
+        );
         self.inner
-            .set_connection_midpoints(&new_src_ep, &new_dst_ep, positions(midpoints))
+            .update_connection(&orig_src_ep, &orig_dst_ep, updated)
             .map_err(|error| message_error(&error, translations))?;
         connection.mark_committed();
         Ok(())
