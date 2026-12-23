@@ -916,6 +916,42 @@ pub(crate) fn add_expression_engine_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "expression_engine_evaluation_value_not_above_minimum",
+        HashMap::from([
+            ("en", "Value %{value} must be greater than %{minimum}."),
+            ("zh", "值 %{value} 必须大于 %{minimum}。"),
+            ("de", "Der Wert %{value} muss größer als %{minimum} sein."),
+            ("es", "El valor %{value} debe ser mayor que %{minimum}."),
+            (
+                "fr",
+                "La valeur %{value} doit être strictement supérieure à %{minimum}.",
+            ),
+            (
+                "ja",
+                "値 %{value} は %{minimum} より大きくなければなりません。",
+            ),
+            ("ko", "%{value} 값은 %{minimum}보다 커야 합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "expression_engine_evaluation_value_not_below_maximum",
+        HashMap::from([
+            ("en", "Value %{value} must be less than %{maximum}."),
+            ("zh", "值 %{value} 必须小于 %{maximum}。"),
+            ("de", "Der Wert %{value} muss kleiner als %{maximum} sein."),
+            ("es", "El valor %{value} debe ser menor que %{maximum}."),
+            (
+                "fr",
+                "La valeur %{value} doit être strictement inférieure à %{maximum}.",
+            ),
+            (
+                "ja",
+                "値 %{value} は %{maximum} より小さくなければなりません。",
+            ),
+            ("ko", "%{value} 값은 %{maximum}보다 작아야 합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
         "expression_engine_evaluation_unit_conversion_failed",
         HashMap::from([
             ("en", "Unit conversion failed: %{error}"),
@@ -1120,6 +1156,30 @@ pub(crate) fn add_expression_engine_translation_map(
             ("fr", "La valeur %{value} dans la colonne « %{column} » est supérieure à la valeur maximale autorisée de %{maximum}."),
             ("ja", "列 '%{column}' の値 %{value} が、許容最大値 %{maximum} を超えています。"),
             ("ko", "'%{column}' 열의 %{value} 값이 허용되는 최댓값 %{maximum}보다 큽니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "expression_engine_evaluation_table_value_not_above_minimum",
+        HashMap::from([
+            ("en", "Value %{value} in column '%{column}' must be greater than %{minimum}."),
+            ("zh", "“%{column}”列中的值 %{value} 必须大于 %{minimum}。"),
+            ("de", "Der Wert %{value} in der Spalte „%{column}“ muss größer als %{minimum} sein."),
+            ("es", "El valor %{value} en la columna '%{column}' debe ser mayor que %{minimum}."),
+            ("fr", "La valeur %{value} dans la colonne « %{column} » doit être strictement supérieure à %{minimum}."),
+            ("ja", "列 '%{column}' の値 %{value} は %{minimum} より大きくなければなりません。"),
+            ("ko", "'%{column}' 열의 %{value} 값은 %{minimum}보다 커야 합니다."),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "expression_engine_evaluation_table_value_not_below_maximum",
+        HashMap::from([
+            ("en", "Value %{value} in column '%{column}' must be less than %{maximum}."),
+            ("zh", "“%{column}”列中的值 %{value} 必须小于 %{maximum}。"),
+            ("de", "Der Wert %{value} in der Spalte „%{column}“ muss kleiner als %{maximum} sein."),
+            ("es", "El valor %{value} en la columna '%{column}' debe ser menor que %{maximum}."),
+            ("fr", "La valeur %{value} dans la colonne « %{column} » doit être strictement inférieure à %{maximum}."),
+            ("ja", "列 '%{column}' の値 %{value} は %{maximum} より小さくなければなりません。"),
+            ("ko", "'%{column}' 열의 %{value} 값은 %{maximum}보다 작아야 합니다."),
         ]),
     );
     translation_map.set_translation_key(

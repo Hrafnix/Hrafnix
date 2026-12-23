@@ -1165,6 +1165,29 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(parameters.values(), [value for _, value in expected])
         self.assertEqual(list(parameters.to_dict().items()), expected)
 
+    def test_diagnostics_identify_offending_item(self):
+        model = Project.create(self.root, "example").open_model("paths.hxm")
+        settings = model.global_settings()
+        settings["g_time_step"] = "0.0"
+        model.update_global_settings(settings)
+        diagnostic = next(d for d in model.validate() if d.item_path)
+        self.assertEqual(diagnostic.item_path, "g_time_step")
+        self.assertEqual(
+            diagnostic.key, "expression_engine_evaluation_value_not_above_minimum"
+        )
+        self.assertIn("must be greater than", diagnostic.message)
+
+        settings.reset_to_defaults()
+        model.update_global_settings(settings)
+        mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
+        mass.parameters["p_mass"] = 0.0
+        model.update_component(mass)
+        diagnostic = next(d for d in model.validate() if d.item_path)
+        self.assertEqual(
+            (diagnostic.object_path, diagnostic.item_path),
+            ("mass", "p_mass"),
+        )
+
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()
         self.assertTrue(all_builtins)

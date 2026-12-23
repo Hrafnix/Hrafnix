@@ -17,6 +17,7 @@ use hrafnix_datastore::definition::{
 };
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_message::path::Path;
 use hrafnix_message::span::{Span, SpanSet, underline_string};
 use hrafnix_shareable_string::ShareableString;
 use hrafnix_units::{UnitId, base_unit_bound_in_unit, compare_to_base_unit_bound, convert};
@@ -224,21 +225,33 @@ fn align_right_operand_unit(
 /// A value that falls outside a definition's numeric constraint, holding the violated bound.
 enum ConstraintViolation<T = std::string::String> {
     /// The value is below the minimum (or equal to an exclusive minimum).
-    BelowMinimum(T),
+    BelowMinimum {
+        /// The violated minimum.
+        bound: T,
+        /// Whether the minimum itself is allowed.
+        inclusive: bool,
+    },
     /// The value is above the maximum (or equal to an exclusive maximum).
-    AboveMaximum(T),
+    AboveMaximum {
+        /// The violated maximum.
+        bound: T,
+        /// Whether the maximum itself is allowed.
+        inclusive: bool,
+    },
 }
 
 impl<T: std::fmt::Display> ConstraintViolation<T> {
     /// Labels the violated bound with `unit`'s symbol.
     fn with_unit(self, unit: UnitId) -> ConstraintViolation {
         match self {
-            Self::BelowMinimum(min) => {
-                ConstraintViolation::BelowMinimum(format_with_unit(&min, unit))
-            }
-            Self::AboveMaximum(max) => {
-                ConstraintViolation::AboveMaximum(format_with_unit(&max, unit))
-            }
+            Self::BelowMinimum { bound, inclusive } => ConstraintViolation::BelowMinimum {
+                bound: format_with_unit(&bound, unit),
+                inclusive,
+            },
+            Self::AboveMaximum { bound, inclusive } => ConstraintViolation::AboveMaximum {
+                bound: format_with_unit(&bound, unit),
+                inclusive,
+            },
         }
     }
 }
@@ -278,10 +291,16 @@ fn number_constraint_violation_by(
     };
     match constraint {
         NumberConstraintEnum::Min { min, inclusive } => {
-            below(*min, *inclusive).then_some(ConstraintViolation::BelowMinimum(*min))
+            below(*min, *inclusive).then_some(ConstraintViolation::BelowMinimum {
+                bound: *min,
+                inclusive: *inclusive,
+            })
         }
         NumberConstraintEnum::Max { max, inclusive } => {
-            above(*max, *inclusive).then_some(ConstraintViolation::AboveMaximum(*max))
+            above(*max, *inclusive).then_some(ConstraintViolation::AboveMaximum {
+                bound: *max,
+                inclusive: *inclusive,
+            })
         }
         NumberConstraintEnum::Range {
             min,
@@ -290,9 +309,15 @@ fn number_constraint_violation_by(
             max_inclusive,
         } => {
             if below(*min, *min_inclusive) {
-                Some(ConstraintViolation::BelowMinimum(*min))
+                Some(ConstraintViolation::BelowMinimum {
+                    bound: *min,
+                    inclusive: *min_inclusive,
+                })
             } else if above(*max, *max_inclusive) {
-                Some(ConstraintViolation::AboveMaximum(*max))
+                Some(ConstraintViolation::AboveMaximum {
+                    bound: *max,
+                    inclusive: *max_inclusive,
+                })
             } else {
                 None
             }
@@ -310,10 +335,16 @@ fn integer_constraint_violation(
     let above = |max: i64, inclusive: bool| value > max || (!inclusive && value == max);
     match constraint {
         IntegerConstraintEnum::Min { min, inclusive } => {
-            below(*min, *inclusive).then(|| ConstraintViolation::BelowMinimum(min.to_string()))
+            below(*min, *inclusive).then(|| ConstraintViolation::BelowMinimum {
+                bound: min.to_string(),
+                inclusive: *inclusive,
+            })
         }
         IntegerConstraintEnum::Max { max, inclusive } => {
-            above(*max, *inclusive).then(|| ConstraintViolation::AboveMaximum(max.to_string()))
+            above(*max, *inclusive).then(|| ConstraintViolation::AboveMaximum {
+                bound: max.to_string(),
+                inclusive: *inclusive,
+            })
         }
         IntegerConstraintEnum::Range {
             min,
@@ -322,9 +353,15 @@ fn integer_constraint_violation(
             max_inclusive,
         } => {
             if below(*min, *min_inclusive) {
-                Some(ConstraintViolation::BelowMinimum(min.to_string()))
+                Some(ConstraintViolation::BelowMinimum {
+                    bound: min.to_string(),
+                    inclusive: *min_inclusive,
+                })
             } else if above(*max, *max_inclusive) {
-                Some(ConstraintViolation::AboveMaximum(max.to_string()))
+                Some(ConstraintViolation::AboveMaximum {
+                    bound: max.to_string(),
+                    inclusive: *max_inclusive,
+                })
             } else {
                 None
             }
@@ -344,23 +381,25 @@ fn constraint_violation_error(
 ) -> Message {
     let is_table = column.is_some();
     let (key, bound_name, bound) = match violation {
-        ConstraintViolation::BelowMinimum(min) => (
-            if is_table {
-                "expression_engine_evaluation_table_value_below_minimum"
-            } else {
-                "expression_engine_evaluation_value_below_minimum"
+        ConstraintViolation::BelowMinimum { bound, inclusive } => (
+            match (is_table, inclusive) {
+                (true, true) => "expression_engine_evaluation_table_value_below_minimum",
+                (true, false) => "expression_engine_evaluation_table_value_not_above_minimum",
+                (false, true) => "expression_engine_evaluation_value_below_minimum",
+                (false, false) => "expression_engine_evaluation_value_not_above_minimum",
             },
             "minimum",
-            min,
+            bound,
         ),
-        ConstraintViolation::AboveMaximum(max) => (
-            if is_table {
-                "expression_engine_evaluation_table_value_above_maximum"
-            } else {
-                "expression_engine_evaluation_value_above_maximum"
+        ConstraintViolation::AboveMaximum { bound, inclusive } => (
+            match (is_table, inclusive) {
+                (true, true) => "expression_engine_evaluation_table_value_above_maximum",
+                (true, false) => "expression_engine_evaluation_table_value_not_below_maximum",
+                (false, true) => "expression_engine_evaluation_value_above_maximum",
+                (false, false) => "expression_engine_evaluation_value_not_below_maximum",
             },
             "maximum",
-            max,
+            bound,
         ),
     };
 
@@ -1683,13 +1722,13 @@ fn find_nearest_constrained_output(
     check_output: impl Fn(f64) -> Option<ConstraintViolation<f64>>,
 ) -> Option<f64> {
     let candidate = match violation {
-        ConstraintViolation::BelowMinimum(_) => {
+        ConstraintViolation::BelowMinimum { .. } => {
             let mut lo = f64_to_ordered_bits(converted).saturating_add(1);
             let mut hi = f64_to_ordered_bits(f64::MAX);
             if lo > hi
                 || matches!(
                     check_output(f64::MAX),
-                    Some(ConstraintViolation::BelowMinimum(_))
+                    Some(ConstraintViolation::BelowMinimum { .. })
                 )
             {
                 return None;
@@ -1698,7 +1737,7 @@ fn find_nearest_constrained_output(
                 let mid = lo.saturating_add(hi.saturating_sub(lo) >> 1);
                 if matches!(
                     check_output(ordered_bits_to_f64(mid)),
-                    Some(ConstraintViolation::BelowMinimum(_))
+                    Some(ConstraintViolation::BelowMinimum { .. })
                 ) {
                     lo = mid.saturating_add(1);
                 } else {
@@ -1707,13 +1746,13 @@ fn find_nearest_constrained_output(
             }
             ordered_bits_to_f64(lo)
         }
-        ConstraintViolation::AboveMaximum(_) => {
+        ConstraintViolation::AboveMaximum { .. } => {
             let mut lo = f64_to_ordered_bits(f64::MIN);
             let mut hi = f64_to_ordered_bits(converted).saturating_sub(1);
             if lo > hi
                 || matches!(
                     check_output(f64::MIN),
-                    Some(ConstraintViolation::AboveMaximum(_))
+                    Some(ConstraintViolation::AboveMaximum { .. })
                 )
             {
                 return None;
@@ -1722,7 +1761,7 @@ fn find_nearest_constrained_output(
                 let mid = hi.saturating_sub(hi.saturating_sub(lo) >> 1);
                 if matches!(
                     check_output(ordered_bits_to_f64(mid)),
-                    Some(ConstraintViolation::AboveMaximum(_))
+                    Some(ConstraintViolation::AboveMaximum { .. })
                 ) {
                     hi = mid.saturating_sub(1);
                 } else {
@@ -1793,9 +1832,8 @@ fn constrain_number_with_units(
             .build()
         };
         let bound = match violation {
-            ConstraintViolation::BelowMinimum(bound) | ConstraintViolation::AboveMaximum(bound) => {
-                bound
-            }
+            ConstraintViolation::BelowMinimum { bound, .. }
+            | ConstraintViolation::AboveMaximum { bound, .. } => bound,
         };
         // Only snap an accepted inclusive endpoint; never clamp an out-of-range input.
         if compare_source(bound) == Some(Ordering::Equal) {
@@ -2487,9 +2525,10 @@ pub(crate) fn evaluator(
     input_data: &BTreeMap<ShareableString, ObjectItemInputData>,
 ) -> (BTreeMap<ShareableString, ComputedItem>, MessageCollector) {
     let mut result = BTreeMap::new();
-    let mut messages = MessageCollector::new();
+    let mut all_messages = MessageCollector::new();
 
     for (key, data) in input_data {
+        let mut messages = MessageCollector::new();
         match data {
             ObjectItemInputData::Basic(basic_data) => {
                 match evaluate_basic_expression(computed_data, functions, basic_data) {
@@ -2569,14 +2608,32 @@ pub(crate) fn evaluator(
                 }
             }
         }
+        let item_path = Path::new(key.clone());
+        all_messages.extend(
+            messages
+                .into_iter()
+                .map(|message| scope_item_path(message, &item_path)),
+        );
     }
 
     debug_assert_eq!(
-        messages.has_errors(),
+        all_messages.has_errors(),
         result.len() != input_data.len(),
         "every input item must produce either a computed value or an error",
     );
-    (result, messages)
+    (result, all_messages)
+}
+
+/// Prefixes `message`'s item path with `item_path`, the item that produced it.
+fn scope_item_path(message: Message, item_path: &Path) -> Message {
+    let mut scoped = item_path.clone();
+    if let Some(path) = message.item_path() {
+        scoped = scoped.with_segment(path.object_key().clone());
+        for segment in path.segments() {
+            scoped = scoped.with_segment(segment.clone());
+        }
+    }
+    message.into_builder().with_item_path(scoped).build()
 }
 
 #[cfg(test)]
@@ -4080,7 +4137,7 @@ mod tests {
                 UnitId::Length_Centimeter,
                 NumberConstraint::min(0.35, false),
                 None,
-                Some("expression_engine_evaluation_value_below_minimum"),
+                Some("expression_engine_evaluation_value_not_above_minimum"),
             ),
             (
                 "0.35000000000000003",
@@ -4221,7 +4278,7 @@ mod tests {
                 UnitId::Temperature_Celsius,
                 NumberConstraint::min(273.25, false),
                 None,
-                Some("expression_engine_evaluation_value_below_minimum"),
+                Some("expression_engine_evaluation_value_not_above_minimum"),
             ),
             (
                 "-400.0",
@@ -4240,7 +4297,7 @@ mod tests {
                 UnitId::Temperature_Fahrenheit,
                 NumberConstraint::min(33.15, false),
                 None,
-                Some("expression_engine_evaluation_value_below_minimum"),
+                Some("expression_engine_evaluation_value_not_above_minimum"),
             ),
             (
                 "-399.99999999999994",
@@ -4248,7 +4305,7 @@ mod tests {
                 UnitId::Temperature_Fahrenheit,
                 NumberConstraint::min(33.15, false),
                 None,
-                Some("expression_engine_evaluation_value_below_minimum"),
+                Some("expression_engine_evaluation_value_not_above_minimum"),
             ),
             (
                 "7.0",
@@ -4652,7 +4709,7 @@ mod tests {
         );
         assert_eq!(
             messages.first().map(message_key),
-            Some("expression_engine_evaluation_value_above_maximum")
+            Some("expression_engine_evaluation_value_not_below_maximum")
         );
 
         let mut accepted_fahrenheit = fahrenheit_just_below;
@@ -4736,7 +4793,7 @@ mod tests {
         assert!(output.is_empty());
         assert_has_warning_and_error(
             &messages,
-            "expression_engine_evaluation_table_value_below_minimum",
+            "expression_engine_evaluation_table_value_not_above_minimum",
         );
 
         // Inline table: row 0 adjusts with warning, row 1 fails column requirement.
@@ -4786,7 +4843,7 @@ mod tests {
         assert!(output.is_empty());
         assert_has_warning_and_error(
             &messages,
-            "expression_engine_evaluation_table_value_below_minimum",
+            "expression_engine_evaluation_table_value_not_above_minimum",
         );
 
         // Referenced table: row 0 adjusts with warning, row 1 fails column requirement.
