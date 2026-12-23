@@ -157,12 +157,12 @@ class Component:
         return self._inner.remove_background_decoration(id)
 
     def gui_metadata(self, /) -> _internal.GuiMetadata:
-        """Return the component's drawing dimensions and icon reference."""
+        """Return the component's editable drawing dimensions and icon reference."""
         return self._inner.gui_metadata()
 
-    def set_gui_metadata(self, /, width: int, height: int, icon: str) -> None:
-        """Replace the component's drawing dimensions and icon file reference."""
-        self._inner.set_gui_metadata(width, height, icon)
+    def update_gui_metadata(self, /, metadata: _internal.GuiMetadata) -> None:
+        """Replace the component's drawing dimensions and icon reference."""
+        self._inner.update_gui_metadata(metadata)
 
     def ports(self, /) -> list[_internal.Port]:
         """Return editable port snapshots with requiredness derived from the wiring."""

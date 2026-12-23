@@ -560,9 +560,12 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         block = project.open_component("spring_mass_block.hxc")
-        block.set_gui_metadata(48, 32, "spring_mass.svg")
         gui = block.gui_metadata()
         self.assertIsInstance(gui, GuiMetadata)
+        gui.width = 48
+        gui.height = 32
+        gui.icon = "spring_mass.svg"
+        block.update_gui_metadata(gui)
         self.assertEqual((gui.width, gui.height, gui.icon), (48, 32, "spring_mass.svg"))
         block.save()
 
@@ -570,10 +573,11 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(reopened.gui_metadata(), gui)
         self.assertEqual(reopened.validate(), [])
 
-        with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32)  # ty: ignore[missing-argument]
-        with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32, None)  # ty: ignore[invalid-argument-type]
+        self.assertIsNone(GuiMetadata(48, 32).icon)
+        gui.icon = None
+        block.update_gui_metadata(gui)
+        self.assertIsNone(block.gui_metadata().icon)
+        self.assertEqual(repr(block.gui_metadata()), "GuiMetadata(width=48, height=32, icon=None)")
 
     def test_placement_requires_definition_from_destination_project(self):
         source = Project.create(self.root / "source", "source-project")

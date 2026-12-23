@@ -246,8 +246,8 @@ impl InterfaceComponent {
     }
 }
 
-/// An immutable snapshot of a component's drawing dimensions and icon reference.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// Editable drawing dimensions and icon reference for a component definition.
+#[pyclass(module = "hrafnix", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct GuiMetadata {
     /// Unrotated drawing width.
@@ -256,6 +256,49 @@ pub(super) struct GuiMetadata {
     height: u16,
     /// Relative icon filename, or `None` when backed by a built-in icon.
     icon: Option<String>,
+}
+
+#[pymethods]
+impl GuiMetadata {
+    /// Creates component GUI metadata with drawing dimensions and an optional icon file
+    /// reference; `None` uses the built-in icon.
+    #[new]
+    #[pyo3(signature = (width, height, icon = None))]
+    const fn new(width: u16, height: u16, icon: Option<String>) -> Self {
+        Self {
+            width,
+            height,
+            icon,
+        }
+    }
+
+    /// Sets the unrotated drawing width.
+    #[setter]
+    const fn set_width(&mut self, width: u16) {
+        self.width = width;
+    }
+
+    /// Sets the unrotated drawing height.
+    #[setter]
+    const fn set_height(&mut self, height: u16) {
+        self.height = height;
+    }
+
+    /// Sets the relative icon file reference, or `None` to use the built-in icon.
+    #[setter]
+    fn set_icon(&mut self, icon: Option<String>) {
+        self.icon = icon;
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "GuiMetadata(width={}, height={}, icon={})",
+            self.width,
+            self.height,
+            repr_option(self.icon.as_deref())
+        )
+    }
 }
 
 impl GuiMetadata {
@@ -270,6 +313,15 @@ impl GuiMetadata {
             height: metadata.dimensions().height(),
             icon,
         }
+    }
+
+    /// Converts this Python GUI metadata into domain [`DomainGuiMetadata`].
+    fn to_domain(&self) -> DomainGuiMetadata {
+        let icon = match &self.icon {
+            Some(path) => Icon::File(Utf8PathBuf::from(path)),
+            None => Icon::Builtin,
+        };
+        DomainGuiMetadata::new(Dimension::new(self.width, self.height), icon)
     }
 }
 
@@ -681,17 +733,14 @@ impl PyComponent {
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Returns the component's drawing dimensions and icon reference.
+    /// Returns the component's editable drawing dimensions and icon reference.
     fn gui_metadata(&self) -> GuiMetadata {
         GuiMetadata::from_domain(&self.inner.gui_metadata())
     }
 
-    /// Replaces the component's drawing dimensions and icon file reference.
-    fn set_gui_metadata(&self, width: u16, height: u16, icon: &str) {
-        self.inner.set_gui_metadata(DomainGuiMetadata::new(
-            Dimension::new(width, height),
-            Icon::File(Utf8PathBuf::from(icon)),
-        ));
+    /// Replaces the component's drawing dimensions and icon reference.
+    fn update_gui_metadata(&self, metadata: &GuiMetadata) {
+        self.inner.set_gui_metadata(metadata.to_domain());
     }
 
     /// Returns snapshots of all exposed ports on the component.
