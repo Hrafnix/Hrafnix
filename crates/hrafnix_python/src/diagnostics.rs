@@ -13,8 +13,8 @@ pyo3::create_exception!(
 );
 
 /// A validation diagnostic with its severity, location, and translated text.
-#[pyclass(module = "hrafnix", frozen, get_all)]
-#[derive(Debug)]
+#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Diagnostic {
     /// Stable translation key.
     key: String,
@@ -34,6 +34,17 @@ pub(super) struct Diagnostic {
     item_path: Option<String>,
     /// Additional diagnostic detail, if available.
     extra_detail: Option<String>,
+}
+
+#[pymethods]
+impl Diagnostic {
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Diagnostic(level={:?}, key={:?}, message={:?})",
+            self.level, self.key, self.message
+        )
+    }
 }
 
 impl Diagnostic {
