@@ -426,7 +426,7 @@ impl PyComponent {
     }
 
     /// Replaces the component's source language and translations.
-    fn set_translations(&self, translations: &Translations) {
+    fn update_translations(&self, translations: &Translations) {
         self.inner.set_translations(translations.to_domain());
     }
 

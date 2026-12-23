@@ -860,8 +860,11 @@ class DesignTests(unittest.TestCase):
         for kind, filename in (("model", "i18n.hxm"), ("component", "i18n.hxc")):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
-                translations = Translations("en", {"Hello": {"de": "Hallo"}})
-                doc.set_translations(translations)
+                translations = doc.translations()
+                self.assertIsInstance(translations, Translations)
+                translations.language = "en"
+                translations.set_entry("Hello", "de", "Hallo")
+                doc.update_translations(translations)
                 self.assertEqual(doc.translations(), translations)
 
                 snap = doc.snapshot()

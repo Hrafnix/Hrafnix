@@ -105,12 +105,12 @@ class Model:
         self._inner.update_constraints(constraints)
 
     def translations(self, /) -> _internal.Translations:
-        """Return the model's source language and translations."""
+        """Return the model's editable source language and translations."""
         return self._inner.translations()
 
-    def set_translations(self, /, translations: _internal.Translations) -> None:
+    def update_translations(self, /, translations: _internal.Translations) -> None:
         """Replace the model's source language and translations."""
-        self._inner.set_translations(translations)
+        self._inner.update_translations(translations)
 
     def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
         """Return snapshots of all foreground decorations in the model."""
