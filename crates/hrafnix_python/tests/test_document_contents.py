@@ -39,7 +39,7 @@ class DocumentContentsTests(unittest.TestCase):
                 (fetched,) = doc.constraints()
                 fetched.expression = "true"
                 fetched.message = "Always holds."
-                doc.update_constraints([fetched])
+                doc.update_constraints((fetched,))
                 self.assertEqual(doc.validate(), [])
 
                 # Verify the updated constraint appears in snapshots.

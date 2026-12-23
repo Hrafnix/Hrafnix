@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from typing import NoReturn, final
 
@@ -96,7 +96,9 @@ class Model:
         """Return the model's declarative constraints."""
         return self._inner.constraints()
 
-    def update_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+    def update_constraints(
+        self, /, constraints: Sequence[_internal.Constraint]
+    ) -> None:
         """Replace the model's declarative constraints."""
         self._inner.update_constraints(constraints)
 
