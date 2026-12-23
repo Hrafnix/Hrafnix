@@ -1,6 +1,33 @@
 from collections.abc import Iterator
-from os import PathLike
 from typing import Literal, NoReturn, TypeVar, final
+
+from ._types import (
+    DiagnosticLevel as _DiagnosticLevel,
+)
+from ._types import (
+    ImageFit as _ImageFit,
+)
+from ._types import (
+    ItemKind as _ItemKind,
+)
+from ._types import (
+    PortRole as _PortRole,
+)
+from ._types import (
+    ProjectPath as _ProjectPath,
+)
+from ._types import (
+    Rotation as _Rotation,
+)
+from ._types import (
+    Scalar as _Scalar,
+)
+from ._types import (
+    SourceKind as _SourceKind,
+)
+from ._types import (
+    ValidationMode as _ValidationMode,
+)
 
 __all__ = [
     "BackgroundDecoration",
@@ -24,39 +51,6 @@ __all__ = [
     "Translations",
     "list_builtin_components",
 ]
-
-_ProjectPath = str | PathLike[str]
-_ValidationMode = Literal["save", "structure", "expression", "full"]
-_Rotation = Literal[0, 90, 180, 270]
-_SourceKind = Literal["builtin", "file", "external_file"]
-_ImageFit = Literal["contain", "cover", "fill"]
-_ItemKind = Literal[
-    "boolean",
-    "choice",
-    "file",
-    "folder",
-    "integer",
-    "map",
-    "number",
-    "number_with_units",
-    "string",
-    "table",
-    "table_with_units",
-    "unit",
-    "separator",
-]
-_PortRole = Literal[
-    "input",
-    "output",
-    "power",
-    "bidirectional-signal",
-    "power-multi",
-    "input-multi",
-    "petri-net",
-    "petri-net-multi",
-]
-_Scalar = str | bool | int | float
-_DiagnosticLevel = Literal["debug", "info", "warning", "error"]
 
 @final
 class GlobalSettings:

@@ -22,6 +22,17 @@ from ._internal import (
 )
 from ._model import Model
 from ._project import Project
+from ._types import (
+    DiagnosticLevel,
+    ImageFit,
+    ItemKind,
+    PortRole,
+    ProjectPath,
+    Rotation,
+    Scalar,
+    SourceKind,
+    ValidationMode,
+)
 
 __all__ = [
     "BackgroundDecoration",
@@ -32,16 +43,25 @@ __all__ = [
     "Connection",
     "Constraint",
     "Diagnostic",
+    "DiagnosticLevel",
     "ForegroundDecoration",
     "GlobalSettings",
     "GuiMetadata",
     "HrafnixError",
+    "ImageFit",
     "InterfaceComponent",
+    "ItemKind",
     "Model",
     "ModelSnapshot",
     "ParameterValues",
     "Port",
+    "PortRole",
     "Project",
+    "ProjectPath",
+    "Rotation",
+    "Scalar",
+    "SourceKind",
     "Translations",
+    "ValidationMode",
     "list_builtin_components",
 ]

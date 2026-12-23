@@ -2,12 +2,10 @@
 
 from __future__ import annotations
 
-from os import PathLike
 from typing import NoReturn, final
 
 from . import _component, _internal, _model
-
-_ProjectPath = str | PathLike[str]
+from ._types import ProjectPath
 
 __all__ = ["Project"]
 
@@ -29,12 +27,12 @@ class Project:
         return project
 
     @staticmethod
-    def open(working_directory: _ProjectPath) -> Project:
+    def open(working_directory: ProjectPath) -> Project:
         """Open a project from an existing manifest."""
         return Project._from_native(_internal.Project.open(working_directory))
 
     @staticmethod
-    def create(working_directory: _ProjectPath, name: str) -> Project:
+    def create(working_directory: ProjectPath, name: str) -> Project:
         """Create a project draft; call save() to write its manifest."""
         return Project._from_native(_internal.Project.create(working_directory, name))
 

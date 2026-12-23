@@ -4,12 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Literal, NoReturn, final
+from typing import NoReturn, final
 
 from . import _component, _connection, _internal, _project
-
-_ValidationMode = Literal["save", "structure", "expression", "full"]
-_Rotation = Literal[0, 90, 180, 270]
+from ._types import Rotation, ValidationMode
 
 __all__ = ["Model"]
 
@@ -187,7 +185,7 @@ class Model:
         position: tuple[int, int],
         *,
         version: int | None = None,
-        rotation: _Rotation = 0,
+        rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place a registered built-in component and return its editable instance.
 
@@ -209,7 +207,7 @@ class Model:
         component: _component.Component,
         position: tuple[int, int],
         *,
-        rotation: _Rotation = 0,
+        rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place an instance of a component definition from this project and return it."""
         return self._inner.add_component(
@@ -295,7 +293,7 @@ class Model:
             self._inner.copy_to_project(project._inner, file_name)
         )
 
-    def validate(self, /, mode: _ValidationMode = "full") -> list[_internal.Diagnostic]:
+    def validate(self, /, mode: ValidationMode = "full") -> list[_internal.Diagnostic]:
         """Return diagnostics for the requested mode without changing the document."""
         return self._inner.validate(mode)
 
