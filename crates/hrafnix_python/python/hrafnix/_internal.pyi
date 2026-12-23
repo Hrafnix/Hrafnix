@@ -185,9 +185,9 @@ class Model:
         instance_id: str,
         plugin: str,
         component_key: str,
-        version: int,
         position: tuple[int, int],
         *,
+        version: int | None = None,
         rotation: _Rotation = 0,
     ) -> ComponentInstance: ...
     def add_component(
@@ -325,9 +325,9 @@ class Component:
         instance_id: str,
         plugin: str,
         component_key: str,
-        version: int,
         position: tuple[int, int],
         *,
+        version: int | None = None,
         rotation: _Rotation = 0,
     ) -> ComponentInstance: ...
     def add_component(

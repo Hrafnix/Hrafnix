@@ -923,14 +923,14 @@ impl PyComponent {
     }
 
     /// Places a registered built-in component and returns its editable instance.
-    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, rotation = 0))]
+    #[pyo3(signature = (instance_id, plugin, component_key, position, *, version = None, rotation = 0))]
     fn add_builtin_component(
         &self,
         instance_id: &str,
         plugin: &str,
         component_key: &str,
-        version: u32,
         position: (i32, i32),
+        version: Option<u32>,
         rotation: i32,
     ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();

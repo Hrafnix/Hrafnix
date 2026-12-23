@@ -68,9 +68,9 @@ class DesignTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         model = project.open_model("spring_mass.hxm")
         model.name = "Spring-mass oscillator"
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
-        model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
-        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
+        model.add_builtin_component("spring", "mechanical", "linear_spring", (80, 4))
+        mass = model.add_builtin_component("mass", "mechanical", "mass", (160, 0))
         mass.parameters["p_initial_position"] = "0.1"
         model.update_component(mass)
 
@@ -115,9 +115,9 @@ class DesignTests(unittest.TestCase):
     def test_edit_and_resave_spring_mass_model(self):
         project = Project.create(self.root, "example")
         model = project.open_model("spring_mass.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
-        model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
-        model.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
+        model.add_builtin_component("spring", "mechanical", "linear_spring", (80, 4))
+        model.add_builtin_component("mass", "mechanical", "mass", (160, 0))
         model.connect(("support", "mechanical"), ("spring", "a"))
         model.connect(("spring", "b"), ("mass", "a"))
         project.save()
@@ -159,12 +159,12 @@ class DesignTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
         support = component.add_builtin_component(
-            "support", "mechanical", "fixed_support", 1, (0, 4)
+            "support", "mechanical", "fixed_support", (0, 4)
         )
         support.parameters["p_position"] = "0.1"
         component.update_component(support)
 
-        mass = component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        mass = component.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         component.connect(("support", "mechanical"), ("mass", "a"))
         mass_params = mass.parameters
         mass_params["p_mass"] = "2.0"
@@ -207,7 +207,7 @@ class DesignTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         support = model.add_builtin_component(
-            "support", "mechanical", "fixed_support", 1, (0, 4)
+            "support", "mechanical", "fixed_support", (0, 4)
         )
         model.save()
 
@@ -220,11 +220,11 @@ class DesignTests(unittest.TestCase):
     def test_failed_placement_and_connection_leave_model_unchanged(self):
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
         model.save()
 
         with self.assertRaises(HrafnixError):
-            model.add_builtin_component("mass", "mechanical", "mass", 999, (80, 0))
+            model.add_builtin_component("mass", "mechanical", "mass", (80, 0), version=999)
         with self.assertRaises(HrafnixError):
             model.connect(("support", "mechanical"), ("mass", "a"))
         self.assertFalse(model.is_dirty)
@@ -431,12 +431,12 @@ class DesignTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
                 doc.add_builtin_component(
-                    "support", "mechanical", "fixed_support", 1, (0, 4)
+                    "support", "mechanical", "fixed_support", (0, 4)
                 )
                 doc.add_builtin_component(
-                    "spring", "mechanical", "linear_spring", 1, (80, 4)
+                    "spring", "mechanical", "linear_spring", (80, 4)
                 )
-                doc.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+                doc.add_builtin_component("mass", "mechanical", "mass", (160, 0))
                 wire = doc.connect(("support", "mechanical"), ("spring", "a"))
                 self.assertIsInstance(wire, Connection)
                 self.assertEqual(wire.source, ("support", "mechanical"))
@@ -479,10 +479,10 @@ class DesignTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
                 doc.add_builtin_component(
-                    "support", "mechanical", "fixed_support", 1, (0, 4), rotation=90
+                    "support", "mechanical", "fixed_support", (0, 4), rotation=90
                 )
                 mass = doc.add_builtin_component(
-                    "mass", "mechanical", "mass", 1, (80, 0)
+                    "mass", "mechanical", "mass", (80, 0)
                 )
                 mass.parameters["p_mass"] = "3.0"
                 doc.update_component(mass)
@@ -517,7 +517,7 @@ class DesignTests(unittest.TestCase):
                     support.rotation = 45  # type: ignore[assignment]
                 with self.assertRaises(ValueError):
                     doc.add_builtin_component(
-                        "bad", "mechanical", "mass", 1, (0, 0), rotation=45
+                        "bad", "mechanical", "mass", (0, 0), rotation=45
                     )
 
                 doc.rename_component("mass", "body")
@@ -535,8 +535,8 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         sub = project.open_component("sub.hxc")
-        sub.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
-        sub.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        sub.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
+        sub.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         sub.connect(("support", "mechanical"), ("mass", "a"))
         sub.save()
 
@@ -668,7 +668,7 @@ class DesignTests(unittest.TestCase):
             )
         )
         block.add_interface_component(InterfaceComponent("if_mount", "mount", (0, 0)))
-        block.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        block.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         block.connect(("if_mount", "mount"), ("mass", "a"))
         block.save()
 
@@ -723,8 +723,8 @@ class DesignTests(unittest.TestCase):
             [item.id for item in block.interface_components()], ["anchor_node"]
         )
 
-        block.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
-        block.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        block.add_builtin_component("spring", "mechanical", "linear_spring", (80, 4))
+        block.add_builtin_component("mass", "mechanical", "mass", (160, 0))
         unwired_snapshot = block.snapshot()
         self.assertFalse(block.port("anchor").required)
         block.connect(("anchor_node", "anchor"), ("spring", "a"))
@@ -751,7 +751,7 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(reopened.port("anchor").required)
 
         model = project.open_model("assembled.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
         model.add_component("assembly", block, (80, 0))
         model.connect(("support", "mechanical"), ("assembly", "anchor"))
         self.assertEqual(model.validate(), [])
@@ -807,7 +807,7 @@ class DesignTests(unittest.TestCase):
 
         model = project.open_model("snap.hxm")
         model.name = "Initial model"
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
         model.save()
 
         saved_model_snap = model.snapshot()
@@ -816,7 +816,7 @@ class DesignTests(unittest.TestCase):
         self.assertEqual([c.id for c in saved_model_snap.components], ["support"])
 
         model.name = "Intermediate model"
-        model.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         model.connect(("support", "mechanical"), ("mass", "a"))
         mid_model_snap = model.snapshot()
         self.assertEqual(len(mid_model_snap.connections), 1)
@@ -1029,7 +1029,7 @@ class DesignTests(unittest.TestCase):
     def test_repr_and_diagnostic_equality(self):
         project = Project.create(self.root, "example")
         model = project.open_model("repr.hxm")
-        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (0, 0))
+        mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
         self.assertIn("Project(", repr(project))
         self.assertIn("Model(", repr(model))
         self.assertIn("ComponentInstance(", repr(mass))
@@ -1051,6 +1051,18 @@ class DesignTests(unittest.TestCase):
             "location=(0, 0), required=False)",
         )
         self.assertNotIn("Some(", repr(Port("b", "B", "input", domain="signal")))
+
+    def test_builtin_version_defaults_to_latest(self):
+        model = Project.create(self.root, "example").open_model("latest.hxm")
+        mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
+        latest = max(
+            item.version
+            for item in list_builtin_components(plugin="mechanical")
+            if item.component_key == "mass"
+        )
+        self.assertEqual(mass.version, latest)
+        with self.assertRaises(HrafnixError):
+            model.add_builtin_component("x", "mechanical", "no_such_part", (80, 0))
 
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()

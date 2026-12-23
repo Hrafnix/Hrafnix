@@ -178,18 +178,21 @@ class Model:
         instance_id: str,
         plugin: str,
         component_key: str,
-        version: int,
         position: tuple[int, int],
         *,
+        version: int | None = None,
         rotation: _Rotation = 0,
     ) -> _internal.ComponentInstance:
-        """Place a registered built-in component and return its editable instance."""
+        """Place a registered built-in component and return its editable instance.
+
+        When ``version`` is omitted, the latest registered version is used.
+        """
         return self._inner.add_builtin_component(
             instance_id,
             plugin,
             component_key,
-            version,
             position,
+            version=version,
             rotation=rotation,
         )
 
