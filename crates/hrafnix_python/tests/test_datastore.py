@@ -62,7 +62,9 @@ class DatastoreTests(unittest.TestCase):
         self.assertEqual(list(settings), settings.keys())
         self.assertEqual(dict(settings.items()), settings.to_dict())
         self.assertEqual(settings.values(), list(settings.to_dict().values()))
-        self.assertEqual(settings.get("missing", "fallback"), "fallback")
+        fallback: str = settings.get("missing", "fallback")
+        self.assertEqual(fallback, "fallback")
+        self.assertIsNone(settings.get("missing"))
         self.assertEqual(settings.description("g_time_step"), "Simulation time step")
         self.assertIn("u_time_millisecond", settings.allowed_units("g_time_step"))
         with self.assertRaises(KeyError):
