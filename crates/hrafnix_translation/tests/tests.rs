@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 310] = [
+const TRANSLATION_KEYS: [&str; 314] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -140,6 +140,8 @@ const TRANSLATION_KEYS: [&str; 310] = [
     "expression_engine_evaluation_table_unit_count_mismatch",
     "expression_engine_evaluation_table_value_above_maximum",
     "expression_engine_evaluation_table_value_below_minimum",
+    "expression_engine_evaluation_table_value_not_above_minimum",
+    "expression_engine_evaluation_table_value_not_below_maximum",
     "expression_engine_evaluation_unit_conversion_constraint_adjusted",
     "expression_engine_evaluation_unit_conversion_constraint_precision_loss",
     "expression_engine_evaluation_unit_conversion_failed",
@@ -147,6 +149,8 @@ const TRANSLATION_KEYS: [&str; 310] = [
     "expression_engine_evaluation_unsupported_operator",
     "expression_engine_evaluation_value_above_maximum",
     "expression_engine_evaluation_value_below_minimum",
+    "expression_engine_evaluation_value_not_above_minimum",
+    "expression_engine_evaluation_value_not_below_maximum",
     "expression_engine_evaluation_variable_not_found",
     "expression_engine_function_argument_float_conversion_failed",
     "expression_engine_function_argument_float_precision_loss",
