@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, NoReturn, final
+from typing import Literal, NoReturn, Optional, final
 
 from . import _internal, _project
 
@@ -238,7 +238,7 @@ class Component:
         component_key: str,
         position: tuple[int, int],
         *,
-        version: int | None = None,
+        version: Optional[int] = None,
         rotation: _Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place a registered built-in component and return its editable instance.
