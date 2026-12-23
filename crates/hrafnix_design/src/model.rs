@@ -702,6 +702,35 @@ impl ModelData {
         Ok(())
     }
 
+    /// Replaces a wire's endpoints and route atomically under the model's mutation lock.
+    fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        if (original_source, original_destination)
+            != (
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )
+        {
+            self.validate_connection_endpoints(
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )?;
+        }
+        common::update_connection(
+            &mut self.connections.write(),
+            original_source,
+            original_destination,
+            connection,
+            "design_model_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
     /// Removes and returns only the first connection matching the directed endpoints.
     ///
     /// # Errors
@@ -1714,6 +1743,26 @@ impl Model {
     ) -> Result<(), Message> {
         self.data
             .set_connection_midpoints(source, destination, midpoints)
+    }
+
+    /// Replaces the first connection matching the original directed endpoints atomically.
+    ///
+    /// Both endpoints and midpoints are updated under a single lock while keeping the
+    /// connection's list position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, a changed endpoint is missing or
+    /// ambiguous, or another wire already connects the new endpoints in either direction.
+    /// On error nothing changes.
+    pub fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        self.data
+            .update_connection(original_source, original_destination, connection)
     }
 
     /// Removes and returns the first connection matching the directed endpoints.

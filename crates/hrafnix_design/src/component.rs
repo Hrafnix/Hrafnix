@@ -917,6 +917,35 @@ impl ComponentData {
         Ok(())
     }
 
+    /// Replaces a wire's endpoints and route atomically under the component's edit lock.
+    fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        if (original_source, original_destination)
+            != (
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )
+        {
+            self.validate_connection_endpoints(
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )?;
+        }
+        common::update_connection(
+            &mut self.connections.write(),
+            original_source,
+            original_destination,
+            connection,
+            "design_component_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
     /// Removes and returns only the first directed endpoint match.
     ///
     /// # Errors
@@ -2272,6 +2301,26 @@ impl Component {
     ) -> Result<(), Message> {
         self.data
             .set_connection_midpoints(source, destination, midpoints)
+    }
+
+    /// Replaces the first internal wire matching the original directed endpoints atomically.
+    ///
+    /// Both endpoints and midpoints are updated under a single lock while keeping the
+    /// connection's list position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, a changed endpoint is missing or
+    /// ambiguous, or another wire already connects the new endpoints in either direction.
+    /// On error nothing changes.
+    pub fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        self.data
+            .update_connection(original_source, original_destination, connection)
     }
 
     /// Reconnects the first wire directed from `original_source` to `original_destination`.
