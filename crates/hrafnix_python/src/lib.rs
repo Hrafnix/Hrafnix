@@ -10,6 +10,8 @@ mod datastore;
 mod decoration;
 /// Shared diagnostic and validation conversions.
 mod diagnostics;
+/// Shared context-manager edit conversions.
+mod edit;
 /// Shared component instance and connection conversions.
 mod instance;
 /// Model bindings.
@@ -60,6 +62,7 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyParameterValues>()?;
     module.add_class::<PyDiagnostic>()?;
     module.add_function(wrap_pyfunction!(list_builtin_components, module)?)?;
+    module.add_function(wrap_pyfunction!(edit::copy_edit_value, module)?)?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())
 }

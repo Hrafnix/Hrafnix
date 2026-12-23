@@ -1,6 +1,6 @@
 from collections.abc import Iterator
 from os import PathLike
-from typing import Literal, NoReturn, final
+from typing import Literal, NoReturn, TypeVar, final
 
 __all__ = [
     "Project",
@@ -170,6 +170,13 @@ class Model:
     def minimum_version(self) -> str: ...
     def global_settings(self, /) -> GlobalSettings: ...
     def update_global_settings(self, /, settings: GlobalSettings) -> None: ...
+    def _begin_global_settings_edit(
+        self, /
+    ) -> tuple[GlobalSettings, GlobalSettings]: ...
+    def _commit_global_settings_edit(
+        self, /, baseline: GlobalSettings, edited: GlobalSettings
+    ) -> None: ...
+    def _commit_edit(self, /, baseline: _EditValue, proposed: _EditValue) -> None: ...
     def constraints(self, /) -> list[Constraint]: ...
     def update_constraints(self, /, constraints: list[Constraint]) -> None: ...
     def translations(self, /) -> Translations: ...
@@ -263,6 +270,7 @@ class ModelSnapshot:
 
 @final
 class Component:
+    def _commit_edit(self, /, baseline: _EditValue, proposed: _EditValue) -> None: ...
     def __new__(cls, _private: NoReturn, /) -> Component: ...
     @property
     def file_name(self) -> str: ...
@@ -669,3 +677,18 @@ class Diagnostic:
 
 class HrafnixError(Exception):
     diagnostics: list[Diagnostic]
+
+_EditValue = (
+    ComponentInstance
+    | Connection
+    | list[Constraint]
+    | Translations
+    | ForegroundDecoration
+    | BackgroundDecoration
+    | GuiMetadata
+    | Port
+    | InterfaceComponent
+)
+_Editable = TypeVar("_Editable", bound=_EditValue)
+
+def _copy_edit_value(value: _Editable, /) -> _Editable: ...

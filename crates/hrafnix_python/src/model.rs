@@ -3,6 +3,7 @@ use super::constraint::PyConstraint;
 use super::datastore::{PyGlobalSettings, PyParameterValues};
 use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
 use super::diagnostics::{PyDiagnostic, collector_error, message_error, validation_mode};
+use super::edit::{self, EditValue};
 use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
@@ -209,6 +210,40 @@ impl PyModel {
     /// Merges edited global settings back into the model.
     fn update_global_settings(&self, settings: &PyGlobalSettings) {
         self.inner.merge_global_settings(&settings.to_frozen());
+    }
+
+    /// Captures independent baseline and working copies of the same settings snapshot.
+    #[pyo3(name = "_begin_global_settings_edit")]
+    fn begin_global_settings_edit(&self) -> (PyGlobalSettings, PyGlobalSettings) {
+        let baseline = self.inner.global_settings();
+        (
+            PyGlobalSettings::from_frozen(&baseline),
+            PyGlobalSettings::from_frozen(&baseline),
+        )
+    }
+
+    /// Commits the working copy's changes relative to the baseline.
+    #[pyo3(name = "_commit_global_settings_edit")]
+    fn commit_global_settings_edit(
+        &self,
+        baseline: &PyGlobalSettings,
+        edited: &PyGlobalSettings,
+    ) -> PyResult<()> {
+        self.inner
+            .commit_global_settings_edit(&baseline.to_frozen(), &edited.to_frozen())
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Checks and applies a detached context-manager edit.
+    #[pyo3(name = "_commit_edit")]
+    fn commit_edit(&self, baseline: EditValue<'_>, proposed: EditValue<'_>) -> PyResult<()> {
+        edit::commit(
+            baseline,
+            proposed,
+            None,
+            self.inner.translation_map(),
+            |edit| self.inner.commit_edit(edit),
+        )
     }
 
     /// Returns the model's declarative constraints.

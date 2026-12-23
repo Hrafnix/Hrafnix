@@ -4,6 +4,7 @@ use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
 use super::diagnostics::{
     PyDiagnostic, collector_error, message_error, standalone_message_error, validation_mode,
 };
+use super::edit::{self, EditValue};
 use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
@@ -148,7 +149,7 @@ impl PyPort {
     }
 
     /// Converts this Python port into a domain [`Port`], validating key and `(role, domain)`.
-    fn to_domain(
+    pub(super) fn to_domain(
         &self,
         translations: &hrafnix_shareable_string::SharedStringTranslationMap,
     ) -> PyResult<Port> {
@@ -243,7 +244,7 @@ impl PyInterfaceComponent {
     }
 
     /// Converts this Python interface component into a domain [`InterfaceComponent`].
-    fn to_domain(
+    pub(super) fn to_domain(
         &self,
         translations: &hrafnix_shareable_string::SharedStringTranslationMap,
     ) -> PyResult<InterfaceComponent> {
@@ -331,7 +332,7 @@ impl PyGuiMetadata {
     }
 
     /// Converts this Python GUI metadata into domain [`GuiMetadata`].
-    fn to_domain(&self) -> GuiMetadata {
+    pub(super) fn to_domain(&self) -> GuiMetadata {
         let icon = match &self.icon {
             Some(path) => Icon::File(Utf8PathBuf::from(path)),
             None => Icon::Builtin,
@@ -580,6 +581,18 @@ impl PyComponent {
 
 #[pymethods]
 impl PyComponent {
+    /// Checks and applies a detached context-manager edit.
+    #[pyo3(name = "_commit_edit")]
+    fn commit_edit(&self, baseline: EditValue<'_>, proposed: EditValue<'_>) -> PyResult<()> {
+        edit::commit(
+            baseline,
+            proposed,
+            Some(&self.inner),
+            self.inner.translation_map(),
+            |edit| self.inner.commit_edit(edit),
+        )
+    }
+
     /// The document's local filename.
     #[getter]
     fn file_name(&self) -> &str {
