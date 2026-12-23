@@ -2553,6 +2553,64 @@ mod tests {
     }
 
     #[test]
+    fn update_connection_allows_midpoint_edits_when_duplicate_wires_exist() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        set_connection_components(&model);
+        let source =
+            ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into());
+        let destination =
+            ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into());
+        let other_destination =
+            ConnectionEndpoint::new(component_key!("fourth").into(), port_key!("in").into());
+        let wire = Connection::from_endpoints(
+            source.clone(),
+            destination.clone(),
+            ConnectionLine::new(vec![]),
+        );
+        let other_wire = Connection::from_endpoints(
+            source.clone(),
+            other_destination.clone(),
+            ConnectionLine::new(vec![]),
+        );
+        model.set_connections(vec![wire.clone(), wire, other_wire.clone()]);
+
+        let bend = Position::new(15, 25);
+        model
+            .update_connection(
+                &source,
+                &destination,
+                Connection::from_endpoints(
+                    source.clone(),
+                    destination.clone(),
+                    ConnectionLine::new(vec![bend]),
+                ),
+            )
+            .unwrap();
+        let connections = model.connections();
+        assert_eq!(connections[0].line().midpoints(), &[bend]);
+        assert_eq!(connections[1].line().midpoints(), []);
+
+        let error = model
+            .update_connection(
+                &source,
+                &destination,
+                Connection::from_endpoints(
+                    source.clone(),
+                    other_destination,
+                    ConnectionLine::new(vec![bend]),
+                ),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        assert_eq!(model.connections()[2], other_wire);
+    }
+
+    #[test]
     fn single_component_updates_publish_only_the_selected_constant_snapshot() {
         let directory = TestDirectory::new();
         let project = directory.project();

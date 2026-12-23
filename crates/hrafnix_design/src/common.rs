@@ -432,14 +432,18 @@ pub(super) fn update_connection(
         original_destination,
         missing_message_key,
     )?;
-    ensure_connection_pair_available(
-        connections
-            .iter()
-            .enumerate()
-            .filter_map(|(other, connection)| (other != index).then_some(connection)),
-        updated.source_endpoint(),
-        updated.destination_endpoint(),
-    )?;
+    if (original_source, original_destination)
+        != (updated.source_endpoint(), updated.destination_endpoint())
+    {
+        ensure_connection_pair_available(
+            connections
+                .iter()
+                .enumerate()
+                .filter_map(|(other, connection)| (other != index).then_some(connection)),
+            updated.source_endpoint(),
+            updated.destination_endpoint(),
+        )?;
+    }
     let connection = connections.get_mut(index).ok_or_else(|| {
         connection_endpoint_error(original_source, original_destination, missing_message_key)
     })?;
