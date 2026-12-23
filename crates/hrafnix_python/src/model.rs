@@ -1,11 +1,11 @@
 use super::component::PyComponent;
 use super::constraint::Constraint;
+use super::datastore::PyGlobalSettings;
 use super::decoration::{BackgroundDecoration, ForegroundDecoration};
 use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
 use super::instance::{
     ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
-    item_units, positions, rotation_from_degrees, scalar_item_value, set_item_units,
-    set_scalar_item_value, with_numeric_parameters,
+    positions, rotation_from_degrees, with_numeric_parameters,
 };
 use super::project::PyProject;
 use super::translations::Translations;
@@ -14,7 +14,6 @@ use hrafnix_design::model::Model;
 use hrafnix_domain::constant::{self, Position};
 use hrafnix_domain::editable;
 use hrafnix_keys::ComponentKey;
-use pyo3::exceptions::PyKeyError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
@@ -72,24 +71,10 @@ impl ModelSnapshot {
             .collect()
     }
 
-    /// Global setting values captured in the snapshot.
+    /// Global settings captured in the snapshot.
     #[getter]
-    fn global_settings(&self) -> BTreeMap<String, String> {
-        self.inner
-            .global_settings()
-            .iter()
-            .filter_map(|(key, item)| Some((key.to_string(), scalar_item_value(item)?)))
-            .collect()
-    }
-
-    /// Selected unit identifiers for unit-bearing global settings in the snapshot.
-    #[getter]
-    fn global_setting_units(&self) -> BTreeMap<String, String> {
-        self.inner
-            .global_settings()
-            .iter()
-            .filter_map(|(key, item)| Some((key.to_string(), item_units(item)?)))
-            .collect()
+    fn global_settings(&self) -> PyGlobalSettings {
+        PyGlobalSettings::from_frozen(self.inner.global_settings())
     }
 
     /// Declarative constraints captured in the snapshot.
@@ -212,68 +197,14 @@ impl PyModel {
         self.inner.minimum_version().to_string()
     }
 
-    /// Returns the model's canonical global setting expressions keyed by setting ID.
-    fn global_settings(&self) -> BTreeMap<String, String> {
-        self.inner
-            .global_settings()
-            .iter()
-            .filter_map(|(key, item)| Some((key.to_string(), scalar_item_value(item)?)))
-            .collect()
+    /// Returns the model's editable global settings. Submit changes via `update_global_settings()`.
+    fn global_settings(&self) -> PyGlobalSettings {
+        PyGlobalSettings::from_frozen(&self.inner.global_settings())
     }
 
-    /// Returns the selected unit identifiers for unit-bearing global settings.
-    fn global_setting_units(&self) -> BTreeMap<String, String> {
-        self.inner
-            .global_settings()
-            .iter()
-            .filter_map(|(key, item)| Some((key.to_string(), item_units(item)?)))
-            .collect()
-    }
-
-    /// Updates one or more canonical global setting expressions atomically.
-    fn set_global_settings(&self, settings: BTreeMap<String, String>) -> PyResult<()> {
-        if settings.is_empty() {
-            return Ok(());
-        }
-        let translations = self.inner.translation_map();
-        let mut editable = self.inner.global_settings().thaw();
-        for (key, value) in settings {
-            let Some(mut item) = editable.get(&key).cloned() else {
-                return Err(PyKeyError::new_err(key));
-            };
-            set_scalar_item_value(&key, &mut item, value)?;
-            editable
-                .edit_item(key, |target| {
-                    *target = item;
-                    Ok(())
-                })
-                .map_err(|error| message_error(&error, translations))?;
-        }
-        self.inner.merge_global_settings(&editable.freeze());
-        Ok(())
-    }
-
-    /// Updates selected unit identifiers on one or more unit-bearing global settings.
-    fn set_global_setting_units(&self, units: BTreeMap<String, String>) -> PyResult<()> {
-        if units.is_empty() {
-            return Ok(());
-        }
-        let translations = self.inner.translation_map();
-        let mut editable = self.inner.global_settings().thaw();
-        for (key, unit) in units {
-            let Some(mut item) = editable.get(&key).cloned() else {
-                return Err(PyKeyError::new_err(key));
-            };
-            set_item_units(&key, &mut item, unit)?;
-            editable
-                .edit_item(key, |target| {
-                    *target = item;
-                    Ok(())
-                })
-                .map_err(|error| message_error(&error, translations))?;
-        }
-        self.inner.merge_global_settings(&editable.freeze());
-        Ok(())
+    /// Merges edited global settings back into the model.
+    fn update_global_settings(&self, settings: &PyGlobalSettings) {
+        self.inner.merge_global_settings(&settings.to_frozen());
     }
 
     /// Returns the model's declarative constraints.

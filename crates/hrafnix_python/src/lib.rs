@@ -4,6 +4,8 @@
 mod component;
 /// Declarative constraint bindings.
 mod constraint;
+/// Frozen and editable datastore object bindings.
+mod datastore;
 /// Foreground and background decoration bindings.
 mod decoration;
 /// Shared diagnostic and validation conversions.
@@ -19,6 +21,7 @@ mod translations;
 
 use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
 use constraint::Constraint;
+use datastore::{PyGlobalSettings, PyParameterValues};
 use decoration::{BackgroundDecoration, ForegroundDecoration};
 use diagnostics::{Diagnostic, HrafnixError};
 use instance::{BuiltinComponentInfo, ComponentInstance, Connection, list_builtin_components};
@@ -46,6 +49,8 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<Translations>()?;
     module.add_class::<ForegroundDecoration>()?;
     module.add_class::<BackgroundDecoration>()?;
+    module.add_class::<PyGlobalSettings>()?;
+    module.add_class::<PyParameterValues>()?;
     module.add_class::<Diagnostic>()?;
     module.add_function(wrap_pyfunction!(list_builtin_components, module)?)?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;

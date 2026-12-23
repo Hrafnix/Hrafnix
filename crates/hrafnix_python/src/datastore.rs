@@ -1,0 +1,323 @@
+use hrafnix_datastore::editable::{GlobalObjectEditable, ItemEditable, ParameterObjectEditable};
+use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
+use pyo3::exceptions::{PyKeyError, PyTypeError};
+use pyo3::prelude::*;
+use std::collections::BTreeMap;
+use std::sync::{Arc, Mutex, MutexGuard};
+
+/// Returns the stable Python kind name for an editable datastore item.
+const fn editable_item_kind(item: &ItemEditable) -> &'static str {
+    match item {
+        ItemEditable::Boolean(_) => "boolean",
+        ItemEditable::Choice(_) => "choice",
+        ItemEditable::File(_) => "file",
+        ItemEditable::Folder(_) => "folder",
+        ItemEditable::Integer(_) => "integer",
+        ItemEditable::Map(_) => "map",
+        ItemEditable::Number(_) => "number",
+        ItemEditable::NumberWithUnits(_) => "number_with_units",
+        ItemEditable::String(_) => "string",
+        ItemEditable::Table(_) => "table",
+        ItemEditable::TableWithUnits(_) => "table_with_units",
+        ItemEditable::Unit(_) => "unit",
+        ItemEditable::Separator(_) => "separator",
+    }
+}
+
+/// Extracts the string expression or value from a scalar editable item.
+fn editable_scalar_value(item: &ItemEditable) -> Option<String> {
+    let value = match item {
+        ItemEditable::Boolean(v) => v.value(),
+        ItemEditable::Choice(v) => v.value(),
+        ItemEditable::File(v) => v.value(),
+        ItemEditable::Folder(v) => v.value(),
+        ItemEditable::Integer(v) => v.value(),
+        ItemEditable::Number(v) => v.value(),
+        ItemEditable::NumberWithUnits(v) => v.value(),
+        ItemEditable::String(v) => v.value(),
+        ItemEditable::Unit(v) => v.value(),
+        ItemEditable::Map(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Separator(_) => return None,
+    };
+    Some(value.to_string())
+}
+
+/// Extracts the selected unit identifier from a unit-bearing editable item.
+fn editable_item_units(item: &ItemEditable) -> Option<String> {
+    match item {
+        ItemEditable::NumberWithUnits(v) => Some(v.units().to_string()),
+        ItemEditable::Boolean(_)
+        | ItemEditable::Choice(_)
+        | ItemEditable::File(_)
+        | ItemEditable::Folder(_)
+        | ItemEditable::Integer(_)
+        | ItemEditable::Map(_)
+        | ItemEditable::Number(_)
+        | ItemEditable::String(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Unit(_)
+        | ItemEditable::Separator(_) => None,
+    }
+}
+
+/// Sets a scalar editable item's string value or expression.
+fn set_scalar_value(key: &str, item: &mut ItemEditable, value: String) -> PyResult<()> {
+    match item {
+        ItemEditable::Boolean(v) => v.set(value),
+        ItemEditable::Choice(v) => v.set(value),
+        ItemEditable::File(v) => v.set(value),
+        ItemEditable::Folder(v) => v.set(value),
+        ItemEditable::Integer(v) => v.set(value),
+        ItemEditable::Number(v) => v.set(value),
+        ItemEditable::NumberWithUnits(v) => v.set(value),
+        ItemEditable::String(v) => v.set(value),
+        ItemEditable::Unit(v) => v.set(value),
+        ItemEditable::Map(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Separator(_) => {
+            return Err(PyTypeError::new_err(format!(
+                "item '{key}' is not a scalar value"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Sets the selected unit identifier on a unit-bearing editable item.
+fn set_item_units(key: &str, item: &mut ItemEditable, units: String) -> PyResult<()> {
+    match item {
+        ItemEditable::NumberWithUnits(v) => {
+            v.set_units(units);
+            Ok(())
+        }
+        ItemEditable::Boolean(_)
+        | ItemEditable::Choice(_)
+        | ItemEditable::File(_)
+        | ItemEditable::Folder(_)
+        | ItemEditable::Integer(_)
+        | ItemEditable::Map(_)
+        | ItemEditable::Number(_)
+        | ItemEditable::String(_)
+        | ItemEditable::Table(_)
+        | ItemEditable::TableWithUnits(_)
+        | ItemEditable::Unit(_)
+        | ItemEditable::Separator(_) => Err(PyTypeError::new_err(format!(
+            "item '{key}' does not have units"
+        ))),
+    }
+}
+
+/// Locks a mutex, recovering the inner value if a previous thread panicked.
+fn lock_unpoisoned<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner)
+}
+
+/// Defines an editable `PyO3` datastore wrapper that internally thaws from and freezes to its
+/// corresponding frozen datastore object.
+macro_rules! define_datastore_object {
+    (
+        $py_type:ident,
+        $frozen_rs:ty,
+        $editable_rs:ty,
+        $py_name:literal,
+        $doc:literal
+    ) => {
+        #[doc = $doc]
+        #[pyclass(module = "hrafnix", name = $py_name, eq)]
+        #[derive(Debug, Clone)]
+        pub(super) struct $py_type {
+            /// Shared editable state so `owner.parameters[key] = value` mutates `owner` in place.
+            inner: Arc<Mutex<$editable_rs>>,
+        }
+
+        impl PartialEq for $py_type {
+            fn eq(&self, other: &Self) -> bool {
+                if Arc::ptr_eq(&self.inner, &other.inner) {
+                    return true;
+                }
+                *lock_unpoisoned(&self.inner) == *lock_unpoisoned(&other.inner)
+            }
+        }
+
+        impl $py_type {
+            /// Thaws a frozen datastore object into an editable Python handle.
+            #[allow(dead_code, reason = "Shared macro across all datastore object types")]
+            pub(super) fn from_frozen(frozen: &$frozen_rs) -> Self {
+                Self {
+                    inner: Arc::new(Mutex::new(frozen.thaw())),
+                }
+            }
+
+            /// Freezes the current editable state into a frozen datastore object for submission.
+            #[allow(dead_code, reason = "Shared macro across all datastore object types")]
+            pub(super) fn to_frozen(&self) -> $frozen_rs {
+                lock_unpoisoned(&self.inner).freeze()
+            }
+
+            /// Merges values from `other` into this editable object while preserving its schema.
+            #[allow(dead_code, reason = "Shared macro across all datastore object types")]
+            pub(super) fn merge_from(&self, other: &Self) {
+                if Arc::ptr_eq(&self.inner, &other.inner) {
+                    return;
+                }
+                let incoming = other.to_frozen();
+                let mut target = lock_unpoisoned(&self.inner);
+                let mut merged = target.freeze();
+                merged.merge_from(&incoming);
+                *target = merged.thaw();
+            }
+        }
+
+        #[pymethods]
+        impl $py_type {
+            /// Returns all item keys in definition order.
+            fn keys(&self) -> Vec<String> {
+                lock_unpoisoned(&self.inner)
+                    .keys()
+                    .map(ToString::to_string)
+                    .collect()
+            }
+
+            /// Returns the item kind identifier for the given key.
+            fn item_kind(&self, key: &str) -> PyResult<&'static str> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                Ok(editable_item_kind(item))
+            }
+
+            /// Returns the scalar expression or value string for the given key.
+            fn value(&self, key: &str) -> PyResult<String> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                editable_scalar_value(item).ok_or_else(|| {
+                    PyTypeError::new_err(format!("item '{key}' is not a scalar value"))
+                })
+            }
+
+            /// Updates the scalar expression or value string for the given key.
+            fn set_value(&self, key: &str, value: String) -> PyResult<()> {
+                let mut guard = lock_unpoisoned(&self.inner);
+                let Some(mut item) = guard.get(key).cloned() else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                set_scalar_value(key, &mut item, value)?;
+                guard
+                    .edit_item(key, |target| {
+                        *target = item;
+                        Ok(())
+                    })
+                    .map_err(|_| PyKeyError::new_err(key.to_owned()))
+            }
+
+            /// Returns the selected unit ID for a unit-bearing item, or `None` otherwise.
+            fn units(&self, key: &str) -> PyResult<Option<String>> {
+                let guard = lock_unpoisoned(&self.inner);
+                let Some(item) = guard.get(key) else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                Ok(editable_item_units(item))
+            }
+
+            /// Updates the selected unit ID on a unit-bearing item.
+            fn set_units(&self, key: &str, units: String) -> PyResult<()> {
+                let mut guard = lock_unpoisoned(&self.inner);
+                let Some(mut item) = guard.get(key).cloned() else {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                };
+                set_item_units(key, &mut item, units)?;
+                guard
+                    .edit_item(key, |target| {
+                        *target = item;
+                        Ok(())
+                    })
+                    .map_err(|_| PyKeyError::new_err(key.to_owned()))
+            }
+
+            /// Returns a mapping of all scalar item values keyed by item ID.
+            fn values(&self) -> BTreeMap<String, String> {
+                lock_unpoisoned(&self.inner)
+                    .iter()
+                    .filter_map(|(key, item)| Some((key.to_string(), editable_scalar_value(item)?)))
+                    .collect()
+            }
+
+            /// Returns a mapping of selected unit IDs for unit-bearing items.
+            fn unit_values(&self) -> BTreeMap<String, String> {
+                lock_unpoisoned(&self.inner)
+                    .iter()
+                    .filter_map(|(key, item)| Some((key.to_string(), editable_item_units(item)?)))
+                    .collect()
+            }
+
+            /// Resets a single item to its definition default.
+            fn reset_item(&self, key: &str) -> PyResult<()> {
+                let mut guard = lock_unpoisoned(&self.inner);
+                if !guard.contains_key(key) {
+                    return Err(PyKeyError::new_err(key.to_owned()));
+                }
+                guard
+                    .edit_item(key, |target| {
+                        target.reset_to_default();
+                        Ok(())
+                    })
+                    .map_err(|_| PyKeyError::new_err(key.to_owned()))
+            }
+
+            /// Resets all items to their definition defaults.
+            fn reset_to_defaults(&self) {
+                lock_unpoisoned(&self.inner).reset_to_defaults();
+            }
+
+            /// Returns the scalar expression or value string for `key`.
+            fn __getitem__(&self, key: &str) -> PyResult<String> {
+                self.value(key)
+            }
+
+            /// Updates the scalar expression or value string for `key`.
+            fn __setitem__(&self, key: &str, value: String) -> PyResult<()> {
+                self.set_value(key, value)
+            }
+
+            /// Returns whether `key` exists in this object.
+            fn __contains__(&self, key: &str) -> bool {
+                lock_unpoisoned(&self.inner).contains_key(key)
+            }
+
+            /// Returns the number of items in this object.
+            fn __len__(&self) -> usize {
+                lock_unpoisoned(&self.inner).count()
+            }
+
+            /// Returns a concise debug representation.
+            fn __repr__(&self) -> String {
+                format!("{}({:?})", $py_name, self.values())
+            }
+        }
+    };
+}
+
+define_datastore_object!(
+    PyGlobalSettings,
+    GlobalObjectFrozen,
+    GlobalObjectEditable,
+    "GlobalSettings",
+    "Editable global settings for a model. Submit changes via `model.update_global_settings()`."
+);
+
+define_datastore_object!(
+    PyParameterValues,
+    ParameterObjectFrozen,
+    ParameterObjectEditable,
+    "ParameterValues",
+    "Editable parameter values for a component instance. Submit via `update_component()` or `update_component_parameters()`."
+);

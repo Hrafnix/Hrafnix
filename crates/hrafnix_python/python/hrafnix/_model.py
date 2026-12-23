@@ -80,21 +80,13 @@ class Model:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
-    def global_settings(self, /) -> dict[str, str]:
-        """Return the model's canonical global setting expressions."""
+    def global_settings(self, /) -> _internal.GlobalSettings:
+        """Return the model's editable global settings."""
         return self._inner.global_settings()
 
-    def global_setting_units(self, /) -> dict[str, str]:
-        """Return selected unit IDs for unit-bearing global settings."""
-        return self._inner.global_setting_units()
-
-    def set_global_settings(self, /, settings: dict[str, str]) -> None:
-        """Update one or more canonical global setting expressions atomically."""
-        self._inner.set_global_settings(settings)
-
-    def set_global_setting_units(self, /, units: dict[str, str]) -> None:
-        """Update selected unit IDs for unit-bearing global settings atomically."""
-        self._inner.set_global_setting_units(units)
+    def update_global_settings(self, /, settings: _internal.GlobalSettings) -> None:
+        """Merge edited global settings back into the model."""
+        self._inner.update_global_settings(settings)
 
     def constraints(self, /) -> list[_internal.Constraint]:
         """Return the model's declarative constraints."""

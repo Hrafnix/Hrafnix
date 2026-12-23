@@ -15,11 +15,13 @@ from hrafnix import (
     Constraint,
     Diagnostic,
     ForegroundDecoration,
+    GlobalSettings,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
     Model,
     ModelSnapshot,
+    ParameterValues,
     Port,
     Project,
     Translations,
@@ -800,29 +802,34 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         model = project.open_model("timing.hxm")
-        defaults = model.global_settings()
-        self.assertEqual(defaults["g_start_time"], "0.0")
-        self.assertEqual(defaults["g_stop_time"], "10.0")
-        self.assertEqual(defaults["g_time_step"], "0.001")
-        self.assertEqual(model.global_setting_units()["g_time_step"], "u_time_second")
+        settings = model.global_settings()
+        self.assertIsInstance(settings, GlobalSettings)
+        self.assertEqual(settings["g_start_time"], "0.0")
+        self.assertEqual(settings["g_stop_time"], "10.0")
+        self.assertEqual(settings["g_time_step"], "0.001")
+        self.assertEqual(settings.units("g_time_step"), "u_time_second")
         model.save()
 
         with self.assertRaises(KeyError):
-            model.set_global_settings({"g_stop_time": "20.0", "g_missing": "1.0"})
+            settings["g_missing"] = "1.0"
         self.assertFalse(model.is_dirty)
 
-        model.set_global_settings({"g_stop_time": "5.0", "g_time_step": "10.0"})
-        model.set_global_setting_units({"g_time_step": "u_time_millisecond"})
+        settings["g_stop_time"] = "5.0"
+        settings["g_time_step"] = "10.0"
+        settings.set_units("g_time_step", "u_time_millisecond")
+        model.update_global_settings(settings)
         self.assertEqual(model.validate(), [])
         snap = model.snapshot()
         self.assertEqual(snap.global_settings["g_stop_time"], "5.0")
-        self.assertEqual(snap.global_setting_units["g_time_step"], "u_time_millisecond")
+        self.assertEqual(
+            snap.global_settings.units("g_time_step"), "u_time_millisecond"
+        )
         model.save()
 
         reopened = Project.open(self.root).open_model("timing.hxm")
         self.assertEqual(reopened.global_settings()["g_stop_time"], "5.0")
         self.assertEqual(
-            reopened.global_setting_units()["g_time_step"], "u_time_millisecond"
+            reopened.global_settings().units("g_time_step"), "u_time_millisecond"
         )
 
     def test_edit_constraints_for_models_and_components(self):
