@@ -19,16 +19,18 @@ mod project;
 /// Document translation bindings.
 mod translations;
 
-use component::{ComponentSnapshot, GuiMetadata, InterfaceComponent, Port, PyComponent};
-use constraint::Constraint;
+use component::{PyComponent, PyComponentSnapshot, PyGuiMetadata, PyInterfaceComponent, PyPort};
+use constraint::PyConstraint;
 use datastore::{PyGlobalSettings, PyParameterValues};
-use decoration::{BackgroundDecoration, ForegroundDecoration};
-use diagnostics::{Diagnostic, HrafnixError};
-use instance::{BuiltinComponentInfo, ComponentInstance, Connection, list_builtin_components};
-use model::{ModelSnapshot, PyModel};
+use decoration::{PyBackgroundDecoration, PyForegroundDecoration};
+use diagnostics::{HrafnixError, PyDiagnostic};
+use instance::{
+    PyBuiltinComponentInfo, PyComponentInstance, PyConnection, list_builtin_components,
+};
+use model::{PyModel, PyModelSnapshot};
 use project::PyProject;
 use pyo3::prelude::*;
-use translations::Translations;
+use translations::PyTranslations;
 
 /// Formats an optional string like Python's `repr`, printing `None` instead of `Some(...)`.
 fn repr_option(value: Option<&str>) -> String {
@@ -41,22 +43,22 @@ fn repr_option(value: Option<&str>) -> String {
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyProject>()?;
     module.add_class::<PyModel>()?;
-    module.add_class::<ModelSnapshot>()?;
+    module.add_class::<PyModelSnapshot>()?;
     module.add_class::<PyComponent>()?;
-    module.add_class::<ComponentSnapshot>()?;
-    module.add_class::<BuiltinComponentInfo>()?;
-    module.add_class::<ComponentInstance>()?;
-    module.add_class::<Connection>()?;
-    module.add_class::<Port>()?;
-    module.add_class::<InterfaceComponent>()?;
-    module.add_class::<GuiMetadata>()?;
-    module.add_class::<Constraint>()?;
-    module.add_class::<Translations>()?;
-    module.add_class::<ForegroundDecoration>()?;
-    module.add_class::<BackgroundDecoration>()?;
+    module.add_class::<PyComponentSnapshot>()?;
+    module.add_class::<PyBuiltinComponentInfo>()?;
+    module.add_class::<PyComponentInstance>()?;
+    module.add_class::<PyConnection>()?;
+    module.add_class::<PyPort>()?;
+    module.add_class::<PyInterfaceComponent>()?;
+    module.add_class::<PyGuiMetadata>()?;
+    module.add_class::<PyConstraint>()?;
+    module.add_class::<PyTranslations>()?;
+    module.add_class::<PyForegroundDecoration>()?;
+    module.add_class::<PyBackgroundDecoration>()?;
     module.add_class::<PyGlobalSettings>()?;
     module.add_class::<PyParameterValues>()?;
-    module.add_class::<Diagnostic>()?;
+    module.add_class::<PyDiagnostic>()?;
     module.add_function(wrap_pyfunction!(list_builtin_components, module)?)?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())

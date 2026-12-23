@@ -570,7 +570,9 @@ class DesignTests(unittest.TestCase):
         gui.icon = None
         block.update_gui_metadata(gui)
         self.assertIsNone(block.gui_metadata().icon)
-        self.assertEqual(repr(block.gui_metadata()), "GuiMetadata(width=48, height=32, icon=None)")
+        self.assertEqual(
+            repr(block.gui_metadata()), "GuiMetadata(width=48, height=32, icon=None)"
+        )
 
     def test_placement_requires_definition_from_destination_project(self):
         source = Project.create(self.root / "source", "source-project")

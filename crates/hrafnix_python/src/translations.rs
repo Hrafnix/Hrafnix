@@ -3,9 +3,9 @@ use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
 /// Source language and translated text entries for a document.
-#[pyclass(module = "hrafnix", get_all, set_all, eq)]
+#[pyclass(module = "hrafnix", name = "Translations", get_all, set_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Translations {
+pub(super) struct PyTranslations {
     /// Source language code of translation keys.
     language: String,
     /// Original text mapped to `{target_language: translated_text}`.
@@ -13,7 +13,7 @@ pub(super) struct Translations {
 }
 
 #[pymethods]
-impl Translations {
+impl PyTranslations {
     /// Creates a translations table with a source language and optional entries.
     #[new]
     #[pyo3(signature = (language, entries = None))]
@@ -41,7 +41,7 @@ impl Translations {
     }
 }
 
-impl Translations {
+impl PyTranslations {
     /// Converts domain translations into their Python representation.
     pub(super) fn from_domain(translations: &constant::Translations) -> Self {
         let entries = translations

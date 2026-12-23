@@ -9,9 +9,9 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 
 /// Metadata describing a registered built-in component definition.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+#[pyclass(module = "hrafnix", name = "BuiltinComponentInfo", frozen, get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct BuiltinComponentInfo {
+pub(super) struct PyBuiltinComponentInfo {
     /// Plugin identifier.
     plugin: String,
     /// Component identifier within the plugin.
@@ -31,7 +31,7 @@ pub(super) struct BuiltinComponentInfo {
 }
 
 #[pymethods]
-impl BuiltinComponentInfo {
+impl PyBuiltinComponentInfo {
     /// Returns a concise debug representation.
     fn __repr__(&self) -> String {
         format!(
@@ -44,7 +44,7 @@ impl BuiltinComponentInfo {
 /// Lists all registered built-in components, optionally filtered by plugin name.
 #[pyfunction]
 #[pyo3(signature = (plugin = None))]
-pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<BuiltinComponentInfo> {
+pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<PyBuiltinComponentInfo> {
     registry::definitions()
         .filter(|definition| plugin.is_none_or(|name| definition.key().plugin().as_str() == name))
         .map(|definition| {
@@ -55,7 +55,7 @@ pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<BuiltinCompon
                 .iter()
                 .map(|(param_key, _)| param_key.to_string())
                 .collect();
-            BuiltinComponentInfo {
+            PyBuiltinComponentInfo {
                 plugin: key.plugin().as_str().to_owned(),
                 component_key: key.component_key().as_str().to_owned(),
                 version: key.version(),
@@ -74,23 +74,23 @@ pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<BuiltinCompon
 }
 
 /// An editable detached component instance. Submit edits via `update_component()`.
-#[pyclass(module = "hrafnix", eq)]
+#[pyclass(module = "hrafnix", name = "ComponentInstance", eq)]
 #[derive(Debug, Clone)]
-pub(super) struct ComponentInstance {
+pub(super) struct PyComponentInstance {
     /// Underlying constant domain snapshot (position/rotation/source/ports).
     inner: constant::ComponentInstance,
     /// Shared editable parameters; frozen and merged on `to_domain()`.
     parameters: PyParameterValues,
 }
 
-impl PartialEq for ComponentInstance {
+impl PartialEq for PyComponentInstance {
     // `inner.parameters()` goes stale once `parameters` is edited, so compare merged state.
     fn eq(&self, other: &Self) -> bool {
         self.to_domain() == other.to_domain()
     }
 }
 
-impl ComponentInstance {
+impl PyComponentInstance {
     /// Wraps a constant domain component instance snapshot with thawed editable parameters.
     pub(super) fn from_domain(instance: &constant::ComponentInstance) -> Self {
         Self {
@@ -108,7 +108,7 @@ impl ComponentInstance {
 }
 
 #[pymethods]
-impl ComponentInstance {
+impl PyComponentInstance {
     /// Instance identifier within the document.
     #[getter]
     fn id(&self) -> String {
@@ -239,9 +239,9 @@ pub(super) fn rotation_from_degrees(degrees: i32) -> PyResult<Rotation> {
 }
 
 /// An editable detached directed connection between two ports. Submit edits via `update_connection()`.
-#[pyclass(module = "hrafnix", eq)]
+#[pyclass(module = "hrafnix", name = "Connection", eq)]
 #[derive(Debug, Clone)]
-pub(super) struct Connection {
+pub(super) struct PyConnection {
     /// Original source endpoint when fetched or last submitted, used to locate the wire on update.
     original_source: (String, String),
     /// Original destination endpoint when fetched or last submitted.
@@ -254,7 +254,7 @@ pub(super) struct Connection {
     midpoints: Vec<(i32, i32)>,
 }
 
-impl PartialEq for Connection {
+impl PartialEq for PyConnection {
     fn eq(&self, other: &Self) -> bool {
         self.source == other.source
             && self.destination == other.destination
@@ -262,9 +262,9 @@ impl PartialEq for Connection {
     }
 }
 
-impl Eq for Connection {}
+impl Eq for PyConnection {}
 
-impl Connection {
+impl PyConnection {
     /// Converts a domain connection snapshot into its Python representation.
     pub(super) fn from_domain(connection: &constant::Connection) -> Self {
         let source = (
@@ -326,7 +326,7 @@ impl Connection {
 }
 
 #[pymethods]
-impl Connection {
+impl PyConnection {
     /// Source endpoint as `(component_id, port_id)`.
     #[getter]
     fn source(&self) -> (String, String) {

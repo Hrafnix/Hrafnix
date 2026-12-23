@@ -1,14 +1,14 @@
 use super::component::PyComponent;
-use super::constraint::Constraint;
+use super::constraint::PyConstraint;
 use super::datastore::{PyGlobalSettings, PyParameterValues};
-use super::decoration::{BackgroundDecoration, ForegroundDecoration};
-use super::diagnostics::{Diagnostic, collector_error, message_error, validation_mode};
+use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
+use super::diagnostics::{PyDiagnostic, collector_error, message_error, validation_mode};
 use super::instance::{
-    ComponentInstance, Connection, builtin_key, connection_endpoint, positions,
+    PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
 use super::project::PyProject;
-use super::translations::Translations;
+use super::translations::PyTranslations;
 use camino::Utf8Path;
 use hrafnix_design::component::ComponentEditError;
 use hrafnix_design::model::Model;
@@ -19,15 +19,15 @@ use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
 /// An immutable point-in-time snapshot of a Hrafnix model.
-#[pyclass(module = "hrafnix", frozen, eq)]
+#[pyclass(module = "hrafnix", name = "ModelSnapshot", frozen, eq)]
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct ModelSnapshot {
+pub(super) struct PyModelSnapshot {
     /// The underlying constant model snapshot.
     inner: constant::Model,
 }
 
 #[pymethods]
-impl ModelSnapshot {
+impl PyModelSnapshot {
     /// The model display name captured in the snapshot.
     #[getter]
     fn name(&self) -> String {
@@ -54,21 +54,21 @@ impl ModelSnapshot {
 
     /// Component instances captured in the snapshot.
     #[getter]
-    fn components(&self) -> Vec<ComponentInstance> {
+    fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
             .iter()
-            .map(ComponentInstance::from_domain)
+            .map(PyComponentInstance::from_domain)
             .collect()
     }
 
     /// Connections captured in the snapshot.
     #[getter]
-    fn connections(&self) -> Vec<Connection> {
+    fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
             .iter()
-            .map(Connection::from_domain)
+            .map(PyConnection::from_domain)
             .collect()
     }
 
@@ -80,37 +80,37 @@ impl ModelSnapshot {
 
     /// Declarative constraints captured in the snapshot.
     #[getter]
-    fn constraints(&self) -> Vec<Constraint> {
+    fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
             .iter()
-            .map(Constraint::from_domain)
+            .map(PyConstraint::from_domain)
             .collect()
     }
 
     /// Document translations captured in the snapshot.
     #[getter]
-    fn translations(&self) -> Translations {
-        Translations::from_domain(self.inner.translations())
+    fn translations(&self) -> PyTranslations {
+        PyTranslations::from_domain(self.inner.translations())
     }
 
     /// Foreground decorations captured in the snapshot.
     #[getter]
-    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+    fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
             .iter()
-            .map(ForegroundDecoration::from_domain)
+            .map(PyForegroundDecoration::from_domain)
             .collect()
     }
 
     /// Background decorations captured in the snapshot.
     #[getter]
-    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+    fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()
             .iter()
-            .map(BackgroundDecoration::from_domain)
+            .map(PyBackgroundDecoration::from_domain)
             .collect()
     }
 
@@ -219,61 +219,61 @@ impl PyModel {
     }
 
     /// Returns the model's declarative constraints.
-    fn constraints(&self) -> Vec<Constraint> {
+    fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
             .iter()
-            .map(Constraint::from_domain)
+            .map(PyConstraint::from_domain)
             .collect()
     }
 
     /// Replaces the model's declarative constraints.
-    fn update_constraints(&self, constraints: Vec<Constraint>) {
+    fn update_constraints(&self, constraints: Vec<PyConstraint>) {
         self.inner
-            .set_constraint_definition(Constraint::to_definition(constraints));
+            .set_constraint_definition(PyConstraint::to_definition(constraints));
     }
 
     /// Returns the model's source language and translations.
-    fn translations(&self) -> Translations {
-        Translations::from_domain(&self.inner.translations())
+    fn translations(&self) -> PyTranslations {
+        PyTranslations::from_domain(&self.inner.translations())
     }
 
     /// Replaces the model's source language and translations.
-    fn update_translations(&self, translations: &Translations) {
+    fn update_translations(&self, translations: &PyTranslations) {
         self.inner.set_translations(translations.to_domain());
     }
 
     /// Returns snapshots of all foreground decorations in the model.
-    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+    fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
             .iter()
-            .map(ForegroundDecoration::from_domain)
+            .map(PyForegroundDecoration::from_domain)
             .collect()
     }
 
     /// Returns a snapshot of one foreground decoration by ID.
-    fn foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+    fn foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
         self.inner
             .foreground_decoration(id)
-            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Adds a foreground decoration to the model and returns it.
     fn add_foreground_decoration(
         &self,
-        decoration: &ForegroundDecoration,
-    ) -> PyResult<ForegroundDecoration> {
+        decoration: &PyForegroundDecoration,
+    ) -> PyResult<PyForegroundDecoration> {
         let domain = decoration.to_domain()?;
         self.inner
             .add_foreground_decoration(domain.clone())
-            .map(|()| ForegroundDecoration::from_domain(&domain))
+            .map(|()| PyForegroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Updates an existing foreground decoration matching the snapshot's ID.
-    fn update_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+    fn update_foreground_decoration(&self, decoration: &PyForegroundDecoration) -> PyResult<()> {
         self.inner
             .update_foreground_decoration(decoration.to_domain()?)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
@@ -287,44 +287,44 @@ impl PyModel {
     }
 
     /// Removes and returns a foreground decoration by ID.
-    fn remove_foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+    fn remove_foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
         self.inner
             .remove_foreground_decoration(id)
-            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Returns snapshots of all background decorations in the model.
-    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+    fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()
             .iter()
-            .map(BackgroundDecoration::from_domain)
+            .map(PyBackgroundDecoration::from_domain)
             .collect()
     }
 
     /// Returns a snapshot of one background decoration by ID.
-    fn background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+    fn background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
         self.inner
             .background_decoration(id)
-            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Adds a background decoration to the model and returns it.
     fn add_background_decoration(
         &self,
-        decoration: &BackgroundDecoration,
-    ) -> PyResult<BackgroundDecoration> {
+        decoration: &PyBackgroundDecoration,
+    ) -> PyResult<PyBackgroundDecoration> {
         let domain = decoration.to_domain()?;
         self.inner
             .add_background_decoration(domain.clone())
-            .map(|()| BackgroundDecoration::from_domain(&domain))
+            .map(|()| PyBackgroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Updates an existing background decoration matching the snapshot's ID.
-    fn update_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+    fn update_background_decoration(&self, decoration: &PyBackgroundDecoration) -> PyResult<()> {
         self.inner
             .update_background_decoration(decoration.to_domain()?)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
@@ -338,30 +338,30 @@ impl PyModel {
     }
 
     /// Removes and returns a background decoration by ID.
-    fn remove_background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+    fn remove_background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
         self.inner
             .remove_background_decoration(id)
-            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Returns snapshots of all component instances in the model.
-    fn components(&self) -> Vec<ComponentInstance> {
+    fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
             .iter()
-            .map(ComponentInstance::from_domain)
+            .map(PyComponentInstance::from_domain)
             .collect()
     }
 
     /// Returns an editable snapshot of one component instance by ID.
-    fn component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+    fn component(&self, instance_id: &str) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .component(&id)
-            .map(|instance| ComponentInstance::from_domain(&instance))
+            .map(|instance| PyComponentInstance::from_domain(&instance))
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -375,7 +375,7 @@ impl PyModel {
         version: u32,
         position: (i32, i32),
         rotation: i32,
-    ) -> PyResult<ComponentInstance> {
+    ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
@@ -403,7 +403,7 @@ impl PyModel {
             })?;
         self.inner
             .component(&id)
-            .map(|instance| ComponentInstance::from_domain(&instance))
+            .map(|instance| PyComponentInstance::from_domain(&instance))
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -415,7 +415,7 @@ impl PyModel {
         component: &PyComponent,
         position: (i32, i32),
         rotation: i32,
-    ) -> PyResult<ComponentInstance> {
+    ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
@@ -426,7 +426,7 @@ impl PyModel {
             Position::new(position.0, position.1),
             rotation,
         )?;
-        let result = ComponentInstance::from_domain(&instance);
+        let result = PyComponentInstance::from_domain(&instance);
         self.inner
             .add_component(instance)
             .map(|()| result)
@@ -434,7 +434,7 @@ impl PyModel {
     }
 
     /// Submits an edited component instance back to the model.
-    fn update_component(&self, component: &ComponentInstance) -> PyResult<()> {
+    fn update_component(&self, component: &PyComponentInstance) -> PyResult<()> {
         self.inner
             .update_component(component.to_domain())
             .map_err(|error| message_error(&error, self.inner.translation_map()))
@@ -473,33 +473,33 @@ impl PyModel {
     }
 
     /// Removes and returns a component instance and cleans up its connections.
-    fn remove_component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+    fn remove_component(&self, instance_id: &str) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .remove_component(&id)
-            .map(|removed| ComponentInstance::from_domain(&removed))
+            .map(|removed| PyComponentInstance::from_domain(&removed))
             .map_err(|error| message_error(&error, translations))
     }
 
     /// Refreshes an instance from its source definition and returns any removed connections.
-    fn refresh_component(&self, instance_id: &str) -> PyResult<Vec<Connection>> {
+    fn refresh_component(&self, instance_id: &str) -> PyResult<Vec<PyConnection>> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .refresh_instance(&id)
-            .map(|removed| removed.iter().map(Connection::from_domain).collect())
+            .map(|removed| removed.iter().map(PyConnection::from_domain).collect())
             .map_err(|error| message_error(&error, translations))
     }
 
     /// Returns editable snapshots of all connections in the model.
-    fn connections(&self) -> Vec<Connection> {
+    fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
             .iter()
-            .map(Connection::from_domain)
+            .map(PyConnection::from_domain)
             .collect()
     }
 
@@ -508,7 +508,7 @@ impl PyModel {
         &self,
         source: (String, String),
         destination: (String, String),
-    ) -> PyResult<Connection> {
+    ) -> PyResult<PyConnection> {
         let translations = self.inner.translation_map();
         let src_ep =
             connection_endpoint(source).map_err(|error| message_error(&error, translations))?;
@@ -529,18 +529,18 @@ impl PyModel {
             })
             .map_or_else(
                 || {
-                    Connection::from_endpoints(
+                    PyConnection::from_endpoints(
                         (src_ep.component().to_string(), src_ep.port().to_string()),
                         (dst_ep.component().to_string(), dst_ep.port().to_string()),
                     )
                 },
-                |conn| Connection::from_domain(&conn),
+                |conn| PyConnection::from_domain(&conn),
             );
         Ok(created)
     }
 
     /// Submits an edited connection (endpoints and/or midpoints) back to the model.
-    fn update_connection(&self, connection: &mut Connection) -> PyResult<()> {
+    fn update_connection(&self, connection: &mut PyConnection) -> PyResult<()> {
         let translations = self.inner.translation_map();
         let (orig_source, orig_destination) = connection.original_endpoints();
         let (new_source, new_destination) = connection.current_endpoints();
@@ -575,14 +575,14 @@ impl PyModel {
         &self,
         source: (String, String),
         destination: (String, String),
-    ) -> PyResult<Connection> {
+    ) -> PyResult<PyConnection> {
         let translations = self.inner.translation_map();
         connection_endpoint(source)
             .and_then(|source| {
                 let destination = connection_endpoint(destination)?;
                 self.inner.remove_connection(&source, &destination)
             })
-            .map(|removed| Connection::from_domain(&removed))
+            .map(|removed| PyConnection::from_domain(&removed))
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -615,14 +615,14 @@ impl PyModel {
     }
 
     /// Captures an immutable point-in-time snapshot of the model.
-    fn snapshot(&self) -> ModelSnapshot {
-        ModelSnapshot {
+    fn snapshot(&self) -> PyModelSnapshot {
+        PyModelSnapshot {
             inner: self.inner.snapshot(),
         }
     }
 
     /// Restores the model's editable state from a previously captured model snapshot.
-    fn restore_snapshot(&self, snapshot: &ModelSnapshot) {
+    fn restore_snapshot(&self, snapshot: &PyModelSnapshot) {
         self.inner.restore_snapshot(&snapshot.inner);
     }
 
@@ -641,12 +641,12 @@ impl PyModel {
 
     /// Returns diagnostics for the requested mode without changing the document.
     #[pyo3(signature = (mode = "full"))]
-    fn validate(&self, mode: &str) -> PyResult<Vec<Diagnostic>> {
+    fn validate(&self, mode: &str) -> PyResult<Vec<PyDiagnostic>> {
         let diagnostics = self.inner.validate(validation_mode(mode)?);
         let translations = self.inner.translation_map();
         Ok(diagnostics
             .iter()
-            .map(|message| Diagnostic::render(message, translations))
+            .map(|message| PyDiagnostic::render(message, translations))
             .collect())
     }
 

@@ -525,7 +525,9 @@ class InterfaceComponent:
 
 @final
 class GuiMetadata:
-    def __new__(cls, width: int, height: int, icon: str | None = None) -> GuiMetadata: ...
+    def __new__(
+        cls, width: int, height: int, icon: str | None = None
+    ) -> GuiMetadata: ...
     @property
     def width(self) -> int: ...
     @width.setter

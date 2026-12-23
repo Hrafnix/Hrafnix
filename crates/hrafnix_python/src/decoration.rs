@@ -19,9 +19,15 @@ fn parse_image_fit(fit: &str) -> PyResult<ImageFit> {
 }
 
 /// A text or image decoration drawn in front of a document's contents.
-#[pyclass(module = "hrafnix", get_all, eq, from_py_object)]
+#[pyclass(
+    module = "hrafnix",
+    name = "ForegroundDecoration",
+    get_all,
+    eq,
+    from_py_object
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct ForegroundDecoration {
+pub(super) struct PyForegroundDecoration {
     /// Decoration identifier unique within the document.
     id: String,
     /// Drawing position `(x, y)`.
@@ -41,7 +47,7 @@ pub(super) struct ForegroundDecoration {
 }
 
 #[pymethods]
-impl ForegroundDecoration {
+impl PyForegroundDecoration {
     /// Creates a foreground text decoration.
     #[staticmethod]
     fn from_text(
@@ -171,7 +177,7 @@ impl ForegroundDecoration {
     }
 }
 
-impl ForegroundDecoration {
+impl PyForegroundDecoration {
     /// Converts a domain foreground decoration into its Python representation.
     pub(super) fn from_domain(decoration: &constant::ForegroundDecoration) -> Self {
         let (kind, text, font_size, image_path, image_fit) = match decoration.kind() {
@@ -239,9 +245,15 @@ impl ForegroundDecoration {
 }
 
 /// A shape decoration drawn behind a document's contents.
-#[pyclass(module = "hrafnix", get_all, eq, from_py_object)]
+#[pyclass(
+    module = "hrafnix",
+    name = "BackgroundDecoration",
+    get_all,
+    eq,
+    from_py_object
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct BackgroundDecoration {
+pub(super) struct PyBackgroundDecoration {
     /// Decoration identifier unique within the document.
     id: String,
     /// Drawing position `(x, y)`.
@@ -253,7 +265,7 @@ pub(super) struct BackgroundDecoration {
 }
 
 #[pymethods]
-impl BackgroundDecoration {
+impl PyBackgroundDecoration {
     /// Creates a rectangular outline background frame decoration.
     #[staticmethod]
     fn from_frame(id: String, position: (i32, i32), dimensions: (u16, u16)) -> Self {
@@ -286,7 +298,7 @@ impl BackgroundDecoration {
     }
 }
 
-impl BackgroundDecoration {
+impl PyBackgroundDecoration {
     /// Converts a domain background decoration into its Python representation.
     pub(super) fn from_domain(decoration: &constant::BackgroundDecoration) -> Self {
         let kind = match decoration.kind() {
