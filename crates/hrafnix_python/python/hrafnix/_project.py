@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 from os import PathLike
-from typing import NoReturn, Union, final
+from typing import NoReturn, final
 
 from . import _component, _internal, _model
 
-_ProjectPath = Union[str, PathLike[str]]
+_ProjectPath = str | PathLike[str]
 
 __all__ = ["Project"]
 

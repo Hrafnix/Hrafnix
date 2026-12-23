@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from collections.abc import Generator
 from contextlib import contextmanager
-from typing import Literal, NoReturn, Optional, final
+from typing import Literal, NoReturn, final
 
 from . import _connection, _internal, _project
 
@@ -244,7 +244,7 @@ class Component:
         component_key: str,
         position: tuple[int, int],
         *,
-        version: Optional[int] = None,
+        version: int | None = None,
         rotation: _Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place a registered built-in component and return its editable instance.

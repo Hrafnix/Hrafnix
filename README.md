@@ -29,7 +29,7 @@ It's a Cargo workspace with these crates:
 ## Python API
 
 With [uv](https://docs.astral.sh/uv/) and the Rust toolchain installed, run
-these commands from the repository root. uv creates `.venv` with Python 3.9
+these commands from the repository root. uv creates `.venv` with Python 3.11
 or later and builds the local PyO3 bindings.
 
 ```sh
