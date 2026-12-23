@@ -4,9 +4,16 @@ use hrafnix_datastore::definition::{
 use pyo3::prelude::*;
 
 /// A declarative boolean constraint evaluated against document parameters and variables.
-#[pyclass(module = "hrafnix", frozen, get_all, eq, from_py_object)]
+#[pyclass(
+    module = "hrafnix",
+    name = "Constraint",
+    get_all,
+    set_all,
+    eq,
+    from_py_object
+)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Constraint {
+pub(super) struct PyConstraint {
     /// Boolean expression string.
     expression: String,
     /// Diagnostic message reported when the constraint evaluates to false.
@@ -14,7 +21,7 @@ pub(super) struct Constraint {
 }
 
 #[pymethods]
-impl Constraint {
+impl PyConstraint {
     /// Creates a new declarative constraint.
     #[new]
     const fn new(expression: String, message: String) -> Self {
@@ -23,9 +30,17 @@ impl Constraint {
             message,
         }
     }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Constraint(expression={:?}, message={:?})",
+            self.expression, self.message
+        )
+    }
 }
 
-impl Constraint {
+impl PyConstraint {
     /// Converts a datastore constraint definition into its Python representation.
     pub(super) fn from_domain(constraint: &ConstraintDefinition) -> Self {
         Self {

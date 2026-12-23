@@ -15,11 +15,13 @@ from hrafnix import (
     Constraint,
     Diagnostic,
     ForegroundDecoration,
+    GlobalSettings,
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
     Model,
     ModelSnapshot,
+    ParameterValues,
     Port,
     Project,
     Translations,
@@ -39,7 +41,11 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(get_type_hints(Model.validate)["return"], list[Diagnostic])
         self.assertIs(get_type_hints(Model.copy_to_project)["project"], Project)
         self.assertIs(get_type_hints(Component.copy_to_project)["project"], Project)
-        self.assertIn("parameters", get_type_hints(Component.add_builtin_component))
+        self.assertIs(get_type_hints(Model.global_settings)["return"], GlobalSettings)
+        self.assertIs(
+            get_type_hints(Component.update_component_parameters)["parameters"],
+            ParameterValues,
+        )
 
         for cls in (Project, Model, Component):
             for name, member in vars(cls).items():
@@ -64,14 +70,10 @@ class DesignTests(unittest.TestCase):
         model.name = "Spring-mass oscillator"
         model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
         model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
-        model.add_builtin_component(
-            "mass",
-            "mechanical",
-            "mass",
-            1,
-            (160, 0),
-            parameters={"p_initial_position": "0.1"},
-        )
+        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        mass.parameters["p_initial_position"] = "0.1"
+        model.update_component(mass)
+
         model.connect(("support", "mechanical"), ("spring", "a"))
         model.connect(("spring", "b"), ("mass", "a"))
 
@@ -125,13 +127,17 @@ class DesignTests(unittest.TestCase):
 
         edited = Project.open(self.root).open_model("spring_mass.hxm")
         self.assertFalse(edited.is_dirty)
-        edited.set_component_parameters("mass", {"p_mass": "0.0"})
+        mass_params = edited.component("mass").parameters
+        mass_params["p_mass"] = "0.0"
+        edited.update_component_parameters("mass", mass_params)
         self.assertTrue(any(item.level == "Error" for item in edited.validate()))
 
-        edited.set_component_parameters(
-            "mass", {"p_mass": "2.0", "p_initial_position": "0.2"}
-        )
-        edited.set_component_parameters("spring", {"p_stiffness": "150.0"})
+        mass_params["p_mass"] = "2.0"
+        mass_params["p_initial_position"] = "0.2"
+        edited.update_component_parameters("mass", mass_params)
+        spring_params = edited.component("spring").parameters
+        spring_params["p_stiffness"] = "150.0"
+        edited.update_component_parameters("spring", spring_params)
         self.assertTrue(edited.is_dirty)
         self.assertEqual(edited.validate(), [])
         edited.save()
@@ -152,29 +158,32 @@ class DesignTests(unittest.TestCase):
     def test_component_definition_can_edit_nested_instances_and_connections(self):
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
-        component.add_builtin_component(
-            "support",
-            "mechanical",
-            "fixed_support",
-            1,
-            (0, 4),
-            parameters={"p_position": "0.1"},
+        support = component.add_builtin_component(
+            "support", "mechanical", "fixed_support", 1, (0, 4)
         )
-        component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        support.parameters["p_position"] = "0.1"
+        component.update_component(support)
+
+        mass = component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
         component.connect(("support", "mechanical"), ("mass", "a"))
-        component.set_component_parameters("mass", {"p_mass": "2.0"})
+        mass_params = mass.parameters
+        mass_params["p_mass"] = "2.0"
+        mass_params.set_units("p_initial_position", "u_length_centimeter")
+        component.update_component_parameters("mass", mass_params)
         self.assertEqual(component.validate(), [])
         component.check_component_sources()
         component.save()
 
         with self.assertRaises(KeyError):
-            component.set_component_parameters(
-                "mass", {"p_mass": "3.0", "p_unknown": "4.0"}
-            )
+            mass_params["p_unknown"] = "4.0"
         self.assertFalse(component.is_dirty)
 
         reopened = project.open_component("supported_mass.hxc")
         self.assertEqual(reopened.validate(), [])
+        self.assertEqual(
+            reopened.component("mass").parameters.units("p_initial_position"),
+            "u_length_centimeter",
+        )
         saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))[
             "component"
         ]
@@ -197,15 +206,15 @@ class DesignTests(unittest.TestCase):
     def test_invalid_component_parameter_edit_leaves_model_unchanged(self):
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        support = model.add_builtin_component(
+            "support", "mechanical", "fixed_support", 1, (0, 4)
+        )
         model.save()
 
         with self.assertRaises(HrafnixError):
-            model.set_component_parameters("missing", {"p_position": "1.0"})
+            model.update_component_parameters("missing", support.parameters)
         with self.assertRaises(KeyError):
-            model.set_component_parameters(
-                "support", {"p_position": "1.0", "p_unknown": "2.0"}
-            )
+            support.parameters["p_unknown"] = "2.0"
         self.assertFalse(model.is_dirty)
 
     def test_failed_placement_and_connection_leave_model_unchanged(self):
@@ -216,10 +225,6 @@ class DesignTests(unittest.TestCase):
 
         with self.assertRaises(HrafnixError):
             model.add_builtin_component("mass", "mechanical", "mass", 999, (80, 0))
-        with self.assertRaises(KeyError):
-            model.add_builtin_component(
-                "mass", "mechanical", "mass", 1, (80, 0), parameters={"p_missing": "1"}
-            )
         with self.assertRaises(HrafnixError):
             model.connect(("support", "mechanical"), ("mass", "a"))
         self.assertFalse(model.is_dirty)
@@ -432,30 +437,30 @@ class DesignTests(unittest.TestCase):
                     "spring", "mechanical", "linear_spring", 1, (80, 4)
                 )
                 doc.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
-                doc.connect(("support", "mechanical"), ("spring", "a"))
-
-                (wire,) = doc.connections()
+                wire = doc.connect(("support", "mechanical"), ("spring", "a"))
                 self.assertIsInstance(wire, Connection)
                 self.assertEqual(wire.source, ("support", "mechanical"))
                 self.assertEqual(wire.destination, ("spring", "a"))
                 self.assertEqual(wire.midpoints, [])
 
-                doc.set_connection_midpoints(
-                    ("support", "mechanical"),
-                    ("spring", "a"),
-                    [(40, 4), (40, 4), (60, 4)],
-                )
+                wire.midpoints = [(40, 4), (40, 4), (60, 4)]
+                doc.update_connection(wire)
                 (routed,) = doc.connections()
                 self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
 
-                doc.set_connection_endpoints(
-                    ("support", "mechanical"),
-                    ("spring", "a"),
-                    ("support", "mechanical"),
-                    ("mass", "a"),
-                )
+                routed.destination = ("mass", "a")
+                routed.midpoints = [(40, 8), (80, 8)]
+                doc.update_connection(routed)
                 (reconnected,) = doc.connections()
                 self.assertEqual(reconnected.destination, ("mass", "a"))
+                self.assertEqual(reconnected.midpoints, [(40, 8), (80, 8)])
+
+                invalid = doc.connections()[0]
+                invalid.destination = ("missing", "a")
+                invalid.midpoints = [(10, 10)]
+                with self.assertRaises(HrafnixError):
+                    doc.update_connection(invalid)
+                self.assertEqual(doc.connections(), [reconnected])
 
                 removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
                 self.assertEqual(removed, reconnected)
@@ -476,14 +481,11 @@ class DesignTests(unittest.TestCase):
                 doc.add_builtin_component(
                     "support", "mechanical", "fixed_support", 1, (0, 4), rotation=90
                 )
-                doc.add_builtin_component(
-                    "mass",
-                    "mechanical",
-                    "mass",
-                    1,
-                    (80, 0),
-                    parameters={"p_mass": "3.0"},
+                mass = doc.add_builtin_component(
+                    "mass", "mechanical", "mass", 1, (80, 0)
                 )
+                mass.parameters["p_mass"] = "3.0"
+                doc.update_component(mass)
                 doc.connect(("support", "mechanical"), ("mass", "a"))
 
                 support = doc.component("support")
@@ -497,21 +499,22 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(support.position, (0, 4))
                 self.assertEqual(support.rotation, 90)
                 self.assertEqual(support.port_ids, ["mechanical"])
-
                 mass = doc.component("mass")
+                self.assertIsInstance(mass.parameters, ParameterValues)
                 self.assertEqual(mass.parameters["p_mass"], "3.0")
                 self.assertEqual(
                     [item.id for item in doc.components()], ["support", "mass"]
                 )
 
-                doc.move_component("support", (10, 20))
-                doc.rotate_component("support", 180)
+                support.position = (10, 20)
+                support.rotation = 180
+                doc.update_component(support)
                 moved = doc.component("support")
                 self.assertEqual(moved.position, (10, 20))
                 self.assertEqual(moved.rotation, 180)
 
                 with self.assertRaises(ValueError):
-                    doc.rotate_component("support", 45)
+                    support.rotation = 45  # type: ignore[assignment]
                 with self.assertRaises(ValueError):
                     doc.add_builtin_component(
                         "bad", "mechanical", "mass", 1, (0, 0), rotation=45
@@ -558,9 +561,12 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         block = project.open_component("spring_mass_block.hxc")
-        block.set_gui_metadata(48, 32, "spring_mass.svg")
         gui = block.gui_metadata()
         self.assertIsInstance(gui, GuiMetadata)
+        gui.width = 48
+        gui.height = 32
+        gui.icon = "spring_mass.svg"
+        block.update_gui_metadata(gui)
         self.assertEqual((gui.width, gui.height, gui.icon), (48, 32, "spring_mass.svg"))
         block.save()
 
@@ -568,10 +574,13 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(reopened.gui_metadata(), gui)
         self.assertEqual(reopened.validate(), [])
 
-        with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32)  # ty: ignore[missing-argument]
-        with self.assertRaises(TypeError):
-            reopened.set_gui_metadata(48, 32, None)  # ty: ignore[invalid-argument-type]
+        self.assertIsNone(GuiMetadata(48, 32).icon)
+        gui.icon = None
+        block.update_gui_metadata(gui)
+        self.assertIsNone(block.gui_metadata().icon)
+        self.assertEqual(
+            repr(block.gui_metadata()), "GuiMetadata(width=48, height=32, icon=None)"
+        )
 
     def test_placement_requires_definition_from_destination_project(self):
         source = Project.create(self.root / "source", "source-project")
@@ -599,17 +608,21 @@ class DesignTests(unittest.TestCase):
 
         block = project.open_component("ports.hxc")
         block.add_port(
-            "mount",
-            "Mount",
-            "power",
-            domain="translational_mechanical",
-            location=(0, 16),
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 16),
+            )
         )
-        block.add_port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        block.add_port(
+            Port("extra", "Extra", "input", domain="signal", location=(48, 16))
+        )
         with self.assertRaises(ValueError):
-            block.add_port("bad", "Bad", "power")
+            Port("bad", "Bad", "power")
         with self.assertRaises(ValueError):
-            block.add_port("bad", "Bad", "petri-net", domain="signal")
+            Port("bad", "Bad", "petri-net", domain="signal")
 
         mount = block.port("mount")
         self.assertIsInstance(mount, Port)
@@ -619,14 +632,19 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(mount.location, (0, 16))
         self.assertFalse(mount.required)
 
-        block.update_port("extra", role="output")
+        extra = block.port("extra")
+        extra.role = "output"
+        block.update_port(extra)
         self.assertEqual(
             (block.port("extra").role, block.port("extra").domain), ("output", "signal")
         )
+        extra.role = "power"
         with self.assertRaises(ValueError):
-            block.update_port("extra", role="power")
+            block.update_port(extra)
 
-        block.update_port("mount", display_name="Anchor", location=(0, 12))
+        mount.display_name = "Anchor"
+        mount.location = (0, 12)
+        block.update_port(mount)
         self.assertEqual(block.port("mount").display_name, "Anchor")
         self.assertEqual(block.port("mount").location, (0, 12))
 
@@ -635,26 +653,71 @@ class DesignTests(unittest.TestCase):
         removed_port = block.remove_port("extra")
         self.assertEqual(removed_port.id, "extra")
 
+    def test_update_port_preserves_required_without_dirtying_saved_component(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("wired.hxc")
+        block.add_port(
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 10),
+            )
+        )
+        block.add_interface_component(InterfaceComponent("if_mount", "mount", (0, 0)))
+        block.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        block.connect(("if_mount", "mount"), ("mass", "a"))
+        block.save()
+
+        self.assertFalse(block.is_dirty)
+        self.assertTrue(block.port("mount").required)
+        block.update_port(block.port("mount"))
+        self.assertFalse(block.is_dirty)
+        self.assertTrue(block.port("mount").required)
+
+        reopened = Project.open(self.root).open_component("wired.hxc")
+        self.assertFalse(reopened.is_dirty)
+        self.assertTrue(reopened.port("mount").required)
+        reopened.update_port(
+            Port(
+                "mount",
+                "Mount",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 10),
+            )
+        )
+        self.assertFalse(reopened.is_dirty)
+        self.assertTrue(reopened.port("mount").required)
+
     def test_edit_component_interface_components(self):
         project = Project.create(self.root, "example")
         project.save()
 
         block = project.open_component("spring_mass_block.hxc")
         block.add_port(
-            "anchor",
-            "Anchor",
-            "power",
-            domain="translational_mechanical",
-            location=(0, 12),
+            Port(
+                "anchor",
+                "Anchor",
+                "power",
+                domain="translational_mechanical",
+                location=(0, 12),
+            )
         )
-        block.add_interface_component("if_anchor", "anchor", (0, 4), rotation=90)
-        iface = block.interface_component("if_anchor")
+        iface = block.add_interface_component(
+            InterfaceComponent("if_anchor", "anchor", (0, 4), rotation=90)
+        )
         self.assertIsInstance(iface, InterfaceComponent)
         self.assertEqual(
             (iface.id, iface.port, iface.position, iface.rotation),
             ("if_anchor", "anchor", (0, 4), 90),
         )
-        block.update_interface_component("if_anchor", position=(0, 8), rotation=0)
+        iface.position = (0, 8)
+        iface.rotation = 0
+        block.update_interface_component(iface)
         block.rename_interface_component("if_anchor", "anchor_node")
         self.assertEqual(
             [item.id for item in block.interface_components()], ["anchor_node"]
@@ -671,7 +734,17 @@ class DesignTests(unittest.TestCase):
         self.assertTrue(block.ports()[0].required)
         self.assertTrue(block.snapshot().ports[0].required)
         self.assertFalse(unwired_snapshot.ports[0].required)
-        self.assertTrue(block.fork().remove_port("anchor").required)
+        removed_required = block.fork().remove_port("anchor")
+        self.assertTrue(removed_required.required)
+        other = project.open_component("reused_port.hxc")
+        readded = other.add_port(removed_required)
+        self.assertFalse(readded.required)
+        self.assertFalse(other.port("anchor").required)
+        other.save()
+        saved_other = json.loads(Path(other.file_path).read_text(encoding="utf-8"))[
+            "component"
+        ]
+        self.assertFalse(saved_other["ports"][0]["required"])
         self.assertEqual(block.validate(), [])
         block.save()
         reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
@@ -767,9 +840,11 @@ class DesignTests(unittest.TestCase):
         component = project.open_component("snap.hxc")
         component.name = "Initial component"
         component.add_port(
-            "anchor", "Anchor", "power", domain="translational_mechanical"
+            Port("anchor", "Anchor", "power", domain="translational_mechanical")
         )
-        component.add_interface_component("if_anchor", "anchor", (0, 0))
+        component.add_interface_component(
+            InterfaceComponent("if_anchor", "anchor", (0, 0))
+        )
         component.save()
 
         comp_snap = component.snapshot()
@@ -800,29 +875,34 @@ class DesignTests(unittest.TestCase):
         project.save()
 
         model = project.open_model("timing.hxm")
-        defaults = model.global_settings()
-        self.assertEqual(defaults["g_start_time"], "0.0")
-        self.assertEqual(defaults["g_stop_time"], "10.0")
-        self.assertEqual(defaults["g_time_step"], "0.001")
-        self.assertEqual(model.global_setting_units()["g_time_step"], "u_time_second")
+        settings = model.global_settings()
+        self.assertIsInstance(settings, GlobalSettings)
+        self.assertEqual(settings["g_start_time"], "0.0")
+        self.assertEqual(settings["g_stop_time"], "10.0")
+        self.assertEqual(settings["g_time_step"], "0.001")
+        self.assertEqual(settings.units("g_time_step"), "u_time_second")
         model.save()
 
         with self.assertRaises(KeyError):
-            model.set_global_settings({"g_stop_time": "20.0", "g_missing": "1.0"})
+            settings["g_missing"] = "1.0"
         self.assertFalse(model.is_dirty)
 
-        model.set_global_settings({"g_stop_time": "5.0", "g_time_step": "10.0"})
-        model.set_global_setting_units({"g_time_step": "u_time_millisecond"})
+        settings["g_stop_time"] = "5.0"
+        settings["g_time_step"] = "10.0"
+        settings.set_units("g_time_step", "u_time_millisecond")
+        model.update_global_settings(settings)
         self.assertEqual(model.validate(), [])
         snap = model.snapshot()
         self.assertEqual(snap.global_settings["g_stop_time"], "5.0")
-        self.assertEqual(snap.global_setting_units["g_time_step"], "u_time_millisecond")
+        self.assertEqual(
+            snap.global_settings.units("g_time_step"), "u_time_millisecond"
+        )
         model.save()
 
         reopened = Project.open(self.root).open_model("timing.hxm")
         self.assertEqual(reopened.global_settings()["g_stop_time"], "5.0")
         self.assertEqual(
-            reopened.global_setting_units()["g_time_step"], "u_time_millisecond"
+            reopened.global_settings().units("g_time_step"), "u_time_millisecond"
         )
 
     def test_edit_constraints_for_models_and_components(self):
@@ -833,23 +913,25 @@ class DesignTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
                 constraint = Constraint("false", "Must hold.")
-                doc.set_constraints([constraint])
+                doc.update_constraints([constraint])
                 self.assertEqual(doc.constraints(), [constraint])
                 diagnostics = doc.validate()
                 self.assertTrue(
                     any("Must hold." in item.message for item in diagnostics)
                 )
 
-                ok_constraint = Constraint("true", "Always holds.")
-                doc.set_constraints([ok_constraint])
+                (fetched,) = doc.constraints()
+                fetched.expression = "true"
+                fetched.message = "Always holds."
+                doc.update_constraints([fetched])
                 self.assertEqual(doc.validate(), [])
 
                 snap = doc.snapshot()
-                self.assertEqual(snap.constraints, [ok_constraint])
+                self.assertEqual(snap.constraints, [fetched])
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
-                self.assertEqual(reopened.constraints(), [ok_constraint])
+                self.assertEqual(reopened.constraints(), [fetched])
 
     def test_edit_translations_for_models_and_components(self):
         project = Project.create(self.root, "example")
@@ -858,8 +940,11 @@ class DesignTests(unittest.TestCase):
         for kind, filename in (("model", "i18n.hxm"), ("component", "i18n.hxc")):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
-                translations = Translations("en", {"Hello": {"de": "Hallo"}})
-                doc.set_translations(translations)
+                translations = doc.translations()
+                self.assertIsInstance(translations, Translations)
+                translations.language = "en"
+                translations.set_entry("Hello", "de", "Hallo")
+                doc.update_translations(translations)
                 self.assertEqual(doc.translations(), translations)
 
                 snap = doc.snapshot()
@@ -879,17 +964,19 @@ class DesignTests(unittest.TestCase):
         for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
-                label = ForegroundDecoration.from_text(
-                    "title", (10, 20), (100, 30), "Oscillator", 1400
+                label = doc.add_foreground_decoration(
+                    ForegroundDecoration.from_text(
+                        "title", (10, 20), (100, 30), "Oscillator", 1400
+                    )
                 )
-                diagram = ForegroundDecoration.from_image(
-                    "diagram", (10, 60), (80, 40), "diagram.png", "cover"
+                diagram = doc.add_foreground_decoration(
+                    ForegroundDecoration.from_image(
+                        "diagram", (10, 60), (80, 40), "diagram.png", "cover"
+                    )
                 )
-                frame = BackgroundDecoration.from_frame("box", (0, 0), (200, 120))
-
-                doc.add_foreground_decoration(label)
-                doc.add_foreground_decoration(diagram)
-                doc.add_background_decoration(frame)
+                frame = doc.add_background_decoration(
+                    BackgroundDecoration.from_frame("box", (0, 0), (200, 120))
+                )
 
                 with self.assertRaises(HrafnixError):
                     doc.add_background_decoration(
@@ -897,21 +984,22 @@ class DesignTests(unittest.TestCase):
                     )
 
                 self.assertEqual(doc.foreground_decoration("title"), label)
+                self.assertEqual(doc.foreground_decoration("diagram"), diagram)
                 self.assertEqual(doc.background_decoration("box"), frame)
 
-                updated_label = ForegroundDecoration.from_text(
-                    "title", (12, 24), (110, 32), "Spring-Mass", 1600
-                )
-                doc.update_foreground_decoration(updated_label)
+                label.position = (12, 24)
+                label.dimensions = (110, 32)
+                label.text = "Spring-Mass"
+                label.font_size = 1600
+                doc.update_foreground_decoration(label)
                 doc.rename_foreground_decoration("title", "heading")
                 self.assertEqual(
                     doc.foreground_decoration("heading").text, "Spring-Mass"
                 )
 
-                updated_frame = BackgroundDecoration.from_frame(
-                    "box", (5, 5), (220, 140)
-                )
-                doc.update_background_decoration(updated_frame)
+                frame.position = (5, 5)
+                frame.dimensions = (220, 140)
+                doc.update_background_decoration(frame)
                 doc.rename_background_decoration("box", "panel")
                 self.assertEqual(
                     doc.background_decoration("panel").dimensions, (220, 140)
@@ -937,6 +1025,32 @@ class DesignTests(unittest.TestCase):
                 removed_bg = doc.remove_background_decoration("panel")
                 self.assertEqual(removed_bg.id, "panel")
                 self.assertEqual(doc.background_decorations(), [])
+
+    def test_repr_and_diagnostic_equality(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("repr.hxm")
+        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (0, 0))
+        self.assertIn("Project(", repr(project))
+        self.assertIn("Model(", repr(model))
+        self.assertIn("ComponentInstance(", repr(mass))
+        mass.parameters["p_mass"] = "3.0"
+        self.assertNotEqual(mass, model.component("mass"))
+        model.update_component(mass)
+        self.assertEqual(mass, model.component("mass"))
+        self.assertIn("ParameterValues(", repr(mass.parameters))
+        self.assertIn("GlobalSettings(", repr(model.global_settings()))
+        model.update_constraints([Constraint("false", "Broken")])
+        self.assertEqual(model.validate(), model.validate())
+        self.assertIn("Diagnostic(", repr(model.validate()[0]))
+
+    def test_optional_fields_repr_like_python(self):
+        port = Port("a", "A", "petri-net")
+        self.assertEqual(
+            repr(port),
+            'Port(id="a", display_name="A", role="petri-net", domain=None, '
+            "location=(0, 0), required=False)",
+        )
+        self.assertNotIn("Some(", repr(Port("b", "B", "input", domain="signal")))
 
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()

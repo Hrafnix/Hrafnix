@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, NoReturn, Optional, final
+from typing import Literal, NoReturn, final
 
 from . import _component, _internal, _project
 
@@ -80,51 +80,43 @@ class Model:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
-    def global_settings(self, /) -> dict[str, str]:
-        """Return the model's canonical global setting expressions."""
+    def global_settings(self, /) -> _internal.GlobalSettings:
+        """Return the model's editable global settings."""
         return self._inner.global_settings()
 
-    def global_setting_units(self, /) -> dict[str, str]:
-        """Return selected unit IDs for unit-bearing global settings."""
-        return self._inner.global_setting_units()
-
-    def set_global_settings(self, /, settings: dict[str, str]) -> None:
-        """Update one or more canonical global setting expressions atomically."""
-        self._inner.set_global_settings(settings)
-
-    def set_global_setting_units(self, /, units: dict[str, str]) -> None:
-        """Update selected unit IDs for unit-bearing global settings atomically."""
-        self._inner.set_global_setting_units(units)
+    def update_global_settings(self, /, settings: _internal.GlobalSettings) -> None:
+        """Merge edited global settings back into the model."""
+        self._inner.update_global_settings(settings)
 
     def constraints(self, /) -> list[_internal.Constraint]:
         """Return the model's declarative constraints."""
         return self._inner.constraints()
 
-    def set_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+    def update_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
         """Replace the model's declarative constraints."""
-        self._inner.set_constraints(constraints)
+        self._inner.update_constraints(constraints)
 
     def translations(self, /) -> _internal.Translations:
-        """Return the model's source language and translations."""
+        """Return the model's editable source language and translations."""
         return self._inner.translations()
 
-    def set_translations(self, /, translations: _internal.Translations) -> None:
+    def update_translations(self, /, translations: _internal.Translations) -> None:
         """Replace the model's source language and translations."""
-        self._inner.set_translations(translations)
+        self._inner.update_translations(translations)
 
     def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
-        """Return snapshots of all foreground decorations in the model."""
+        """Return editable snapshots of all foreground decorations in the model."""
         return self._inner.foreground_decorations()
 
     def foreground_decoration(self, /, id: str) -> _internal.ForegroundDecoration:
-        """Return a snapshot of one foreground decoration by ID."""
+        """Return an editable snapshot of one foreground decoration by ID."""
         return self._inner.foreground_decoration(id)
 
     def add_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
-    ) -> None:
-        """Add a foreground decoration to the model."""
-        self._inner.add_foreground_decoration(decoration)
+    ) -> _internal.ForegroundDecoration:
+        """Add a foreground decoration to the model and return it."""
+        return self._inner.add_foreground_decoration(decoration)
 
     def update_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
@@ -143,18 +135,18 @@ class Model:
         return self._inner.remove_foreground_decoration(id)
 
     def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
-        """Return snapshots of all background decorations in the model."""
+        """Return editable snapshots of all background decorations in the model."""
         return self._inner.background_decorations()
 
     def background_decoration(self, /, id: str) -> _internal.BackgroundDecoration:
-        """Return a snapshot of one background decoration by ID."""
+        """Return an editable snapshot of one background decoration by ID."""
         return self._inner.background_decoration(id)
 
     def add_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration
-    ) -> None:
-        """Add a background decoration to the model."""
-        self._inner.add_background_decoration(decoration)
+    ) -> _internal.BackgroundDecoration:
+        """Add a background decoration to the model and return it."""
+        return self._inner.add_background_decoration(decoration)
 
     def update_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration
@@ -173,11 +165,11 @@ class Model:
         return self._inner.remove_background_decoration(id)
 
     def components(self, /) -> list[_internal.ComponentInstance]:
-        """Return snapshots of all component instances in the model."""
+        """Return editable snapshots of all component instances in the model."""
         return self._inner.components()
 
     def component(self, /, instance_id: str) -> _internal.ComponentInstance:
-        """Return a snapshot of one component instance by ID."""
+        """Return an editable snapshot of one component instance by ID."""
         return self._inner.component(instance_id)
 
     def add_builtin_component(
@@ -190,17 +182,15 @@ class Model:
         position: tuple[int, int],
         *,
         rotation: _Rotation = 0,
-        parameters: Optional[dict[str, str]] = None,
-    ) -> None:
-        """Place a registered built-in with optional rotation and numeric overrides."""
-        self._inner.add_builtin_component(
+    ) -> _internal.ComponentInstance:
+        """Place a registered built-in component and return its editable instance."""
+        return self._inner.add_builtin_component(
             instance_id,
             plugin,
             component_key,
             version,
             position,
             rotation=rotation,
-            parameters=parameters,
         )
 
     def add_component(
@@ -211,24 +201,24 @@ class Model:
         position: tuple[int, int],
         *,
         rotation: _Rotation = 0,
-        parameters: Optional[dict[str, str]] = None,
-    ) -> None:
-        """Place an instance of a component definition from this project."""
-        self._inner.add_component(
+    ) -> _internal.ComponentInstance:
+        """Place an instance of a component definition from this project and return it."""
+        return self._inner.add_component(
             instance_id,
             component._inner,
             position,
             rotation=rotation,
-            parameters=parameters,
         )
 
-    def move_component(self, /, instance_id: str, position: tuple[int, int]) -> None:
-        """Move an existing component instance to a new drawing position."""
-        self._inner.move_component(instance_id, position)
+    def update_component(self, /, component: _internal.ComponentInstance) -> None:
+        """Submit an edited component instance back to the model."""
+        self._inner.update_component(component)
 
-    def rotate_component(self, /, instance_id: str, rotation: _Rotation) -> None:
-        """Rotate an existing component instance to 0, 90, 180, or 270 degrees."""
-        self._inner.rotate_component(instance_id, rotation)
+    def update_component_parameters(
+        self, /, instance_id: str, parameters: _internal.ParameterValues
+    ) -> None:
+        """Merge edited parameter values into an existing component instance."""
+        self._inner.update_component_parameters(instance_id, parameters)
 
     def rename_component(self, /, instance_id: str, new_id: str) -> None:
         """Rename an existing component instance and rewrite its connections."""
@@ -242,48 +232,25 @@ class Model:
         """Refresh an instance from its source definition; return removed wires."""
         return self._inner.refresh_component(instance_id)
 
-    def set_component_parameters(
-        self, /, instance_id: str, parameters: dict[str, str]
-    ) -> None:
-        """Update numeric parameter expressions on an existing instance."""
-        self._inner.set_component_parameters(instance_id, parameters)
-
     def connections(self, /) -> list[_internal.Connection]:
-        """Return snapshots of all connections in the model."""
+        """Return editable snapshots of all connections in the model."""
         return self._inner.connections()
 
-    def connect(self, /, source: tuple[str, str], destination: tuple[str, str]) -> None:
-        """Connect two ports specified as (component ID, port ID) pairs."""
-        self._inner.connect(source, destination)
+    def connect(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> _internal.Connection:
+        """Connect two ports specified as (component ID, port ID) pairs and return it."""
+        return self._inner.connect(source, destination)
+
+    def update_connection(self, /, connection: _internal.Connection) -> None:
+        """Submit an edited connection (endpoints and/or midpoints) back to the model."""
+        self._inner.update_connection(connection)
 
     def disconnect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> _internal.Connection:
         """Remove and return the connection matching the directed endpoints."""
         return self._inner.disconnect(source, destination)
-
-    def set_connection_endpoints(
-        self,
-        /,
-        source: tuple[str, str],
-        destination: tuple[str, str],
-        new_source: tuple[str, str],
-        new_destination: tuple[str, str],
-    ) -> None:
-        """Reconnect an existing connection to new endpoints."""
-        self._inner.set_connection_endpoints(
-            source, destination, new_source, new_destination
-        )
-
-    def set_connection_midpoints(
-        self,
-        /,
-        source: tuple[str, str],
-        destination: tuple[str, str],
-        midpoints: list[tuple[int, int]],
-    ) -> None:
-        """Update the drawing midpoints on an existing connection."""
-        self._inner.set_connection_midpoints(source, destination, midpoints)
 
     def save(self, /) -> None:
         """Save the document to its current path."""
@@ -326,3 +293,6 @@ class Model:
     def check_component_sources(self, /) -> None:
         """Check immediate component source references against their definitions."""
         self._inner.check_component_sources()
+
+    def __repr__(self) -> str:
+        return repr(self._inner)

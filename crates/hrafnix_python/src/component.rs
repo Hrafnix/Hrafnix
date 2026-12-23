@@ -1,21 +1,21 @@
-use super::constraint::Constraint;
-use super::decoration::{BackgroundDecoration, ForegroundDecoration};
+use super::constraint::PyConstraint;
+use super::datastore::PyParameterValues;
+use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
 use super::diagnostics::{
-    Diagnostic, collector_error, message_error, standalone_message_error, validation_mode,
+    PyDiagnostic, collector_error, message_error, standalone_message_error, validation_mode,
 };
 use super::instance::{
-    ComponentInstance, Connection, builtin_key, component_edit_error, connection_endpoint,
-    positions, rotation_from_degrees, with_numeric_parameters,
+    PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
+    rotation_from_degrees,
 };
 use super::project::PyProject;
-use super::translations::Translations;
+use super::repr_option;
+use super::translations::PyTranslations;
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_design::component::Component;
+use hrafnix_design::component::{Component, ComponentEditError};
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::{
-    self, Dimension, GuiMetadata as DomainGuiMetadata,
-    InterfaceComponent as DomainInterfaceComponent, Port as DomainPort, PortGuiMetadata,
-    PortLocation, Position,
+    self, Dimension, GuiMetadata, InterfaceComponent, Port, PortGuiMetadata, PortLocation, Position,
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
@@ -26,10 +26,10 @@ use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use std::collections::BTreeMap;
 
-/// An immutable snapshot of an exposed component port.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// An editable detached exposed component port. Submit edits via `add_port()` or `update_port()`.
+#[pyclass(module = "hrafnix", name = "Port", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct Port {
+pub(super) struct PyPort {
     /// Port identifier.
     id: String,
     /// Human-readable display name.
@@ -44,9 +44,79 @@ pub(super) struct Port {
     required: bool,
 }
 
-impl Port {
+#[pymethods]
+impl PyPort {
+    /// Creates a new exposed port definition ready to pass to `add_port()`.
+    #[new]
+    #[pyo3(signature = (id, display_name, role, *, domain = None, location = (0, 0)))]
+    fn new(
+        id: String,
+        display_name: String,
+        role: &str,
+        domain: Option<&str>,
+        location: (u16, u16),
+    ) -> PyResult<Self> {
+        let port_type = parse_port_type(role, domain)?;
+        Ok(Self {
+            id,
+            display_name,
+            role: port_type.as_str().to_owned(),
+            domain: port_domain(port_type).map(str::to_owned),
+            location,
+            required: false,
+        })
+    }
+
+    /// Sets the human-readable display name.
+    #[setter]
+    fn set_display_name(&mut self, display_name: String) {
+        self.display_name = display_name;
+    }
+
+    /// Sets the connection role identifier.
+    #[setter]
+    fn set_role(&mut self, role: String) {
+        self.role = role;
+    }
+
+    /// Sets the signal or power domain identifier.
+    #[setter]
+    fn set_domain(&mut self, domain: Option<String>) {
+        self.domain = domain;
+    }
+
+    /// Sets the icon-local drawing coordinates `(x, y)`.
+    #[setter]
+    const fn set_location(&mut self, location: (u16, u16)) {
+        self.location = location;
+    }
+
+    /// Updates `(role, domain)` atomically and validates that the pair is valid.
+    #[pyo3(signature = (role, domain = None))]
+    fn set_type(&mut self, role: &str, domain: Option<&str>) -> PyResult<()> {
+        let port_type = parse_port_type(role, domain)?;
+        port_type.as_str().clone_into(&mut self.role);
+        self.domain = port_domain(port_type).map(str::to_owned);
+        Ok(())
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Port(id={:?}, display_name={:?}, role={:?}, domain={}, location={:?}, required={})",
+            self.id,
+            self.display_name,
+            self.role,
+            repr_option(self.domain.as_deref()),
+            self.location,
+            if self.required { "True" } else { "False" }
+        )
+    }
+}
+
+impl PyPort {
     /// Converts a domain port snapshot into its Python representation.
-    fn from_domain(port: &DomainPort, required: bool) -> Self {
+    fn from_domain(port: &Port, required: bool) -> Self {
         let port_type = port.port_type();
         let domain = port_domain(port_type).map(str::to_owned);
         let location = port.gui_metadata().location();
@@ -69,12 +139,38 @@ impl Port {
             .map(|port| Self::from_domain(&port.into(), port.required()))
             .collect())
     }
+
+    /// Converts this Python port into a domain [`Port`], validating key and `(role, domain)`.
+    fn to_domain(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+    ) -> PyResult<Port> {
+        self.to_domain_with_required(translations, self.required)
+    }
+
+    /// Converts this Python port into a domain [`Port`] with an explicit stored `required` flag.
+    fn to_domain_with_required(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+        required: bool,
+    ) -> PyResult<Port> {
+        let id = PortKey::new(self.id.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let port_type = parse_port_type(&self.role, self.domain.as_deref())?;
+        Ok(Port::new(
+            id,
+            self.display_name.as_str().into(),
+            port_type,
+            PortGuiMetadata::new(PortLocation::new(self.location.0, self.location.1)),
+            required,
+        ))
+    }
 }
 
-/// An immutable snapshot of an internal interface component bound to an exposed port.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// An editable detached internal interface component bound to an exposed port.
+#[pyclass(module = "hrafnix", name = "InterfaceComponent", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct InterfaceComponent {
+pub(super) struct PyInterfaceComponent {
     /// Internal node identifier.
     id: String,
     /// Bound exposed port identifier.
@@ -85,9 +181,52 @@ pub(super) struct InterfaceComponent {
     rotation: u16,
 }
 
-impl InterfaceComponent {
+#[pymethods]
+impl PyInterfaceComponent {
+    /// Creates a new interface component ready to pass to `add_interface_component()`.
+    #[new]
+    #[pyo3(signature = (id, port, position, *, rotation = 0))]
+    fn new(id: String, port: String, position: (i32, i32), rotation: i32) -> PyResult<Self> {
+        let rotation = rotation_from_degrees(rotation)?;
+        Ok(Self {
+            id,
+            port,
+            position,
+            rotation: rotation.degrees(),
+        })
+    }
+
+    /// Sets the bound exposed port identifier.
+    #[setter]
+    fn set_port(&mut self, port: String) {
+        self.port = port;
+    }
+
+    /// Sets the position inside the component canvas.
+    #[setter]
+    const fn set_position(&mut self, position: (i32, i32)) {
+        self.position = position;
+    }
+
+    /// Sets the clockwise rotation in degrees (`0`, `90`, `180`, or `270`).
+    #[setter]
+    fn set_rotation(&mut self, rotation: i32) -> PyResult<()> {
+        self.rotation = rotation_from_degrees(rotation)?.degrees();
+        Ok(())
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "InterfaceComponent(id={:?}, port={:?}, position={:?}, rotation={})",
+            self.id, self.port, self.position, self.rotation
+        )
+    }
+}
+
+impl PyInterfaceComponent {
     /// Converts a domain interface component snapshot into its Python representation.
-    pub(super) fn from_domain(interface: &DomainInterfaceComponent) -> Self {
+    pub(super) fn from_domain(interface: &InterfaceComponent) -> Self {
         Self {
             id: interface.id().to_string(),
             port: interface.port().to_string(),
@@ -95,12 +234,30 @@ impl InterfaceComponent {
             rotation: interface.rotation().degrees(),
         }
     }
+
+    /// Converts this Python interface component into a domain [`InterfaceComponent`].
+    fn to_domain(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+    ) -> PyResult<InterfaceComponent> {
+        let id = ComponentKey::new(self.id.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let port = PortKey::new(self.port.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(i32::from(self.rotation))?;
+        Ok(InterfaceComponent::new(
+            id,
+            port,
+            Position::new(self.position.0, self.position.1),
+            rotation,
+        ))
+    }
 }
 
-/// An immutable snapshot of a component's drawing dimensions and icon reference.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// Editable drawing dimensions and icon reference for a component definition.
+#[pyclass(module = "hrafnix", name = "GuiMetadata", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct GuiMetadata {
+pub(super) struct PyGuiMetadata {
     /// Unrotated drawing width.
     width: u16,
     /// Unrotated drawing height.
@@ -109,9 +266,52 @@ pub(super) struct GuiMetadata {
     icon: Option<String>,
 }
 
-impl GuiMetadata {
+#[pymethods]
+impl PyGuiMetadata {
+    /// Creates component GUI metadata with drawing dimensions and an optional icon file
+    /// reference; `None` uses the built-in icon.
+    #[new]
+    #[pyo3(signature = (width, height, icon = None))]
+    const fn new(width: u16, height: u16, icon: Option<String>) -> Self {
+        Self {
+            width,
+            height,
+            icon,
+        }
+    }
+
+    /// Sets the unrotated drawing width.
+    #[setter]
+    const fn set_width(&mut self, width: u16) {
+        self.width = width;
+    }
+
+    /// Sets the unrotated drawing height.
+    #[setter]
+    const fn set_height(&mut self, height: u16) {
+        self.height = height;
+    }
+
+    /// Sets the relative icon file reference, or `None` to use the built-in icon.
+    #[setter]
+    fn set_icon(&mut self, icon: Option<String>) {
+        self.icon = icon;
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "GuiMetadata(width={}, height={}, icon={})",
+            self.width,
+            self.height,
+            repr_option(self.icon.as_deref())
+        )
+    }
+}
+
+impl PyGuiMetadata {
     /// Converts domain GUI metadata into its Python representation.
-    pub(super) fn from_domain(metadata: &DomainGuiMetadata) -> Self {
+    pub(super) fn from_domain(metadata: &GuiMetadata) -> Self {
         let icon = match metadata.icon() {
             Icon::File(path) => Some(path.to_string()),
             Icon::Builtin => None,
@@ -121,6 +321,15 @@ impl GuiMetadata {
             height: metadata.dimensions().height(),
             icon,
         }
+    }
+
+    /// Converts this Python GUI metadata into domain [`GuiMetadata`].
+    fn to_domain(&self) -> GuiMetadata {
+        let icon = match &self.icon {
+            Some(path) => Icon::File(Utf8PathBuf::from(path)),
+            None => Icon::Builtin,
+        };
+        GuiMetadata::new(Dimension::new(self.width, self.height), icon)
     }
 }
 
@@ -184,15 +393,15 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
 }
 
 /// An immutable point-in-time snapshot of a Hrafnix component definition.
-#[pyclass(module = "hrafnix", frozen, eq)]
+#[pyclass(module = "hrafnix", name = "ComponentSnapshot", frozen, eq)]
 #[derive(Debug, Clone, PartialEq)]
-pub(super) struct ComponentSnapshot {
+pub(super) struct PyComponentSnapshot {
     /// The underlying constant component snapshot.
     inner: constant::Component,
 }
 
 #[pymethods]
-impl ComponentSnapshot {
+impl PyComponentSnapshot {
     /// The component display name captured in the snapshot.
     #[getter]
     fn name(&self) -> String {
@@ -219,80 +428,91 @@ impl ComponentSnapshot {
 
     /// The component GUI metadata captured in the snapshot.
     #[getter]
-    fn gui_metadata(&self) -> GuiMetadata {
-        GuiMetadata::from_domain(self.inner.gui_metadata())
+    fn gui_metadata(&self) -> PyGuiMetadata {
+        PyGuiMetadata::from_domain(self.inner.gui_metadata())
     }
 
     /// Exposed ports captured in the snapshot.
     #[getter]
-    fn ports(&self) -> PyResult<Vec<Port>> {
-        Port::from_snapshot(&self.inner).map_err(standalone_message_error)
+    fn ports(&self) -> PyResult<Vec<PyPort>> {
+        PyPort::from_snapshot(&self.inner).map_err(standalone_message_error)
     }
 
     /// Interface components captured in the snapshot.
     #[getter]
-    fn interface_components(&self) -> Vec<InterfaceComponent> {
+    fn interface_components(&self) -> Vec<PyInterfaceComponent> {
         self.inner
             .interface_components()
             .iter()
-            .map(InterfaceComponent::from_domain)
+            .map(PyInterfaceComponent::from_domain)
             .collect()
     }
 
     /// Nested component instances captured in the snapshot.
     #[getter]
-    fn components(&self) -> Vec<ComponentInstance> {
+    fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
             .iter()
-            .map(ComponentInstance::from_domain)
+            .map(PyComponentInstance::from_domain)
             .collect()
     }
 
     /// Internal connections captured in the snapshot.
     #[getter]
-    fn connections(&self) -> Vec<Connection> {
+    fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
             .iter()
-            .map(Connection::from_domain)
+            .map(PyConnection::from_domain)
             .collect()
     }
 
     /// Declarative constraints captured in the snapshot.
     #[getter]
-    fn constraints(&self) -> Vec<Constraint> {
+    fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
             .iter()
-            .map(Constraint::from_domain)
+            .map(PyConstraint::from_domain)
             .collect()
     }
 
     /// Document translations captured in the snapshot.
     #[getter]
-    fn translations(&self) -> Translations {
-        Translations::from_domain(self.inner.translations())
+    fn translations(&self) -> PyTranslations {
+        PyTranslations::from_domain(self.inner.translations())
     }
 
     /// Foreground decorations captured in the snapshot.
     #[getter]
-    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+    fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
             .iter()
-            .map(ForegroundDecoration::from_domain)
+            .map(PyForegroundDecoration::from_domain)
             .collect()
     }
 
     /// Background decorations captured in the snapshot.
     #[getter]
-    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+    fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()
             .iter()
-            .map(BackgroundDecoration::from_domain)
+            .map(PyBackgroundDecoration::from_domain)
             .collect()
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "ComponentSnapshot(name={:?}, ports={}, components={}, connections={})",
+            self.name(),
+            self.inner.ports().len(),
+            self.inner.components().len(),
+            self.inner.connections().len()
+        )
     }
 }
 
@@ -406,56 +626,61 @@ impl PyComponent {
     }
 
     /// Returns the component's declarative constraints.
-    fn constraints(&self) -> Vec<Constraint> {
+    fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
             .iter()
-            .map(Constraint::from_domain)
+            .map(PyConstraint::from_domain)
             .collect()
     }
 
     /// Replaces the component's declarative constraints.
-    fn set_constraints(&self, constraints: Vec<Constraint>) {
+    fn update_constraints(&self, constraints: Vec<PyConstraint>) {
         self.inner
-            .set_constraint_definition(Constraint::to_definition(constraints));
+            .set_constraint_definition(PyConstraint::to_definition(constraints));
     }
 
     /// Returns the component's source language and translations.
-    fn translations(&self) -> Translations {
-        Translations::from_domain(&self.inner.translations())
+    fn translations(&self) -> PyTranslations {
+        PyTranslations::from_domain(&self.inner.translations())
     }
 
     /// Replaces the component's source language and translations.
-    fn set_translations(&self, translations: &Translations) {
+    fn update_translations(&self, translations: &PyTranslations) {
         self.inner.set_translations(translations.to_domain());
     }
 
     /// Returns snapshots of all foreground decorations in the component.
-    fn foreground_decorations(&self) -> Vec<ForegroundDecoration> {
+    fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
             .iter()
-            .map(ForegroundDecoration::from_domain)
+            .map(PyForegroundDecoration::from_domain)
             .collect()
     }
 
     /// Returns a snapshot of one foreground decoration by ID.
-    fn foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+    fn foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
         self.inner
             .foreground_decoration(id)
-            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Adds a foreground decoration to the component.
-    fn add_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+    /// Adds a foreground decoration to the component and returns it.
+    fn add_foreground_decoration(
+        &self,
+        decoration: &PyForegroundDecoration,
+    ) -> PyResult<PyForegroundDecoration> {
+        let domain = decoration.to_domain()?;
         self.inner
-            .add_foreground_decoration(decoration.to_domain()?)
+            .add_foreground_decoration(domain.clone())
+            .map(|()| PyForegroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Updates an existing foreground decoration matching the snapshot's ID.
-    fn update_foreground_decoration(&self, decoration: &ForegroundDecoration) -> PyResult<()> {
+    fn update_foreground_decoration(&self, decoration: &PyForegroundDecoration) -> PyResult<()> {
         self.inner
             .update_foreground_decoration(decoration.to_domain()?)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
@@ -469,39 +694,44 @@ impl PyComponent {
     }
 
     /// Removes and returns a foreground decoration by ID.
-    fn remove_foreground_decoration(&self, id: &str) -> PyResult<ForegroundDecoration> {
+    fn remove_foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
         self.inner
             .remove_foreground_decoration(id)
-            .map(|item| ForegroundDecoration::from_domain(&item))
+            .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Returns snapshots of all background decorations in the component.
-    fn background_decorations(&self) -> Vec<BackgroundDecoration> {
+    fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()
             .iter()
-            .map(BackgroundDecoration::from_domain)
+            .map(PyBackgroundDecoration::from_domain)
             .collect()
     }
 
     /// Returns a snapshot of one background decoration by ID.
-    fn background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+    fn background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
         self.inner
             .background_decoration(id)
-            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Adds a background decoration to the component.
-    fn add_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+    /// Adds a background decoration to the component and returns it.
+    fn add_background_decoration(
+        &self,
+        decoration: &PyBackgroundDecoration,
+    ) -> PyResult<PyBackgroundDecoration> {
+        let domain = decoration.to_domain()?;
         self.inner
-            .add_background_decoration(decoration.to_domain()?)
+            .add_background_decoration(domain.clone())
+            .map(|()| PyBackgroundDecoration::from_domain(&domain))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Updates an existing background decoration matching the snapshot's ID.
-    fn update_background_decoration(&self, decoration: &BackgroundDecoration) -> PyResult<()> {
+    fn update_background_decoration(&self, decoration: &PyBackgroundDecoration) -> PyResult<()> {
         self.inner
             .update_background_decoration(decoration.to_domain()?)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
@@ -515,34 +745,31 @@ impl PyComponent {
     }
 
     /// Removes and returns a background decoration by ID.
-    fn remove_background_decoration(&self, id: &str) -> PyResult<BackgroundDecoration> {
+    fn remove_background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
         self.inner
             .remove_background_decoration(id)
-            .map(|item| BackgroundDecoration::from_domain(&item))
+            .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Returns the component's drawing dimensions and icon reference.
-    fn gui_metadata(&self) -> GuiMetadata {
-        GuiMetadata::from_domain(&self.inner.gui_metadata())
+    /// Returns the component's editable drawing dimensions and icon reference.
+    fn gui_metadata(&self) -> PyGuiMetadata {
+        PyGuiMetadata::from_domain(&self.inner.gui_metadata())
     }
 
-    /// Replaces the component's drawing dimensions and icon file reference.
-    fn set_gui_metadata(&self, width: u16, height: u16, icon: &str) {
-        self.inner.set_gui_metadata(DomainGuiMetadata::new(
-            Dimension::new(width, height),
-            Icon::File(Utf8PathBuf::from(icon)),
-        ));
+    /// Replaces the component's drawing dimensions and icon reference.
+    fn update_gui_metadata(&self, metadata: &PyGuiMetadata) {
+        self.inner.set_gui_metadata(metadata.to_domain());
     }
 
     /// Returns snapshots of all exposed ports on the component.
-    fn ports(&self) -> PyResult<Vec<Port>> {
-        Port::from_snapshot(&self.inner.snapshot())
+    fn ports(&self) -> PyResult<Vec<PyPort>> {
+        PyPort::from_snapshot(&self.inner.snapshot())
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Returns a snapshot of one exposed port by ID.
-    fn port(&self, port_id: &str) -> PyResult<Port> {
+    /// Returns an editable snapshot of one exposed port by ID.
+    fn port(&self, port_id: &str) -> PyResult<PyPort> {
         let translations = self.inner.translation_map();
         let id =
             PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
@@ -550,73 +777,26 @@ impl PyComponent {
             .inner
             .port(&id)
             .map_err(|error| message_error(&error, translations))?;
-        Ok(Port::from_domain(&port, self.derived_port_required(&id)?))
+        Ok(PyPort::from_domain(&port, self.derived_port_required(&id)?))
     }
 
-    /// Adds a new exposed port to the component definition.
-    #[pyo3(signature = (port_id, display_name, role, *, domain = None, location = (0, 0)))]
-    fn add_port(
-        &self,
-        port_id: &str,
-        display_name: &str,
-        role: &str,
-        domain: Option<&str>,
-        location: (u16, u16),
-    ) -> PyResult<()> {
+    /// Adds a new unbound exposed port and returns it with `required` set to false.
+    fn add_port(&self, port: &PyPort) -> PyResult<PyPort> {
         let translations = self.inner.translation_map();
-        let id =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let port_type = parse_port_type(role, domain)?;
-        let port = DomainPort::new(
-            id,
-            display_name.into(),
-            port_type,
-            PortGuiMetadata::new(PortLocation::new(location.0, location.1)),
-            false,
-        );
+        let domain = port.to_domain_with_required(translations, false)?;
+        let added = PyPort::from_domain(&domain, false);
         self.inner
-            .add_port(port)
+            .add_port(domain)
+            .map(|()| added)
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Updates fields on an existing exposed port.
-    #[pyo3(signature = (port_id, *, display_name = None, role = None, domain = None, location = None))]
-    fn update_port(
-        &self,
-        port_id: &str,
-        display_name: Option<&str>,
-        role: Option<&str>,
-        domain: Option<&str>,
-        location: Option<(u16, u16)>,
-    ) -> PyResult<()> {
+    /// Submits an edited exposed port back to the component definition.
+    fn update_port(&self, port: &PyPort) -> PyResult<()> {
         let translations = self.inner.translation_map();
-        let id =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let current = self
-            .inner
-            .port(&id)
-            .map_err(|error| message_error(&error, translations))?;
-        let current_type = current.port_type();
-        let port_type = match (role, domain) {
-            (Some(role), Some(domain)) => parse_port_type(role, Some(domain))?,
-            (Some(role), None) => parse_port_type(role, None).or_else(|error| {
-                parse_port_type(role, port_domain(current_type)).map_err(|_| error)
-            })?,
-            (None, Some(domain)) => parse_port_type(current_type.as_str(), Some(domain))?,
-            (None, None) => current_type,
-        };
-        let updated = DomainPort::new(
-            current.id().clone(),
-            display_name.map_or_else(|| current.display_name().clone(), Into::into),
-            port_type,
-            location.map_or_else(
-                || *current.gui_metadata(),
-                |(x, y)| PortGuiMetadata::new(PortLocation::new(x, y)),
-            ),
-            current.required(),
-        );
+        let domain = port.to_domain(translations)?;
         self.inner
-            .update_port(updated)
+            .update_port(domain)
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -633,14 +813,14 @@ impl PyComponent {
     }
 
     /// Removes and returns an exposed port and any interface node bound to it.
-    fn remove_port(&self, port_id: &str) -> PyResult<Port> {
+    fn remove_port(&self, port_id: &str) -> PyResult<PyPort> {
         let translations = self.inner.translation_map();
         let id =
             PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
         let required = self.derived_port_required(&id)?;
         self.inner
             .remove_port(&id)
-            .map(|removed| Port::from_domain(&removed, required))
+            .map(|removed| PyPort::from_domain(&removed, required))
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -658,89 +838,44 @@ impl PyComponent {
     }
 
     /// Returns snapshots of all interface components in the component definition.
-    fn interface_components(&self) -> Vec<InterfaceComponent> {
+    fn interface_components(&self) -> Vec<PyInterfaceComponent> {
         self.inner
             .interface_components()
             .iter()
-            .map(InterfaceComponent::from_domain)
+            .map(PyInterfaceComponent::from_domain)
             .collect()
     }
 
-    /// Returns a snapshot of one interface component by ID.
-    fn interface_component(&self, instance_id: &str) -> PyResult<InterfaceComponent> {
+    /// Returns an editable snapshot of one interface component by ID.
+    fn interface_component(&self, instance_id: &str) -> PyResult<PyInterfaceComponent> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .interface_component(&id)
-            .map(|interface| InterfaceComponent::from_domain(&interface))
+            .map(|interface| PyInterfaceComponent::from_domain(&interface))
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Adds an internal interface component bound to an exposed port.
-    #[pyo3(signature = (instance_id, port_id, position, *, rotation = 0))]
+    /// Adds an internal interface component bound to an exposed port and returns it.
     fn add_interface_component(
         &self,
-        instance_id: &str,
-        port_id: &str,
-        position: (i32, i32),
-        rotation: i32,
-    ) -> PyResult<()> {
+        interface: &PyInterfaceComponent,
+    ) -> PyResult<PyInterfaceComponent> {
         let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        let port =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let rotation = rotation_from_degrees(rotation)?;
-        let interface = DomainInterfaceComponent::new(
-            id,
-            port,
-            Position::new(position.0, position.1),
-            rotation,
-        );
+        let domain = interface.to_domain(translations)?;
         self.inner
-            .add_interface_component(interface)
+            .add_interface_component(domain.clone())
+            .map(|()| PyInterfaceComponent::from_domain(&domain))
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Updates an existing interface component's bound port, position, or rotation.
-    #[pyo3(signature = (instance_id, *, port_id = None, position = None, rotation = None))]
-    fn update_interface_component(
-        &self,
-        instance_id: &str,
-        port_id: Option<&str>,
-        position: Option<(i32, i32)>,
-        rotation: Option<i32>,
-    ) -> PyResult<()> {
+    /// Submits an edited interface component back to the component definition.
+    fn update_interface_component(&self, interface: &PyInterfaceComponent) -> PyResult<()> {
         let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        let current = self
-            .inner
-            .interface_component(&id)
-            .map_err(|error| message_error(&error, translations))?;
-        let new_port = match port_id {
-            Some(port_id) => {
-                PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?
-            }
-            None => current.port().clone(),
-        };
-        let new_position = match position {
-            Some((x, y)) => Position::new(x, y),
-            None => current.position(),
-        };
-        let new_rotation = match rotation {
-            Some(degrees) => rotation_from_degrees(degrees)?,
-            None => current.rotation(),
-        };
-        let updated = constant::InterfaceComponent::new(
-            current.id().clone(),
-            new_port,
-            new_position,
-            new_rotation,
-        );
+        let domain = interface.to_domain(translations)?;
         self.inner
-            .update_interface_component(updated)
+            .update_interface_component(domain)
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -757,39 +892,38 @@ impl PyComponent {
     }
 
     /// Removes and returns an interface component and cleans up its connections.
-    fn remove_interface_component(&self, instance_id: &str) -> PyResult<InterfaceComponent> {
+    fn remove_interface_component(&self, instance_id: &str) -> PyResult<PyInterfaceComponent> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .remove_interface_component(&id)
-            .map(|removed| InterfaceComponent::from_domain(&removed))
+            .map(|removed| PyInterfaceComponent::from_domain(&removed))
             .map_err(|error| message_error(&error, translations))
     }
 
     /// Returns snapshots of all nested component instances in the component.
-    fn components(&self) -> Vec<ComponentInstance> {
+    fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
             .iter()
-            .map(ComponentInstance::from_domain)
+            .map(PyComponentInstance::from_domain)
             .collect()
     }
 
-    /// Returns a snapshot of one nested component instance by ID.
-    fn component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+    /// Returns an editable snapshot of one nested component instance by ID.
+    fn component(&self, instance_id: &str) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .component(&id)
-            .map(|instance| ComponentInstance::from_domain(&instance))
+            .map(|instance| PyComponentInstance::from_domain(&instance))
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Places a registered built-in using defaults and optional numeric parameter expressions.
-    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, rotation = 0, parameters = None))]
-    #[allow(clippy::too_many_arguments)]
+    /// Places a registered built-in component and returns its editable instance.
+    #[pyo3(signature = (instance_id, plugin, component_key, version, position, *, rotation = 0))]
     fn add_builtin_component(
         &self,
         instance_id: &str,
@@ -798,8 +932,7 @@ impl PyComponent {
         version: u32,
         position: (i32, i32),
         rotation: i32,
-        parameters: Option<BTreeMap<String, String>>,
-    ) -> PyResult<()> {
+    ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
@@ -809,24 +942,37 @@ impl PyComponent {
         self.inner
             .add_builtin_component(
                 &key,
-                id,
+                id.clone(),
                 Position::new(position.0, position.1),
                 rotation,
-                parameters.unwrap_or_default(),
+                BTreeMap::new(),
             )
-            .map_err(|error| component_edit_error(error, translations))
+            .map_err(|error| match error {
+                ComponentEditError::Diagnostic(message) => message_error(&message, translations),
+                ComponentEditError::UnknownParameter(key) => {
+                    pyo3::exceptions::PyKeyError::new_err(key)
+                }
+                ComponentEditError::NonNumericParameter(key) => {
+                    pyo3::exceptions::PyTypeError::new_err(format!(
+                        "parameter '{key}' is not numeric"
+                    ))
+                }
+            })?;
+        self.inner
+            .component(&id)
+            .map(|instance| PyComponentInstance::from_domain(&instance))
+            .map_err(|error| message_error(&error, translations))
     }
 
-    /// Places an instance of a local component definition.
-    #[pyo3(signature = (instance_id, component, position, *, rotation = 0, parameters = None))]
+    /// Places an instance of a local component definition and returns its editable instance.
+    #[pyo3(signature = (instance_id, component, position, *, rotation = 0))]
     fn add_component(
         &self,
         instance_id: &str,
         component: &Self,
         position: (i32, i32),
         rotation: i32,
-        parameters: Option<BTreeMap<String, String>>,
-    ) -> PyResult<()> {
+    ) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
@@ -837,41 +983,35 @@ impl PyComponent {
             Position::new(position.0, position.1),
             rotation,
         )?;
-        let instance = with_numeric_parameters(instance, parameters.unwrap_or_default())
-            .map_err(|error| component_edit_error(error, translations))?;
+        let result = PyComponentInstance::from_domain(&instance);
         self.inner
             .add_component(instance)
+            .map(|()| result)
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Moves an existing nested component instance to a new drawing position.
-    fn move_component(&self, instance_id: &str, position: (i32, i32)) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        let instance = self
-            .inner
-            .component(&id)
-            .map_err(|error| message_error(&error, translations))?;
-        let mut edited: editable::ComponentInstance = instance.into();
-        edited.set_position(Position::new(position.0, position.1).into());
+    /// Submits an edited nested component instance back to the component definition.
+    fn update_component(&self, component: &PyComponentInstance) -> PyResult<()> {
         self.inner
-            .update_component(edited.into())
-            .map_err(|error| message_error(&error, translations))
+            .update_component(component.to_domain())
+            .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Rotates an existing nested component instance to an exact quarter turn (0, 90, 180, or 270).
-    fn rotate_component(&self, instance_id: &str, rotation: i32) -> PyResult<()> {
+    /// Merges edited parameter values into an existing nested component instance.
+    fn update_component_parameters(
+        &self,
+        instance_id: &str,
+        parameters: &PyParameterValues,
+    ) -> PyResult<()> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
-        let rotation = rotation_from_degrees(rotation)?;
         let instance = self
             .inner
             .component(&id)
             .map_err(|error| message_error(&error, translations))?;
         let mut edited: editable::ComponentInstance = instance.into();
-        edited.set_rotation(rotation.into());
+        edited.merge_parameters(&parameters.to_frozen());
         self.inner
             .update_component(edited.into())
             .map_err(|error| message_error(&error, translations))
@@ -890,62 +1030,96 @@ impl PyComponent {
     }
 
     /// Removes and returns a nested component instance and cleans up its connections.
-    fn remove_component(&self, instance_id: &str) -> PyResult<ComponentInstance> {
+    fn remove_component(&self, instance_id: &str) -> PyResult<PyComponentInstance> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .remove_component(&id)
-            .map(|removed| ComponentInstance::from_domain(&removed))
+            .map(|removed| PyComponentInstance::from_domain(&removed))
             .map_err(|error| message_error(&error, translations))
     }
 
     /// Refreshes a nested instance from its source definition and returns any removed connections.
-    fn refresh_component(&self, instance_id: &str) -> PyResult<Vec<Connection>> {
+    fn refresh_component(&self, instance_id: &str) -> PyResult<Vec<PyConnection>> {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
         self.inner
             .refresh_instance(&id)
-            .map(|removed| removed.iter().map(Connection::from_domain).collect())
+            .map(|removed| removed.iter().map(PyConnection::from_domain).collect())
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Updates numeric parameter expressions on an existing nested component instance.
-    ///
-    /// Leaves the component definition unchanged if any parameter cannot be edited.
-    /// Use `validate()` to check the resulting expressions and constraints.
-    fn set_component_parameters(
-        &self,
-        instance_id: &str,
-        parameters: BTreeMap<String, String>,
-    ) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        self.inner
-            .set_component_parameters(&id, parameters)
-            .map_err(|error| component_edit_error(error, translations))
-    }
-
-    /// Returns snapshots of all internal connections in the component.
-    fn connections(&self) -> Vec<Connection> {
+    /// Returns editable snapshots of all internal connections in the component.
+    fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
             .iter()
-            .map(Connection::from_domain)
+            .map(PyConnection::from_domain)
             .collect()
     }
 
-    /// Connects two ports specified as (component ID, port ID) pairs.
-    fn connect(&self, source: (String, String), destination: (String, String)) -> PyResult<()> {
+    /// Connects two ports specified as `(component_id, port_id)` pairs and returns the connection.
+    fn connect(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+    ) -> PyResult<PyConnection> {
         let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                self.inner
-                    .add_connection(source, connection_endpoint(destination)?)
+        let src_ep =
+            connection_endpoint(source).map_err(|error| message_error(&error, translations))?;
+        let dst_ep = connection_endpoint(destination)
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .add_connection(src_ep.clone(), dst_ep.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        let created = self
+            .inner
+            .connections()
+            .into_iter()
+            .find(|conn| {
+                conn.source_component() == src_ep.component()
+                    && conn.source_port() == src_ep.port()
+                    && conn.destination_component() == dst_ep.component()
+                    && conn.destination_port() == dst_ep.port()
             })
-            .map_err(|error| message_error(&error, translations))
+            .map_or_else(
+                || {
+                    PyConnection::from_endpoints(
+                        (src_ep.component().to_string(), src_ep.port().to_string()),
+                        (dst_ep.component().to_string(), dst_ep.port().to_string()),
+                    )
+                },
+                |conn| PyConnection::from_domain(&conn),
+            );
+        Ok(created)
+    }
+
+    /// Submits an edited internal connection (endpoints and/or midpoints) back to the component.
+    fn update_connection(&self, connection: &mut PyConnection) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let (orig_source, orig_destination) = connection.original_endpoints();
+        let (new_source, new_destination) = connection.current_endpoints();
+        let midpoints = connection.current_midpoints();
+        let orig_src_ep = connection_endpoint(orig_source)
+            .map_err(|error| message_error(&error, translations))?;
+        let orig_dst_ep = connection_endpoint(orig_destination)
+            .map_err(|error| message_error(&error, translations))?;
+        let new_src_ep =
+            connection_endpoint(new_source).map_err(|error| message_error(&error, translations))?;
+        let new_dst_ep = connection_endpoint(new_destination)
+            .map_err(|error| message_error(&error, translations))?;
+        let updated = constant::Connection::from_endpoints(
+            new_src_ep,
+            new_dst_ep,
+            constant::ConnectionLine::new(positions(midpoints)),
+        );
+        self.inner
+            .update_connection(&orig_src_ep, &orig_dst_ep, updated)
+            .map_err(|error| message_error(&error, translations))?;
+        connection.mark_committed();
+        Ok(())
     }
 
     /// Removes and returns the connection matching the directed endpoints.
@@ -953,55 +1127,14 @@ impl PyComponent {
         &self,
         source: (String, String),
         destination: (String, String),
-    ) -> PyResult<Connection> {
+    ) -> PyResult<PyConnection> {
         let translations = self.inner.translation_map();
         connection_endpoint(source)
             .and_then(|source| {
                 let destination = connection_endpoint(destination)?;
                 self.inner.remove_connection(&source, &destination)
             })
-            .map(|removed| Connection::from_domain(&removed))
-            .map_err(|error| message_error(&error, translations))
-    }
-
-    /// Reconnects an existing connection to new endpoints.
-    fn set_connection_endpoints(
-        &self,
-        source: (String, String),
-        destination: (String, String),
-        new_source: (String, String),
-        new_destination: (String, String),
-    ) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                let destination = connection_endpoint(destination)?;
-                let new_source = connection_endpoint(new_source)?;
-                let new_destination = connection_endpoint(new_destination)?;
-                self.inner.set_connection_endpoints(
-                    &source,
-                    &destination,
-                    new_source,
-                    new_destination,
-                )
-            })
-            .map_err(|error| message_error(&error, translations))
-    }
-
-    /// Updates the drawing midpoints on an existing connection.
-    fn set_connection_midpoints(
-        &self,
-        source: (String, String),
-        destination: (String, String),
-        midpoints: Vec<(i32, i32)>,
-    ) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                let destination = connection_endpoint(destination)?;
-                self.inner
-                    .set_connection_midpoints(&source, &destination, positions(midpoints))
-            })
+            .map(|removed| PyConnection::from_domain(&removed))
             .map_err(|error| message_error(&error, translations))
     }
 
@@ -1034,14 +1167,14 @@ impl PyComponent {
     }
 
     /// Captures an immutable point-in-time snapshot of the component.
-    fn snapshot(&self) -> ComponentSnapshot {
-        ComponentSnapshot {
+    fn snapshot(&self) -> PyComponentSnapshot {
+        PyComponentSnapshot {
             inner: self.inner.snapshot(),
         }
     }
 
     /// Restores the component's editable state from a previously captured component snapshot.
-    fn restore_snapshot(&self, snapshot: &ComponentSnapshot) {
+    fn restore_snapshot(&self, snapshot: &PyComponentSnapshot) {
         self.inner.restore_snapshot(&snapshot.inner);
     }
 
@@ -1060,12 +1193,12 @@ impl PyComponent {
 
     /// Returns diagnostics for the requested mode without changing the document.
     #[pyo3(signature = (mode = "full"))]
-    fn validate(&self, mode: &str) -> PyResult<Vec<Diagnostic>> {
+    fn validate(&self, mode: &str) -> PyResult<Vec<PyDiagnostic>> {
         let diagnostics = self.inner.validate(validation_mode(mode)?);
         let translations = self.inner.translation_map();
         Ok(diagnostics
             .iter()
-            .map(|message| Diagnostic::render(message, translations))
+            .map(|message| PyDiagnostic::render(message, translations))
             .collect())
     }
 
@@ -1074,5 +1207,14 @@ impl PyComponent {
         self.inner
             .check_component_sources()
             .map_err(|errors| collector_error(&errors, self.inner.translation_map()))
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Component(file_name={:?}, name={:?})",
+            self.inner.file_name().as_str(),
+            self.inner.name().as_str()
+        )
     }
 }

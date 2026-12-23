@@ -417,6 +417,41 @@ pub(super) fn set_connection_endpoints(
     Ok(())
 }
 
+/// Replaces the first directed match in place with updated endpoints and route.
+pub(super) fn update_connection(
+    connections: &mut [Connection],
+    original_source: &ConnectionEndpoint,
+    original_destination: &ConnectionEndpoint,
+    mut updated: Connection,
+    missing_message_key: &'static str,
+    store: &SharedStringStore,
+) -> Result<(), Message> {
+    let index = first_connection_index(
+        connections,
+        original_source,
+        original_destination,
+        missing_message_key,
+    )?;
+    if (original_source, original_destination)
+        != (updated.source_endpoint(), updated.destination_endpoint())
+    {
+        ensure_connection_pair_available(
+            connections
+                .iter()
+                .enumerate()
+                .filter_map(|(other, connection)| (other != index).then_some(connection)),
+            updated.source_endpoint(),
+            updated.destination_endpoint(),
+        )?;
+    }
+    let connection = connections.get_mut(index).ok_or_else(|| {
+        connection_endpoint_error(original_source, original_destination, missing_message_key)
+    })?;
+    updated.launder(store);
+    *connection = updated;
+    Ok(())
+}
+
 /// Removes the first directed match, preserving the remaining entries' order.
 pub(super) fn remove_connection(
     connections: &mut Vec<Connection>,

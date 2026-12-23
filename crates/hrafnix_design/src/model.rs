@@ -702,6 +702,35 @@ impl ModelData {
         Ok(())
     }
 
+    /// Replaces a wire's endpoints and route atomically under the model's mutation lock.
+    fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        let _mutation = self.mutation_lock.lock();
+        if (original_source, original_destination)
+            != (
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )
+        {
+            self.validate_connection_endpoints(
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )?;
+        }
+        common::update_connection(
+            &mut self.connections.write(),
+            original_source,
+            original_destination,
+            connection,
+            "design_model_connection_not_found",
+            self.shared_string_store(),
+        )
+    }
+
     /// Removes and returns only the first connection matching the directed endpoints.
     ///
     /// # Errors
@@ -1716,6 +1745,26 @@ impl Model {
             .set_connection_midpoints(source, destination, midpoints)
     }
 
+    /// Replaces the first connection matching the original directed endpoints atomically.
+    ///
+    /// Both endpoints and midpoints are updated under a single lock while keeping the
+    /// connection's list position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, a changed endpoint is missing or
+    /// ambiguous, or another wire already connects the new endpoints in either direction.
+    /// On error nothing changes.
+    pub fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        self.data
+            .update_connection(original_source, original_destination, connection)
+    }
+
     /// Removes and returns the first connection matching the directed endpoints.
     ///
     /// Repeated connections are removed one at a time, in list order. Other
@@ -2501,6 +2550,64 @@ mod tests {
         assert_eq!(wire.destination_component().as_str(), "sixth");
         assert_eq!(wire.line().midpoints(), &[latest_bend]);
         assert_eq!(&connections[1], other);
+    }
+
+    #[test]
+    fn update_connection_allows_midpoint_edits_when_duplicate_wires_exist() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        set_connection_components(&model);
+        let source =
+            ConnectionEndpoint::new(component_key!("first").into(), port_key!("out").into());
+        let destination =
+            ConnectionEndpoint::new(component_key!("second").into(), port_key!("in").into());
+        let other_destination =
+            ConnectionEndpoint::new(component_key!("fourth").into(), port_key!("in").into());
+        let wire = Connection::from_endpoints(
+            source.clone(),
+            destination.clone(),
+            ConnectionLine::new(vec![]),
+        );
+        let other_wire = Connection::from_endpoints(
+            source.clone(),
+            other_destination.clone(),
+            ConnectionLine::new(vec![]),
+        );
+        model.set_connections(vec![wire.clone(), wire, other_wire.clone()]);
+
+        let bend = Position::new(15, 25);
+        model
+            .update_connection(
+                &source,
+                &destination,
+                Connection::from_endpoints(
+                    source.clone(),
+                    destination.clone(),
+                    ConnectionLine::new(vec![bend]),
+                ),
+            )
+            .unwrap();
+        let connections = model.connections();
+        assert_eq!(connections[0].line().midpoints(), &[bend]);
+        assert_eq!(connections[1].line().midpoints(), []);
+
+        let error = model
+            .update_connection(
+                &source,
+                &destination,
+                Connection::from_endpoints(
+                    source.clone(),
+                    other_destination,
+                    ConnectionLine::new(vec![bend]),
+                ),
+            )
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "files_connection_duplicate"
+        );
+        assert_eq!(model.connections()[2], other_wire);
     }
 
     #[test]

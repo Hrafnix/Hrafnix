@@ -110,3 +110,6 @@ class Project:
     def open_component(self, /, file_name: str) -> _component.Component:
         """Open a local .hxc file, or start a draft if it does not exist."""
         return _component.Component._from_native(self._inner.open_component(file_name))
+
+    def __repr__(self) -> str:
+        return repr(self._inner)

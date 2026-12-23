@@ -396,14 +396,17 @@ impl ComponentData {
         self.replace_port(&mut self.ports.write(), port)
     }
 
-    /// Replaces an exposed port.
-    fn replace_port(&self, ports: &mut [Port], mut port: Port) -> Result<(), Message> {
+    /// Replaces an exposed port while preserving its stored `required` flag.
+    fn replace_port(&self, ports: &mut [Port], port: Port) -> Result<(), Message> {
         let index = common::port_index(ports, port.id())?;
         let existing = ports
             .get_mut(index)
             .ok_or_else(|| common::port_not_found(port.id()))?;
-        port.launder(self.shared_string_store());
-        *existing = port;
+        let mut edited: editable::Port = port.into();
+        edited.set_required(existing.required());
+        let mut updated: Port = edited.into();
+        updated.launder(self.shared_string_store());
+        *existing = updated;
         Ok(())
     }
 
@@ -915,6 +918,35 @@ impl ComponentData {
             ConnectionLine::new(midpoints),
         );
         Ok(())
+    }
+
+    /// Replaces a wire's endpoints and route atomically under the component's edit lock.
+    fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        let _edits = self.edits.lock();
+        if (original_source, original_destination)
+            != (
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )
+        {
+            self.validate_connection_endpoints(
+                connection.source_endpoint(),
+                connection.destination_endpoint(),
+            )?;
+        }
+        common::update_connection(
+            &mut self.connections.write(),
+            original_source,
+            original_destination,
+            connection,
+            "design_component_connection_not_found",
+            self.shared_string_store(),
+        )
     }
 
     /// Removes and returns only the first directed endpoint match.
@@ -1944,7 +1976,7 @@ impl Component {
 
     /// Updates only the exposed port matching the constant snapshot's identifier.
     ///
-    /// Does not insert a port or rename an existing identifier.
+    /// Does not insert a port, rename an existing identifier, or change its stored `required` flag.
     ///
     /// # Errors
     ///
@@ -2272,6 +2304,26 @@ impl Component {
     ) -> Result<(), Message> {
         self.data
             .set_connection_midpoints(source, destination, midpoints)
+    }
+
+    /// Replaces the first internal wire matching the original directed endpoints atomically.
+    ///
+    /// Both endpoints and midpoints are updated under a single lock while keeping the
+    /// connection's list position.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists, a changed endpoint is missing or
+    /// ambiguous, or another wire already connects the new endpoints in either direction.
+    /// On error nothing changes.
+    pub fn update_connection(
+        &self,
+        original_source: &ConnectionEndpoint,
+        original_destination: &ConnectionEndpoint,
+        connection: Connection,
+    ) -> Result<(), Message> {
+        self.data
+            .update_connection(original_source, original_destination, connection)
     }
 
     /// Reconnects the first wire directed from `original_source` to `original_destination`.
@@ -3227,9 +3279,11 @@ mod tests {
         component.set_components(vec![child.clone(), other.clone()]);
         let mut port: editable::Port = input.clone().into();
         port.set_display_name("Updated Input".into());
+        port.set_required(!input.required());
         assert_eq!(clone.port(input.id()).unwrap(), input);
         component.update_port(port.into()).unwrap();
         assert_eq!(clone.ports(), vec![clone.port(input.id()).unwrap(), output]);
+        assert_eq!(clone.port(input.id()).unwrap().required(), input.required());
         assert!(
             clone
                 .port(input.id())

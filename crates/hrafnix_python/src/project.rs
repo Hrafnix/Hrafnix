@@ -160,4 +160,13 @@ impl PyProject {
             .map(PyComponent::new)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Project(name={:?}, working_directory={:?})",
+            self.inner.name().as_str(),
+            self.inner.working_directory().as_str()
+        )
+    }
 }

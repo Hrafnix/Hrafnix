@@ -13,9 +13,9 @@ pyo3::create_exception!(
 );
 
 /// A validation diagnostic with its severity, location, and translated text.
-#[pyclass(module = "hrafnix", frozen, get_all)]
-#[derive(Debug)]
-pub(super) struct Diagnostic {
+#[pyclass(module = "hrafnix", name = "Diagnostic", frozen, get_all, eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(super) struct PyDiagnostic {
     /// Stable translation key.
     key: String,
     /// Severity: Debug, Info, Warning, or Error.
@@ -36,7 +36,18 @@ pub(super) struct Diagnostic {
     extra_detail: Option<String>,
 }
 
-impl Diagnostic {
+#[pymethods]
+impl PyDiagnostic {
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Diagnostic(level={:?}, key={:?}, message={:?})",
+            self.level, self.key, self.message
+        )
+    }
+}
+
+impl PyDiagnostic {
     /// Converts a diagnostic using the supplied translation catalog.
     pub(super) fn render(message: &Message, translations: &SharedStringTranslationMap) -> Self {
         let key = message.translate_data().message_key().to_string();
@@ -63,7 +74,7 @@ fn design_error<'a>(
 ) -> PyErr {
     let diagnostics: Vec<_> = messages
         .into_iter()
-        .map(|message| Diagnostic::render(message, translations))
+        .map(|message| PyDiagnostic::render(message, translations))
         .collect();
     let text = diagnostics
         .iter()
