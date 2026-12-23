@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Literal, NoReturn, Optional, final
+from typing import Literal, NoReturn, final
 
 from . import _component, _internal, _project
 
@@ -165,11 +165,11 @@ class Model:
         return self._inner.remove_background_decoration(id)
 
     def components(self, /) -> list[_internal.ComponentInstance]:
-        """Return snapshots of all component instances in the model."""
+        """Return editable snapshots of all component instances in the model."""
         return self._inner.components()
 
     def component(self, /, instance_id: str) -> _internal.ComponentInstance:
-        """Return a snapshot of one component instance by ID."""
+        """Return an editable snapshot of one component instance by ID."""
         return self._inner.component(instance_id)
 
     def add_builtin_component(
@@ -182,17 +182,15 @@ class Model:
         position: tuple[int, int],
         *,
         rotation: _Rotation = 0,
-        parameters: Optional[dict[str, str]] = None,
-    ) -> None:
-        """Place a registered built-in with optional rotation and numeric overrides."""
-        self._inner.add_builtin_component(
+    ) -> _internal.ComponentInstance:
+        """Place a registered built-in component and return its editable instance."""
+        return self._inner.add_builtin_component(
             instance_id,
             plugin,
             component_key,
             version,
             position,
             rotation=rotation,
-            parameters=parameters,
         )
 
     def add_component(
@@ -203,24 +201,24 @@ class Model:
         position: tuple[int, int],
         *,
         rotation: _Rotation = 0,
-        parameters: Optional[dict[str, str]] = None,
-    ) -> None:
-        """Place an instance of a component definition from this project."""
-        self._inner.add_component(
+    ) -> _internal.ComponentInstance:
+        """Place an instance of a component definition from this project and return it."""
+        return self._inner.add_component(
             instance_id,
             component._inner,
             position,
             rotation=rotation,
-            parameters=parameters,
         )
 
-    def move_component(self, /, instance_id: str, position: tuple[int, int]) -> None:
-        """Move an existing component instance to a new drawing position."""
-        self._inner.move_component(instance_id, position)
+    def update_component(self, /, component: _internal.ComponentInstance) -> None:
+        """Submit an edited component instance back to the model."""
+        self._inner.update_component(component)
 
-    def rotate_component(self, /, instance_id: str, rotation: _Rotation) -> None:
-        """Rotate an existing component instance to 0, 90, 180, or 270 degrees."""
-        self._inner.rotate_component(instance_id, rotation)
+    def update_component_parameters(
+        self, /, instance_id: str, parameters: _internal.ParameterValues
+    ) -> None:
+        """Merge edited parameter values into an existing component instance."""
+        self._inner.update_component_parameters(instance_id, parameters)
 
     def rename_component(self, /, instance_id: str, new_id: str) -> None:
         """Rename an existing component instance and rewrite its connections."""
@@ -233,12 +231,6 @@ class Model:
     def refresh_component(self, /, instance_id: str) -> list[_internal.Connection]:
         """Refresh an instance from its source definition; return removed wires."""
         return self._inner.refresh_component(instance_id)
-
-    def set_component_parameters(
-        self, /, instance_id: str, parameters: dict[str, str]
-    ) -> None:
-        """Update numeric parameter expressions on an existing instance."""
-        self._inner.set_component_parameters(instance_id, parameters)
 
     def connections(self, /) -> list[_internal.Connection]:
         """Return editable snapshots of all connections in the model."""
@@ -301,3 +293,6 @@ class Model:
     def check_component_sources(self, /) -> None:
         """Check immediate component source references against their definitions."""
         self._inner.check_component_sources()
+
+    def __repr__(self) -> str:
+        return repr(self._inner)

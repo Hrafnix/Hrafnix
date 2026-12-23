@@ -41,7 +41,11 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(get_type_hints(Model.validate)["return"], list[Diagnostic])
         self.assertIs(get_type_hints(Model.copy_to_project)["project"], Project)
         self.assertIs(get_type_hints(Component.copy_to_project)["project"], Project)
-        self.assertIn("parameters", get_type_hints(Component.add_builtin_component))
+        self.assertIs(get_type_hints(Model.global_settings)["return"], GlobalSettings)
+        self.assertIs(
+            get_type_hints(Component.update_component_parameters)["parameters"],
+            ParameterValues,
+        )
 
         for cls in (Project, Model, Component):
             for name, member in vars(cls).items():
@@ -66,14 +70,10 @@ class DesignTests(unittest.TestCase):
         model.name = "Spring-mass oscillator"
         model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
         model.add_builtin_component("spring", "mechanical", "linear_spring", 1, (80, 4))
-        model.add_builtin_component(
-            "mass",
-            "mechanical",
-            "mass",
-            1,
-            (160, 0),
-            parameters={"p_initial_position": "0.1"},
-        )
+        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
+        mass.parameters["p_initial_position"] = "0.1"
+        model.update_component(mass)
+
         model.connect(("support", "mechanical"), ("spring", "a"))
         model.connect(("spring", "b"), ("mass", "a"))
 
@@ -127,13 +127,17 @@ class DesignTests(unittest.TestCase):
 
         edited = Project.open(self.root).open_model("spring_mass.hxm")
         self.assertFalse(edited.is_dirty)
-        edited.set_component_parameters("mass", {"p_mass": "0.0"})
+        mass_params = edited.component("mass").parameters
+        mass_params["p_mass"] = "0.0"
+        edited.update_component_parameters("mass", mass_params)
         self.assertTrue(any(item.level == "Error" for item in edited.validate()))
 
-        edited.set_component_parameters(
-            "mass", {"p_mass": "2.0", "p_initial_position": "0.2"}
-        )
-        edited.set_component_parameters("spring", {"p_stiffness": "150.0"})
+        mass_params["p_mass"] = "2.0"
+        mass_params["p_initial_position"] = "0.2"
+        edited.update_component_parameters("mass", mass_params)
+        spring_params = edited.component("spring").parameters
+        spring_params["p_stiffness"] = "150.0"
+        edited.update_component_parameters("spring", spring_params)
         self.assertTrue(edited.is_dirty)
         self.assertEqual(edited.validate(), [])
         edited.save()
@@ -154,29 +158,32 @@ class DesignTests(unittest.TestCase):
     def test_component_definition_can_edit_nested_instances_and_connections(self):
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
-        component.add_builtin_component(
-            "support",
-            "mechanical",
-            "fixed_support",
-            1,
-            (0, 4),
-            parameters={"p_position": "0.1"},
+        support = component.add_builtin_component(
+            "support", "mechanical", "fixed_support", 1, (0, 4)
         )
-        component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
+        support.parameters["p_position"] = "0.1"
+        component.update_component(support)
+
+        mass = component.add_builtin_component("mass", "mechanical", "mass", 1, (80, 0))
         component.connect(("support", "mechanical"), ("mass", "a"))
-        component.set_component_parameters("mass", {"p_mass": "2.0"})
+        mass_params = mass.parameters
+        mass_params["p_mass"] = "2.0"
+        mass_params.set_units("p_initial_position", "u_length_centimeter")
+        component.update_component_parameters("mass", mass_params)
         self.assertEqual(component.validate(), [])
         component.check_component_sources()
         component.save()
 
         with self.assertRaises(KeyError):
-            component.set_component_parameters(
-                "mass", {"p_mass": "3.0", "p_unknown": "4.0"}
-            )
+            mass_params["p_unknown"] = "4.0"
         self.assertFalse(component.is_dirty)
 
         reopened = project.open_component("supported_mass.hxc")
         self.assertEqual(reopened.validate(), [])
+        self.assertEqual(
+            reopened.component("mass").parameters.units("p_initial_position"),
+            "u_length_centimeter",
+        )
         saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))[
             "component"
         ]
@@ -199,15 +206,15 @@ class DesignTests(unittest.TestCase):
     def test_invalid_component_parameter_edit_leaves_model_unchanged(self):
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", 1, (0, 4))
+        support = model.add_builtin_component(
+            "support", "mechanical", "fixed_support", 1, (0, 4)
+        )
         model.save()
 
         with self.assertRaises(HrafnixError):
-            model.set_component_parameters("missing", {"p_position": "1.0"})
+            model.update_component_parameters("missing", support.parameters)
         with self.assertRaises(KeyError):
-            model.set_component_parameters(
-                "support", {"p_position": "1.0", "p_unknown": "2.0"}
-            )
+            support.parameters["p_unknown"] = "2.0"
         self.assertFalse(model.is_dirty)
 
     def test_failed_placement_and_connection_leave_model_unchanged(self):
@@ -218,10 +225,6 @@ class DesignTests(unittest.TestCase):
 
         with self.assertRaises(HrafnixError):
             model.add_builtin_component("mass", "mechanical", "mass", 999, (80, 0))
-        with self.assertRaises(KeyError):
-            model.add_builtin_component(
-                "mass", "mechanical", "mass", 1, (80, 0), parameters={"p_missing": "1"}
-            )
         with self.assertRaises(HrafnixError):
             model.connect(("support", "mechanical"), ("mass", "a"))
         self.assertFalse(model.is_dirty)
@@ -470,14 +473,11 @@ class DesignTests(unittest.TestCase):
                 doc.add_builtin_component(
                     "support", "mechanical", "fixed_support", 1, (0, 4), rotation=90
                 )
-                doc.add_builtin_component(
-                    "mass",
-                    "mechanical",
-                    "mass",
-                    1,
-                    (80, 0),
-                    parameters={"p_mass": "3.0"},
+                mass = doc.add_builtin_component(
+                    "mass", "mechanical", "mass", 1, (80, 0)
                 )
+                mass.parameters["p_mass"] = "3.0"
+                doc.update_component(mass)
                 doc.connect(("support", "mechanical"), ("mass", "a"))
 
                 support = doc.component("support")
@@ -491,21 +491,22 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(support.position, (0, 4))
                 self.assertEqual(support.rotation, 90)
                 self.assertEqual(support.port_ids, ["mechanical"])
-
                 mass = doc.component("mass")
+                self.assertIsInstance(mass.parameters, ParameterValues)
                 self.assertEqual(mass.parameters["p_mass"], "3.0")
                 self.assertEqual(
                     [item.id for item in doc.components()], ["support", "mass"]
                 )
 
-                doc.move_component("support", (10, 20))
-                doc.rotate_component("support", 180)
+                support.position = (10, 20)
+                support.rotation = 180
+                doc.update_component(support)
                 moved = doc.component("support")
                 self.assertEqual(moved.position, (10, 20))
                 self.assertEqual(moved.rotation, 180)
 
                 with self.assertRaises(ValueError):
-                    doc.rotate_component("support", 45)
+                    support.rotation = 45  # type: ignore[assignment]
                 with self.assertRaises(ValueError):
                     doc.add_builtin_component(
                         "bad", "mechanical", "mass", 1, (0, 0), rotation=45
@@ -964,6 +965,23 @@ class DesignTests(unittest.TestCase):
                 removed_bg = doc.remove_background_decoration("panel")
                 self.assertEqual(removed_bg.id, "panel")
                 self.assertEqual(doc.background_decorations(), [])
+
+    def test_repr_and_diagnostic_equality(self):
+        project = Project.create(self.root, "example")
+        model = project.open_model("repr.hxm")
+        mass = model.add_builtin_component("mass", "mechanical", "mass", 1, (0, 0))
+        self.assertIn("Project(", repr(project))
+        self.assertIn("Model(", repr(model))
+        self.assertIn("ComponentInstance(", repr(mass))
+        mass.parameters["p_mass"] = "3.0"
+        self.assertNotEqual(mass, model.component("mass"))
+        model.update_component(mass)
+        self.assertEqual(mass, model.component("mass"))
+        self.assertIn("ParameterValues(", repr(mass.parameters))
+        self.assertIn("GlobalSettings(", repr(model.global_settings()))
+        model.update_constraints([Constraint("false", "Broken")])
+        self.assertEqual(model.validate(), model.validate())
+        self.assertIn("Diagnostic(", repr(model.validate()[0]))
 
     def test_optional_fields_repr_like_python(self):
         port = Port("a", "A", "petri-net")
