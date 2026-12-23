@@ -242,4 +242,4 @@ class ComponentInterfaceTests(unittest.TestCase):
 
         # Verify unknown roles raise ValueError.
         with self.assertRaises(ValueError):
-            Port.domains("bogus")  # ty: ignore[invalid-argument-type]
+            Port.domains("bogus")  # type: ignore

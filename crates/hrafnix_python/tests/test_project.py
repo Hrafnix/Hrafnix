@@ -318,9 +318,9 @@ class ProjectAndDocumentTests(unittest.TestCase):
         self.assertEqual(component.ports(), [])
 
         with self.assertRaises(TypeError):
-            model.restore_snapshot(comp_snap)  # ty: ignore[invalid-argument-type]
+            model.restore_snapshot(comp_snap)  # type: ignore
         with self.assertRaises(TypeError):
-            component.restore_snapshot(saved_model_snap)  # ty: ignore[invalid-argument-type]
+            component.restore_snapshot(saved_model_snap)  # type: ignore
 
         # Restore the component snapshot and confirm ports, interface nodes, and clean state.
         component.restore_snapshot(comp_snap)

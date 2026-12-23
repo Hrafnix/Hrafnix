@@ -4,6 +4,7 @@ version = "0.1.0"
 requires-python = ">=3.11"
 dependencies = [
     "hrafnix",
+    "pyrefly>=1.5,<2",
     "pytest>=8.4.2",
     "ruff>=0.15,<1",
     "ty>=1.5,<2",
@@ -24,6 +25,11 @@ keep-runtime-typing = true
 [tool.ty.environment]
 python-version = "3.11"
 extra-paths = ["crates/hrafnix_python/python"]
+
+[tool.pyrefly]
+python-version = "3.11"
+search-path = ["crates/hrafnix_python/python"]
+project-includes = ["crates/hrafnix_python"]
 
 [tool.uv]
 package = false

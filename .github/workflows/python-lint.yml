@@ -32,3 +32,4 @@ jobs:
           uv run --no-sync ruff check
           uv run --no-sync ruff format --check
           uv run --no-sync ty check
+          uv run --no-sync pyrefly check

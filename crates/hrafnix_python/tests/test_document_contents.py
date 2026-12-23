@@ -83,7 +83,7 @@ class DocumentContentsTests(unittest.TestCase):
 
         # Verify invalid image fit modes are rejected on construction.
         with self.assertRaises(ValueError):
-            ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")  # ty: ignore[invalid-argument-type]
+            ForegroundDecoration.from_image("bad", (0, 0), (10, 10), "a.png", "stretch")  # type: ignore
 
         for kind, filename in (("model", "decor.hxm"), ("component", "decor.hxc")):
             with self.subTest(kind=kind):

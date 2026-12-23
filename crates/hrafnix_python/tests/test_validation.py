@@ -25,7 +25,7 @@ class ValidationTests(unittest.TestCase):
 
         # Verify unknown validation modes and nested filenames raise errors.
         with self.assertRaises(ValueError):
-            model.validate("unknown")  # ty: ignore[invalid-argument-type]
+            model.validate("unknown")  # type: ignore
         with self.assertRaises(HrafnixError):
             project.open_model("nested/example.hxm")
 
