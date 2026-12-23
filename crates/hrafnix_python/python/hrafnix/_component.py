@@ -193,40 +193,24 @@ class Component:
         return self._inner.required_port_groups()
 
     def interface_components(self, /) -> list[_internal.InterfaceComponent]:
-        """Return snapshots of all interface components in the component."""
+        """Return editable snapshots of all interface components in the component."""
         return self._inner.interface_components()
 
     def interface_component(self, /, instance_id: str) -> _internal.InterfaceComponent:
-        """Return a snapshot of one interface component by ID."""
+        """Return an editable snapshot of one interface component by ID."""
         return self._inner.interface_component(instance_id)
 
     def add_interface_component(
-        self,
-        /,
-        instance_id: str,
-        port_id: str,
-        position: tuple[int, int],
-        *,
-        rotation: _Rotation = 0,
-    ) -> None:
-        """Add an internal interface component bound to an exposed port."""
-        self._inner.add_interface_component(
-            instance_id, port_id, position, rotation=rotation
-        )
+        self, /, interface: _internal.InterfaceComponent
+    ) -> _internal.InterfaceComponent:
+        """Add an internal interface component bound to an exposed port and return it."""
+        return self._inner.add_interface_component(interface)
 
     def update_interface_component(
-        self,
-        /,
-        instance_id: str,
-        *,
-        port_id: Optional[str] = None,
-        position: Optional[tuple[int, int]] = None,
-        rotation: Optional[_Rotation] = None,
+        self, /, interface: _internal.InterfaceComponent
     ) -> None:
-        """Update an interface component's bound port, position, or rotation."""
-        self._inner.update_interface_component(
-            instance_id, port_id=port_id, position=position, rotation=rotation
-        )
+        """Submit an edited interface component back to the component definition."""
+        self._inner.update_interface_component(interface)
 
     def rename_interface_component(self, /, instance_id: str, new_id: str) -> None:
         """Rename an interface component and rewrite its connected endpoints."""

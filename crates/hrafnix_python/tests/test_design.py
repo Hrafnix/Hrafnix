@@ -660,14 +660,17 @@ class DesignTests(unittest.TestCase):
                 location=(0, 12),
             )
         )
-        block.add_interface_component("if_anchor", "anchor", (0, 4), rotation=90)
-        iface = block.interface_component("if_anchor")
+        iface = block.add_interface_component(
+            InterfaceComponent("if_anchor", "anchor", (0, 4), rotation=90)
+        )
         self.assertIsInstance(iface, InterfaceComponent)
         self.assertEqual(
             (iface.id, iface.port, iface.position, iface.rotation),
             ("if_anchor", "anchor", (0, 4), 90),
         )
-        block.update_interface_component("if_anchor", position=(0, 8), rotation=0)
+        iface.position = (0, 8)
+        iface.rotation = 0
+        block.update_interface_component(iface)
         block.rename_interface_component("if_anchor", "anchor_node")
         self.assertEqual(
             [item.id for item in block.interface_components()], ["anchor_node"]
@@ -782,7 +785,9 @@ class DesignTests(unittest.TestCase):
         component.add_port(
             Port("anchor", "Anchor", "power", domain="translational_mechanical")
         )
-        component.add_interface_component("if_anchor", "anchor", (0, 0))
+        component.add_interface_component(
+            InterfaceComponent("if_anchor", "anchor", (0, 0))
+        )
         component.save()
 
         comp_snap = component.snapshot()

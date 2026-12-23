@@ -159,8 +159,8 @@ impl Port {
     }
 }
 
-/// An immutable snapshot of an internal interface component bound to an exposed port.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
+/// An editable detached internal interface component bound to an exposed port.
+#[pyclass(module = "hrafnix", get_all, eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct InterfaceComponent {
     /// Internal node identifier.
@@ -173,6 +173,49 @@ pub(super) struct InterfaceComponent {
     rotation: u16,
 }
 
+#[pymethods]
+impl InterfaceComponent {
+    /// Creates a new interface component ready to pass to `add_interface_component()`.
+    #[new]
+    #[pyo3(signature = (id, port, position, *, rotation = 0))]
+    fn new(id: String, port: String, position: (i32, i32), rotation: i32) -> PyResult<Self> {
+        let rotation = rotation_from_degrees(rotation)?;
+        Ok(Self {
+            id,
+            port,
+            position,
+            rotation: rotation.degrees(),
+        })
+    }
+
+    /// Sets the bound exposed port identifier.
+    #[setter]
+    fn set_port(&mut self, port: String) {
+        self.port = port;
+    }
+
+    /// Sets the position inside the component canvas.
+    #[setter]
+    const fn set_position(&mut self, position: (i32, i32)) {
+        self.position = position;
+    }
+
+    /// Sets the clockwise rotation in degrees (`0`, `90`, `180`, or `270`).
+    #[setter]
+    fn set_rotation(&mut self, rotation: i32) -> PyResult<()> {
+        self.rotation = rotation_from_degrees(rotation)?.degrees();
+        Ok(())
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "InterfaceComponent(id={:?}, port={:?}, position={:?}, rotation={})",
+            self.id, self.port, self.position, self.rotation
+        )
+    }
+}
+
 impl InterfaceComponent {
     /// Converts a domain interface component snapshot into its Python representation.
     pub(super) fn from_domain(interface: &DomainInterfaceComponent) -> Self {
@@ -182,6 +225,24 @@ impl InterfaceComponent {
             position: (interface.position().x(), interface.position().y()),
             rotation: interface.rotation().degrees(),
         }
+    }
+
+    /// Converts this Python interface component into a domain [`DomainInterfaceComponent`].
+    fn to_domain(
+        &self,
+        translations: &hrafnix_shareable_string::SharedStringTranslationMap,
+    ) -> PyResult<DomainInterfaceComponent> {
+        let id = ComponentKey::new(self.id.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let port = PortKey::new(self.port.as_str().into())
+            .map_err(|error| message_error(&error, translations))?;
+        let rotation = rotation_from_degrees(i32::from(self.rotation))?;
+        Ok(DomainInterfaceComponent::new(
+            id,
+            port,
+            Position::new(self.position.0, self.position.1),
+            rotation,
+        ))
     }
 }
 
@@ -728,70 +789,25 @@ impl PyComponent {
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Adds an internal interface component bound to an exposed port.
-    #[pyo3(signature = (instance_id, port_id, position, *, rotation = 0))]
+    /// Adds an internal interface component bound to an exposed port and returns it.
     fn add_interface_component(
         &self,
-        instance_id: &str,
-        port_id: &str,
-        position: (i32, i32),
-        rotation: i32,
-    ) -> PyResult<()> {
+        interface: &InterfaceComponent,
+    ) -> PyResult<InterfaceComponent> {
         let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        let port =
-            PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?;
-        let rotation = rotation_from_degrees(rotation)?;
-        let interface = DomainInterfaceComponent::new(
-            id,
-            port,
-            Position::new(position.0, position.1),
-            rotation,
-        );
+        let domain = interface.to_domain(translations)?;
         self.inner
-            .add_interface_component(interface)
+            .add_interface_component(domain.clone())
+            .map(|()| InterfaceComponent::from_domain(&domain))
             .map_err(|error| message_error(&error, translations))
     }
 
-    /// Updates an existing interface component's bound port, position, or rotation.
-    #[pyo3(signature = (instance_id, *, port_id = None, position = None, rotation = None))]
-    fn update_interface_component(
-        &self,
-        instance_id: &str,
-        port_id: Option<&str>,
-        position: Option<(i32, i32)>,
-        rotation: Option<i32>,
-    ) -> PyResult<()> {
+    /// Submits an edited interface component back to the component definition.
+    fn update_interface_component(&self, interface: &InterfaceComponent) -> PyResult<()> {
         let translations = self.inner.translation_map();
-        let id = ComponentKey::new(instance_id.into())
-            .map_err(|error| message_error(&error, translations))?;
-        let current = self
-            .inner
-            .interface_component(&id)
-            .map_err(|error| message_error(&error, translations))?;
-        let new_port = match port_id {
-            Some(port_id) => {
-                PortKey::new(port_id.into()).map_err(|error| message_error(&error, translations))?
-            }
-            None => current.port().clone(),
-        };
-        let new_position = match position {
-            Some((x, y)) => Position::new(x, y),
-            None => current.position(),
-        };
-        let new_rotation = match rotation {
-            Some(degrees) => rotation_from_degrees(degrees)?,
-            None => current.rotation(),
-        };
-        let updated = constant::InterfaceComponent::new(
-            current.id().clone(),
-            new_port,
-            new_position,
-            new_rotation,
-        );
+        let domain = interface.to_domain(translations)?;
         self.inner
-            .update_interface_component(updated)
+            .update_interface_component(domain)
             .map_err(|error| message_error(&error, translations))
     }
 
