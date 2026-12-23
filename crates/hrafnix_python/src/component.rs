@@ -427,19 +427,16 @@ impl PyComponentSnapshot {
     }
 
     /// The component GUI metadata captured in the snapshot.
-    #[getter]
     fn gui_metadata(&self) -> PyGuiMetadata {
         PyGuiMetadata::from_domain(self.inner.gui_metadata())
     }
 
     /// Exposed ports captured in the snapshot.
-    #[getter]
     fn ports(&self) -> PyResult<Vec<PyPort>> {
         PyPort::from_snapshot(&self.inner).map_err(standalone_message_error)
     }
 
     /// Interface components captured in the snapshot.
-    #[getter]
     fn interface_components(&self) -> Vec<PyInterfaceComponent> {
         self.inner
             .interface_components()
@@ -449,7 +446,6 @@ impl PyComponentSnapshot {
     }
 
     /// Nested component instances captured in the snapshot.
-    #[getter]
     fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
@@ -459,7 +455,6 @@ impl PyComponentSnapshot {
     }
 
     /// Internal connections captured in the snapshot.
-    #[getter]
     fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
@@ -469,7 +464,6 @@ impl PyComponentSnapshot {
     }
 
     /// Declarative constraints captured in the snapshot.
-    #[getter]
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
@@ -479,13 +473,11 @@ impl PyComponentSnapshot {
     }
 
     /// Document translations captured in the snapshot.
-    #[getter]
     fn translations(&self) -> PyTranslations {
         PyTranslations::from_domain(self.inner.translations())
     }
 
     /// Foreground decorations captured in the snapshot.
-    #[getter]
     fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
@@ -495,7 +487,6 @@ impl PyComponentSnapshot {
     }
 
     /// Background decorations captured in the snapshot.
-    #[getter]
     fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()

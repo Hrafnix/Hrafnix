@@ -53,7 +53,6 @@ impl PyModelSnapshot {
     }
 
     /// Component instances captured in the snapshot.
-    #[getter]
     fn components(&self) -> Vec<PyComponentInstance> {
         self.inner
             .components()
@@ -63,7 +62,6 @@ impl PyModelSnapshot {
     }
 
     /// Connections captured in the snapshot.
-    #[getter]
     fn connections(&self) -> Vec<PyConnection> {
         self.inner
             .connections()
@@ -73,13 +71,11 @@ impl PyModelSnapshot {
     }
 
     /// Global settings captured in the snapshot.
-    #[getter]
     fn global_settings(&self) -> PyGlobalSettings {
         PyGlobalSettings::from_frozen(self.inner.global_settings())
     }
 
     /// Declarative constraints captured in the snapshot.
-    #[getter]
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
             .constraint_definition()
@@ -89,13 +85,11 @@ impl PyModelSnapshot {
     }
 
     /// Document translations captured in the snapshot.
-    #[getter]
     fn translations(&self) -> PyTranslations {
         PyTranslations::from_domain(self.inner.translations())
     }
 
     /// Foreground decorations captured in the snapshot.
-    #[getter]
     fn foreground_decorations(&self) -> Vec<PyForegroundDecoration> {
         self.inner
             .foreground_decorations()
@@ -105,7 +99,6 @@ impl PyModelSnapshot {
     }
 
     /// Background decorations captured in the snapshot.
-    #[getter]
     fn background_decorations(&self) -> Vec<PyBackgroundDecoration> {
         self.inner
             .background_decorations()

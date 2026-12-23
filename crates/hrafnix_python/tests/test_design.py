@@ -732,8 +732,8 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(block.required_port_groups(), [["anchor"]])
         self.assertTrue(block.port("anchor").required)
         self.assertTrue(block.ports()[0].required)
-        self.assertTrue(block.snapshot().ports[0].required)
-        self.assertFalse(unwired_snapshot.ports[0].required)
+        self.assertTrue(block.snapshot().ports()[0].required)
+        self.assertFalse(unwired_snapshot.ports()[0].required)
         removed_required = block.fork().remove_port("anchor")
         self.assertTrue(removed_required.required)
         other = project.open_component("reused_port.hxc")
@@ -813,13 +813,13 @@ class DesignTests(unittest.TestCase):
         saved_model_snap = model.snapshot()
         self.assertIsInstance(saved_model_snap, ModelSnapshot)
         self.assertEqual(saved_model_snap.name, "Initial model")
-        self.assertEqual([c.id for c in saved_model_snap.components], ["support"])
+        self.assertEqual([c.id for c in saved_model_snap.components()], ["support"])
 
         model.name = "Intermediate model"
         model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         model.connect(("support", "mechanical"), ("mass", "a"))
         mid_model_snap = model.snapshot()
-        self.assertEqual(len(mid_model_snap.connections), 1)
+        self.assertEqual(len(mid_model_snap.connections()), 1)
 
         model.name = "Later model"
         model.remove_component("mass")
@@ -850,8 +850,8 @@ class DesignTests(unittest.TestCase):
         comp_snap = component.snapshot()
         self.assertIsInstance(comp_snap, ComponentSnapshot)
         self.assertEqual(comp_snap.name, "Initial component")
-        self.assertEqual([p.id for p in comp_snap.ports], ["anchor"])
-        self.assertEqual([i.id for i in comp_snap.interface_components], ["if_anchor"])
+        self.assertEqual([p.id for p in comp_snap.ports()], ["anchor"])
+        self.assertEqual([i.id for i in comp_snap.interface_components()], ["if_anchor"])
 
         component.name = "Changed component"
         component.remove_port("anchor")
@@ -893,9 +893,9 @@ class DesignTests(unittest.TestCase):
         model.update_global_settings(settings)
         self.assertEqual(model.validate(), [])
         snap = model.snapshot()
-        self.assertEqual(snap.global_settings["g_stop_time"], "5.0")
+        self.assertEqual(snap.global_settings()["g_stop_time"], "5.0")
         self.assertEqual(
-            snap.global_settings.units("g_time_step"), "u_time_millisecond"
+            snap.global_settings().units("g_time_step"), "u_time_millisecond"
         )
         model.save()
 
@@ -927,7 +927,7 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(doc.validate(), [])
 
                 snap = doc.snapshot()
-                self.assertEqual(snap.constraints, [fetched])
+                self.assertEqual(snap.constraints(), [fetched])
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
@@ -948,7 +948,7 @@ class DesignTests(unittest.TestCase):
                 self.assertEqual(doc.translations(), translations)
 
                 snap = doc.snapshot()
-                self.assertEqual(snap.translations, translations)
+                self.assertEqual(snap.translations(), translations)
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
@@ -1007,9 +1007,9 @@ class DesignTests(unittest.TestCase):
 
                 snap = doc.snapshot()
                 self.assertEqual(
-                    [d.id for d in snap.foreground_decorations], ["heading", "diagram"]
+                    [d.id for d in snap.foreground_decorations()], ["heading", "diagram"]
                 )
-                self.assertEqual([d.id for d in snap.background_decorations], ["panel"])
+                self.assertEqual([d.id for d in snap.background_decorations()], ["panel"])
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
