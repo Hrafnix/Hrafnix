@@ -415,7 +415,7 @@ impl PyComponent {
     }
 
     /// Replaces the component's declarative constraints.
-    fn set_constraints(&self, constraints: Vec<Constraint>) {
+    fn update_constraints(&self, constraints: Vec<Constraint>) {
         self.inner
             .set_constraint_definition(Constraint::to_definition(constraints));
     }

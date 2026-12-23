@@ -100,9 +100,9 @@ class Model:
         """Return the model's declarative constraints."""
         return self._inner.constraints()
 
-    def set_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+    def update_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
         """Replace the model's declarative constraints."""
-        self._inner.set_constraints(constraints)
+        self._inner.update_constraints(constraints)
 
     def translations(self, /) -> _internal.Translations:
         """Return the model's source language and translations."""

@@ -833,23 +833,25 @@ class DesignTests(unittest.TestCase):
             with self.subTest(kind=kind):
                 doc = getattr(project, f"open_{kind}")(filename)
                 constraint = Constraint("false", "Must hold.")
-                doc.set_constraints([constraint])
+                doc.update_constraints([constraint])
                 self.assertEqual(doc.constraints(), [constraint])
                 diagnostics = doc.validate()
                 self.assertTrue(
                     any("Must hold." in item.message for item in diagnostics)
                 )
 
-                ok_constraint = Constraint("true", "Always holds.")
-                doc.set_constraints([ok_constraint])
+                (fetched,) = doc.constraints()
+                fetched.expression = "true"
+                fetched.message = "Always holds."
+                doc.update_constraints([fetched])
                 self.assertEqual(doc.validate(), [])
 
                 snap = doc.snapshot()
-                self.assertEqual(snap.constraints, [ok_constraint])
+                self.assertEqual(snap.constraints, [fetched])
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
-                self.assertEqual(reopened.constraints(), [ok_constraint])
+                self.assertEqual(reopened.constraints(), [fetched])
 
     def test_edit_translations_for_models_and_components(self):
         project = Project.create(self.root, "example")

@@ -4,7 +4,7 @@ use hrafnix_datastore::definition::{
 use pyo3::prelude::*;
 
 /// A declarative boolean constraint evaluated against document parameters and variables.
-#[pyclass(module = "hrafnix", frozen, get_all, eq, from_py_object)]
+#[pyclass(module = "hrafnix", get_all, set_all, eq, from_py_object)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct Constraint {
     /// Boolean expression string.
@@ -22,6 +22,14 @@ impl Constraint {
             expression,
             message,
         }
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Constraint(expression={:?}, message={:?})",
+            self.expression, self.message
+        )
     }
 }
 
