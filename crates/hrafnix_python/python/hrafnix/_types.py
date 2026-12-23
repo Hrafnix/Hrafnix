@@ -1,0 +1,49 @@
+"""Shared public type aliases for the Hrafnix Python API."""
+
+from os import PathLike
+from typing import Literal
+
+ProjectPath = str | PathLike[str]
+ValidationMode = Literal["save", "structure", "expression", "full"]
+Rotation = Literal[0, 90, 180, 270]
+SourceKind = Literal["builtin", "file", "external_file"]
+ImageFit = Literal["contain", "cover", "fill"]
+ItemKind = Literal[
+    "boolean",
+    "choice",
+    "file",
+    "folder",
+    "integer",
+    "map",
+    "number",
+    "number_with_units",
+    "string",
+    "table",
+    "table_with_units",
+    "unit",
+    "separator",
+]
+PortRole = Literal[
+    "input",
+    "output",
+    "power",
+    "bidirectional-signal",
+    "power-multi",
+    "input-multi",
+    "petri-net",
+    "petri-net-multi",
+]
+Scalar = str | bool | int | float
+DiagnosticLevel = Literal["debug", "info", "warning", "error"]
+
+__all__ = [
+    "DiagnosticLevel",
+    "ImageFit",
+    "ItemKind",
+    "PortRole",
+    "ProjectPath",
+    "Rotation",
+    "Scalar",
+    "SourceKind",
+    "ValidationMode",
+]

@@ -23,6 +23,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.root = Path(directory.name)
 
     def test_build_and_save_spring_mass_model(self):
+        # Why: Authoring, wiring, validating, and saving a complete model should serialize components, parameters, and connections accurately.
+
+        # Build a spring-mass oscillator with a customized initial mass position.
         project = Project.create(self.root, "example")
         model = project.open_model("spring_mass.hxm")
         model.name = "Spring-mass oscillator"
@@ -35,6 +38,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         model.connect(("support", "mechanical"), ("spring", "a"))
         model.connect(("spring", "b"), ("mass", "a"))
 
+        # Validate, save, and reopen the model to check source integrity.
         self.assertEqual(model.validate(mode="full"), [])
         project.save()
         model.save()
@@ -42,6 +46,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertEqual(reopened.validate(), [])
         reopened.check_component_sources()
 
+        # Verify the saved JSON contains the expected components, parameters, and wires.
         saved = json.loads(Path(reopened.file_path).read_text(encoding="utf-8"))[
             "model"
         ]
@@ -71,6 +76,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         )
 
     def test_edit_and_resave_spring_mass_model(self):
+        # Why: Re-editing component parameters on a saved model should validate changes and only modify the updated parameter values on disk.
+
+        # Create and save a baseline spring-mass model and snapshot its JSON.
         project = Project.create(self.root, "example")
         model = project.open_model("spring_mass.hxm")
         model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
@@ -83,6 +91,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         path = Path(model.file_path)
         expected = json.loads(path.read_text(encoding="utf-8"))
 
+        # Reopen and verify an invalid parameter value produces a validation error.
         edited = Project.open(self.root).open_model("spring_mass.hxm")
         self.assertFalse(edited.is_dirty)
         mass_params = edited.component("mass").parameters
@@ -90,6 +99,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         edited.update_component_parameters("mass", mass_params)
         self.assertTrue(any(item.level == "error" for item in edited.validate()))
 
+        # Apply valid parameter edits to mass and spring, then validate and save.
         mass_params["p_mass"] = "2.0"
         mass_params["p_initial_position"] = "0.2"
         edited.update_component_parameters("mass", mass_params)
@@ -100,6 +110,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertEqual(edited.validate(), [])
         edited.save()
 
+        # Reopen and confirm the saved JSON differs only in the edited parameters.
         reopened = Project.open(self.root).open_model("spring_mass.hxm")
         self.assertEqual(reopened.validate(), [])
         overrides = {
@@ -114,6 +125,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertEqual(json.loads(path.read_text(encoding="utf-8")), expected)
 
     def test_component_definition_can_edit_nested_instances_and_connections(self):
+        # Why: Component definitions should support editing internal instances, parameters, units, and connections just like models.
+
+        # Build a component with nested builtin instances, custom parameters/units, and a wire.
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
         support = component.add_builtin_component(
@@ -132,10 +146,12 @@ class InstanceAndConnectionTests(unittest.TestCase):
         component.check_component_sources()
         component.save()
 
+        # Verify setting an unknown parameter key fails without dirtying the saved component.
         with self.assertRaises(KeyError):
             mass_params["p_unknown"] = "4.0"
         self.assertFalse(component.is_dirty)
 
+        # Reopen and verify nested parameters, units, and connections persisted on disk.
         reopened = project.open_component("supported_mass.hxc")
         self.assertEqual(reopened.validate(), [])
         self.assertEqual(
@@ -162,6 +178,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         )
 
     def test_invalid_component_parameter_edit_leaves_model_unchanged(self):
+        # Why: Failed parameter updates for missing instances or keys must not mark a saved model dirty.
+
+        # Create and save a model with a single component.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         support = model.add_builtin_component(
@@ -169,6 +188,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         )
         model.save()
 
+        # Attempt invalid parameter updates and confirm the model stays clean.
         with self.assertRaises(HrafnixError):
             model.update_component_parameters("missing", support.parameters)
         with self.assertRaises(KeyError):
@@ -176,11 +196,15 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertFalse(model.is_dirty)
 
     def test_failed_placement_and_connection_leave_model_unchanged(self):
+        # Why: Failed component placements and connections must leave the saved model clean.
+
+        # Create and save a model with one builtin component.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
         model.save()
 
+        # Attempt an invalid version placement and a wire to a missing instance.
         with self.assertRaises(HrafnixError):
             model.add_builtin_component(
                 "mass", "mechanical", "mass", (80, 0), version=999
@@ -190,10 +214,12 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertFalse(model.is_dirty)
 
     def test_inspect_and_edit_connections_for_models_and_components(self):
+        # Why: Connections should support routing, retargeting, invalid-edit rejection, and disconnection in both document types.
         project = Project.create(self.root, "example")
         project.save()
         for kind, filename in (("model", "wires.hxm"), ("component", "wires.hxc")):
             with self.subTest(kind=kind):
+                # Place three components and create an initial connection.
                 doc = getattr(project, f"open_{kind}")(filename)
                 doc.add_builtin_component(
                     "support", "mechanical", "fixed_support", (0, 4)
@@ -208,11 +234,13 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 self.assertEqual(wire.destination, ("spring", "a"))
                 self.assertEqual(wire.midpoints, [])
 
+                # Update midpoints and verify consecutive duplicate points are normalized.
                 wire.midpoints = [(40, 4), (40, 4), (60, 4)]
                 doc.update_connection(wire)
                 (routed,) = doc.connections()
                 self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
 
+                # Retarget the wire to a different destination and update its midpoints.
                 routed.destination = ("mass", "a")
                 routed.midpoints = [(40, 8), (80, 8)]
                 doc.update_connection(routed)
@@ -220,6 +248,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 self.assertEqual(reconnected.destination, ("mass", "a"))
                 self.assertEqual(reconnected.midpoints, [(40, 8), (80, 8)])
 
+                # Verify updating to a missing destination fails without altering the wire.
                 invalid = doc.connections()[0]
                 invalid.destination = ("missing", "a")
                 invalid.midpoints = [(10, 10)]
@@ -227,6 +256,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                     doc.update_connection(invalid)
                 self.assertEqual(doc.connections(), [reconnected])
 
+                # Disconnect the wire and verify disconnecting again raises an error.
                 removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
                 self.assertEqual(removed, reconnected)
                 self.assertEqual(doc.connections(), [])
@@ -235,6 +265,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                     doc.disconnect(("support", "mechanical"), ("mass", "a"))
 
     def test_inspect_and_edit_component_instances_for_models_and_components(self):
+        # Why: Component instances should expose metadata, validate placement edits, update wires on rename, and clean up wires on removal.
         project = Project.create(self.root, "example")
         project.save()
         for kind, filename in (
@@ -242,6 +273,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
             ("component", "instances.hxc"),
         ):
             with self.subTest(kind=kind):
+                # Place two builtin components, edit mass parameters, and wire them.
                 doc = getattr(project, f"open_{kind}")(filename)
                 doc.add_builtin_component(
                     "support", "mechanical", "fixed_support", (0, 4), rotation=90
@@ -251,6 +283,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 doc.update_component(mass)
                 doc.connect(("support", "mechanical"), ("mass", "a"))
 
+                # Inspect source metadata, placement, ports, and parameter values.
                 support = doc.component("support")
                 self.assertIsInstance(support, ComponentInstance)
                 self.assertEqual(support.id, "support")
@@ -269,6 +302,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                     [item.id for item in doc.components()], ["support", "mass"]
                 )
 
+                # Update position and rotation, and verify invalid rotations are rejected.
                 support.position = (10, 20)
                 support.rotation = 180
                 doc.update_component(support)
@@ -283,17 +317,22 @@ class InstanceAndConnectionTests(unittest.TestCase):
                         "bad", "mechanical", "mass", (0, 0), rotation=45
                     )
 
+                # Rename an instance and confirm connected wire endpoints follow the rename.
                 doc.rename_component("mass", "body")
                 self.assertEqual(doc.component("body").id, "body")
                 (wire,) = doc.connections()
                 self.assertEqual(wire.destination, ("body", "a"))
 
+                # Remove the instance and confirm its attached connections are removed.
                 removed = doc.remove_component("body")
                 self.assertEqual(removed.id, "body")
                 self.assertEqual(doc.connections(), [])
                 self.assertEqual([item.id for item in doc.components()], ["support"])
 
     def test_place_and_refresh_local_component_instance(self):
+        # Why: Placing a local component file and refreshing it after interface changes should sync ports while preserving placement edits.
+
+        # Create and save a local subcomponent.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -303,6 +342,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         sub.connect(("support", "mechanical"), ("mass", "a"))
         sub.save()
 
+        # Place the local subcomponent in a model and inspect its file source metadata.
         model = project.open_model("top.hxm")
         model.add_component("block", sub, (10, 20), rotation=270)
         placed = model.component("block")
@@ -313,6 +353,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         self.assertEqual(placed.rotation, 270)
         self.assertEqual(model.validate(), [])
 
+        # Add a port to the subcomponent, refresh the instance during an edit, and verify both updates apply.
         sub.name = "Updated subcomponent"
         sub.add_port(Port("output", "Output", "output", domain="signal"))
         sub.add_interface_component(InterfaceComponent("out", "output", (160, 0)))
@@ -326,6 +367,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         model.check_component_sources()
 
     def test_placement_requires_definition_from_destination_project(self):
+        # Why: Documents must reject placing component definitions belonging to a different project.
+
+        # Create two distinct projects each containing a component with the same filename.
         source = Project.create(self.root / "source", "source-project")
         source.save()
         foreign = source.open_component("part.hxc")
@@ -335,6 +379,8 @@ class InstanceAndConnectionTests(unittest.TestCase):
         local = target.open_component("part.hxc")
         local.save()
         reopened = Project.open(self.root / "target")
+
+        # Verify foreign components are rejected while local components succeed.
         for doc in (reopened.open_model("top.hxm"), reopened.open_component("top.hxc")):
             with self.subTest(file=doc.file_name):
                 with self.assertRaisesRegex(ValueError, "destination project"):
@@ -346,6 +392,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 doc.check_component_sources()
 
     def test_builtin_version_defaults_to_latest(self):
+        # Why: Omitting the version when adding a builtin component should select the latest registered version and reject unknown keys.
+
+        # Place a builtin without a version and confirm it matches the highest available version.
         model = Project.create(self.root, "example").open_model("latest.hxm")
         mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
         latest = max(
@@ -354,14 +403,20 @@ class InstanceAndConnectionTests(unittest.TestCase):
             if item.component_key == "mass"
         )
         self.assertEqual(mass.version, latest)
+
+        # Verify an unknown builtin component key raises HrafnixError.
         with self.assertRaises(HrafnixError):
             model.add_builtin_component("x", "mechanical", "no_such_part", (80, 0))
 
     def test_list_builtin_components(self):
+        # Why: Callers should be able to discover builtin components globally or by plugin, including their ports and parameters.
+
+        # Verify unfiltered listing returns BuiltinComponentInfo entries.
         all_builtins = list_builtin_components()
         self.assertTrue(all_builtins)
         self.assertIsInstance(all_builtins[0], BuiltinComponentInfo)
 
+        # Filter by plugin and verify expected port IDs and parameter keys on mass v1.
         mechanical = list_builtin_components(plugin="mechanical")
         self.assertTrue(mechanical)
         self.assertTrue(all(item.plugin == "mechanical" for item in mechanical))

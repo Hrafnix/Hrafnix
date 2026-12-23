@@ -18,6 +18,9 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.root = Path(directory.name)
 
     def test_edit_component_gui_metadata(self):
+        # Why: Component GUI metadata edits should validate, persist across reloads, and allow clearing optional fields.
+
+        # Create a component and update its GUI dimensions and icon.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -31,10 +34,12 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertEqual((gui.width, gui.height, gui.icon), (48, 32, "spring_mass.svg"))
         block.save()
 
+        # Reopen from disk and confirm the metadata persisted cleanly.
         reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
         self.assertEqual(reopened.gui_metadata(), gui)
         self.assertEqual(reopened.validate(), [])
 
+        # Clear the optional icon and verify its None representation.
         self.assertIsNone(GuiMetadata(48, 32).icon)
         gui.icon = None
         block.update_gui_metadata(gui)
@@ -44,6 +49,9 @@ class ComponentInterfaceTests(unittest.TestCase):
         )
 
     def test_edit_component_ports(self):
+        # Why: Component ports should support CRUD operations and reject invalid role/domain combinations.
+
+        # Create a component and add valid power and signal ports.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -60,11 +68,14 @@ class ComponentInterfaceTests(unittest.TestCase):
         block.add_port(
             Port("extra", "Extra", "input", domain="signal", location=(48, 16))
         )
+
+        # Verify invalid role/domain combinations are rejected on construction.
         with self.assertRaises(ValueError):
             Port("bad", "Bad", "power")
         with self.assertRaises(ValueError):
             Port("bad", "Bad", "petri-net", domain="signal")
 
+        # Inspect the added power port's properties.
         mount = block.port("mount")
         self.assertIsInstance(mount, Port)
         self.assertEqual(mount.display_name, "Mount")
@@ -73,6 +84,7 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertEqual(mount.location, (0, 16))
         self.assertFalse(mount.required)
 
+        # Update a signal port's role and reject incompatible role/domain changes.
         extra = block.port("extra")
         extra.role = "output"
         block.update_port(extra)
@@ -83,18 +95,23 @@ class ComponentInterfaceTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             block.update_port(extra)
 
+        # Update display name and location on an existing port.
         mount.display_name = "Anchor"
         mount.location = (0, 12)
         block.update_port(mount)
         self.assertEqual(block.port("mount").display_name, "Anchor")
         self.assertEqual(block.port("mount").location, (0, 12))
 
+        # Rename and remove ports, verifying the resulting port list.
         block.rename_port("mount", "anchor")
         self.assertEqual([item.id for item in block.ports()], ["anchor", "extra"])
         removed_port = block.remove_port("extra")
         self.assertEqual(removed_port.id, "extra")
 
     def test_update_port_preserves_required_without_dirtying_saved_component(self):
+        # Why: No-op port updates should preserve derived required status and avoid marking a clean component dirty.
+
+        # Build and save a component with a wired port that derives required=True.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -113,12 +130,14 @@ class ComponentInterfaceTests(unittest.TestCase):
         block.connect(("if_mount", "mount"), ("mass", "a"))
         block.save()
 
+        # Re-submit the fetched port and confirm dirty/required state is unchanged.
         self.assertFalse(block.is_dirty)
         self.assertTrue(block.port("mount").required)
         block.update_port(block.port("mount"))
         self.assertFalse(block.is_dirty)
         self.assertTrue(block.port("mount").required)
 
+        # Reopen and re-submit a freshly constructed equivalent Port value.
         reopened = Project.open(self.root).open_component("wired.hxc")
         self.assertFalse(reopened.is_dirty)
         self.assertTrue(reopened.port("mount").required)
@@ -135,6 +154,9 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertTrue(reopened.port("mount").required)
 
     def test_edit_component_interface_components(self):
+        # Why: Interface components should wire external ports to internal blocks, derive required groups, and work in parent models.
+
+        # Create a component with a port and edit its interface component.
         project = Project.create(self.root, "example")
         project.save()
 
@@ -164,6 +186,7 @@ class ComponentInterfaceTests(unittest.TestCase):
             [item.id for item in block.interface_components()], ["anchor_node"]
         )
 
+        # Wire the interface node internally and verify required port derivation.
         block.add_builtin_component("spring", "mechanical", "linear_spring", (80, 4))
         block.add_builtin_component("mass", "mechanical", "mass", (160, 0))
         unwired_snapshot = block.snapshot()
@@ -175,6 +198,8 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertTrue(block.ports()[0].required)
         self.assertTrue(block.snapshot().ports()[0].required)
         self.assertFalse(unwired_snapshot.ports()[0].required)
+
+        # Verify reusing a removed required port in another component resets required=False.
         removed_required = block.fork().remove_port("anchor")
         self.assertTrue(removed_required.required)
         other = project.open_component("reused_port.hxc")
@@ -186,11 +211,14 @@ class ComponentInterfaceTests(unittest.TestCase):
             "component"
         ]
         self.assertFalse(saved_other["ports"][0]["required"])
+
+        # Validate, save, and confirm required status persists after reopening.
         self.assertEqual(block.validate(), [])
         block.save()
         reopened = Project.open(self.root).open_component("spring_mass_block.hxc")
         self.assertTrue(reopened.port("anchor").required)
 
+        # Place and wire the component inside a parent model to verify end-to-end validity.
         model = project.open_model("assembled.hxm")
         model.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
         model.add_component("assembly", block, (80, 0))
@@ -198,14 +226,20 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertEqual(model.validate(), [])
         model.save()
 
+        # Remove the interface component and confirm the port is no longer required.
         removed_iface = block.remove_interface_component("anchor_node")
         self.assertEqual(removed_iface.id, "anchor_node")
         self.assertEqual(block.interface_components(), [])
         self.assertFalse(block.port("anchor").required)
 
     def test_port_domains_are_discoverable(self):
+        # Why: Callers need to query valid domains per port role and get an error for unknown roles.
+
+        # Verify valid roles return their expected domain lists.
         self.assertIn("signal", Port.domains("input"))
         self.assertIn("translational_mechanical", Port.domains("power"))
         self.assertEqual(Port.domains("petri-net"), [])
+
+        # Verify unknown roles raise ValueError.
         with self.assertRaises(ValueError):
-            Port.domains("bogus")  # ty: ignore[invalid-argument-type]
+            Port.domains("bogus")  # type: ignore

@@ -13,6 +13,9 @@ class ValidationTests(unittest.TestCase):
         self.root = Path(directory.name)
 
     def test_model_validation_modes_and_filename_errors(self):
+        # Why: Validation should accept all supported modes, reject unknown modes, and enforce single-segment model filenames.
+
+        # Verify all supported validation modes succeed on a new model.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         for mode in ("save", "structure", "expression", "full"):
@@ -20,12 +23,16 @@ class ValidationTests(unittest.TestCase):
                 self.assertEqual(model.validate(mode), [])
         self.assertEqual(model.validate(), [])
 
+        # Verify unknown validation modes and nested filenames raise errors.
         with self.assertRaises(ValueError):
-            model.validate("unknown")  # ty: ignore[invalid-argument-type]
+            model.validate("unknown")  # type: ignore
         with self.assertRaises(HrafnixError):
             project.open_model("nested/example.hxm")
 
     def test_validation_returns_structured_diagnostics(self):
+        # Why: Expression validation failures should surface structured Diagnostic metadata while structural validation passes.
+
+        # Save a model, inject a failing constraint into its JSON, and reload.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
         model.save()
@@ -37,6 +44,7 @@ class ValidationTests(unittest.TestCase):
         path.write_text(json.dumps(definition), encoding="utf-8")
         model.reload()
 
+        # Verify structure mode passes while full validation reports the structured diagnostic.
         self.assertEqual(model.validate("structure"), [])
         (diagnostic,) = model.validate()
         self.assertIsInstance(diagnostic, Diagnostic)
@@ -49,6 +57,9 @@ class ValidationTests(unittest.TestCase):
         self.assertFalse(model.is_dirty)
 
     def test_diagnostics_identify_offending_item(self):
+        # Why: Validation diagnostics should pinpoint the exact global setting or component parameter that violated a constraint.
+
+        # Set an invalid global setting value and verify item_path identifies g_time_step.
         model = Project.create(self.root, "example").open_model("paths.hxm")
         settings = model.global_settings()
         settings["g_time_step"] = "0.0"
@@ -60,6 +71,7 @@ class ValidationTests(unittest.TestCase):
         )
         self.assertIn("must be greater than", diagnostic.message)
 
+        # Reset global settings, set an invalid component parameter, and verify object_path and item_path.
         settings.reset_to_defaults()
         model.update_global_settings(settings)
         mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))

@@ -2,14 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import Generator
+from collections.abc import Generator, Sequence
 from contextlib import contextmanager
-from typing import Literal, NoReturn, Optional, final
+from typing import NoReturn, final
 
 from . import _component, _connection, _internal, _project
-
-_ValidationMode = Literal["save", "structure", "expression", "full"]
-_Rotation = Literal[0, 90, 180, 270]
+from ._types import Rotation, ValidationMode
 
 __all__ = ["Model"]
 
@@ -98,7 +96,9 @@ class Model:
         """Return the model's declarative constraints."""
         return self._inner.constraints()
 
-    def update_constraints(self, /, constraints: list[_internal.Constraint]) -> None:
+    def update_constraints(
+        self, /, constraints: Sequence[_internal.Constraint]
+    ) -> None:
         """Replace the model's declarative constraints."""
         self._inner.update_constraints(constraints)
 
@@ -186,8 +186,8 @@ class Model:
         component_key: str,
         position: tuple[int, int],
         *,
-        version: Optional[int] = None,
-        rotation: _Rotation = 0,
+        version: int | None = None,
+        rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place a registered built-in component and return its editable instance.
 
@@ -209,7 +209,7 @@ class Model:
         component: _component.Component,
         position: tuple[int, int],
         *,
-        rotation: _Rotation = 0,
+        rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
         """Place an instance of a component definition from this project and return it."""
         return self._inner.add_component(
@@ -295,7 +295,7 @@ class Model:
             self._inner.copy_to_project(project._inner, file_name)
         )
 
-    def validate(self, /, mode: _ValidationMode = "full") -> list[_internal.Diagnostic]:
+    def validate(self, /, mode: ValidationMode = "full") -> list[_internal.Diagnostic]:
         """Return diagnostics for the requested mode without changing the document."""
         return self._inner.validate(mode)
 

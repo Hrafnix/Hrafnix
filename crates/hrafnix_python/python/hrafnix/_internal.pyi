@@ -1,62 +1,56 @@
-from collections.abc import Iterator
-from os import PathLike
-from typing import Literal, NoReturn, TypeVar, final
+from collections.abc import Iterator, Sequence
+from typing import Literal, NoReturn, TypeVar, final, overload
+
+from ._types import (
+    DiagnosticLevel as _DiagnosticLevel,
+)
+from ._types import (
+    ImageFit as _ImageFit,
+)
+from ._types import (
+    ItemKind as _ItemKind,
+)
+from ._types import (
+    PortRole as _PortRole,
+)
+from ._types import (
+    ProjectPath as _ProjectPath,
+)
+from ._types import (
+    Rotation as _Rotation,
+)
+from ._types import (
+    Scalar as _Scalar,
+)
+from ._types import (
+    SourceKind as _SourceKind,
+)
+from ._types import (
+    ValidationMode as _ValidationMode,
+)
 
 __all__ = [
-    "Project",
+    "BackgroundDecoration",
+    "BuiltinComponentInfo",
+    "Component",
+    "ComponentInstance",
+    "ComponentSnapshot",
+    "Connection",
+    "Constraint",
+    "Diagnostic",
+    "ForegroundDecoration",
+    "GlobalSettings",
+    "GuiMetadata",
+    "HrafnixError",
+    "InterfaceComponent",
     "Model",
     "ModelSnapshot",
-    "Component",
-    "ComponentSnapshot",
-    "BuiltinComponentInfo",
-    "ComponentInstance",
-    "Connection",
-    "Port",
-    "InterfaceComponent",
-    "GuiMetadata",
-    "Constraint",
-    "Translations",
-    "ForegroundDecoration",
-    "BackgroundDecoration",
-    "GlobalSettings",
     "ParameterValues",
-    "Diagnostic",
-    "HrafnixError",
+    "Port",
+    "Project",
+    "Translations",
     "list_builtin_components",
 ]
-
-_ProjectPath = str | PathLike[str]
-_ValidationMode = Literal["save", "structure", "expression", "full"]
-_Rotation = Literal[0, 90, 180, 270]
-_SourceKind = Literal["builtin", "file", "external_file"]
-_ImageFit = Literal["contain", "cover", "fill"]
-_ItemKind = Literal[
-    "boolean",
-    "choice",
-    "file",
-    "folder",
-    "integer",
-    "map",
-    "number",
-    "number_with_units",
-    "string",
-    "table",
-    "table_with_units",
-    "unit",
-    "separator",
-]
-_PortRole = Literal[
-    "input",
-    "output",
-    "power",
-    "bidirectional-signal",
-    "power-multi",
-    "input-multi",
-    "petri-net",
-    "petri-net-multi",
-]
-_Scalar = str | bool | int | float
-_DiagnosticLevel = Literal["debug", "info", "warning", "error"]
 
 @final
 class GlobalSettings:
@@ -65,7 +59,12 @@ class GlobalSettings:
     def item_kind(self, /, key: str) -> _ItemKind: ...
     def description(self, /, key: str) -> str: ...
     def value(self, /, key: str) -> str: ...
-    def get(self, /, key: str, default: str | None = None) -> str | None: ...
+    @overload
+    def get(self, /, key: str) -> str | None: ...
+    @overload
+    def get(self, /, key: str, default: str) -> str: ...
+    @overload
+    def get(self, /, key: str, default: None) -> str | None: ...
     def set_value(self, /, key: str, value: _Scalar) -> None: ...
     def units(self, /, key: str) -> str | None: ...
     def set_units(self, /, key: str, units: str) -> None: ...
@@ -90,7 +89,12 @@ class ParameterValues:
     def item_kind(self, /, key: str) -> _ItemKind: ...
     def description(self, /, key: str) -> str: ...
     def value(self, /, key: str) -> str: ...
-    def get(self, /, key: str, default: str | None = None) -> str | None: ...
+    @overload
+    def get(self, /, key: str) -> str | None: ...
+    @overload
+    def get(self, /, key: str, default: str) -> str: ...
+    @overload
+    def get(self, /, key: str, default: None) -> str | None: ...
     def set_value(self, /, key: str, value: _Scalar) -> None: ...
     def units(self, /, key: str) -> str | None: ...
     def set_units(self, /, key: str, units: str) -> None: ...
@@ -178,7 +182,7 @@ class Model:
     ) -> None: ...
     def _commit_edit(self, /, baseline: _EditValue, proposed: _EditValue) -> None: ...
     def constraints(self, /) -> list[Constraint]: ...
-    def update_constraints(self, /, constraints: list[Constraint]) -> None: ...
+    def update_constraints(self, /, constraints: Sequence[Constraint]) -> None: ...
     def translations(self, /) -> Translations: ...
     def update_translations(self, /, translations: Translations) -> None: ...
     def foreground_decorations(self, /) -> list[ForegroundDecoration]: ...
@@ -295,7 +299,7 @@ class Component:
     @property
     def minimum_version(self) -> str: ...
     def constraints(self, /) -> list[Constraint]: ...
-    def update_constraints(self, /, constraints: list[Constraint]) -> None: ...
+    def update_constraints(self, /, constraints: Sequence[Constraint]) -> None: ...
     def translations(self, /) -> Translations: ...
     def update_translations(self, /, translations: Translations) -> None: ...
     def foreground_decorations(self, /) -> list[ForegroundDecoration]: ...
