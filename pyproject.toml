@@ -34,9 +34,6 @@ select = [
     "RUF",
 ]
 
-[tool.ruff.lint.pyupgrade]
-keep-runtime-typing = true
-
 [tool.ty.environment]
 python-version = "3.11"
 extra-paths = ["crates/hrafnix_python/python"]
@@ -45,6 +42,10 @@ extra-paths = ["crates/hrafnix_python/python"]
 python-version = "3.11"
 search-path = ["crates/hrafnix_python/python"]
 project-includes = ["crates/hrafnix_python"]
+
+[tool.pyrefly.errors]
+unused-ignore = true
+redundant-cast = true
 
 [tool.uv]
 package = false

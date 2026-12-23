@@ -31,5 +31,5 @@ jobs:
           uv sync --locked --inexact --no-install-workspace
           uv run --no-sync ruff check
           uv run --no-sync ruff format --check
-          uv run --no-sync ty check
+          uv run --no-sync ty check --error-on-warning
           uv run --no-sync pyrefly check
