@@ -130,7 +130,7 @@ class DesignTests(unittest.TestCase):
         mass_params = edited.component("mass").parameters
         mass_params["p_mass"] = "0.0"
         edited.update_component_parameters("mass", mass_params)
-        self.assertTrue(any(item.level == "Error" for item in edited.validate()))
+        self.assertTrue(any(item.level == "error" for item in edited.validate()))
 
         mass_params["p_mass"] = "2.0"
         mass_params["p_initial_position"] = "0.2"
@@ -252,7 +252,7 @@ class DesignTests(unittest.TestCase):
             reopened.version = "not-a-version"
         (diagnostic,) = error.exception.diagnostics
         self.assertIsInstance(diagnostic, Diagnostic)
-        self.assertEqual(diagnostic.level, "Error")
+        self.assertEqual(diagnostic.level, "error")
         self.assertNotEqual(diagnostic.message, diagnostic.key)
         self.assertEqual(diagnostic.occurrence_count, 1)
         self.assertEqual(reopened.version, "1.2.3")
@@ -419,7 +419,7 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(
             diagnostic.key, "expression_engine_evaluation_constraint_failed"
         )
-        self.assertEqual(diagnostic.level, "Error")
+        self.assertEqual(diagnostic.level, "error")
         self.assertEqual(diagnostic.file_path, str(path))
         self.assertIn("Capacity is exceeded.", diagnostic.message)
         self.assertFalse(model.is_dirty)

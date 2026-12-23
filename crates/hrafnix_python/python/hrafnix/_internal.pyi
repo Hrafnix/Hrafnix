@@ -54,6 +54,7 @@ _PortRole = Literal[
     "petri-net",
     "petri-net-multi",
 ]
+_DiagnosticLevel = Literal["debug", "info", "warning", "error"]
 
 @final
 class GlobalSettings:
@@ -648,7 +649,7 @@ class Diagnostic:
     @property
     def key(self) -> str: ...
     @property
-    def level(self) -> Literal["Debug", "Info", "Warning", "Error"]: ...
+    def level(self) -> _DiagnosticLevel: ...
     @property
     def category(self) -> str: ...
     @property
