@@ -281,10 +281,14 @@ pub(super) fn with_numeric_parameters(
     Ok(edited.into())
 }
 
-/// An immutable snapshot of a directed connection between two ports.
-#[pyclass(module = "hrafnix", frozen, get_all, eq)]
-#[derive(Debug, Clone, PartialEq, Eq)]
+/// An editable detached directed connection between two ports. Submit edits via `update_connection()`.
+#[pyclass(module = "hrafnix", eq)]
+#[derive(Debug, Clone)]
 pub(super) struct Connection {
+    /// Original source endpoint when fetched or last submitted, used to locate the wire on update.
+    original_source: (String, String),
+    /// Original destination endpoint when fetched or last submitted.
+    original_destination: (String, String),
     /// Source endpoint as `(component_id, port_id)`.
     source: (String, String),
     /// Destination endpoint as `(component_id, port_id)`.
@@ -293,18 +297,32 @@ pub(super) struct Connection {
     midpoints: Vec<(i32, i32)>,
 }
 
+impl PartialEq for Connection {
+    fn eq(&self, other: &Self) -> bool {
+        self.source == other.source
+            && self.destination == other.destination
+            && self.midpoints == other.midpoints
+    }
+}
+
+impl Eq for Connection {}
+
 impl Connection {
     /// Converts a domain connection snapshot into its Python representation.
     pub(super) fn from_domain(connection: &constant::Connection) -> Self {
+        let source = (
+            connection.source_component().to_string(),
+            connection.source_port().to_string(),
+        );
+        let destination = (
+            connection.destination_component().to_string(),
+            connection.destination_port().to_string(),
+        );
         Self {
-            source: (
-                connection.source_component().to_string(),
-                connection.source_port().to_string(),
-            ),
-            destination: (
-                connection.destination_component().to_string(),
-                connection.destination_port().to_string(),
-            ),
+            original_source: source.clone(),
+            original_destination: destination.clone(),
+            source,
+            destination,
             midpoints: connection
                 .line()
                 .midpoints()
@@ -312,6 +330,88 @@ impl Connection {
                 .map(|point| (point.x(), point.y()))
                 .collect(),
         }
+    }
+
+    /// Builds a Python connection with empty midpoints directly from `(source, destination)`.
+    pub(super) fn from_endpoints(source: (String, String), destination: (String, String)) -> Self {
+        Self {
+            original_source: source.clone(),
+            original_destination: destination.clone(),
+            source,
+            destination,
+            midpoints: Vec::new(),
+        }
+    }
+
+    /// Returns the original `(source, destination)` endpoints used to locate this connection.
+    pub(super) fn original_endpoints(&self) -> ((String, String), (String, String)) {
+        (
+            self.original_source.clone(),
+            self.original_destination.clone(),
+        )
+    }
+
+    /// Returns the current `(source, destination)` endpoints.
+    pub(super) fn current_endpoints(&self) -> ((String, String), (String, String)) {
+        (self.source.clone(), self.destination.clone())
+    }
+
+    /// Returns the current drawing midpoints.
+    pub(super) fn current_midpoints(&self) -> Vec<(i32, i32)> {
+        self.midpoints.clone()
+    }
+
+    /// Marks the current endpoints as committed after a successful `update_connection()`.
+    pub(super) fn mark_committed(&mut self) {
+        self.original_source = self.source.clone();
+        self.original_destination = self.destination.clone();
+    }
+}
+
+#[pymethods]
+impl Connection {
+    /// Source endpoint as `(component_id, port_id)`.
+    #[getter]
+    fn source(&self) -> (String, String) {
+        self.source.clone()
+    }
+
+    /// Sets the source endpoint as `(component_id, port_id)`.
+    #[setter]
+    fn set_source(&mut self, source: (String, String)) {
+        self.source = source;
+    }
+
+    /// Destination endpoint as `(component_id, port_id)`.
+    #[getter]
+    fn destination(&self) -> (String, String) {
+        self.destination.clone()
+    }
+
+    /// Sets the destination endpoint as `(component_id, port_id)`.
+    #[setter]
+    fn set_destination(&mut self, destination: (String, String)) {
+        self.destination = destination;
+    }
+
+    /// Ordered intermediate drawing points.
+    #[getter]
+    fn midpoints(&self) -> Vec<(i32, i32)> {
+        self.midpoints.clone()
+    }
+
+    /// Sets the ordered intermediate drawing points.
+    #[setter]
+    fn set_midpoints(&mut self, midpoints: Vec<(i32, i32)>) {
+        self.midpoints = midpoints;
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        format!(
+            "Connection(source={:?}, destination={:?}, midpoints={:?})",
+            self.source, self.destination, self.midpoints
+        )
     }
 }
 

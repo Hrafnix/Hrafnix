@@ -434,30 +434,22 @@ class DesignTests(unittest.TestCase):
                     "spring", "mechanical", "linear_spring", 1, (80, 4)
                 )
                 doc.add_builtin_component("mass", "mechanical", "mass", 1, (160, 0))
-                doc.connect(("support", "mechanical"), ("spring", "a"))
-
-                (wire,) = doc.connections()
+                wire = doc.connect(("support", "mechanical"), ("spring", "a"))
                 self.assertIsInstance(wire, Connection)
                 self.assertEqual(wire.source, ("support", "mechanical"))
                 self.assertEqual(wire.destination, ("spring", "a"))
                 self.assertEqual(wire.midpoints, [])
 
-                doc.set_connection_midpoints(
-                    ("support", "mechanical"),
-                    ("spring", "a"),
-                    [(40, 4), (40, 4), (60, 4)],
-                )
+                wire.midpoints = [(40, 4), (40, 4), (60, 4)]
+                doc.update_connection(wire)
                 (routed,) = doc.connections()
                 self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
 
-                doc.set_connection_endpoints(
-                    ("support", "mechanical"),
-                    ("spring", "a"),
-                    ("support", "mechanical"),
-                    ("mass", "a"),
-                )
+                routed.destination = ("mass", "a")
+                doc.update_connection(routed)
                 (reconnected,) = doc.connections()
                 self.assertEqual(reconnected.destination, ("mass", "a"))
+                self.assertEqual(reconnected.midpoints, [(40, 4), (60, 4)])
 
                 removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
                 self.assertEqual(removed, reconnected)

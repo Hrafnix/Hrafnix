@@ -299,41 +299,24 @@ class Component:
         self._inner.set_component_parameters(instance_id, parameters)
 
     def connections(self, /) -> list[_internal.Connection]:
-        """Return snapshots of all internal connections in the component."""
+        """Return editable snapshots of all internal connections in the component."""
         return self._inner.connections()
 
-    def connect(self, /, source: tuple[str, str], destination: tuple[str, str]) -> None:
-        """Connect two ports specified as (component ID, port ID) pairs."""
-        self._inner.connect(source, destination)
+    def connect(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> _internal.Connection:
+        """Connect two ports specified as (component ID, port ID) pairs and return it."""
+        return self._inner.connect(source, destination)
+
+    def update_connection(self, /, connection: _internal.Connection) -> None:
+        """Submit an edited connection (endpoints and/or midpoints) back to the component."""
+        self._inner.update_connection(connection)
 
     def disconnect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> _internal.Connection:
         """Remove and return the connection matching the directed endpoints."""
         return self._inner.disconnect(source, destination)
-
-    def set_connection_endpoints(
-        self,
-        /,
-        source: tuple[str, str],
-        destination: tuple[str, str],
-        new_source: tuple[str, str],
-        new_destination: tuple[str, str],
-    ) -> None:
-        """Reconnect an existing connection to new endpoints."""
-        self._inner.set_connection_endpoints(
-            source, destination, new_source, new_destination
-        )
-
-    def set_connection_midpoints(
-        self,
-        /,
-        source: tuple[str, str],
-        destination: tuple[str, str],
-        midpoints: list[tuple[int, int]],
-    ) -> None:
-        """Update the drawing midpoints on an existing connection."""
-        self._inner.set_connection_midpoints(source, destination, midpoints)
 
     def save(self, /) -> None:
         """Save the component to its current path."""

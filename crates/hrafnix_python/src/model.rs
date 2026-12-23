@@ -495,7 +495,7 @@ impl PyModel {
             .map_err(|error| component_edit_error(error, translations))
     }
 
-    /// Returns snapshots of all connections in the model.
+    /// Returns editable snapshots of all connections in the model.
     fn connections(&self) -> Vec<Connection> {
         self.inner
             .connections()
@@ -504,15 +504,71 @@ impl PyModel {
             .collect()
     }
 
-    /// Connects two ports specified as (component ID, port ID) pairs.
-    fn connect(&self, source: (String, String), destination: (String, String)) -> PyResult<()> {
+    /// Connects two ports specified as `(component_id, port_id)` pairs and returns the connection.
+    fn connect(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+    ) -> PyResult<Connection> {
         let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                self.inner
-                    .add_connection(source, connection_endpoint(destination)?)
+        let src_ep = connection_endpoint(source)
+            .map_err(|error| message_error(&error, translations))?;
+        let dst_ep = connection_endpoint(destination)
+            .map_err(|error| message_error(&error, translations))?;
+        self.inner
+            .add_connection(src_ep.clone(), dst_ep.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        let created = self
+            .inner
+            .connections()
+            .into_iter()
+            .find(|conn| {
+                conn.source_component() == src_ep.component()
+                    && conn.source_port() == src_ep.port()
+                    && conn.destination_component() == dst_ep.component()
+                    && conn.destination_port() == dst_ep.port()
             })
-            .map_err(|error| message_error(&error, translations))
+            .map_or_else(
+                || {
+                    Connection::from_endpoints(
+                        (src_ep.component().to_string(), src_ep.port().to_string()),
+                        (dst_ep.component().to_string(), dst_ep.port().to_string()),
+                    )
+                },
+                |conn| Connection::from_domain(&conn),
+            );
+        Ok(created)
+    }
+
+    /// Submits an edited connection (endpoints and/or midpoints) back to the model.
+    fn update_connection(&self, connection: &mut Connection) -> PyResult<()> {
+        let translations = self.inner.translation_map();
+        let (orig_source, orig_destination) = connection.original_endpoints();
+        let (new_source, new_destination) = connection.current_endpoints();
+        let midpoints = connection.current_midpoints();
+        let orig_src_ep = connection_endpoint(orig_source.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        let orig_dst_ep = connection_endpoint(orig_destination.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        let new_src_ep = connection_endpoint(new_source.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        let new_dst_ep = connection_endpoint(new_destination.clone())
+            .map_err(|error| message_error(&error, translations))?;
+        if (orig_source, orig_destination) != (new_source, new_destination) {
+            self.inner
+                .set_connection_endpoints(
+                    &orig_src_ep,
+                    &orig_dst_ep,
+                    new_src_ep.clone(),
+                    new_dst_ep.clone(),
+                )
+                .map_err(|error| message_error(&error, translations))?;
+        }
+        self.inner
+            .set_connection_midpoints(&new_src_ep, &new_dst_ep, positions(midpoints))
+            .map_err(|error| message_error(&error, translations))?;
+        connection.mark_committed();
+        Ok(())
     }
 
     /// Removes and returns the connection matching the directed endpoints.
@@ -528,47 +584,6 @@ impl PyModel {
                 self.inner.remove_connection(&source, &destination)
             })
             .map(|removed| Connection::from_domain(&removed))
-            .map_err(|error| message_error(&error, translations))
-    }
-
-    /// Reconnects an existing connection to new endpoints.
-    fn set_connection_endpoints(
-        &self,
-        source: (String, String),
-        destination: (String, String),
-        new_source: (String, String),
-        new_destination: (String, String),
-    ) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                let destination = connection_endpoint(destination)?;
-                let new_source = connection_endpoint(new_source)?;
-                let new_destination = connection_endpoint(new_destination)?;
-                self.inner.set_connection_endpoints(
-                    &source,
-                    &destination,
-                    new_source,
-                    new_destination,
-                )
-            })
-            .map_err(|error| message_error(&error, translations))
-    }
-
-    /// Updates the drawing midpoints on an existing connection.
-    fn set_connection_midpoints(
-        &self,
-        source: (String, String),
-        destination: (String, String),
-        midpoints: Vec<(i32, i32)>,
-    ) -> PyResult<()> {
-        let translations = self.inner.translation_map();
-        connection_endpoint(source)
-            .and_then(|source| {
-                let destination = connection_endpoint(destination)?;
-                self.inner
-                    .set_connection_midpoints(&source, &destination, positions(midpoints))
-            })
             .map_err(|error| message_error(&error, translations))
     }
 
