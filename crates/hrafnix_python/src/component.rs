@@ -14,6 +14,7 @@ use super::repr_option;
 use super::translations::PyTranslations;
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_design::component::{Component, ComponentEditError};
+use hrafnix_design::edit::{DocumentEdit, Edit};
 use hrafnix_domain::Icon;
 use hrafnix_domain::constant::{
     self, Dimension, GuiMetadata, InterfaceComponent, Port, PortGuiMetadata, PortLocation, Position,
@@ -1040,14 +1041,17 @@ impl PyComponent {
         let translations = self.inner.translation_map();
         let id = ComponentKey::new(instance_id.into())
             .map_err(|error| message_error(&error, translations))?;
-        let instance = self
+        let baseline = self
             .inner
             .component(&id)
             .map_err(|error| message_error(&error, translations))?;
-        let mut edited: editable::ComponentInstance = instance.into();
+        let mut edited: editable::ComponentInstance = baseline.clone().into();
         edited.merge_parameters(&parameters.to_frozen());
         self.inner
-            .update_component(edited.into())
+            .commit_edit(DocumentEdit::Instance(Box::new(Edit {
+                baseline,
+                proposed: edited.into(),
+            })))
             .map_err(|error| message_error(&error, translations))
     }
 
