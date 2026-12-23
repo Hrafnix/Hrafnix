@@ -1064,6 +1064,24 @@ class DesignTests(unittest.TestCase):
         with self.assertRaises(HrafnixError):
             model.add_builtin_component("x", "mechanical", "no_such_part", (80, 0))
 
+    def test_datastore_mapping_protocol(self):
+        model = Project.create(self.root, "example").open_model("dict.hxm")
+        settings = model.global_settings()
+        self.assertEqual(list(settings), settings.keys())
+        self.assertEqual(dict(settings.items()), settings.to_dict())
+        self.assertEqual(settings.values(), list(settings.to_dict().values()))
+        self.assertEqual(settings.get("missing", "fallback"), "fallback")
+        model.update_global_settings(settings)
+        self.assertEqual(model.validate(), [])
+
+    def test_datastore_scalar_views_follow_definition_order(self):
+        model = Project.create(self.root, "example").open_model("order.hxm")
+        mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
+        parameters = mass.parameters
+        expected = [(key, parameters[key]) for key in parameters.keys()]
+        self.assertEqual(parameters.items(), expected)
+        self.assertEqual(parameters.values(), [value for _, value in expected])
+        self.assertEqual(list(parameters.to_dict().items()), expected)
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()
         self.assertTrue(all_builtins)

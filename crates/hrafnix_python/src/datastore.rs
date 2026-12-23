@@ -2,6 +2,7 @@ use hrafnix_datastore::editable::{GlobalObjectEditable, ItemEditable, ParameterO
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
 use pyo3::exceptions::{PyKeyError, PyTypeError};
 use pyo3::prelude::*;
+use pyo3::types::{IntoPyDict, PyDict, PyIterator};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -244,12 +245,35 @@ macro_rules! define_datastore_object {
                     .map_err(|_| PyKeyError::new_err(key.to_owned()))
             }
 
-            /// Returns a mapping of all scalar item values keyed by item ID.
-            fn values(&self) -> BTreeMap<String, String> {
-                lock_unpoisoned(&self.inner)
-                    .iter()
-                    .filter_map(|(key, item)| Some((key.to_string(), editable_scalar_value(item)?)))
+            /// Returns the scalar value for `key`, or `default` if the key is missing.
+            #[pyo3(signature = (key, default = None))]
+            fn get(&self, key: &str, default: Option<String>) -> PyResult<Option<String>> {
+                if !self.__contains__(key) {
+                    return Ok(default);
+                }
+                self.value(key).map(Some)
+            }
+
+            /// Returns all scalar item values in definition order.
+            fn values(&self) -> Vec<String> {
+                self.items().into_iter().map(|(_, value)| value).collect()
+            }
+
+            /// Returns `(key, value)` pairs for all scalar items in definition order.
+            fn items(&self) -> Vec<(String, String)> {
+                let guard = lock_unpoisoned(&self.inner);
+                guard
+                    .keys()
+                    .filter_map(|key| {
+                        let value = editable_scalar_value(guard.get(key.as_str())?)?;
+                        Some((key.to_string(), value))
+                    })
                     .collect()
+            }
+
+            /// Returns a dictionary of all scalar item values in definition order.
+            fn to_dict<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyDict>> {
+                self.items().into_py_dict(py)
             }
 
             /// Returns a mapping of selected unit IDs for unit-bearing items.
@@ -289,6 +313,11 @@ macro_rules! define_datastore_object {
                 self.set_value(key, value)
             }
 
+            /// Iterates over item keys in definition order.
+            fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+                pyo3::types::PyList::new(py, self.keys())?.try_iter()
+            }
+
             /// Returns whether `key` exists in this object.
             fn __contains__(&self, key: &str) -> bool {
                 lock_unpoisoned(&self.inner).contains_key(key)
@@ -301,7 +330,8 @@ macro_rules! define_datastore_object {
 
             /// Returns a concise debug representation.
             fn __repr__(&self) -> String {
-                format!("{}({:?})", $py_name, self.values())
+                let values: BTreeMap<_, _> = self.items().into_iter().collect();
+                format!("{}({values:?})", $py_name)
             }
         }
     };
