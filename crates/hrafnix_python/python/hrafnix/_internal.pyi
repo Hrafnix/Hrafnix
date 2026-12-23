@@ -1,5 +1,5 @@
-from os import PathLike
 from collections.abc import Iterator
+from os import PathLike
 from typing import Literal, NoReturn, final
 
 __all__ = [
@@ -498,6 +498,8 @@ class Port:
     @property
     def required(self) -> bool: ...
     def set_type(self, /, role: _PortRole, domain: str | None = None) -> None: ...
+    @staticmethod
+    def domains(role: _PortRole) -> list[str]: ...
 
 @final
 class InterfaceComponent:

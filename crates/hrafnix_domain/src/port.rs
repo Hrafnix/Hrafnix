@@ -84,6 +84,14 @@ pub enum SignalKind {
 }
 
 impl SignalKind {
+    /// Every signal kind, in declaration order.
+    pub const ALL: [Self; 4] = [
+        Self::Scalar,
+        Self::NDimensional,
+        Self::TwoDimensional,
+        Self::ThreeDimensional,
+    ];
+
     /// Returns the signal kind with the given stable identifier.
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {
@@ -128,6 +136,17 @@ pub enum PowerKind {
 }
 
 impl PowerKind {
+    /// Every power kind, in declaration order.
+    pub const ALL: [Self; 7] = [
+        Self::Hydraulic,
+        Self::HydraulicTemperature,
+        Self::Pneumatic,
+        Self::TranslationalMechanical,
+        Self::RotationalMechanical,
+        Self::Electric,
+        Self::PlanarMechanical,
+    ];
+
     /// Returns the power kind with the given stable identifier.
     #[must_use]
     pub fn from_id(id: &str) -> Option<Self> {

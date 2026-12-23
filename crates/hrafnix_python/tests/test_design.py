@@ -224,7 +224,9 @@ class DesignTests(unittest.TestCase):
         model.save()
 
         with self.assertRaises(HrafnixError):
-            model.add_builtin_component("mass", "mechanical", "mass", (80, 0), version=999)
+            model.add_builtin_component(
+                "mass", "mechanical", "mass", (80, 0), version=999
+            )
         with self.assertRaises(HrafnixError):
             model.connect(("support", "mechanical"), ("mass", "a"))
         self.assertFalse(model.is_dirty)
@@ -481,9 +483,7 @@ class DesignTests(unittest.TestCase):
                 doc.add_builtin_component(
                     "support", "mechanical", "fixed_support", (0, 4), rotation=90
                 )
-                mass = doc.add_builtin_component(
-                    "mass", "mechanical", "mass", (80, 0)
-                )
+                mass = doc.add_builtin_component("mass", "mechanical", "mass", (80, 0))
                 mass.parameters["p_mass"] = "3.0"
                 doc.update_component(mass)
                 doc.connect(("support", "mechanical"), ("mass", "a"))
@@ -851,7 +851,9 @@ class DesignTests(unittest.TestCase):
         self.assertIsInstance(comp_snap, ComponentSnapshot)
         self.assertEqual(comp_snap.name, "Initial component")
         self.assertEqual([p.id for p in comp_snap.ports()], ["anchor"])
-        self.assertEqual([i.id for i in comp_snap.interface_components()], ["if_anchor"])
+        self.assertEqual(
+            [i.id for i in comp_snap.interface_components()], ["if_anchor"]
+        )
 
         component.name = "Changed component"
         component.remove_port("anchor")
@@ -1007,9 +1009,12 @@ class DesignTests(unittest.TestCase):
 
                 snap = doc.snapshot()
                 self.assertEqual(
-                    [d.id for d in snap.foreground_decorations()], ["heading", "diagram"]
+                    [d.id for d in snap.foreground_decorations()],
+                    ["heading", "diagram"],
                 )
-                self.assertEqual([d.id for d in snap.background_decorations()], ["panel"])
+                self.assertEqual(
+                    [d.id for d in snap.background_decorations()], ["panel"]
+                )
 
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
@@ -1051,6 +1056,13 @@ class DesignTests(unittest.TestCase):
             "location=(0, 0), required=False)",
         )
         self.assertNotIn("Some(", repr(Port("b", "B", "input", domain="signal")))
+
+    def test_port_domains_are_discoverable(self):
+        self.assertIn("signal", Port.domains("input"))
+        self.assertIn("translational_mechanical", Port.domains("power"))
+        self.assertEqual(Port.domains("petri-net"), [])
+        with self.assertRaises(ValueError):
+            Port.domains("bogus")  # ty: ignore[invalid-argument-type]
 
     def test_builtin_version_defaults_to_latest(self):
         model = Project.create(self.root, "example").open_model("latest.hxm")

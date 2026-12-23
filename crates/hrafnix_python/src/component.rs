@@ -100,6 +100,13 @@ impl PyPort {
         Ok(())
     }
 
+    /// Returns the valid domain identifiers for `role`; empty for domainless roles.
+    #[staticmethod]
+    fn domains(role: &str) -> PyResult<Vec<&'static str>> {
+        role_domains(role)
+            .ok_or_else(|| PyValueError::new_err(format!("unknown port role '{role}'")))
+    }
+
     /// Returns a concise debug representation.
     fn __repr__(&self) -> String {
         format!(
@@ -345,25 +352,45 @@ const fn port_domain(port_type: PortType) -> Option<&'static str> {
     }
 }
 
+/// Returns the valid domain identifiers for a port role, or `None` for an unknown role.
+fn role_domains(role: &str) -> Option<Vec<&'static str>> {
+    match role {
+        "input" | "output" | "bidirectional-signal" | "input-multi" => {
+            Some(SignalKind::ALL.iter().map(|kind| kind.as_str()).collect())
+        }
+        "power" | "power-multi" => Some(PowerKind::ALL.iter().map(|kind| kind.as_str()).collect()),
+        "petri-net" | "petri-net-multi" => Some(Vec::new()),
+        _ => None,
+    }
+}
+
 /// Parses a `(role, domain)` pair into a concrete domain [`PortType`].
 fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
     let parse_signal = || -> PyResult<SignalKind> {
+        let options = role_domains(role).unwrap_or_default().join(", ");
         let Some(name) = domain else {
             return Err(PyValueError::new_err(format!(
-                "role '{role}' requires a signal domain"
+                "role '{role}' requires a signal domain (one of: {options})"
             )));
         };
-        SignalKind::from_id(name)
-            .ok_or_else(|| PyValueError::new_err(format!("unknown signal domain '{name}'")))
+        SignalKind::from_id(name).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "unknown signal domain '{name}' (expected one of: {options})"
+            ))
+        })
     };
     let parse_power = || -> PyResult<PowerKind> {
+        let options = role_domains(role).unwrap_or_default().join(", ");
         let Some(name) = domain else {
             return Err(PyValueError::new_err(format!(
-                "role '{role}' requires a power domain"
+                "role '{role}' requires a power domain (one of: {options})"
             )));
         };
-        PowerKind::from_id(name)
-            .ok_or_else(|| PyValueError::new_err(format!("unknown power domain '{name}'")))
+        PowerKind::from_id(name).ok_or_else(|| {
+            PyValueError::new_err(format!(
+                "unknown power domain '{name}' (expected one of: {options})"
+            ))
+        })
     };
     match role {
         "input" => Ok(PortType::Input(parse_signal()?)),
@@ -388,7 +415,10 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
             }
             Ok(PortType::PetriNetMulti)
         }
-        _ => Err(PyValueError::new_err(format!("unknown port role '{role}'"))),
+        _ => Err(PyValueError::new_err(format!(
+            "unknown port role '{role}' (expected one of: input, output, power, \
+             bidirectional-signal, power-multi, input-multi, petri-net, petri-net-multi)"
+        ))),
     }
 }
 
