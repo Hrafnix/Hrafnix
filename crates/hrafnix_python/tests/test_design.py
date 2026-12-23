@@ -1064,14 +1064,58 @@ class DesignTests(unittest.TestCase):
         with self.assertRaises(HrafnixError):
             model.add_builtin_component("x", "mechanical", "no_such_part", (80, 0))
 
-    def test_datastore_mapping_protocol(self):
+    def test_datastore_mapping_protocol_and_typed_values(self):
         model = Project.create(self.root, "example").open_model("dict.hxm")
         settings = model.global_settings()
         self.assertEqual(list(settings), settings.keys())
         self.assertEqual(dict(settings.items()), settings.to_dict())
         self.assertEqual(settings.values(), list(settings.to_dict().values()))
         self.assertEqual(settings.get("missing", "fallback"), "fallback")
+
+        settings["g_stop_time"] = 5
+        settings["g_time_step"] = 0.25
+        self.assertEqual(settings["g_stop_time"], "5.0")
+        self.assertEqual(settings["g_time_step"], "0.25")
+        with self.assertRaises(ValueError):
+            settings["g_time_step"] = float("nan")
         model.update_global_settings(settings)
+        self.assertEqual(model.validate(), [])
+
+    def test_datastore_integer_overflow_leaves_value_unchanged(self):
+        model = Project.create(self.root, "example").open_model("integer.hxm")
+        settings = model.global_settings()
+        key = "g_stop_time"
+        settings[key] = 2**63 - 1
+        self.assertEqual(settings[key], "9223372036854775807.0")
+        for value in (2**63 + 1, -(2**63) - 1):
+            with self.subTest(value=value), self.assertRaises(OverflowError):
+                settings[key] = value
+        self.assertEqual(settings[key], "9223372036854775807.0")
+
+    def test_datastore_i64_min_integer_validates(self):
+        project = Project.create(self.root, "example")
+        project.save()
+
+        block = project.open_component("typed_int.hxc")
+        block.save()
+        raw = json.loads(Path(block.file_path).read_text(encoding="utf-8"))
+        raw["component"]["parameter_definition"] = [
+            {
+                "key": "p_count",
+                "type": "integer",
+                "description": "Count",
+                "default": "0",
+                "constraint": {"type": "none"},
+            },
+        ]
+        Path(block.file_path).write_text(json.dumps(raw), encoding="utf-8")
+        block.reload()
+
+        model = project.open_model("typed_int.hxm")
+        instance = model.add_component("typed", block, (0, 0))
+        instance.parameters["p_count"] = -(2**63)
+        self.assertEqual(instance.parameters["p_count"], "-9223372036854775807 - 1")
+        model.update_component(instance)
         self.assertEqual(model.validate(), [])
 
     def test_datastore_scalar_views_follow_definition_order(self):
@@ -1082,6 +1126,7 @@ class DesignTests(unittest.TestCase):
         self.assertEqual(parameters.items(), expected)
         self.assertEqual(parameters.values(), [value for _, value in expected])
         self.assertEqual(list(parameters.to_dict().items()), expected)
+
     def test_list_builtin_components(self):
         all_builtins = list_builtin_components()
         self.assertTrue(all_builtins)

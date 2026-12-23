@@ -1,8 +1,8 @@
 use hrafnix_datastore::editable::{GlobalObjectEditable, ItemEditable, ParameterObjectEditable};
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
-use pyo3::exceptions::{PyKeyError, PyTypeError};
+use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
-use pyo3::types::{IntoPyDict, PyDict, PyIterator};
+use pyo3::types::{IntoPyDict, PyDict, PyInt, PyIterator};
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 
@@ -86,6 +86,49 @@ fn set_scalar_value(key: &str, item: &mut ItemEditable, value: String) -> PyResu
         }
     }
     Ok(())
+}
+
+/// A scalar value accepted from Python: an expression string or a plain literal.
+#[derive(FromPyObject)]
+enum ScalarInput<'py> {
+    /// A Python `bool`, written as `true` or `false`.
+    Bool(bool),
+    /// A Python `int`.
+    Int(Bound<'py, PyInt>),
+    /// A Python `float`.
+    Float(f64),
+    /// An expression string, stored verbatim.
+    Expression(String),
+}
+
+impl ScalarInput<'_> {
+    /// Converts this value into an expression string suited to `item`'s kind.
+    fn into_expression(self, key: &str, item: &ItemEditable) -> PyResult<String> {
+        let is_float_item = matches!(
+            item,
+            ItemEditable::Number(_) | ItemEditable::NumberWithUnits(_)
+        );
+        match self {
+            Self::Bool(value) => Ok(value.to_string()),
+            Self::Int(value) => {
+                let value = value.extract::<i64>()?;
+                if is_float_item {
+                    Ok(format!("{value}.0"))
+                } else if value == i64::MIN {
+                    // The expression parser reads the positive magnitude before applying unary
+                    // minus, which would overflow i64 and fall back to a float literal.
+                    Ok(format!("{} - 1", i64::MIN + 1))
+                } else {
+                    Ok(value.to_string())
+                }
+            }
+            Self::Float(value) if value.is_finite() => Ok(format!("{value:?}")),
+            Self::Float(value) => Err(PyValueError::new_err(format!(
+                "item '{key}' cannot be set to non-finite value {value}"
+            ))),
+            Self::Expression(value) => Ok(value),
+        }
+    }
 }
 
 /// Sets the selected unit identifier on a unit-bearing editable item.
@@ -206,12 +249,14 @@ macro_rules! define_datastore_object {
                 })
             }
 
-            /// Updates the scalar expression or value string for the given key.
-            fn set_value(&self, key: &str, value: String) -> PyResult<()> {
+            /// Updates the value for the given key from an expression string, `bool`, `int`, or
+            /// `float`.
+            fn set_value(&self, key: &str, value: ScalarInput<'_>) -> PyResult<()> {
                 let mut guard = lock_unpoisoned(&self.inner);
                 let Some(mut item) = guard.get(key).cloned() else {
                     return Err(PyKeyError::new_err(key.to_owned()));
                 };
+                let value = value.into_expression(key, &item)?;
                 set_scalar_value(key, &mut item, value)?;
                 guard
                     .edit_item(key, |target| {
@@ -308,8 +353,8 @@ macro_rules! define_datastore_object {
                 self.value(key)
             }
 
-            /// Updates the scalar expression or value string for `key`.
-            fn __setitem__(&self, key: &str, value: String) -> PyResult<()> {
+            /// Updates the value for `key` from an expression string, `bool`, `int`, or `float`.
+            fn __setitem__(&self, key: &str, value: ScalarInput<'_>) -> PyResult<()> {
                 self.set_value(key, value)
             }
 
