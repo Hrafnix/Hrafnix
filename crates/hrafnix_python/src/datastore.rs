@@ -141,7 +141,8 @@ macro_rules! define_datastore_object {
                 if Arc::ptr_eq(&self.inner, &other.inner) {
                     return true;
                 }
-                *lock_unpoisoned(&self.inner) == *lock_unpoisoned(&other.inner)
+                let left = lock_unpoisoned(&self.inner).clone();
+                left == *lock_unpoisoned(&other.inner)
             }
         }
 
