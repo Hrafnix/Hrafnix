@@ -927,6 +927,28 @@ impl ComponentData {
         self.connections.read().clone()
     }
 
+    /// Returns the first connection matching the directed endpoints.
+    pub(crate) fn connection(
+        &self,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
+    ) -> Result<Connection, Message> {
+        let connections = self.connections.read();
+        let index = common::first_connection_index(
+            &connections,
+            source,
+            destination,
+            "design_component_connection_not_found",
+        )?;
+        connections.get(index).cloned().ok_or_else(|| {
+            common::connection_endpoint_error(
+                source,
+                destination,
+                "design_component_connection_not_found",
+            )
+        })
+    }
+
     /// Publishes interned constant internal connections.
     pub(crate) fn set_connections(&self, mut connections: Vec<Connection>) {
         for connection in &mut connections {
@@ -2406,6 +2428,19 @@ impl Component {
     #[must_use]
     pub fn connections(&self) -> Vec<Connection> {
         self.data.connections()
+    }
+
+    /// Returns a detached snapshot of the first connection matching the directed endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists.
+    pub fn connection(
+        &self,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
+    ) -> Result<Connection, Message> {
+        self.data.connection(source, destination)
     }
 
     /// Replaces internal connections with interned constant snapshots.
