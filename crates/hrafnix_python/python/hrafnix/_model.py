@@ -16,8 +16,10 @@ __all__ = ["Model"]
 class Model:
     """An open Hrafnix model.
 
-    ``edit_*`` blocks commit on clean exit and raise ``HrafnixError`` if a
-    conflicting change was committed after the block began.
+    Lookups return detached, editable copies. Submit edited copies with the
+    matching ``update_*`` method, or use an ``edit_*`` block, which commits on
+    clean exit and raises ``HrafnixError`` if a conflicting change was committed
+    after the block began.
     """
 
     __slots__ = ("_inner",)
@@ -179,7 +181,10 @@ class Model:
         return self._inner.components()
 
     def component(self, /, instance_id: str) -> _internal.ComponentInstance:
-        """Return an editable snapshot of one component instance by ID."""
+        """Return a detached copy of one component instance by ID.
+
+        Submit edits with ``update_component()`` or use ``edit_component()``.
+        """
         return self._inner.component(instance_id)
 
     def add_builtin_component(
@@ -193,7 +198,7 @@ class Model:
         version: int | None = None,
         rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
-        """Place a registered built-in component and return its editable instance.
+        """Place a registered built-in component and return a detached copy of it.
 
         When ``version`` is omitted, the latest registered version is used.
         """
@@ -224,13 +229,13 @@ class Model:
         )
 
     def update_component(self, /, component: _internal.ComponentInstance) -> None:
-        """Submit an edited component instance back to the model."""
+        """Replace the instance matching the copy\'s ID, including its parameters."""
         self._inner.update_component(component)
 
     def update_component_parameters(
         self, /, instance_id: str, parameters: _internal.ParameterValues
     ) -> None:
-        """Merge edited parameter values into an existing component instance."""
+        """Merge parameter values into an instance, leaving its other fields unchanged."""
         self._inner.update_component_parameters(instance_id, parameters)
 
     def rename_component(self, /, instance_id: str, new_id: str) -> None:
@@ -309,11 +314,20 @@ class Model:
         )
 
     def validate(self, /, mode: ValidationMode = "full") -> list[_internal.Diagnostic]:
-        """Return diagnostics for the requested mode without changing the document."""
+        """Return diagnostics without changing the model.
+
+        ``"save"`` checks what ``save()`` enforces. ``"structure"`` also requires
+        required ports to be connected. ``"expression"`` only evaluates
+        expressions. ``"full"`` runs both structure and expression checks.
+        """
         return self._inner.validate(mode)
 
     def check_component_sources(self, /) -> None:
-        """Check immediate component source references against their definitions."""
+        """Raise ``HrafnixError`` if any placed instance's source is stale or missing.
+
+        Reads local definitions from disk and checks only immediate instances;
+        use ``refresh_component()`` to update a stale instance.
+        """
         self._inner.check_component_sources()
 
     @contextmanager

@@ -4,6 +4,8 @@ from os import PathLike
 from typing import Literal
 
 ProjectPath = str | PathLike[str]
+# "save": what save() enforces; "structure": also requires required ports to be
+# connected; "expression": evaluates expressions only; "full": structure and expression.
 ValidationMode = Literal["save", "structure", "expression", "full"]
 Rotation = Literal[0, 90, 180, 270]
 SourceKind = Literal["builtin", "file", "external_file"]
