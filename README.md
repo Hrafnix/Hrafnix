@@ -67,6 +67,10 @@ support `reload()`, `revert_to_last_save()`, and `is_dirty`.
 modes are `"save"`, `"structure"`, and `"expression"`. Failed design
 operations raise `HrafnixError` with a `diagnostics` list.
 
+Connection midpoints and translation entries are read-only snapshots. Assign a
+replacement or use `wire.append_midpoint()`, `translations.set_entry()`, and
+`translations.remove_entry()` inside their respective edit blocks.
+
 The public Python wrappers in `crates/hrafnix_python/python/hrafnix/` have
 inline type annotations for IDE completion and type checking. Keep the
 private `_internal.pyi` stub in sync with changes to the Rust extension.

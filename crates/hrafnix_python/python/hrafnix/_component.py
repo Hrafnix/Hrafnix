@@ -377,7 +377,7 @@ class Component:
     def edit_connection(
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> Generator[_internal.Connection, None, None]:
-        """Yield an editable connection and submit it when the block exits cleanly."""
+        """Edit a connection; assign ``midpoints`` or use ``append_midpoint()``."""
         connection = _connection.find_connection(
             self._inner.connections(), source, destination
         )
@@ -395,7 +395,7 @@ class Component:
 
     @contextmanager
     def edit_translations(self, /) -> Generator[_internal.Translations, None, None]:
-        """Yield editable translations and submit them when the block exits cleanly."""
+        """Edit translations with ``set_entry()``, ``remove_entry()``, or assignment."""
         translations = self._inner.translations()
         baseline = _internal._copy_edit_value(translations)
         yield translations

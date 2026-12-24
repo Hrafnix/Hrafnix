@@ -232,13 +232,13 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 self.assertIsInstance(wire, Connection)
                 self.assertEqual(wire.source, ("support", "mechanical"))
                 self.assertEqual(wire.destination, ("spring", "a"))
-                self.assertEqual(wire.midpoints, [])
+                self.assertEqual(wire.midpoints, ())
 
                 # Update midpoints and verify consecutive duplicate points are normalized.
                 wire.midpoints = [(40, 4), (40, 4), (60, 4)]
                 doc.update_connection(wire)
                 (routed,) = doc.connections()
-                self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
+                self.assertEqual(routed.midpoints, ((40, 4), (60, 4)))
 
                 # Retarget the wire to a different destination and update its midpoints.
                 routed.destination = ("mass", "a")
@@ -246,7 +246,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 doc.update_connection(routed)
                 (reconnected,) = doc.connections()
                 self.assertEqual(reconnected.destination, ("mass", "a"))
-                self.assertEqual(reconnected.midpoints, [(40, 8), (80, 8)])
+                self.assertEqual(reconnected.midpoints, ((40, 8), (80, 8)))
 
                 # Verify updating to a missing destination fails without altering the wire.
                 invalid = doc.connections()[0]
