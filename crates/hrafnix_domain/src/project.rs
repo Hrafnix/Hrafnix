@@ -129,7 +129,7 @@ impl FromStr for PackageVersion {
         };
         let mut parts = version.split('.');
         let mut parse_part = || {
-            let part = parts.next().ok_or_else(&invalid_version)?;
+            let part = parts.next().ok_or_else(invalid_version)?;
             if part.is_empty()
                 || !part.bytes().all(|byte| byte.is_ascii_digit())
                 || (part.len() > 1 && part.starts_with('0'))
