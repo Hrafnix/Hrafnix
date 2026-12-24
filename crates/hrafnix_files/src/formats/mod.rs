@@ -1,6 +1,6 @@
 //! Public file-format reading and writing.
 //!
-//! See [`project`](crate::formats::project) for the `hrafnix.toml` manifest format.
+//! See [`project`] for the `hrafnix.toml` manifest format.
 //!
 //! # Model and component documents
 //!

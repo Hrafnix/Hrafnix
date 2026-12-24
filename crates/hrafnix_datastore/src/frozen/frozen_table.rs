@@ -183,10 +183,15 @@ impl TableFrozen {
     ///
     /// `self` keeps its own definition. Returns true if `self` was modified.
     pub(crate) fn update_value_from(&mut self, other: &Self) -> bool {
-        if !self.definition.is_merge_compatible(&other.definition) || self.rows == other.rows {
+        if !self.definition.is_merge_compatible(&other.definition)
+            || (self.hash == other.hash
+                && self.parameter == other.parameter
+                && self.rows == other.rows)
+        {
             return false;
         }
         self.rows.clone_from(&other.rows);
+        self.parameter.clone_from(&other.parameter);
         self.update_hash();
         true
     }
