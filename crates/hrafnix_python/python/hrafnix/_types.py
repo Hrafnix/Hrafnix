@@ -4,6 +4,8 @@ from os import PathLike
 from typing import Literal
 
 ProjectPath = str | PathLike[str]
+# "save": what save() enforces; "structure": also requires required ports to be
+# connected; "expression": evaluates expressions only; "full": structure and expression.
 ValidationMode = Literal["save", "structure", "expression", "full"]
 Rotation = Literal[0, 90, 180, 270]
 SourceKind = Literal["builtin", "file", "external_file"]
@@ -35,8 +37,17 @@ PortRole = Literal[
 ]
 Scalar = str | bool | int | float
 DiagnosticLevel = Literal["debug", "info", "warning", "error"]
+ColumnRequirement = Literal[
+    "none",
+    "constant_or_increasing",
+    "increasing",
+    "constant_or_decreasing",
+    "decreasing",
+    "constant",
+]
 
 __all__ = [
+    "ColumnRequirement",
     "DiagnosticLevel",
     "ImageFit",
     "ItemKind",

@@ -10,6 +10,7 @@ from hrafnix import (
     InterfaceComponent,
     Port,
     Project,
+    Translations,
 )
 
 
@@ -40,18 +41,25 @@ class EditContextTests(unittest.TestCase):
                 raise RuntimeError("abort")
         self.assertEqual(model.component("mass").parameters["p_mass"], "2.5")
 
-        # Verify global settings, connection, and constraint edit contexts commit cleanly.
+        # Update a global setting and confirm the edit committed.
         with model.edit_global_settings() as settings:
             settings["g_stop_time"] = 3.0
         self.assertEqual(model.global_settings()["g_stop_time"], "3.0")
 
+        # Confirm midpoint reads are immutable, explicit appends commit, and endpoint order matters.
         with model.edit_connection(("support", "mechanical"), ("mass", "a")) as wire:
-            wire.midpoints = [(40, 4)]
-        self.assertEqual(model.connections()[0].midpoints, [(40, 4)])
-        with self.assertRaises(KeyError):
+            self.assertIsInstance(wire.midpoints, tuple)
+            wire.append_midpoint((40, 4))
+        self.assertEqual(model.connections()[0].midpoints, ((40, 4),))
+        self.assertEqual(
+            model.connection(("support", "mechanical"), ("mass", "a")).midpoints,
+            ((40, 4),),
+        )
+        with self.assertRaises(HrafnixError):
             with model.edit_connection(("mass", "a"), ("support", "mechanical")):
                 pass
 
+        # Append a constraint through the editable list.
         with model.edit_constraints() as constraints:
             constraints.append(Constraint("true", "Always"))
         self.assertEqual(len(model.constraints()), 1)
@@ -127,7 +135,7 @@ class EditContextTests(unittest.TestCase):
                             inner.destination = new
                             inner.midpoints = [(60, 4)]
                 (wire,) = doc.connections()
-                self.assertEqual((wire.destination, wire.midpoints), (new, [(60, 4)]))
+                self.assertEqual((wire.destination, wire.midpoints), (new, ((60, 4),)))
 
                 # Allow an unmodified outer edit context to exit cleanly after disconnect.
                 with doc.edit_connection(source, new):
@@ -162,7 +170,7 @@ class EditContextTests(unittest.TestCase):
                         inner.destination = new
                         inner.midpoints = [(60, 4)]
                 (wire,) = doc.connections()
-                self.assertEqual((wire.destination, wire.midpoints), (new, [(60, 4)]))
+                self.assertEqual((wire.destination, wire.midpoints), (new, ((60, 4),)))
 
                 # Reject overlapping reconnections with differing midpoints, keeping the inner edit.
                 with self.assertRaises(HrafnixError):
@@ -173,7 +181,7 @@ class EditContextTests(unittest.TestCase):
                             inner.destination = old
                             inner.midpoints = [(20, 4)]
                 (wire,) = doc.connections()
-                self.assertEqual((wire.destination, wire.midpoints), (old, [(20, 4)]))
+                self.assertEqual((wire.destination, wire.midpoints), (old, ((20, 4),)))
 
     def test_document_collection_edits_use_their_safe_merge_granularity(self):
         # Why: Constraint list edits conflict as a whole list, whereas translation edits merge per entry.
@@ -197,6 +205,27 @@ class EditContextTests(unittest.TestCase):
                 self.assertEqual(
                     doc.translations().entries,
                     {"Hello": {"de": "Hallo"}, "Bye": {"de": "Tschüss"}},
+                )
+
+                # Reject mutation of a nested snapshot and commit an explicit removal and replacement.
+                with doc.edit_translations() as translations:
+                    with self.assertRaises(TypeError):
+                        translations.entries["Hello"]["de"] = "Ignored"  # type: ignore
+                    self.assertEqual(
+                        Translations("en", translations.entries).entries,
+                        translations.entries,
+                    )
+                    self.assertTrue(translations.remove_entry("Bye", "de"))
+                    empty_source = Translations("en", {"Empty": {}})
+                    self.assertFalse(empty_source.remove_entry("Empty", "de"))
+                    self.assertEqual(empty_source.entries, {"Empty": {}})
+                    translations.entries = {
+                        **translations.entries,
+                        "New": {"de": "Neu"},
+                    }
+                self.assertEqual(
+                    doc.translations().entries,
+                    {"Hello": {"de": "Hallo"}, "New": {"de": "Neu"}},
                 )
 
     def test_component_presentation_edits_preserve_independent_changes(self):

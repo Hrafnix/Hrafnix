@@ -14,15 +14,19 @@ from ._internal import (
     GuiMetadata,
     HrafnixError,
     InterfaceComponent,
+    MapValues,
     ModelSnapshot,
+    ParameterDefinition,
     ParameterValues,
     Port,
+    TableValues,
     Translations,
     list_builtin_components,
 )
 from ._model import Model
 from ._project import Project
 from ._types import (
+    ColumnRequirement,
     DiagnosticLevel,
     ImageFit,
     ItemKind,
@@ -37,6 +41,7 @@ from ._types import (
 __all__ = [
     "BackgroundDecoration",
     "BuiltinComponentInfo",
+    "ColumnRequirement",
     "Component",
     "ComponentInstance",
     "ComponentSnapshot",
@@ -51,8 +56,10 @@ __all__ = [
     "ImageFit",
     "InterfaceComponent",
     "ItemKind",
+    "MapValues",
     "Model",
     "ModelSnapshot",
+    "ParameterDefinition",
     "ParameterValues",
     "Port",
     "PortRole",
@@ -61,6 +68,7 @@ __all__ = [
     "Rotation",
     "Scalar",
     "SourceKind",
+    "TableValues",
     "Translations",
     "ValidationMode",
     "list_builtin_components",

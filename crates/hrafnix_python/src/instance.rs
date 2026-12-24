@@ -9,6 +9,7 @@ use hrafnix_message::message_builder::MessageBuilder;
 use hrafnix_shareable_string::SharedStringTranslationMap;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyTuple;
 
 /// Metadata describing a registered built-in component definition.
 #[pyclass(module = "hrafnix", name = "BuiltinComponentInfo", frozen, get_all, eq)]
@@ -371,16 +372,21 @@ impl PyConnection {
 
     /// Ordered intermediate drawing points.
     ///
-    /// Returns a detached copy; assign a new list to `midpoints` to change the route.
+    /// Returns an immutable snapshot; assign a sequence or use `append_midpoint()` to edit.
     #[getter]
-    fn midpoints(&self) -> Vec<(i32, i32)> {
-        self.midpoints.clone()
+    fn midpoints<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyTuple>> {
+        PyTuple::new(py, self.midpoints.iter().copied())
     }
 
     /// Sets the ordered intermediate drawing points.
     #[setter]
     fn set_midpoints(&mut self, midpoints: Vec<(i32, i32)>) {
         self.midpoints = midpoints;
+    }
+
+    /// Appends one intermediate drawing point.
+    fn append_midpoint(&mut self, point: (i32, i32)) {
+        self.midpoints.push(point);
     }
 
     /// Returns a concise debug representation.

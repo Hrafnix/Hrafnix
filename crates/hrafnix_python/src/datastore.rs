@@ -1,3 +1,4 @@
+use super::structured::{PyMapValues, PyTableValues, Store};
 use hrafnix_datastore::editable::{GlobalObjectEditable, ItemEditable, ParameterObjectEditable};
 use hrafnix_datastore::frozen::{GlobalObjectFrozen, ParameterObjectFrozen};
 use pyo3::exceptions::{PyKeyError, PyTypeError, PyValueError};
@@ -90,7 +91,7 @@ fn set_scalar_value(key: &str, item: &mut ItemEditable, value: String) -> PyResu
 
 /// A scalar value accepted from Python: an expression string or a plain literal.
 #[derive(FromPyObject)]
-enum ScalarInput<'py> {
+pub(super) enum ScalarInput<'py> {
     /// A Python `bool`, written as `true` or `false`.
     Bool(bool),
     /// A Python `int`.
@@ -103,11 +104,7 @@ enum ScalarInput<'py> {
 
 impl ScalarInput<'_> {
     /// Converts this value into an expression string suited to `item`'s kind.
-    fn into_expression(self, key: &str, item: &ItemEditable) -> PyResult<String> {
-        let is_float_item = matches!(
-            item,
-            ItemEditable::Number(_) | ItemEditable::NumberWithUnits(_)
-        );
+    pub(super) fn into_expression(self, key: &str, is_float_item: bool) -> PyResult<String> {
         match self {
             Self::Bool(value) => Ok(value.to_string()),
             Self::Int(value) => {
@@ -268,6 +265,43 @@ macro_rules! define_datastore_object {
         }
 
         impl $py_type {
+            /// Reads one item under the datastore lock.
+            pub(super) fn read_item<R>(
+                &self,
+                key: &str,
+                read: impl FnOnce(&ItemEditable) -> PyResult<R>,
+            ) -> PyResult<R> {
+                let guard = lock_unpoisoned(&self.inner);
+                read(
+                    guard
+                        .get(key)
+                        .ok_or_else(|| PyKeyError::new_err(key.to_owned()))?,
+                )
+            }
+
+            /// Applies an edit atomically without changing the item's schema.
+            pub(super) fn change_item<R>(
+                &self,
+                key: &str,
+                change: impl FnOnce(&mut ItemEditable) -> PyResult<R>,
+            ) -> PyResult<R> {
+                let mut guard = lock_unpoisoned(&self.inner);
+                let mut value = guard
+                    .get(key)
+                    .cloned()
+                    .ok_or_else(|| PyKeyError::new_err(key.to_owned()))?;
+                let result = change(&mut value)?;
+                guard
+                    .edit_item(key, |target| {
+                        *target = value;
+                        Ok(())
+                    })
+                    .map_err(|_| {
+                        PyValueError::new_err(format!("cannot replace the schema of '{key}'"))
+                    })?;
+                Ok(result)
+            }
+
             /// Thaws a frozen datastore object into an editable Python handle.
             #[allow(dead_code, reason = "Shared macro across all datastore object types")]
             pub(super) fn from_frozen(frozen: &$frozen_rs) -> Self {
@@ -298,6 +332,16 @@ macro_rules! define_datastore_object {
 
         #[pymethods]
         impl $py_type {
+            /// Returns an editable map bound to this datastore copy.
+            fn map(&self, key: String) -> PyResult<PyMapValues> {
+                PyMapValues::new(Store::from(self.clone()), key)
+            }
+
+            /// Returns an editable plain or unit-bearing table bound to this datastore copy.
+            fn table(&self, key: String) -> PyResult<PyTableValues> {
+                PyTableValues::root(Store::from(self.clone()), key)
+            }
+
             /// Returns all item keys in definition order.
             fn keys(&self) -> Vec<String> {
                 lock_unpoisoned(&self.inner)
@@ -333,7 +377,11 @@ macro_rules! define_datastore_object {
                 let Some(mut item) = guard.get(key).cloned() else {
                     return Err(PyKeyError::new_err(key.to_owned()));
                 };
-                let value = value.into_expression(key, &item)?;
+                let is_float = matches!(
+                    item,
+                    ItemEditable::Number(_) | ItemEditable::NumberWithUnits(_)
+                );
+                let value = value.into_expression(key, is_float)?;
                 set_scalar_value(key, &mut item, value)?;
                 guard
                     .edit_item(key, |target| {

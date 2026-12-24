@@ -685,6 +685,28 @@ impl ModelData {
         self.connections.read().clone()
     }
 
+    /// Returns the first connection matching the directed endpoints.
+    pub(crate) fn connection(
+        &self,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
+    ) -> Result<Connection, Message> {
+        let connections = self.connections.read();
+        let index = common::first_connection_index(
+            &connections,
+            source,
+            destination,
+            "design_model_connection_not_found",
+        )?;
+        connections.get(index).cloned().ok_or_else(|| {
+            common::connection_endpoint_error(
+                source,
+                destination,
+                "design_model_connection_not_found",
+            )
+        })
+    }
+
     /// Appends an interned connection after atomically checking duplicate endpoints.
     ///
     /// # Errors
@@ -1763,6 +1785,19 @@ impl Model {
     #[must_use]
     pub fn connections(&self) -> Vec<Connection> {
         self.data.connections()
+    }
+
+    /// Returns a detached snapshot of the first connection matching the directed endpoints.
+    ///
+    /// # Errors
+    ///
+    /// Returns a localized error if no match exists.
+    pub fn connection(
+        &self,
+        source: &ConnectionEndpoint,
+        destination: &ConnectionEndpoint,
+    ) -> Result<Connection, Message> {
+        self.data.connection(source, destination)
     }
 
     /// Appends a directed connection from `from` to `to`.
@@ -3178,6 +3213,29 @@ mod tests {
             "design_model_connection_not_found"
         );
         assert_eq!(model.connections(), remaining);
+    }
+
+    #[test]
+    fn connection_lookup_returns_the_first_directed_match_without_modifying_state() {
+        let directory = TestDirectory::new();
+        let project = directory.project();
+        let model = project.open_model(Utf8Path::new("example.hxm")).unwrap();
+        let first = test_connection(Position::new(10, 10));
+        let second = test_connection(Position::new(20, 20));
+        model.set_connections(vec![first.clone(), second.clone()]);
+
+        assert_eq!(
+            model.connection(first.source_endpoint(), first.destination_endpoint()),
+            Ok(first.clone())
+        );
+        let error = model
+            .connection(first.destination_endpoint(), first.source_endpoint())
+            .unwrap_err();
+        assert_eq!(
+            error.translate_data().message_key().as_str(),
+            "design_model_connection_not_found"
+        );
+        assert_eq!(model.connections(), vec![first, second]);
     }
 
     #[test]

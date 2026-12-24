@@ -232,13 +232,13 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 self.assertIsInstance(wire, Connection)
                 self.assertEqual(wire.source, ("support", "mechanical"))
                 self.assertEqual(wire.destination, ("spring", "a"))
-                self.assertEqual(wire.midpoints, [])
+                self.assertEqual(wire.midpoints, ())
 
                 # Update midpoints and verify consecutive duplicate points are normalized.
                 wire.midpoints = [(40, 4), (40, 4), (60, 4)]
                 doc.update_connection(wire)
                 (routed,) = doc.connections()
-                self.assertEqual(routed.midpoints, [(40, 4), (60, 4)])
+                self.assertEqual(routed.midpoints, ((40, 4), (60, 4)))
 
                 # Retarget the wire to a different destination and update its midpoints.
                 routed.destination = ("mass", "a")
@@ -246,7 +246,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 doc.update_connection(routed)
                 (reconnected,) = doc.connections()
                 self.assertEqual(reconnected.destination, ("mass", "a"))
-                self.assertEqual(reconnected.midpoints, [(40, 8), (80, 8)])
+                self.assertEqual(reconnected.midpoints, ((40, 8), (80, 8)))
 
                 # Verify updating to a missing destination fails without altering the wire.
                 invalid = doc.connections()[0]
@@ -254,6 +254,18 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 invalid.midpoints = [(10, 10)]
                 with self.assertRaises(HrafnixError):
                     doc.update_connection(invalid)
+                self.assertEqual(doc.connections(), [reconnected])
+
+                # Verify lookups are directed and missing connections raise without edits.
+                self.assertEqual(
+                    doc.connection(("support", "mechanical"), ("mass", "a")),
+                    reconnected,
+                )
+                with self.assertRaises(HrafnixError):
+                    doc.connection(("mass", "a"), ("support", "mechanical"))
+                with self.assertRaises(HrafnixError):
+                    with doc.edit_connection(("mass", "a"), ("support", "mechanical")):
+                        self.fail("edit block should not run")
                 self.assertEqual(doc.connections(), [reconnected])
 
                 # Disconnect the wire and verify disconnecting again raises an error.

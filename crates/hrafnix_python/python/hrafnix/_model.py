@@ -6,7 +6,7 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from typing import NoReturn, final
 
-from . import _component, _connection, _internal, _project
+from . import _component, _internal, _project
 from ._types import Rotation, ValidationMode
 
 __all__ = ["Model"]
@@ -16,8 +16,10 @@ __all__ = ["Model"]
 class Model:
     """An open Hrafnix model.
 
-    ``edit_*`` blocks commit on clean exit and raise ``HrafnixError`` if a
-    conflicting change was committed after the block began.
+    Lookups return detached, editable copies. Submit edited copies with the
+    matching ``update_*`` method, or use an ``edit_*`` block, which commits on
+    clean exit and raises ``HrafnixError`` if a conflicting change was committed
+    after the block began.
     """
 
     __slots__ = ("_inner",)
@@ -114,9 +116,11 @@ class Model:
         """Return editable snapshots of all foreground decorations in the model."""
         return self._inner.foreground_decorations()
 
-    def foreground_decoration(self, /, id: str) -> _internal.ForegroundDecoration:
+    def foreground_decoration(
+        self, /, decoration_id: str
+    ) -> _internal.ForegroundDecoration:
         """Return an editable snapshot of one foreground decoration by ID."""
-        return self._inner.foreground_decoration(id)
+        return self._inner.foreground_decoration(decoration_id)
 
     def add_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
@@ -130,23 +134,25 @@ class Model:
         """Update an existing foreground decoration matching the snapshot's ID."""
         self._inner.update_foreground_decoration(decoration)
 
-    def rename_foreground_decoration(self, /, id: str, new_id: str) -> None:
+    def rename_foreground_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a foreground decoration ID."""
-        self._inner.rename_foreground_decoration(id, new_id)
+        self._inner.rename_foreground_decoration(decoration_id, new_id)
 
     def remove_foreground_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> _internal.ForegroundDecoration:
         """Remove and return a foreground decoration by ID."""
-        return self._inner.remove_foreground_decoration(id)
+        return self._inner.remove_foreground_decoration(decoration_id)
 
     def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
         """Return editable snapshots of all background decorations in the model."""
         return self._inner.background_decorations()
 
-    def background_decoration(self, /, id: str) -> _internal.BackgroundDecoration:
+    def background_decoration(
+        self, /, decoration_id: str
+    ) -> _internal.BackgroundDecoration:
         """Return an editable snapshot of one background decoration by ID."""
-        return self._inner.background_decoration(id)
+        return self._inner.background_decoration(decoration_id)
 
     def add_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration
@@ -160,22 +166,25 @@ class Model:
         """Update an existing background decoration matching the snapshot's ID."""
         self._inner.update_background_decoration(decoration)
 
-    def rename_background_decoration(self, /, id: str, new_id: str) -> None:
+    def rename_background_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a background decoration ID."""
-        self._inner.rename_background_decoration(id, new_id)
+        self._inner.rename_background_decoration(decoration_id, new_id)
 
     def remove_background_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> _internal.BackgroundDecoration:
         """Remove and return a background decoration by ID."""
-        return self._inner.remove_background_decoration(id)
+        return self._inner.remove_background_decoration(decoration_id)
 
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return editable snapshots of all component instances in the model."""
         return self._inner.components()
 
     def component(self, /, instance_id: str) -> _internal.ComponentInstance:
-        """Return an editable snapshot of one component instance by ID."""
+        """Return a detached copy of one component instance by ID.
+
+        Submit edits with ``update_component()`` or use ``edit_component()``.
+        """
         return self._inner.component(instance_id)
 
     def add_builtin_component(
@@ -189,7 +198,7 @@ class Model:
         version: int | None = None,
         rotation: Rotation = 0,
     ) -> _internal.ComponentInstance:
-        """Place a registered built-in component and return its editable instance.
+        """Place a registered built-in component and return a detached copy of it.
 
         When ``version`` is omitted, the latest registered version is used.
         """
@@ -220,13 +229,13 @@ class Model:
         )
 
     def update_component(self, /, component: _internal.ComponentInstance) -> None:
-        """Submit an edited component instance back to the model."""
+        """Replace the instance matching the copy\'s ID, including its parameters."""
         self._inner.update_component(component)
 
     def update_component_parameters(
         self, /, instance_id: str, parameters: _internal.ParameterValues
     ) -> None:
-        """Merge edited parameter values into an existing component instance."""
+        """Merge parameter values into an instance, leaving its other fields unchanged."""
         self._inner.update_component_parameters(instance_id, parameters)
 
     def rename_component(self, /, instance_id: str, new_id: str) -> None:
@@ -244,6 +253,15 @@ class Model:
     def connections(self, /) -> list[_internal.Connection]:
         """Return editable snapshots of all connections in the model."""
         return self._inner.connections()
+
+    def connection(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> _internal.Connection:
+        """Return a detached copy of the connection with the directed endpoints.
+
+        Submit edits with ``update_connection()`` or use ``edit_connection()``.
+        """
+        return self._inner.connection(source, destination)
 
     def connect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
@@ -296,11 +314,20 @@ class Model:
         )
 
     def validate(self, /, mode: ValidationMode = "full") -> list[_internal.Diagnostic]:
-        """Return diagnostics for the requested mode without changing the document."""
+        """Return diagnostics without changing the model.
+
+        ``"save"`` checks what ``save()`` enforces. ``"structure"`` also requires
+        required ports to be connected. ``"expression"`` only evaluates
+        expressions. ``"full"`` runs both structure and expression checks.
+        """
         return self._inner.validate(mode)
 
     def check_component_sources(self, /) -> None:
-        """Check immediate component source references against their definitions."""
+        """Raise ``HrafnixError`` if any placed instance's source is stale or missing.
+
+        Reads local definitions from disk and checks only immediate instances;
+        use ``refresh_component()`` to update a stale instance.
+        """
         self._inner.check_component_sources()
 
     @contextmanager
@@ -317,10 +344,8 @@ class Model:
     def edit_connection(
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> Generator[_internal.Connection, None, None]:
-        """Yield an editable connection and submit it when the block exits cleanly."""
-        connection = _connection.find_connection(
-            self._inner.connections(), source, destination
-        )
+        """Edit a connection; assign ``midpoints`` or use ``append_midpoint()``."""
+        connection = self._inner.connection(source, destination)
         baseline = _internal._copy_edit_value(connection)
         yield connection
         self._inner._commit_edit(baseline, connection)
@@ -335,7 +360,7 @@ class Model:
 
     @contextmanager
     def edit_translations(self, /) -> Generator[_internal.Translations, None, None]:
-        """Yield editable translations and submit them when the block exits cleanly."""
+        """Edit translations with ``set_entry()``, ``remove_entry()``, or assignment."""
         translations = self._inner.translations()
         baseline = _internal._copy_edit_value(translations)
         yield translations
@@ -343,20 +368,20 @@ class Model:
 
     @contextmanager
     def edit_foreground_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> Generator[_internal.ForegroundDecoration, None, None]:
         """Yield an editable foreground decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.foreground_decoration(id)
+        decoration = self._inner.foreground_decoration(decoration_id)
         baseline = _internal._copy_edit_value(decoration)
         yield decoration
         self._inner._commit_edit(baseline, decoration)
 
     @contextmanager
     def edit_background_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> Generator[_internal.BackgroundDecoration, None, None]:
         """Yield an editable background decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.background_decoration(id)
+        decoration = self._inner.background_decoration(decoration_id)
         baseline = _internal._copy_edit_value(decoration)
         yield decoration
         self._inner._commit_edit(baseline, decoration)

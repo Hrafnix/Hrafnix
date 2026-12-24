@@ -16,8 +16,12 @@ mod edit;
 mod instance;
 /// Model bindings.
 mod model;
+/// Native datastore parameter-definition bindings.
+mod parameter_definition;
 /// Project bindings.
 mod project;
+/// Structured datastore value bindings.
+mod structured;
 /// Document translation bindings.
 mod translations;
 
@@ -30,8 +34,10 @@ use instance::{
     PyBuiltinComponentInfo, PyComponentInstance, PyConnection, list_builtin_components,
 };
 use model::{PyModel, PyModelSnapshot};
+use parameter_definition::PyParameterDefinition;
 use project::PyProject;
 use pyo3::prelude::*;
+use structured::{PyMapValues, PyTableValues};
 use translations::PyTranslations;
 
 /// Formats an optional string like Python's `repr`, printing `None` instead of `Some(...)`.
@@ -43,6 +49,9 @@ fn repr_option(value: Option<&str>) -> String {
 #[pymodule]
 #[pyo3(name = "_internal")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
+    module.add_class::<PyParameterDefinition>()?;
+    module.add_class::<PyMapValues>()?;
+    module.add_class::<PyTableValues>()?;
     module.add_class::<PyProject>()?;
     module.add_class::<PyModel>()?;
     module.add_class::<PyModelSnapshot>()?;

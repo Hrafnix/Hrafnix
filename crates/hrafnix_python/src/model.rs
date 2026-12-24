@@ -282,9 +282,9 @@ impl PyModel {
     }
 
     /// Returns a snapshot of one foreground decoration by ID.
-    fn foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
+    fn foreground_decoration(&self, decoration_id: &str) -> PyResult<PyForegroundDecoration> {
         self.inner
-            .foreground_decoration(id)
+            .foreground_decoration(decoration_id)
             .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
@@ -309,16 +309,19 @@ impl PyModel {
     }
 
     /// Renames a foreground decoration ID.
-    fn rename_foreground_decoration(&self, id: &str, new_id: &str) -> PyResult<()> {
+    fn rename_foreground_decoration(&self, decoration_id: &str, new_id: &str) -> PyResult<()> {
         self.inner
-            .rename_foreground_decoration(id, new_id)
+            .rename_foreground_decoration(decoration_id, new_id)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Removes and returns a foreground decoration by ID.
-    fn remove_foreground_decoration(&self, id: &str) -> PyResult<PyForegroundDecoration> {
+    fn remove_foreground_decoration(
+        &self,
+        decoration_id: &str,
+    ) -> PyResult<PyForegroundDecoration> {
         self.inner
-            .remove_foreground_decoration(id)
+            .remove_foreground_decoration(decoration_id)
             .map(|item| PyForegroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
@@ -333,9 +336,9 @@ impl PyModel {
     }
 
     /// Returns a snapshot of one background decoration by ID.
-    fn background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
+    fn background_decoration(&self, decoration_id: &str) -> PyResult<PyBackgroundDecoration> {
         self.inner
-            .background_decoration(id)
+            .background_decoration(decoration_id)
             .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
@@ -360,16 +363,19 @@ impl PyModel {
     }
 
     /// Renames a background decoration ID.
-    fn rename_background_decoration(&self, id: &str, new_id: &str) -> PyResult<()> {
+    fn rename_background_decoration(&self, decoration_id: &str, new_id: &str) -> PyResult<()> {
         self.inner
-            .rename_background_decoration(id, new_id)
+            .rename_background_decoration(decoration_id, new_id)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
     /// Removes and returns a background decoration by ID.
-    fn remove_background_decoration(&self, id: &str) -> PyResult<PyBackgroundDecoration> {
+    fn remove_background_decoration(
+        &self,
+        decoration_id: &str,
+    ) -> PyResult<PyBackgroundDecoration> {
         self.inner
-            .remove_background_decoration(id)
+            .remove_background_decoration(decoration_id)
             .map(|item| PyBackgroundDecoration::from_domain(&item))
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
@@ -533,6 +539,22 @@ impl PyModel {
             .iter()
             .map(PyConnection::from_domain)
             .collect()
+    }
+
+    /// Returns an editable snapshot of the connection matching the directed endpoints.
+    fn connection(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+    ) -> PyResult<PyConnection> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                let destination = connection_endpoint(destination)?;
+                self.inner.connection(&source, &destination)
+            })
+            .map(|connection| PyConnection::from_domain(&connection))
+            .map_err(|error| message_error(&error, translations))
     }
 
     /// Connects two ports specified as `(component_id, port_id)` pairs and returns the connection.

@@ -63,9 +63,43 @@ for component definitions. Opening a missing document creates an in-memory
 draft; it is not written until `save()` or `save_as()`. Both document types
 support `reload()`, `revert_to_last_save()`, and `is_dirty`.
 
-`validate(mode="full")` returns `Diagnostic` objects without saving. The other
-modes are `"save"`, `"structure"`, and `"expression"`. Failed design
-operations raise `HrafnixError` with a `diagnostics` list.
+`validate(mode="full")` returns `Diagnostic` objects without saving. `"save"`
+checks what `save()` enforces, `"structure"` also requires required ports to be
+connected, `"expression"` only evaluates expressions, and `"full"` runs both
+structure and expression checks. Failed design operations, including lookups of
+missing components or connections, raise `HrafnixError` with a `diagnostics`
+list.
+
+Lookups such as `model.component(id)` and `model.connection(source,
+destination)` return detached, editable copies. Submit an edited copy with the
+matching `update_*` method, or edit inside a `with model.edit_*(...)` block,
+which commits on clean exit.
+
+Use `component.parameter_definitions()` to inspect the ordered definitions and
+`component.update_parameter_definitions(...)` to submit replacements. Build
+immutable definitions using the typed `ParameterDefinition` factory methods.
+Defaults and parameter values are expressions, so string literals need quotes
+(`'"Example"'`); `save()` does not evaluate expressions, so run `validate()` to
+catch mistakes.
+
+```python
+from hrafnix import ParameterDefinition
+
+component = project.open_component("example.hxc")
+definitions = component.parameter_definitions()
+definitions.append(ParameterDefinition.string("p_label", "Display label", '"Example"'))
+component.update_parameter_definitions(definitions)
+component.save()
+```
+
+Use `parameters.map(key)` or `parameters.table(key)` (plain or unit-bearing) to
+edit structured values inside
+`with model.edit_component(instance_id) as instance:` (through
+`instance.parameters`). These views modify the editable parameter copy; use
+`set_value()`, `set_rows()`, or `set_cell()` rather than mutating a bulk read.
+Connection midpoints and translation entries are read-only snapshots. Assign a
+replacement or use `wire.append_midpoint()`, `translations.set_entry()`, and
+`translations.remove_entry()` inside their respective edit blocks.
 
 The public Python wrappers in `crates/hrafnix_python/python/hrafnix/` have
 inline type annotations for IDE completion and type checking. Keep the

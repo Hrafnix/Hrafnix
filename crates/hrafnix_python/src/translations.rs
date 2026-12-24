@@ -1,29 +1,48 @@
 use hrafnix_domain::constant;
 use pyo3::prelude::*;
+use pyo3::types::{IntoPyDict, PyDict, PyMapping, PyMappingProxy};
 use std::collections::BTreeMap;
 
 /// Source language and translated text entries for a document.
-#[pyclass(module = "hrafnix", name = "Translations", get_all, set_all, eq)]
+#[pyclass(module = "hrafnix", name = "Translations", eq)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) struct PyTranslations {
     /// Source language code of translation keys.
+    #[pyo3(get, set)]
     language: String,
     /// Original text mapped to `{target_language: translated_text}`.
-    ///
-    /// Reading `entries` returns a detached copy; reassign `entries` or use `set_entry()` to edit.
     entries: BTreeMap<String, BTreeMap<String, String>>,
 }
 
 #[pymethods]
 impl PyTranslations {
+    /// Read-only snapshot; assign a mapping or use `set_entry()` and `remove_entry()` to edit.
+    #[getter]
+    fn entries<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyMappingProxy>> {
+        let texts = PyDict::new(py);
+        for (source, translations) in &self.entries {
+            let translations = translations.iter().into_py_dict(py)?;
+            texts.set_item(source, PyMappingProxy::new(py, translations.as_mapping()))?;
+        }
+        Ok(PyMappingProxy::new(py, texts.as_mapping()))
+    }
+
+    /// Replaces the entire translation table.
+    #[setter]
+    fn set_entries(&mut self, entries: &Bound<'_, PyMapping>) -> PyResult<()> {
+        self.entries = Self::parse_entries(entries)?;
+        Ok(())
+    }
+
     /// Creates a translations table with a source language and optional entries.
     #[new]
     #[pyo3(signature = (language, entries = None))]
-    fn new(language: String, entries: Option<BTreeMap<String, BTreeMap<String, String>>>) -> Self {
-        Self {
-            language,
-            entries: entries.unwrap_or_default(),
-        }
+    fn new(language: String, entries: Option<&Bound<'_, PyMapping>>) -> PyResult<Self> {
+        let entries = entries
+            .map(Self::parse_entries)
+            .transpose()?
+            .unwrap_or_default();
+        Ok(Self { language, entries })
     }
 
     /// Sets a single translated string for `(source_text, target_language)`.
@@ -32,6 +51,18 @@ impl PyTranslations {
             .entry(source_text)
             .or_default()
             .insert(target_language, translated_text);
+    }
+
+    /// Removes one translation and returns whether it existed.
+    fn remove_entry(&mut self, source_text: &str, target_language: &str) -> bool {
+        let Some(translations) = self.entries.get_mut(source_text) else {
+            return false;
+        };
+        let removed = translations.remove(target_language).is_some();
+        if removed && translations.is_empty() {
+            self.entries.remove(source_text);
+        }
+        removed
     }
 
     /// Returns a concise debug representation.
@@ -44,6 +75,25 @@ impl PyTranslations {
 }
 
 impl PyTranslations {
+    /// Extracts a nested string mapping into owned translation entries.
+    fn parse_entries(
+        entries: &Bound<'_, PyMapping>,
+    ) -> PyResult<BTreeMap<String, BTreeMap<String, String>>> {
+        entries
+            .items()?
+            .iter()
+            .map(|entry| {
+                let (source, translations): (String, Bound<'_, PyMapping>) = entry.extract()?;
+                let translations = translations
+                    .items()?
+                    .iter()
+                    .map(|item| item.extract())
+                    .collect::<PyResult<_>>()?;
+                Ok((source, translations))
+            })
+            .collect()
+    }
+
     /// Converts domain translations into their Python representation.
     pub(super) fn from_domain(translations: &constant::Translations) -> Self {
         let entries = translations
