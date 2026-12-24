@@ -67,8 +67,8 @@ support `reload()`, `revert_to_last_save()`, and `is_dirty`.
 modes are `"save"`, `"structure"`, and `"expression"`. Failed design
 operations raise `HrafnixError` with a `diagnostics` list.
 
-Use `component.parameter_definition()` to inspect the ordered definitions and
-`component.update_parameter_definition(...)` to submit replacements. Build
+Use `component.parameter_definitions()` to inspect the ordered definitions and
+`component.update_parameter_definitions(...)` to submit replacements. Build
 immutable definitions using the typed `ParameterDefinition` factory methods.
 Defaults and parameter values are expressions, so string literals need quotes
 (`'"Example"'`); `save()` does not evaluate expressions, so run `validate()` to
@@ -78,9 +78,9 @@ catch mistakes.
 from hrafnix import ParameterDefinition
 
 component = project.open_component("example.hxc")
-definitions = component.parameter_definition()
+definitions = component.parameter_definitions()
 definitions.append(ParameterDefinition.string("p_label", "Display label", '"Example"'))
-component.update_parameter_definition(definitions)
+component.update_parameter_definitions(definitions)
 component.save()
 ```
 

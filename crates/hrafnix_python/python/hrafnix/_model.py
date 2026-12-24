@@ -114,9 +114,11 @@ class Model:
         """Return editable snapshots of all foreground decorations in the model."""
         return self._inner.foreground_decorations()
 
-    def foreground_decoration(self, /, id: str) -> _internal.ForegroundDecoration:
+    def foreground_decoration(
+        self, /, decoration_id: str
+    ) -> _internal.ForegroundDecoration:
         """Return an editable snapshot of one foreground decoration by ID."""
-        return self._inner.foreground_decoration(id)
+        return self._inner.foreground_decoration(decoration_id)
 
     def add_foreground_decoration(
         self, /, decoration: _internal.ForegroundDecoration
@@ -130,23 +132,25 @@ class Model:
         """Update an existing foreground decoration matching the snapshot's ID."""
         self._inner.update_foreground_decoration(decoration)
 
-    def rename_foreground_decoration(self, /, id: str, new_id: str) -> None:
+    def rename_foreground_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a foreground decoration ID."""
-        self._inner.rename_foreground_decoration(id, new_id)
+        self._inner.rename_foreground_decoration(decoration_id, new_id)
 
     def remove_foreground_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> _internal.ForegroundDecoration:
         """Remove and return a foreground decoration by ID."""
-        return self._inner.remove_foreground_decoration(id)
+        return self._inner.remove_foreground_decoration(decoration_id)
 
     def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
         """Return editable snapshots of all background decorations in the model."""
         return self._inner.background_decorations()
 
-    def background_decoration(self, /, id: str) -> _internal.BackgroundDecoration:
+    def background_decoration(
+        self, /, decoration_id: str
+    ) -> _internal.BackgroundDecoration:
         """Return an editable snapshot of one background decoration by ID."""
-        return self._inner.background_decoration(id)
+        return self._inner.background_decoration(decoration_id)
 
     def add_background_decoration(
         self, /, decoration: _internal.BackgroundDecoration
@@ -160,15 +164,15 @@ class Model:
         """Update an existing background decoration matching the snapshot's ID."""
         self._inner.update_background_decoration(decoration)
 
-    def rename_background_decoration(self, /, id: str, new_id: str) -> None:
+    def rename_background_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a background decoration ID."""
-        self._inner.rename_background_decoration(id, new_id)
+        self._inner.rename_background_decoration(decoration_id, new_id)
 
     def remove_background_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> _internal.BackgroundDecoration:
         """Remove and return a background decoration by ID."""
-        return self._inner.remove_background_decoration(id)
+        return self._inner.remove_background_decoration(decoration_id)
 
     def components(self, /) -> list[_internal.ComponentInstance]:
         """Return editable snapshots of all component instances in the model."""
@@ -350,20 +354,20 @@ class Model:
 
     @contextmanager
     def edit_foreground_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> Generator[_internal.ForegroundDecoration, None, None]:
         """Yield an editable foreground decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.foreground_decoration(id)
+        decoration = self._inner.foreground_decoration(decoration_id)
         baseline = _internal._copy_edit_value(decoration)
         yield decoration
         self._inner._commit_edit(baseline, decoration)
 
     @contextmanager
     def edit_background_decoration(
-        self, /, id: str
+        self, /, decoration_id: str
     ) -> Generator[_internal.BackgroundDecoration, None, None]:
         """Yield an editable background decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.background_decoration(id)
+        decoration = self._inner.background_decoration(decoration_id)
         baseline = _internal._copy_edit_value(decoration)
         yield decoration
         self._inner._commit_edit(baseline, decoration)

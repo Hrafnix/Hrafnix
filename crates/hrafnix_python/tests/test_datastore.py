@@ -105,7 +105,7 @@ class DatastoreTests(unittest.TestCase):
         project.save()
 
         block = project.open_component("typed_int.hxc")
-        block.update_parameter_definition(
+        block.update_parameter_definitions(
             [ParameterDefinition.integer("p_count", "Count")]
         )
         block.save()
@@ -126,7 +126,7 @@ class DatastoreTests(unittest.TestCase):
         project.save()
 
         block = project.open_component("separator.hxc")
-        block.update_parameter_definition(
+        block.update_parameter_definitions(
             [ParameterDefinition.separator("p_section", "Integer bounds")]
         )
         block.save()
@@ -172,14 +172,14 @@ class DatastoreTests(unittest.TestCase):
             ),
         )
         # Reject duplicate definitions without replacing the schema, then verify it survives reopening.
-        block.update_parameter_definition(definitions)
+        block.update_parameter_definitions(definitions)
         with self.assertRaises(HrafnixError):
-            block.update_parameter_definition([*definitions, definitions[0]])
-        self.assertEqual(block.parameter_definition(), list(definitions))
+            block.update_parameter_definitions([*definitions, definitions[0]])
+        self.assertEqual(block.parameter_definitions(), list(definitions))
         self.assertEqual(block.validate(), [])
         block.save()
         block.reload()
-        samples, distances, labels = block.parameter_definition()
+        samples, distances, labels = block.parameter_definitions()
         self.assertEqual([samples, distances, labels], list(definitions))
         self.assertEqual(samples.columns, [x])
         self.assertEqual(samples.requirements, {"x": "increasing"})
@@ -265,17 +265,17 @@ class DatastoreTests(unittest.TestCase):
             ParameterDefinition.unit("p_units", "Lengths", "u_length_centimeter"),
         ]
         # Reject a key outside the parameter namespace and save the unchanged definitions.
-        block.update_parameter_definition(definitions)
+        block.update_parameter_definitions(definitions)
         with self.assertRaises(HrafnixError):
-            block.update_parameter_definition(
+            block.update_parameter_definitions(
                 [ParameterDefinition.string("invalid_key", "Invalid")]
             )
-        self.assertEqual(block.parameter_definition(), definitions)
+        self.assertEqual(block.parameter_definitions(), definitions)
         block.save()
 
         # Reload the component from disk and inspect its typed metadata.
         block.reload()
-        count, enabled, mode, data, output, units = block.parameter_definition()
+        count, enabled, mode, data, output, units = block.parameter_definitions()
         self.assertEqual(count.bounds, ((2**62 + 1, True), None))
         self.assertEqual(enabled.boolean_labels, ("On", "False"))
         self.assertEqual(mode.choices, [("fast", "Fast"), ("slow", "Slow")])
