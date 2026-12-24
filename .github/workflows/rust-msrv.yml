@@ -20,6 +20,38 @@ jobs:
       - name: Read MSRV from Cargo.toml
         id: msrv
         run: echo "version=$(sed -n 's/^rust-version = "\(.*\)"/\1/p' Cargo.toml)" >> "$GITHUB_OUTPUT"
+      - name: Check MSRV is within 10 minor versions of stable
+        env:
+          MSRV: ${{ steps.msrv.outputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$MSRV" =~ ^[0-9]+\.[0-9]+(\.[0-9]+)?$ ]]; then
+            echo "::error::Invalid or missing rust-version in Cargo.toml: '$MSRV'"
+            exit 1
+          fi
+
+          rustup toolchain install stable --profile minimal
+          stable_version="$(rustc +stable --version | awk '{print $2}')"
+          IFS='.' read -r stable_major stable_minor _ <<< "$stable_version"
+          IFS='.' read -r msrv_major msrv_minor _ <<< "$MSRV"
+
+          if [[ "$msrv_major" != "$stable_major" ]]; then
+            echo "::error::MSRV $MSRV has a different major version than stable $stable_version."
+            exit 1
+          fi
+
+          min_minor=$((stable_minor - 10))
+          if (( msrv_minor < min_minor )); then
+            echo "::error::MSRV $MSRV is more than 10 minor versions behind stable $stable_version (minimum allowed: ${stable_major}.${min_minor}.0)."
+            exit 1
+          fi
+
+          if (( msrv_minor > stable_minor )); then
+            echo "::error::MSRV $MSRV is newer than stable $stable_version."
+            exit 1
+          fi
+
+          echo "MSRV $MSRV is $((stable_minor - msrv_minor)) minor version(s) behind stable $stable_version (max allowed: 10)."
       - name: Install Rust ${{ steps.msrv.outputs.version }}
         run: rustup toolchain install ${{ steps.msrv.outputs.version }} --profile minimal
       - name: Build workspace on Rust ${{ steps.msrv.outputs.version }}
