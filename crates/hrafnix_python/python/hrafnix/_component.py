@@ -102,6 +102,16 @@ class Component:
         """Replace the component's source language and translations."""
         self._inner.update_translations(translations)
 
+    def parameter_definition(self, /) -> list[_internal.ParameterDefinition]:
+        """Return a copy of the ordered list of immutable parameter definitions."""
+        return self._inner.parameter_definition()
+
+    def update_parameter_definition(
+        self, /, definitions: Sequence[_internal.ParameterDefinition]
+    ) -> None:
+        """Replace parameter definitions after checking that their keys are valid and unique."""
+        self._inner.update_parameter_definition(definitions)
+
     def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
         """Return editable snapshots of all foreground decorations in the component."""
         return self._inner.foreground_decorations()

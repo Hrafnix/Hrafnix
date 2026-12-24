@@ -9,6 +9,7 @@ use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
+use super::parameter_definition::PyParameterDefinition;
 use super::project::PyProject;
 use super::repr_option;
 use super::translations::PyTranslations;
@@ -683,6 +684,21 @@ impl PyComponent {
     /// Replaces the component's source language and translations.
     fn update_translations(&self, translations: &PyTranslations) {
         self.inner.set_translations(translations.to_domain());
+    }
+
+    /// Returns the component's ordered parameter definitions.
+    fn parameter_definition(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(&self.inner.parameter_definition())
+    }
+
+    /// Validates keys and replaces the component's ordered parameter definitions.
+    fn update_parameter_definition(&self, definitions: Vec<PyParameterDefinition>) -> PyResult<()> {
+        self.inner
+            .set_parameter_definition(PyParameterDefinition::to_domain(
+                definitions,
+                self.inner.translation_map(),
+            )?);
+        Ok(())
     }
 
     /// Returns snapshots of all foreground decorations in the component.

@@ -35,8 +35,17 @@ PortRole = Literal[
 ]
 Scalar = str | bool | int | float
 DiagnosticLevel = Literal["debug", "info", "warning", "error"]
+ColumnRequirement = Literal[
+    "none",
+    "constant_or_increasing",
+    "increasing",
+    "constant_or_decreasing",
+    "decreasing",
+    "constant",
+]
 
 __all__ = [
+    "ColumnRequirement",
     "DiagnosticLevel",
     "ImageFit",
     "ItemKind",

@@ -15,6 +15,7 @@ from ._internal import (
     HrafnixError,
     InterfaceComponent,
     ModelSnapshot,
+    ParameterDefinition,
     ParameterValues,
     Port,
     Translations,
@@ -23,6 +24,7 @@ from ._internal import (
 from ._model import Model
 from ._project import Project
 from ._types import (
+    ColumnRequirement,
     DiagnosticLevel,
     ImageFit,
     ItemKind,
@@ -37,6 +39,7 @@ from ._types import (
 __all__ = [
     "BackgroundDecoration",
     "BuiltinComponentInfo",
+    "ColumnRequirement",
     "Component",
     "ComponentInstance",
     "ComponentSnapshot",
@@ -53,6 +56,7 @@ __all__ = [
     "ItemKind",
     "Model",
     "ModelSnapshot",
+    "ParameterDefinition",
     "ParameterValues",
     "Port",
     "PortRole",

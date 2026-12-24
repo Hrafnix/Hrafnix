@@ -2,6 +2,9 @@ from collections.abc import Iterator, Mapping, Sequence
 from typing import Literal, NoReturn, TypeVar, final, overload
 
 from ._types import (
+    ColumnRequirement as _ColumnRequirement,
+)
+from ._types import (
     DiagnosticLevel as _DiagnosticLevel,
 )
 from ._types import (
@@ -111,6 +114,135 @@ class ParameterValues:
     def __iter__(self, /) -> Iterator[str]: ...
     def __contains__(self, key: str, /) -> bool: ...
     def __len__(self, /) -> int: ...
+
+_IntegerBound = tuple[int, bool]
+_NumberBound = tuple[float, bool]
+_MapDefault = str | list[list[str]]
+
+@final
+class ParameterDefinition:
+    def __new__(cls, _private: NoReturn, /) -> ParameterDefinition: ...
+    @staticmethod
+    def string(
+        key: str, description: str, default: str = ""
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def boolean(
+        key: str,
+        description: str,
+        default: str = "false",
+        *,
+        true_description: str = "True",
+        false_description: str = "False",
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def choice(
+        key: str, description: str, choices: Sequence[tuple[str, str]], default: str
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def file(
+        key: str,
+        description: str,
+        default: str = "",
+        *,
+        extension_filter: str = "",
+        is_input: bool = False,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def folder(
+        key: str, description: str, default: str = "", *, is_input: bool = False
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def integer(
+        key: str,
+        description: str,
+        default: str = "0",
+        *,
+        minimum: _IntegerBound | None = None,
+        maximum: _IntegerBound | None = None,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def number(
+        key: str,
+        description: str,
+        default: str = "0.0",
+        *,
+        minimum: _NumberBound | None = None,
+        maximum: _NumberBound | None = None,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def number_with_units(
+        key: str,
+        description: str,
+        preferred_unit: str,
+        default: str = "0.0",
+        *,
+        minimum: _NumberBound | None = None,
+        maximum: _NumberBound | None = None,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def unit(
+        key: str, description: str, family_unit: str, default: str | None = None
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def separator(key: str, description: str) -> ParameterDefinition: ...
+    @staticmethod
+    def table(
+        key: str,
+        description: str,
+        columns: Sequence[ParameterDefinition],
+        *,
+        default_rows: Sequence[Sequence[str]] | None = None,
+        requirements: dict[str, _ColumnRequirement] | None = None,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def table_with_units(
+        key: str,
+        description: str,
+        columns: Sequence[ParameterDefinition],
+        *,
+        default_rows: Sequence[Sequence[str]] | None = None,
+        requirements: dict[str, _ColumnRequirement] | None = None,
+    ) -> ParameterDefinition: ...
+    @staticmethod
+    def map(
+        key: str,
+        description: str,
+        fields: Sequence[ParameterDefinition],
+        *,
+        default_entries: dict[str, Sequence[str | Sequence[Sequence[str]]]]
+        | None = None,
+    ) -> ParameterDefinition: ...
+    @property
+    def key(self) -> str: ...
+    @property
+    def kind(self) -> _ItemKind: ...
+    @property
+    def description(self) -> str: ...
+    @property
+    def default(self) -> str | None: ...
+    @property
+    def bounds(self) -> tuple[_NumberBound | None, _NumberBound | None] | None: ...
+    @property
+    def unit_id(self) -> str | None: ...
+    @property
+    def boolean_labels(self) -> tuple[str, str] | None: ...
+    @property
+    def choices(self) -> list[tuple[str, str]] | None: ...
+    @property
+    def is_input(self) -> bool | None: ...
+    @property
+    def extension_filter(self) -> str | None: ...
+    @property
+    def fields(self) -> list[ParameterDefinition] | None: ...
+    @property
+    def default_entries(self) -> dict[str, list[_MapDefault]] | None: ...
+    @property
+    def columns(self) -> list[ParameterDefinition] | None: ...
+    @property
+    def requirements(self) -> dict[str, _ColumnRequirement] | None: ...
+    @property
+    def default_rows(self) -> list[list[str]] | None: ...
 
 @final
 class Project:
@@ -275,6 +407,10 @@ class ModelSnapshot:
 @final
 class Component:
     def _commit_edit(self, /, baseline: _EditValue, proposed: _EditValue) -> None: ...
+    def parameter_definition(self, /) -> list[ParameterDefinition]: ...
+    def update_parameter_definition(
+        self, /, definitions: Sequence[ParameterDefinition]
+    ) -> None: ...
     def __new__(cls, _private: NoReturn, /) -> Component: ...
     @property
     def file_name(self) -> str: ...
