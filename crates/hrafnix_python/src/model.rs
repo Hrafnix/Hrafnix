@@ -535,6 +535,22 @@ impl PyModel {
             .collect()
     }
 
+    /// Returns an editable snapshot of the connection matching the directed endpoints.
+    fn connection(
+        &self,
+        source: (String, String),
+        destination: (String, String),
+    ) -> PyResult<PyConnection> {
+        let translations = self.inner.translation_map();
+        connection_endpoint(source)
+            .and_then(|source| {
+                let destination = connection_endpoint(destination)?;
+                self.inner.connection(&source, &destination)
+            })
+            .map(|connection| PyConnection::from_domain(&connection))
+            .map_err(|error| message_error(&error, translations))
+    }
+
     /// Connects two ports specified as `(component_id, port_id)` pairs and returns the connection.
     fn connect(
         &self,

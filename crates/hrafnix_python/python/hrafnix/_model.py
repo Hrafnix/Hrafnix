@@ -6,7 +6,7 @@ from collections.abc import Generator, Sequence
 from contextlib import contextmanager
 from typing import NoReturn, final
 
-from . import _component, _connection, _internal, _project
+from . import _component, _internal, _project
 from ._types import Rotation, ValidationMode
 
 __all__ = ["Model"]
@@ -245,6 +245,15 @@ class Model:
         """Return editable snapshots of all connections in the model."""
         return self._inner.connections()
 
+    def connection(
+        self, /, source: tuple[str, str], destination: tuple[str, str]
+    ) -> _internal.Connection:
+        """Return a detached copy of the connection with the directed endpoints.
+
+        Submit edits with ``update_connection()`` or use ``edit_connection()``.
+        """
+        return self._inner.connection(source, destination)
+
     def connect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> _internal.Connection:
@@ -318,9 +327,7 @@ class Model:
         self, /, source: tuple[str, str], destination: tuple[str, str]
     ) -> Generator[_internal.Connection, None, None]:
         """Edit a connection; assign ``midpoints`` or use ``append_midpoint()``."""
-        connection = _connection.find_connection(
-            self._inner.connections(), source, destination
-        )
+        connection = self._inner.connection(source, destination)
         baseline = _internal._copy_edit_value(connection)
         yield connection
         self._inner._commit_edit(baseline, connection)

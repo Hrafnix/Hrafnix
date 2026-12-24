@@ -51,7 +51,11 @@ class EditContextTests(unittest.TestCase):
             self.assertIsInstance(wire.midpoints, tuple)
             wire.append_midpoint((40, 4))
         self.assertEqual(model.connections()[0].midpoints, ((40, 4),))
-        with self.assertRaises(KeyError):
+        self.assertEqual(
+            model.connection(("support", "mechanical"), ("mass", "a")).midpoints,
+            ((40, 4),),
+        )
+        with self.assertRaises(HrafnixError):
             with model.edit_connection(("mass", "a"), ("support", "mechanical")):
                 pass
 

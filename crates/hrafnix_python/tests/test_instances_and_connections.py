@@ -256,6 +256,18 @@ class InstanceAndConnectionTests(unittest.TestCase):
                     doc.update_connection(invalid)
                 self.assertEqual(doc.connections(), [reconnected])
 
+                # Verify lookups are directed and missing connections raise without edits.
+                self.assertEqual(
+                    doc.connection(("support", "mechanical"), ("mass", "a")),
+                    reconnected,
+                )
+                with self.assertRaises(HrafnixError):
+                    doc.connection(("mass", "a"), ("support", "mechanical"))
+                with self.assertRaises(HrafnixError):
+                    with doc.edit_connection(("mass", "a"), ("support", "mechanical")):
+                        self.fail("edit block should not run")
+                self.assertEqual(doc.connections(), [reconnected])
+
                 # Disconnect the wire and verify disconnecting again raises an error.
                 removed = doc.disconnect(("support", "mechanical"), ("mass", "a"))
                 self.assertEqual(removed, reconnected)
