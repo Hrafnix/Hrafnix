@@ -540,6 +540,111 @@ fn test_parameter_object_merge_from_rebuilds_map_entries_with_existing_definitio
 }
 
 #[test]
+fn merge_from_preserves_table_parameter_when_rows_and_units_are_unchanged() {
+    // Why: Table parameter references must merge even when rows and column units did not change.
+    let table_def =
+        TableDefinition::new("Table", vec![(store_key!("x"), NumberDefinition::new("X"))]);
+    let units_table_def = TableWithUnitsDefinition::new(
+        "Units table",
+        vec![(
+            store_key!("x"),
+            NumberWithUnitsDefinition::new("X", UnitId::Length_Meter),
+        )],
+    );
+    let definition = ParameterObjectDefinition::builder()
+        .with(parameter_key!("p_table"), table_def.clone())
+        .with(parameter_key!("p_units"), units_table_def.clone())
+        .with(
+            parameter_key!("p_map"),
+            MapDefinition::new(
+                "Map",
+                vec![
+                    (store_key!("t"), MapItemDefinition::Table(table_def)),
+                    (
+                        store_key!("u"),
+                        MapItemDefinition::TableWithUnits(units_table_def),
+                    ),
+                ],
+            ),
+        )
+        .finish();
+
+    let mut target = ParameterObjectFrozen::new(definition);
+    let original_hash = target.hash();
+    let mut editable = target.thaw();
+    editable
+        .edit_item("p_table", |item| {
+            item.get_mut_table().unwrap().set_parameter("p_ext_table");
+            Ok(())
+        })
+        .unwrap();
+    editable
+        .edit_item("p_units", |item| {
+            item.get_mut_table_with_units()
+                .unwrap()
+                .set_parameter("p_ext_units");
+            Ok(())
+        })
+        .unwrap();
+    editable
+        .edit_item("p_map", |item| {
+            let map = item.get_mut_map().unwrap();
+            map.create(store_key!("e1"));
+            map.edit_entry("e1", |entry| {
+                entry.edit_item("t", |field| {
+                    field
+                        .get_mut_table()
+                        .unwrap()
+                        .set_parameter("p_ext_map_table");
+                    Ok(())
+                })?;
+                entry.edit_item("u", |field| {
+                    field
+                        .get_mut_table_with_units()
+                        .unwrap()
+                        .set_parameter("p_ext_map_units");
+                    Ok(())
+                })
+            })
+        })
+        .unwrap();
+    let source = editable.freeze();
+
+    target.merge_from(&source);
+    assert_ne!(target.hash(), original_hash);
+    assert_eq!(
+        target
+            .get("p_table")
+            .unwrap()
+            .get_table()
+            .unwrap()
+            .parameter(),
+        "p_ext_table"
+    );
+    assert_eq!(
+        target
+            .get("p_units")
+            .unwrap()
+            .get_table_with_units()
+            .unwrap()
+            .parameter(),
+        "p_ext_units"
+    );
+    let merged_map = target.get("p_map").unwrap().get_map().unwrap();
+    let entry = merged_map.get("e1").unwrap();
+    assert_eq!(entry.get_table("t").unwrap().parameter(), "p_ext_map_table");
+    assert_eq!(
+        entry
+            .get("u")
+            .unwrap()
+            .get_table_with_units()
+            .unwrap()
+            .parameter(),
+        "p_ext_map_units"
+    );
+}
+
+#[test]
 fn parameter_object_with_items_keeps_definition_order() {
     // Why: The definition's non-alphabetical order must survive.
     let definition = ParameterObjectDefinition::builder()
