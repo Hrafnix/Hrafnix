@@ -195,7 +195,8 @@ class DatastoreTests(unittest.TestCase):
             table = params.table("p_samples")
             self.assertEqual(table.columns(), ["x"])
             self.assertEqual(table.rows(), [["1.0"]])
-            table.set_rows([["2.0"], ["3.0"]])
+            table.set_rows([[2], ["3.0"]])
+            self.assertEqual(table.rows(), [["2.0"], ["3.0"]])
             table.set_cell(1, "x", 4)
             with self.assertRaises(ValueError):
                 table.set_rows([["5", "6"]])
@@ -204,10 +205,12 @@ class DatastoreTests(unittest.TestCase):
             with self.assertRaises(KeyError):
                 table.set_cell(0, "missing", 1)
 
-            # Require the unit-aware accessor and change the column's unit and value.
+            # Resolve unit-bearing tables through the same accessor; reject non-table items.
             with self.assertRaises(TypeError):
-                params.table("p_distances")
-            distances = params.table_with_units("p_distances")
+                params.table("p_labels")
+            with self.assertRaises(TypeError):
+                table.units("x")
+            distances = params.table("p_distances")
             self.assertIn("u_length_centimeter", distances.allowed_units("x"))
             distances.set_units("x", "u_length_centimeter")
             distances.set_cell(0, "x", 25)
@@ -215,6 +218,9 @@ class DatastoreTests(unittest.TestCase):
             # Check inherited map defaults, then edit entries and a nested table cell.
             labels = params.map("p_labels")
             self.assertEqual(labels.fields(), ["samples", "label"])
+            self.assertEqual((list(labels), len(labels)), (["preset"], 1))
+            self.assertIn("preset", labels)
+            self.assertIsNone(labels.units("preset", "label"))
             self.assertEqual(labels.table("preset", "samples").rows(), [["7.0"]])
             labels.remove_entry("preset")
             labels.add_entry("first")
@@ -236,13 +242,30 @@ class DatastoreTests(unittest.TestCase):
         model.reload()
         params = model.component("block").parameters
         self.assertEqual(params.table("p_samples").rows(), [["2.0"], ["4.0"]])
-        distances = params.table_with_units("p_distances")
+        distances = params.table("p_distances")
         self.assertEqual(distances.rows(), [["25.0"]])
         self.assertEqual(distances.units("x"), "u_length_centimeter")
         labels = params.map("p_labels")
         self.assertEqual(labels.keys(), ["first"])
         self.assertEqual(labels.value("first", "label"), '"updated"')
         self.assertEqual(labels.table("first", "samples").rows(), [["3.5"]])
+
+        # Submit parameter-only edits on root and map-field tables without changing rows or units.
+        with model.edit_component("block") as instance:
+            instance.parameters.table("p_samples").set_parameter("p_ext_samples")
+            instance.parameters.table("p_distances").set_parameter("p_ext_distances")
+            instance.parameters.map("p_labels").table("first", "samples").set_parameter(
+                "p_ext_nested"
+            )
+        model.save()
+        model.reload()
+        reopened = model.component("block").parameters
+        self.assertEqual(reopened.table("p_samples").parameter(), "p_ext_samples")
+        self.assertEqual(reopened.table("p_distances").parameter(), "p_ext_distances")
+        self.assertEqual(
+            reopened.map("p_labels").table("first", "samples").parameter(),
+            "p_ext_nested",
+        )
 
     def test_native_definition_metadata_and_rejected_updates(self):
         # Why: Native parameter definitions must preserve kind-specific metadata and reject invalid replacements atomically.

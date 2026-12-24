@@ -337,14 +337,9 @@ macro_rules! define_datastore_object {
                 PyMapValues::new(Store::from(self.clone()), key)
             }
 
-            /// Returns an editable table bound to this datastore copy.
+            /// Returns an editable plain or unit-bearing table bound to this datastore copy.
             fn table(&self, key: String) -> PyResult<PyTableValues> {
-                PyTableValues::root(Store::from(self.clone()), key, false)
-            }
-
-            /// Returns an editable table with column units, bound to this datastore copy.
-            fn table_with_units(&self, key: String) -> PyResult<PyTableValues> {
-                PyTableValues::root(Store::from(self.clone()), key, true)
+                PyTableValues::root(Store::from(self.clone()), key)
             }
 
             /// Returns all item keys in definition order.

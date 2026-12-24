@@ -7,6 +7,7 @@ use hrafnix_keys::StoreKey;
 use hrafnix_message::message::Message;
 use pyo3::exceptions::{PyIndexError, PyKeyError, PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyIterator, PyList};
 
 /// Owns the editable datastore copy, not a live document.
 #[derive(Clone)]
@@ -229,12 +230,12 @@ impl PyMapValues {
         })
     }
 
-    /// Returns the selected unit of a numeric field with units.
-    fn units(&self, entry: &str, field: &str) -> PyResult<String> {
+    /// Returns the selected unit of a numeric field with units, or `None` for other fields.
+    fn units(&self, entry: &str, field: &str) -> PyResult<Option<String>> {
         self.read_field(entry, field, |item| {
-            item.get_number_with_units()
-                .map(|value| value.units().to_string())
-                .ok_or_else(|| wrong_kind(field, "a number with units"))
+            Ok(item
+                .get_number_with_units()
+                .map(|value| value.units().to_string()))
         })
     }
 
@@ -248,14 +249,24 @@ impl PyMapValues {
         })
     }
 
-    /// Returns an editable table field.
+    /// Returns an editable plain or unit-bearing table field.
     fn table(&self, entry: String, field: String) -> PyResult<PyTableValues> {
-        PyTableValues::new(TableLocation::Field(self.clone(), entry, field), false)
+        PyTableValues::new(TableLocation::Field(self.clone(), entry, field))
     }
 
-    /// Returns an editable table field with column units.
-    fn table_with_units(&self, entry: String, field: String) -> PyResult<PyTableValues> {
-        PyTableValues::new(TableLocation::Field(self.clone(), entry, field), true)
+    /// Returns whether an entry exists.
+    fn __contains__(&self, entry: &str) -> PyResult<bool> {
+        self.read(|map| Ok(map.contains_key(entry)))
+    }
+
+    /// Iterates over a snapshot of the entry keys.
+    fn __iter__<'py>(&self, py: Python<'py>) -> PyResult<Bound<'py, PyIterator>> {
+        PyList::new(py, self.keys()?)?.try_iter()
+    }
+
+    /// Returns the number of entries.
+    fn __len__(&self) -> PyResult<usize> {
+        self.read(|map| Ok(map.keys().count()))
     }
 }
 
@@ -313,18 +324,48 @@ pub(super) struct PyTableValues {
 
 impl PyTableValues {
     /// Resolves a top-level table.
-    pub(super) fn root(store: Store, key: String, with_units: bool) -> PyResult<Self> {
-        Self::new(TableLocation::Root(store, key), with_units)
+    pub(super) fn root(store: Store, key: String) -> PyResult<Self> {
+        Self::new(TableLocation::Root(store, key))
     }
 
-    /// Resolves a table and checks its expected kind.
-    fn new(location: TableLocation, with_units: bool) -> PyResult<Self> {
-        let table = Self {
+    /// Resolves a table and records whether it has column units.
+    fn new(location: TableLocation) -> PyResult<Self> {
+        let with_units = match &location {
+            TableLocation::Root(store, key) => store.read(key, |item| match item {
+                ItemEditable::Table(_) => Ok(false),
+                ItemEditable::TableWithUnits(_) => Ok(true),
+                ItemEditable::Boolean(_)
+                | ItemEditable::Choice(_)
+                | ItemEditable::File(_)
+                | ItemEditable::Folder(_)
+                | ItemEditable::Integer(_)
+                | ItemEditable::Map(_)
+                | ItemEditable::Number(_)
+                | ItemEditable::NumberWithUnits(_)
+                | ItemEditable::String(_)
+                | ItemEditable::Unit(_)
+                | ItemEditable::Separator(_) => Err(wrong_kind(key, "a table")),
+            })?,
+            TableLocation::Field(map, entry, field) => {
+                map.read_field(entry, field, |item| match item {
+                    MapItemEditable::Table(_) => Ok(false),
+                    MapItemEditable::TableWithUnits(_) => Ok(true),
+                    MapItemEditable::Boolean(_)
+                    | MapItemEditable::Choice(_)
+                    | MapItemEditable::File(_)
+                    | MapItemEditable::Folder(_)
+                    | MapItemEditable::Integer(_)
+                    | MapItemEditable::Number(_)
+                    | MapItemEditable::NumberWithUnits(_)
+                    | MapItemEditable::String(_)
+                    | MapItemEditable::Unit(_) => Err(wrong_kind(field, "a table")),
+                })?
+            }
+        };
+        Ok(Self {
             location,
             with_units,
-        };
-        table.read(|_| Ok(()))?;
-        Ok(table)
+        })
     }
 
     /// Reports a table-kind mismatch.
@@ -423,20 +464,34 @@ impl PyTableValues {
         })
     }
 
-    /// Replaces all rows, requiring exactly one expression per column.
-    fn set_rows(&self, rows: Vec<Vec<String>>) -> PyResult<()> {
+    /// Replaces all rows, requiring exactly one expression string or literal per column.
+    fn set_rows(&self, rows: Vec<Vec<ScalarInput<'_>>>) -> PyResult<()> {
         self.change(|table| {
             either_table!(table, |value| {
-                let columns = value.column_count();
+                let columns: Vec<String> = value
+                    .definition()
+                    .iter()
+                    .map(|(key, _)| key.to_string())
+                    .collect();
                 if let Some((index, _)) = rows
                     .iter()
                     .enumerate()
-                    .find(|(_, row)| row.len() != columns)
+                    .find(|(_, row)| row.len() != columns.len())
                 {
                     return Err(PyValueError::new_err(format!(
-                        "row {index} must have {columns} cells"
+                        "row {index} must have {} cells",
+                        columns.len()
                     )));
                 }
+                let rows = rows
+                    .into_iter()
+                    .map(|row| {
+                        row.into_iter()
+                            .zip(&columns)
+                            .map(|(cell, column)| cell.into_expression(column, true))
+                            .collect::<PyResult<Vec<_>>>()
+                    })
+                    .collect::<PyResult<Vec<_>>>()?;
                 value.set_rows(rows);
                 Ok(())
             })
