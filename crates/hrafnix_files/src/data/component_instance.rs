@@ -341,7 +341,7 @@ impl ComponentInstance {
     /// metadata, ports, parameter definitions, variable definitions, constraints,
     /// and required-port groups.
     ///
-    /// Equals the child [`ComponentFile::interface_hash`](ComponentFile::interface_hash)
+    /// Equals the child [`ComponentFile::interface_hash`]
     /// when this snapshot matches it, so a mismatch indicates a stale snapshot.
     #[must_use]
     pub const fn interface_hash(&self) -> [u8; 32] {
