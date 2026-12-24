@@ -84,6 +84,11 @@ component.update_parameter_definition(definitions)
 component.save()
 ```
 
+Use `parameters.map(key)`, `parameters.table(key)`, or
+`parameters.table_with_units(key)` to edit structured values inside
+`with model.edit_component(instance_id) as instance:` (through
+`instance.parameters`). These views modify the editable parameter copy; use
+`set_value()`, `set_rows()`, or `set_cell()` rather than mutating a bulk read.
 Connection midpoints and translation entries are read-only snapshots. Assign a
 replacement or use `wire.append_midpoint()`, `translations.set_entry()`, and
 `translations.remove_entry()` inside their respective edit blocks.

@@ -137,6 +137,113 @@ class DatastoreTests(unittest.TestCase):
         self.assertEqual(instance.parameters.item_kind("p_section"), "separator")
         self.assertEqual(instance.parameters.description("p_section"), "Integer bounds")
 
+    def test_structured_parameters_round_trip(self):
+        # Why: Structured parameters must preserve their schema, values, and units across save and reopen.
+
+        # Define a table, a table with units, and a map with a nested table.
+        project = Project.create(self.root, "example")
+        project.save()
+        block = project.open_component("structured.hxc")
+        x = ParameterDefinition.number("x", "X", minimum=(0.0, True))
+        definitions = (
+            ParameterDefinition.table(
+                "p_samples",
+                "Samples",
+                [x],
+                default_rows=[["1.0"]],
+                requirements={"x": "increasing"},
+            ),
+            ParameterDefinition.table_with_units(
+                "p_distances",
+                "Distances",
+                [ParameterDefinition.number_with_units("x", "X", "u_length_meter")],
+                default_rows=[["1.0"]],
+            ),
+            ParameterDefinition.map(
+                "p_labels",
+                "Labels",
+                [
+                    ParameterDefinition.table(
+                        "samples", "Samples", [x], default_rows=[["1.0"]]
+                    ),
+                    ParameterDefinition.string("label", "Label", '"base"'),
+                ],
+                default_entries={"preset": [[["7.0"]], '"custom"']},
+            ),
+        )
+        # Reject duplicate definitions without replacing the schema, then verify it survives reopening.
+        block.update_parameter_definition(definitions)
+        with self.assertRaises(HrafnixError):
+            block.update_parameter_definition([*definitions, definitions[0]])
+        self.assertEqual(block.parameter_definition(), list(definitions))
+        self.assertEqual(block.validate(), [])
+        block.save()
+        block.reload()
+        samples, distances, labels = block.parameter_definition()
+        self.assertEqual([samples, distances, labels], list(definitions))
+        self.assertEqual(samples.columns, [x])
+        self.assertEqual(samples.requirements, {"x": "increasing"})
+        self.assertEqual(x.bounds, ((0.0, True), None))
+        self.assertEqual(labels.default_entries, {"preset": [[["7.0"]], '"custom"']})
+
+        # Place an instance and edit its parameters through the document context.
+        model = project.open_model("structured.hxm")
+        model.add_component("block", block, (0, 0))
+        with model.edit_component("block") as instance:
+            params = instance.parameters
+            # Replace rows and edit one cell; reject malformed rows and invalid cell addresses.
+            table = params.table("p_samples")
+            self.assertEqual(table.columns(), ["x"])
+            self.assertEqual(table.rows(), [["1.0"]])
+            table.set_rows([["2.0"], ["3.0"]])
+            table.set_cell(1, "x", 4)
+            with self.assertRaises(ValueError):
+                table.set_rows([["5", "6"]])
+            with self.assertRaises(IndexError):
+                table.set_cell(8, "x", 1)
+            with self.assertRaises(KeyError):
+                table.set_cell(0, "missing", 1)
+
+            # Require the unit-aware accessor and change the column's unit and value.
+            with self.assertRaises(TypeError):
+                params.table("p_distances")
+            distances = params.table_with_units("p_distances")
+            self.assertIn("u_length_centimeter", distances.allowed_units("x"))
+            distances.set_units("x", "u_length_centimeter")
+            distances.set_cell(0, "x", 25)
+
+            # Check inherited map defaults, then edit entries and a nested table cell.
+            labels = params.map("p_labels")
+            self.assertEqual(labels.fields(), ["samples", "label"])
+            self.assertEqual(labels.table("preset", "samples").rows(), [["7.0"]])
+            labels.remove_entry("preset")
+            labels.add_entry("first")
+            self.assertEqual(labels.value("first", "label"), '"base"')
+            labels.set_value("first", "label", '"updated"')
+            labels.table("first", "samples").set_cell(0, "x", "3.5")
+            labels.add_entry("unneeded")
+            labels.remove_entry("unneeded")
+            with self.assertRaises(ValueError):
+                labels.add_entry("first")
+
+        # Abort a second edit and verify only the committed changes survive reopening.
+        with self.assertRaises(RuntimeError):
+            with model.edit_component("block") as instance:
+                instance.parameters.map("p_labels").remove_entry("first")
+                raise RuntimeError("abort")
+        self.assertEqual(model.validate(), [])
+        model.save()
+        model.reload()
+        params = model.component("block").parameters
+        self.assertEqual(params.table("p_samples").rows(), [["2.0"], ["4.0"]])
+        distances = params.table_with_units("p_distances")
+        self.assertEqual(distances.rows(), [["25.0"]])
+        self.assertEqual(distances.units("x"), "u_length_centimeter")
+        labels = params.map("p_labels")
+        self.assertEqual(labels.keys(), ["first"])
+        self.assertEqual(labels.value("first", "label"), '"updated"')
+        self.assertEqual(labels.table("first", "samples").rows(), [["3.5"]])
+
     def test_native_definition_metadata_and_rejected_updates(self):
         # Why: Native parameter definitions must preserve kind-specific metadata and reject invalid replacements atomically.
 
