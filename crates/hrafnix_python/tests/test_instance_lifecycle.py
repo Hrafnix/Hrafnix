@@ -9,7 +9,6 @@ from hrafnix import (
     ParameterDefinition,
     Port,
     Project,
-    list_builtin_components,
 )
 
 
@@ -245,9 +244,10 @@ class InstanceLifecycleTests(unittest.TestCase):
         # Why: Editors show palette metadata before placing a component.
 
         # Verify the built-in info carries category, display name, description, ports, and parameters.
+        project = Project.create(self.root, "example")
         (info,) = [
             entry
-            for entry in list_builtin_components()
+            for entry in project.list_builtin_components()
             if entry.plugin == "mechanical" and entry.component_key == "mass"
         ]
         self.assertEqual(info.version, 1)
@@ -264,10 +264,11 @@ class InstanceLifecycleTests(unittest.TestCase):
         # Why: Built-in listings must be deterministically sorted and handle unknown plugin filters cleanly.
 
         # Verify the full listing is sorted by (plugin, component, version) and unknown plugins yield nothing.
-        entries = list_builtin_components()
+        project = Project.create(self.root, "example")
+        entries = project.list_builtin_components()
         keys = [(e.plugin, e.component_key, e.version) for e in entries]
         self.assertEqual(keys, sorted(keys))
-        self.assertEqual(list_builtin_components(plugin="no_such_plugin"), [])
+        self.assertEqual(project.list_builtin_components(plugin="no_such_plugin"), [])
 
     def test_explicit_builtin_version_placement(self):
         # Why: Callers can pin a specific built-in version instead of the latest.

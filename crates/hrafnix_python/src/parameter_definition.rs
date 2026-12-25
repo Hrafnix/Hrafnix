@@ -637,63 +637,19 @@ impl PyParameterDefinition {
     /// Identifies which factory created this kind of definition.
     #[getter]
     const fn kind(&self) -> &'static str {
-        match &self.inner {
-            ItemDefinitionType::Boolean(_) => "boolean",
-            ItemDefinitionType::Choice(_) => "choice",
-            ItemDefinitionType::File(_) => "file",
-            ItemDefinitionType::Folder(_) => "folder",
-            ItemDefinitionType::Integer(_) => "integer",
-            ItemDefinitionType::Map(_) => "map",
-            ItemDefinitionType::Number(_) => "number",
-            ItemDefinitionType::NumberWithUnits(_) => "number_with_units",
-            ItemDefinitionType::Separator(_) => "separator",
-            ItemDefinitionType::String(_) => "string",
-            ItemDefinitionType::Table(_) => "table",
-            ItemDefinitionType::TableWithUnits(_) => "table_with_units",
-            ItemDefinitionType::Unit(_) => "unit",
-        }
+        item_kind(&self.inner)
     }
 
     /// Returns the definition's description.
     #[getter]
     fn description(&self) -> String {
-        let description = match &self.inner {
-            ItemDefinitionType::Boolean(item) => item.description_ref(),
-            ItemDefinitionType::Choice(item) => item.description_ref(),
-            ItemDefinitionType::File(item) => item.description_ref(),
-            ItemDefinitionType::Folder(item) => item.description_ref(),
-            ItemDefinitionType::Integer(item) => item.description_ref(),
-            ItemDefinitionType::Map(item) => item.description_ref(),
-            ItemDefinitionType::Number(item) => item.description_ref(),
-            ItemDefinitionType::NumberWithUnits(item) => item.description_ref(),
-            ItemDefinitionType::Separator(item) => item.description_ref(),
-            ItemDefinitionType::String(item) => item.description_ref(),
-            ItemDefinitionType::Table(item) => item.description_ref(),
-            ItemDefinitionType::TableWithUnits(item) => item.description_ref(),
-            ItemDefinitionType::Unit(item) => item.description_ref(),
-        };
-        description.to_string()
+        item_description(&self.inner)
     }
 
     /// Returns the default expression of a scalar, or `None` for structured kinds and separators.
     #[getter]
     fn default(&self) -> Option<String> {
-        let default = match &self.inner {
-            ItemDefinitionType::Boolean(item) => item.default_value_ref(),
-            ItemDefinitionType::Choice(item) => item.default_value_ref(),
-            ItemDefinitionType::File(item) => item.default_value_ref(),
-            ItemDefinitionType::Folder(item) => item.default_value_ref(),
-            ItemDefinitionType::Integer(item) => item.default_value_ref(),
-            ItemDefinitionType::Number(item) => item.default_value_ref(),
-            ItemDefinitionType::NumberWithUnits(item) => item.default_value_ref(),
-            ItemDefinitionType::String(item) => item.default_value_ref(),
-            ItemDefinitionType::Unit(item) => item.default_value_ref(),
-            ItemDefinitionType::Map(_)
-            | ItemDefinitionType::Separator(_)
-            | ItemDefinitionType::Table(_)
-            | ItemDefinitionType::TableWithUnits(_) => return None,
-        };
-        Some(default.to_string())
+        item_default(&self.inner)
     }
 
     /// Returns `(minimum, maximum)` with `(value, inclusive)` for each present bound.
@@ -895,6 +851,186 @@ impl PyParameterDefinition {
             "ParameterDefinition(key={:?}, kind={:?})",
             self.key,
             self.kind()
+        )
+    }
+}
+
+/// Returns the stable `ItemKind` identifier for a datastore item definition.
+const fn item_kind(item: &ItemDefinitionType) -> &'static str {
+    match item {
+        ItemDefinitionType::Boolean(_) => "boolean",
+        ItemDefinitionType::Choice(_) => "choice",
+        ItemDefinitionType::File(_) => "file",
+        ItemDefinitionType::Folder(_) => "folder",
+        ItemDefinitionType::Integer(_) => "integer",
+        ItemDefinitionType::Map(_) => "map",
+        ItemDefinitionType::Number(_) => "number",
+        ItemDefinitionType::NumberWithUnits(_) => "number_with_units",
+        ItemDefinitionType::Separator(_) => "separator",
+        ItemDefinitionType::String(_) => "string",
+        ItemDefinitionType::Table(_) => "table",
+        ItemDefinitionType::TableWithUnits(_) => "table_with_units",
+        ItemDefinitionType::Unit(_) => "unit",
+    }
+}
+
+/// Returns the description string for a datastore item definition.
+fn item_description(item: &ItemDefinitionType) -> String {
+    let description = match item {
+        ItemDefinitionType::Boolean(item) => item.description_ref(),
+        ItemDefinitionType::Choice(item) => item.description_ref(),
+        ItemDefinitionType::File(item) => item.description_ref(),
+        ItemDefinitionType::Folder(item) => item.description_ref(),
+        ItemDefinitionType::Integer(item) => item.description_ref(),
+        ItemDefinitionType::Map(item) => item.description_ref(),
+        ItemDefinitionType::Number(item) => item.description_ref(),
+        ItemDefinitionType::NumberWithUnits(item) => item.description_ref(),
+        ItemDefinitionType::Separator(item) => item.description_ref(),
+        ItemDefinitionType::String(item) => item.description_ref(),
+        ItemDefinitionType::Table(item) => item.description_ref(),
+        ItemDefinitionType::TableWithUnits(item) => item.description_ref(),
+        ItemDefinitionType::Unit(item) => item.description_ref(),
+    };
+    description.to_string()
+}
+
+/// Returns the default expression of a scalar definition, or `None` for structured kinds and separators.
+fn item_default(item: &ItemDefinitionType) -> Option<String> {
+    let default = match item {
+        ItemDefinitionType::Boolean(item) => item.default_value_ref(),
+        ItemDefinitionType::Choice(item) => item.default_value_ref(),
+        ItemDefinitionType::File(item) => item.default_value_ref(),
+        ItemDefinitionType::Folder(item) => item.default_value_ref(),
+        ItemDefinitionType::Integer(item) => item.default_value_ref(),
+        ItemDefinitionType::Number(item) => item.default_value_ref(),
+        ItemDefinitionType::NumberWithUnits(item) => item.default_value_ref(),
+        ItemDefinitionType::String(item) => item.default_value_ref(),
+        ItemDefinitionType::Unit(item) => item.default_value_ref(),
+        ItemDefinitionType::Map(_)
+        | ItemDefinitionType::Separator(_)
+        | ItemDefinitionType::Table(_)
+        | ItemDefinitionType::TableWithUnits(_) => return None,
+    };
+    Some(default.to_string())
+}
+
+/// A read-only variable definition exposing the same schema properties as `ParameterDefinition`.
+#[pyclass(module = "hrafnix", name = "VariableDefinition", frozen, eq)]
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct PyVariableDefinition {
+    /// Underlying item definition backing all read-only schema getters.
+    inner: PyParameterDefinition,
+}
+
+impl PyVariableDefinition {
+    /// Builds a Python variable definition from one datastore item.
+    pub(super) fn from_item(key: String, item: &ItemDefinitionType) -> Self {
+        Self {
+            inner: PyParameterDefinition::from_item(key, item.clone()),
+        }
+    }
+}
+
+#[pymethods]
+impl PyVariableDefinition {
+    /// Variable key within its object.
+    #[getter]
+    fn key(&self) -> String {
+        self.inner.key.clone()
+    }
+
+    /// Stable `ItemKind` identifier.
+    #[getter]
+    const fn kind(&self) -> &'static str {
+        self.inner.kind()
+    }
+
+    /// Human-readable description.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.description()
+    }
+
+    /// Default expression for scalar items, or `None` for structured/separator items.
+    #[getter]
+    fn default(&self) -> Option<String> {
+        self.inner.default()
+    }
+
+    /// Returns `(minimum, maximum)` with `(value, inclusive)` for each present bound.
+    #[getter]
+    fn bounds(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.inner.bounds(py)
+    }
+
+    /// Returns a numeric preferred unit or any representative unit for a unit selector.
+    #[getter]
+    fn unit_id(&self) -> Option<String> {
+        self.inner.unit_id()
+    }
+
+    /// Returns the boolean labels, in true/false order, if present.
+    #[getter]
+    fn boolean_labels(&self) -> Option<(String, String)> {
+        self.inner.boolean_labels()
+    }
+
+    /// Returns choice IDs and descriptions in definition order if present.
+    #[getter]
+    fn choices(&self) -> Option<Vec<(String, String)>> {
+        self.inner.choices()
+    }
+
+    /// Returns whether a file or folder is marked as an input.
+    #[getter]
+    const fn is_input(&self) -> Option<bool> {
+        self.inner.is_input()
+    }
+
+    /// Returns the file-dialog filter, if applicable.
+    #[getter]
+    fn extension_filter(&self) -> Option<String> {
+        self.inner.extension_filter()
+    }
+
+    /// Returns the ordered map fields, if applicable.
+    #[getter]
+    fn fields(&self) -> Option<Vec<PyParameterDefinition>> {
+        self.inner.fields()
+    }
+
+    /// Returns the default map entries, if set.
+    #[getter]
+    fn default_entries(&self) -> Option<BTreeMap<String, Vec<MapDefault>>> {
+        self.inner.default_entries()
+    }
+
+    /// Returns the ordered table columns, if applicable.
+    #[getter]
+    fn columns(&self) -> Option<Vec<PyParameterDefinition>> {
+        self.inner.columns()
+    }
+
+    /// Returns the table's adjacent-row requirements by column key, if applicable.
+    #[getter]
+    fn requirements(&self) -> Option<BTreeMap<String, &'static str>> {
+        self.inner.requirements()
+    }
+
+    /// Returns the default table rows, if set.
+    #[getter]
+    fn default_rows(&self) -> Option<Vec<Vec<String>>> {
+        self.inner.default_rows()
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        let default = self.inner.default();
+        format!(
+            "VariableDefinition(key={:?}, kind={:?}, default={})",
+            self.inner.key,
+            self.inner.kind(),
+            super::repr_option(default.as_deref())
         )
     }
 }

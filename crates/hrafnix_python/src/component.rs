@@ -14,6 +14,7 @@ use super::project::PyProject;
 use super::repr_option;
 use super::translations::PyTranslations;
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_built_in_registry::definitions::port_definition::PortDefinition;
 use hrafnix_design::component::{Component, ComponentEditError};
 use hrafnix_design::edit::{DocumentEdit, Edit};
 use hrafnix_domain::Icon;
@@ -126,7 +127,7 @@ impl PyPort {
 
 impl PyPort {
     /// Converts a domain port snapshot into its Python representation.
-    fn from_domain(port: &Port, required: bool) -> Self {
+    pub(super) fn from_domain(port: &Port, required: bool) -> Self {
         let port_type = port.port_type();
         let domain = port_domain(port_type).map(str::to_owned);
         let location = port.gui_metadata().location();
@@ -140,8 +141,23 @@ impl PyPort {
         }
     }
 
+    /// Converts a built-in registry port definition into its Python representation.
+    pub(super) fn from_builtin_definition(port: &PortDefinition) -> Self {
+        let port_type = port.port_type();
+        let domain = port_domain(port_type).map(str::to_owned);
+        let location = port.gui_metadata().location();
+        Self {
+            id: port.id().as_str().to_owned(),
+            display_name: port.display_name().to_owned(),
+            role: port_type.as_str().to_owned(),
+            domain,
+            location: (location.x(), location.y()),
+            required: port.required(),
+        }
+    }
+
     /// Builds port views using the same derived flags as the file writer.
-    fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+    pub(super) fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
         let file = ComponentFile::try_from(snapshot)?;
         Ok(file
             .ports()
@@ -344,7 +360,7 @@ impl PyGuiMetadata {
 }
 
 /// Returns the signal or power domain identifier of a port type, if it has one.
-const fn port_domain(port_type: PortType) -> Option<&'static str> {
+pub(super) const fn port_domain(port_type: PortType) -> Option<&'static str> {
     match port_type {
         PortType::Input(kind)
         | PortType::Output(kind)

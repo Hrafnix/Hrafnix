@@ -12,7 +12,6 @@ from hrafnix import (
     ParameterValues,
     Port,
     Project,
-    list_builtin_components,
 )
 
 
@@ -407,11 +406,12 @@ class InstanceAndConnectionTests(unittest.TestCase):
         # Why: Omitting the version when adding a builtin component should select the latest registered version and reject unknown keys.
 
         # Place a builtin without a version and confirm it matches the highest available version.
-        model = Project.create(self.root, "example").open_model("latest.hxm")
+        project = Project.create(self.root, "example")
+        model = project.open_model("latest.hxm")
         mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
         latest = max(
             item.version
-            for item in list_builtin_components(plugin="mechanical")
+            for item in project.list_builtin_components(plugin="mechanical")
             if item.component_key == "mass"
         )
         self.assertEqual(mass.version, latest)
@@ -424,12 +424,13 @@ class InstanceAndConnectionTests(unittest.TestCase):
         # Why: Callers should be able to discover builtin components globally or by plugin, including their ports and parameters.
 
         # Verify unfiltered listing returns BuiltinComponentInfo entries.
-        all_builtins = list_builtin_components()
+        project = Project.create(self.root, "example")
+        all_builtins = project.list_builtin_components()
         self.assertTrue(all_builtins)
         self.assertIsInstance(all_builtins[0], BuiltinComponentInfo)
 
         # Filter by plugin and verify expected port IDs and parameter keys on mass v1.
-        mechanical = list_builtin_components(plugin="mechanical")
+        mechanical = project.list_builtin_components(plugin="mechanical")
         self.assertTrue(mechanical)
         self.assertTrue(all(item.plugin == "mechanical" for item in mechanical))
         mass_info = next(

@@ -21,7 +21,7 @@ from ._internal import (
     Port,
     TableValues,
     Translations,
-    list_builtin_components,
+    VariableDefinition,
 )
 from ._model import Model
 from ._project import Project
@@ -71,5 +71,5 @@ __all__ = [
     "TableValues",
     "Translations",
     "ValidationMode",
-    "list_builtin_components",
+    "VariableDefinition",
 ]
