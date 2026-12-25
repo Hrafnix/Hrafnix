@@ -61,7 +61,7 @@ doc:
 # Run cargo-deny checks
 [group('rust')]
 deny:
-    cargo deny --log-level warn check --all-features
+    cargo deny --log-level warn --all-features check
 
 # Check for unused Cargo dependencies
 [group('rust')]
