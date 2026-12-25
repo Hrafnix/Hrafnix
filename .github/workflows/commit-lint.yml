@@ -15,14 +15,19 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
-      - name: Use Node.js
-        uses: actions/setup-node@v7.2.0
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
         with:
-          node-version: '26.x'
-      - name: Validate PR commits with commitlint
+          version: '0.14.0'
+          python-version: '3.13'
+          enable-cache: false
+      - name: Validate PR commits with commit-check
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          npm install -g @commitlint/config-conventional@21.2.3 @commitlint/cli@21.2.3;
-          commitlint --from ${{ github.event.pull_request.base.sha }} --to ${{ github.event.pull_request.head.sha }} --verbose
+          uv sync --locked --inexact --no-install-workspace
+          uv run --no-sync commit-check --message --rev "$BASE_SHA..$HEAD_SHA"
       - name: Reject co-authored commit messages
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
