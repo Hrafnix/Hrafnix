@@ -1,0 +1,174 @@
+set windows-shell := ["powershell.exe", "-NoLogo", "-Command"]
+
+# List available recipes
+default:
+    @just --list
+
+# Run all Rust checks, then all Python checks
+check: lint-rust test-rust doc lint-python test-python
+
+# Format Rust and Python code
+fmt: fmt-rust fmt-python
+
+# Run all linters (Rust and Python)
+lint: lint-rust lint-python
+
+# Run all tests (Rust and Python)
+test: test-rust test-python
+
+# Install extra Rust tools
+[group('rust')]
+install-rust-tools:
+    cargo install --locked cargo-deny cargo-machete cargo-nextest
+
+# Force update extra Rust tools
+[group('rust')]
+update-rust-tools:
+    cargo install --locked --force cargo-deny cargo-machete cargo-nextest
+
+# Format Rust code
+[group('rust')]
+fmt-rust:
+    cargo fmt
+
+# Check Rust formatting
+[group('rust')]
+fmt-rust-check:
+    cargo fmt -- --check
+
+# Run Rust formatting and Clippy checks
+[group('rust')]
+lint-rust: fmt-rust-check
+    cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
+    cargo clippy --workspace --all-targets --locked -- -D warnings
+
+# Build the Rust workspace with warnings denied
+[group('rust')]
+build-rust:
+    cargo build --workspace --all-targets --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
+
+# Run Rust workspace tests with warnings denied
+[group('rust')]
+test-rust:
+    cargo nextest run --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
+    cargo test --doc --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
+
+# Build Rust documentation with warnings denied
+[group('rust')]
+doc:
+    cargo doc --workspace --all-features --no-deps --locked --config "build.rustdocflags=['-D', 'warnings']" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
+
+# Run cargo-deny checks
+[group('rust')]
+deny:
+    cargo deny --log-level warn check --all-features
+
+# Check for unused Cargo dependencies
+[group('rust')]
+machete:
+    cargo machete
+
+# Sync Python workspace and rebuild hrafnix bindings
+[group('python')]
+sync-python:
+    uv sync --locked --reinstall-package hrafnix
+
+# Sync Python tooling without building Rust bindings
+[group('python')]
+sync-python-tools:
+    uv sync --locked --inexact --no-install-workspace
+
+# Format Python code
+[group('python')]
+fmt-python: sync-python-tools
+    uv run --no-sync ruff format
+
+# Run Python lint, format, and type checks
+[group('python')]
+lint-python: sync-python-tools
+    uv run --no-sync ruff check
+    uv run --no-sync ruff format --check
+    uv run --no-sync ty check --error-on-warning
+    uv run --no-sync pyrefly check
+
+# Run Python integration tests
+[group('python')]
+test-python: sync-python
+    uv run --locked pytest -v
+
+# Validate commit messages, trailers, and authors against a base ref
+[group('repo')]
+[script("uv", "run", "--no-sync", "python")]
+check-commits $base="main": sync-python-tools
+    import os
+    import re
+    import subprocess
+    import sys
+
+    rev_range = f"{os.environ['base']}..HEAD"
+    subprocess.run(
+        ["uv", "run", "--no-sync", "commit-check", "--message", "--rev", rev_range],
+        check=True,
+    )
+
+    coauthored = subprocess.run(
+        [
+            "git",
+            "-c",
+            "i18n.logOutputEncoding=UTF-8",
+            "log",
+            rev_range,
+            "--format=%H",
+            "--regexp-ignore-case",
+            "--extended-regexp",
+            "--grep=co-authored[-[:space:]]+by",
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    ).stdout.strip()
+    if coauthored:
+        print(
+            "Error: Commit messages must not contain Co-authored-by or Co-authored by.",
+            file=sys.stderr,
+        )
+        print(f"Rejected commits:\n{coauthored}", file=sys.stderr)
+        sys.exit(1)
+
+    agent_re = re.compile(
+        r"\t[^\t]*(copilot|claude|anthropic|openai|chatgpt|codex|cursor|devin|gemini|google-labs-jules|jules|aider|sweep|codegen|amazon-q|codeium|windsurf|tabnine|openhands|swe-agent)",
+        re.IGNORECASE,
+    )
+    log_out = subprocess.run(
+        [
+            "git",
+            "-c",
+            "i18n.logOutputEncoding=UTF-8",
+            "log",
+            rev_range,
+            "--format=%H%x09%an <%ae>%x09%cn <%ce>",
+        ],
+        capture_output=True,
+        encoding="utf-8",
+        errors="replace",
+        check=True,
+    ).stdout
+    agents = [line for line in log_out.splitlines() if agent_re.search(line)]
+    if agents:
+        print(
+            "Error: Commits must not be authored or committed by AI agents.",
+            file=sys.stderr,
+        )
+        print("Rejected commits:\n" + "\n".join(agents), file=sys.stderr)
+        sys.exit(1)
+
+# Update .github/workflows/actions.lock
+[group('repo')]
+lock-actions:
+    gh actions-lock
+
+# Verify .github/workflows/actions.lock
+[group('repo')]
+verify-actions-lock:
+    gh actions-lock --verify
