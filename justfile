@@ -5,7 +5,7 @@ default:
     @just --list
 
 # Run all Rust checks, then all Python checks
-check: lint-rust test-rust doc lint-python test-python
+check: lint-rust deny machete test-rust doc lint-python test-python
 
 # Format Rust and Python code
 fmt: fmt-rust fmt-python
