@@ -14,6 +14,7 @@ use hrafnix_shareable_string::{ShareableString, SharedStringTranslationMap};
 use hrafnix_units::UnitId;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A scalar expression or table rows used to override a map field's default.
@@ -257,7 +258,107 @@ pub(super) struct PyParameterDefinition {
     inner: ItemDefinitionType,
 }
 
+/// Renders a numeric `(minimum, maximum)` pair as JSON-native nested lists.
+fn describe_bound_pair<'py, T: IntoPyObject<'py>>(
+    py: Python<'py>,
+    bounds: (Option<BoundValue<T>>, Option<BoundValue<T>>),
+) -> PyResult<Py<PyAny>> {
+    use pyo3::IntoPyObjectExt as _;
+    let render = |bound: Option<BoundValue<T>>| -> PyResult<Py<PyAny>> {
+        match bound {
+            Some((value, inclusive)) => {
+                let list = PyList::empty(py);
+                list.append(value.into_py_any(py)?)?;
+                list.append(inclusive)?;
+                Ok(list.into_any().into())
+            }
+            None => Ok(py.None()),
+        }
+    };
+    let pair = PyList::empty(py);
+    pair.append(render(bounds.0)?)?;
+    pair.append(render(bounds.1)?)?;
+    Ok(pair.into_any().into())
+}
+
 impl PyParameterDefinition {
+    /// Renders numeric bounds as nested lists, or `None` for non-numeric kinds.
+    fn describe_bounds(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        match &self.inner {
+            ItemDefinitionType::Integer(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(IntegerConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::Number(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(NumberConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::NumberWithUnits(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(NumberConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::Boolean(_)
+            | ItemDefinitionType::Choice(_)
+            | ItemDefinitionType::File(_)
+            | ItemDefinitionType::Folder(_)
+            | ItemDefinitionType::Map(_)
+            | ItemDefinitionType::Separator(_)
+            | ItemDefinitionType::String(_)
+            | ItemDefinitionType::Table(_)
+            | ItemDefinitionType::TableWithUnits(_)
+            | ItemDefinitionType::Unit(_) => Ok(py.None()),
+        }
+    }
+
+    /// Renders all definition properties, recursively describing map fields and table columns.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("key", self.key.as_str())?;
+        dict.set_item("kind", self.kind())?;
+        dict.set_item("description", self.description())?;
+        dict.set_item("default", self.default())?;
+        dict.set_item("bounds", self.describe_bounds(py)?)?;
+        dict.set_item("unit_id", self.unit_id())?;
+        dict.set_item("boolean_labels", self.boolean_labels().map(|(t, f)| [t, f]))?;
+        dict.set_item(
+            "choices",
+            self.choices().map(|choices| {
+                choices
+                    .into_iter()
+                    .map(|(id, desc)| [id, desc])
+                    .collect::<Vec<_>>()
+            }),
+        )?;
+        dict.set_item("is_input", self.is_input())?;
+        dict.set_item("extension_filter", self.extension_filter())?;
+        dict.set_item(
+            "fields",
+            self.fields()
+                .map(|fields| {
+                    fields
+                        .iter()
+                        .map(|field| field.describe(py))
+                        .collect::<PyResult<Vec<_>>>()
+                })
+                .transpose()?,
+        )?;
+        dict.set_item("default_entries", self.default_entries())?;
+        dict.set_item(
+            "columns",
+            self.columns()
+                .map(|columns| {
+                    columns
+                        .iter()
+                        .map(|column| column.describe(py))
+                        .collect::<PyResult<Vec<_>>>()
+                })
+                .transpose()?,
+        )?;
+        dict.set_item("requirements", self.requirements())?;
+        dict.set_item("default_rows", self.default_rows())?;
+        Ok(dict.into())
+    }
+
     /// Associates a key with a native definition.
     fn from_item(key: String, inner: impl Into<ItemDefinitionType>) -> Self {
         Self {
@@ -854,6 +955,15 @@ impl PyParameterDefinition {
             self.kind()
         )
     }
+}
+
+/// Renders a datastore definition using the same properties as Python definition accessors.
+pub(super) fn describe_item_definition(
+    py: Python<'_>,
+    key: &str,
+    item: &ItemDefinitionType,
+) -> PyResult<Py<PyDict>> {
+    PyParameterDefinition::from_item(key.to_owned(), item.clone()).describe(py)
 }
 
 /// Returns the stable `ItemKind` identifier for a datastore item definition.

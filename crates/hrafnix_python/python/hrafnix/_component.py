@@ -112,6 +112,14 @@ class Component:
         """Return the component's ordered variable definitions."""
         return self._inner.variable_definitions()
 
+    def describe(self, /) -> dict[str, object]:
+        """Describe the component, including nested definition schemas and instance GUI metadata.
+
+        Each instance includes parameter_definitions alongside its parameter values.
+        The result is JSON-compatible; inapplicable definition properties are None.
+        """
+        return self._inner.describe()
+
     def update_parameter_definitions(
         self, /, definitions: Sequence[_internal.ParameterDefinition]
     ) -> None:

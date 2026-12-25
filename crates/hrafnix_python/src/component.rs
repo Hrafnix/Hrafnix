@@ -1,6 +1,7 @@
 use super::constraint::PyConstraint;
 use super::datastore::PyParameterValues;
 use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
+use super::describe;
 use super::diagnostics::{
     PyDiagnostic, collector_error, message_error, standalone_message_error, validation_mode,
 };
@@ -28,6 +29,7 @@ use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use std::collections::BTreeMap;
 
 /// An editable detached exposed component port. Submit edits via `add_port()` or `update_port()`.
@@ -156,14 +158,39 @@ impl PyPort {
         }
     }
 
-    /// Builds port views using the same derived flags as the file writer.
-    pub(super) fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+    /// Renders this port as a JSON-compatible dictionary.
+    pub(super) fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("id", self.id.as_str())?;
+        dict.set_item("display_name", self.display_name.as_str())?;
+        dict.set_item("role", self.role.as_str())?;
+        dict.set_item("domain", self.domain.as_deref())?;
+        dict.set_item("required", self.required)?;
+        dict.set_item("location", [self.location.0, self.location.1])?;
+        Ok(dict.into())
+    }
+
+    /// Builds port views and derived required-port groups using the same logic as the file writer.
+    pub(super) fn snapshot_ports_and_groups(
+        snapshot: &constant::Component,
+    ) -> Result<(Vec<Self>, Vec<Vec<String>>), Message> {
         let file = ComponentFile::try_from(snapshot)?;
-        Ok(file
+        let ports = file
             .ports()
             .iter()
             .map(|port| Self::from_domain(&port.into(), port.required()))
-            .collect())
+            .collect();
+        let required_groups = file
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(ToString::to_string).collect())
+            .collect();
+        Ok((ports, required_groups))
+    }
+
+    /// Builds port views using the same derived flags as the file writer.
+    pub(super) fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+        Self::snapshot_ports_and_groups(snapshot).map(|(ports, _)| ports)
     }
 
     /// Converts this Python port into a domain [`Port`], validating key and `(role, domain)`.
@@ -531,6 +558,13 @@ impl PyComponentSnapshot {
             .collect()
     }
 
+    /// Returns a JSON-compatible dictionary describing the component snapshot.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let (ports, required_port_groups) =
+            PyPort::snapshot_ports_and_groups(&self.inner).map_err(standalone_message_error)?;
+        describe::describe_component(&self.inner, &ports, &required_port_groups, py)
+    }
+
     /// Document translations captured in the snapshot.
     fn translations(&self) -> PyTranslations {
         PyTranslations::from_domain(self.inner.translations())
@@ -720,6 +754,14 @@ impl PyComponent {
     /// Returns the component's ordered variable definitions.
     fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
         PyVariableDefinition::from_domain(&self.inner.variable_definition())
+    }
+
+    /// Returns a JSON-compatible dictionary describing the component definition.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let snapshot = self.inner.snapshot();
+        let (ports, required_port_groups) = PyPort::snapshot_ports_and_groups(&snapshot)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))?;
+        describe::describe_component(&snapshot, &ports, &required_port_groups, py)
     }
 
     /// Validates keys and replaces the component's ordered parameter definitions.

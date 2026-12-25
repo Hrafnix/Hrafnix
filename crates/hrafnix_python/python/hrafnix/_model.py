@@ -102,6 +102,14 @@ class Model:
         """Return the model's ordered variable definitions."""
         return self._inner.variable_definitions()
 
+    def describe(self, /) -> dict[str, object]:
+        """Describe the model, including nested definition schemas and instance GUI metadata.
+
+        Each instance includes parameter_definitions alongside its parameter values.
+        The result is JSON-compatible; inapplicable definition properties are None.
+        """
+        return self._inner.describe()
+
     def constraints(self, /) -> list[_internal.Constraint]:
         """Return the model's declarative constraints."""
         return self._inner.constraints()

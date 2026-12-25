@@ -10,6 +10,8 @@ mod constraint;
 mod datastore;
 /// Foreground and background decoration bindings.
 mod decoration;
+/// JSON-compatible snapshot dictionary renderers.
+mod describe;
 /// Shared diagnostic and validation conversions.
 mod diagnostics;
 /// Shared context-manager edit conversions.
