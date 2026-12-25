@@ -96,6 +96,11 @@ lint-python: sync-python-tools
 test-python: sync-python
     uv run --locked pytest -v
 
+# Generate Python wrapper branch coverage (HTML: coverage/python/index.html; excludes native Rust code)
+[group('python')]
+coverage-python: sync-python
+    uv run --locked pytest --cov=hrafnix --cov-branch --cov-report=term-missing --cov-report=html:coverage/python
+
 # Validate commit messages, trailers, and authors against a base ref
 [group('repo')]
 [script("uv", "run", "--no-sync", "python")]
