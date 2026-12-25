@@ -1,0 +1,19 @@
+[commit]
+conventional_commits = true
+allow_commit_types = [
+    "build",
+    "ci",
+    "docs",
+    "feat",
+    "fix",
+    "perf",
+    "refactor",
+    "revert",
+    "style",
+    "test",
+]
+subject_max_length = 100
+body_max_line_length = 100
+allow_empty_commits = false
+allow_wip_commits = false
+ai_attribution = "forbid"
