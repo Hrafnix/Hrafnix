@@ -5,6 +5,7 @@ use hrafnix_datastore::definition::{
     MapItemDefault, MapItemDefinition, NumberConstraint, NumberConstraintEnum, NumberDefinition,
     NumberWithUnitsDefinition, ParameterObjectDefinition, SeparatorDefinition, StringDefinition,
     TableColumnRequirement, TableDefinition, TableWithUnitsDefinition, UnitDefinition,
+    VariableObjectDefinition,
 };
 use hrafnix_keys::{ParameterKey, StoreKey};
 use hrafnix_message::message::{MessageCategory, MessageLevel};
@@ -928,6 +929,14 @@ impl PyVariableDefinition {
         Self {
             inner: PyParameterDefinition::from_item(key, item.clone()),
         }
+    }
+
+    /// Copies the native variable definitions in declaration order.
+    pub(super) fn from_domain(definition: &VariableObjectDefinition) -> Vec<Self> {
+        definition
+            .iter()
+            .map(|(key, item)| Self::from_item(key.to_string(), item))
+            .collect()
     }
 }
 

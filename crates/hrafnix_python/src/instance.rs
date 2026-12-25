@@ -1,4 +1,7 @@
+use super::component::PyPort;
+use super::constraint::PyConstraint;
 use super::datastore::PyParameterValues;
+use super::parameter_definition::PyVariableDefinition;
 use hrafnix_built_in_registry::registry;
 use hrafnix_domain::constant::{self, ConnectionEndpoint, Position, Rotation};
 use hrafnix_domain::editable;
@@ -131,6 +134,30 @@ impl PyComponentInstance {
         Ok(())
     }
 
+    /// Display name of the placed component definition.
+    #[getter]
+    fn name(&self) -> String {
+        self.inner.metadata().display_name().to_string()
+    }
+
+    /// Description of the placed component definition.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.metadata().description().to_string()
+    }
+
+    /// Author of the placed component definition.
+    #[getter]
+    fn author(&self) -> String {
+        self.inner.metadata().author().to_string()
+    }
+
+    /// Minimum Hrafnix version required by the placed component definition as `major.minor`.
+    #[getter]
+    fn minimum_version(&self) -> String {
+        self.inner.metadata().minimum_version().to_string()
+    }
+
     /// Ordered functional port identifiers.
     #[getter]
     fn port_ids(&self) -> Vec<String> {
@@ -138,6 +165,42 @@ impl PyComponentInstance {
             .ports()
             .iter()
             .map(|port| port.id().to_string())
+            .collect()
+    }
+
+    /// Ordered functional port definitions.
+    #[getter]
+    fn ports(&self) -> Vec<PyPort> {
+        self.inner
+            .ports()
+            .iter()
+            .map(|port| PyPort::from_domain(port, port.required()))
+            .collect()
+    }
+
+    /// Groups of port identifiers where at least one port in each group must be connected.
+    #[getter]
+    fn required_port_groups(&self) -> Vec<Vec<String>> {
+        self.inner
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(ToString::to_string).collect())
+            .collect()
+    }
+
+    /// Ordered variable definitions of the placed component.
+    #[getter]
+    fn variables(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variables())
+    }
+
+    /// Declarative constraints of the placed component.
+    #[getter]
+    fn constraints(&self) -> Vec<PyConstraint> {
+        self.inner
+            .constraints()
+            .iter()
+            .map(PyConstraint::from_domain)
             .collect()
     }
 

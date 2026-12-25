@@ -9,7 +9,7 @@ use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
-use super::parameter_definition::PyParameterDefinition;
+use super::parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use super::project::PyProject;
 use super::repr_option;
 use super::translations::PyTranslations;
@@ -512,6 +512,16 @@ impl PyComponentSnapshot {
             .collect()
     }
 
+    /// Parameter definitions captured in the snapshot.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(self.inner.parameter_definition())
+    }
+
+    /// Variable definitions captured in the snapshot.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variable_definition())
+    }
+
     /// Declarative constraints captured in the snapshot.
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
@@ -705,6 +715,11 @@ impl PyComponent {
     /// Returns the component's ordered parameter definitions.
     fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
         PyParameterDefinition::from_domain(&self.inner.parameter_definition())
+    }
+
+    /// Returns the component's ordered variable definitions.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(&self.inner.variable_definition())
     }
 
     /// Validates keys and replaces the component's ordered parameter definitions.

@@ -94,6 +94,14 @@ class Model:
         """Merge edited global settings back into the model."""
         self._inner.update_global_settings(settings)
 
+    def parameter_definitions(self, /) -> list[_internal.ParameterDefinition]:
+        """Return the model's ordered parameter definitions."""
+        return self._inner.parameter_definitions()
+
+    def variable_definitions(self, /) -> list[_internal.VariableDefinition]:
+        """Return the model's ordered variable definitions."""
+        return self._inner.variable_definitions()
+
     def constraints(self, /) -> list[_internal.Constraint]:
         """Return the model's declarative constraints."""
         return self._inner.constraints()

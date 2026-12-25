@@ -108,6 +108,10 @@ class Component:
         """Return a copy of the ordered list of immutable parameter definitions."""
         return self._inner.parameter_definitions()
 
+    def variable_definitions(self, /) -> list[_internal.VariableDefinition]:
+        """Return the component's ordered variable definitions."""
+        return self._inner.variable_definitions()
+
     def update_parameter_definitions(
         self, /, definitions: Sequence[_internal.ParameterDefinition]
     ) -> None:

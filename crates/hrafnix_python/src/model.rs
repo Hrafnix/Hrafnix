@@ -8,6 +8,7 @@ use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
+use super::parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use super::project::PyProject;
 use super::translations::PyTranslations;
 use camino::Utf8Path;
@@ -75,6 +76,16 @@ impl PyModelSnapshot {
     /// Global settings captured in the snapshot.
     fn global_settings(&self) -> PyGlobalSettings {
         PyGlobalSettings::from_frozen(self.inner.global_settings())
+    }
+
+    /// Parameter definitions captured in the snapshot.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(self.inner.parameter_definition())
+    }
+
+    /// Variable definitions captured in the snapshot.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variable_definition())
     }
 
     /// Declarative constraints captured in the snapshot.
@@ -245,6 +256,16 @@ impl PyModel {
             self.inner.translation_map(),
             |edit| self.inner.commit_edit(edit),
         )
+    }
+
+    /// Returns the model's ordered parameter definitions.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(&self.inner.parameter_definition())
+    }
+
+    /// Returns the model's ordered variable definitions.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(&self.inner.variable_definition())
     }
 
     /// Returns the model's declarative constraints.
