@@ -1,10 +1,6 @@
 version = 1
 revision = 5
 requires-python = ">=3.11"
-resolution-markers = [
-    "python_full_version >= '3.12'",
-    "python_full_version < '3.12'",
-]
 
 [manifest]
 members = [
@@ -175,13 +171,13 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [
-    { name = "commit-check", specifier = ">=2.29,<3" },
+    { name = "commit-check", specifier = "~=2.29.0" },
     { name = "hrafnix", editable = "crates/hrafnix_python" },
-    { name = "pyrefly", specifier = ">=1.5,<2" },
-    { name = "pytest", specifier = ">=8.4.2" },
-    { name = "pytest-cov", specifier = ">=7,<8" },
-    { name = "ruff", specifier = ">=0.15,<1" },
-    { name = "ty", specifier = ">=1.5,<2" },
+    { name = "pyrefly", specifier = "~=1.5.3" },
+    { name = "pytest", specifier = "~=9.2.0" },
+    { name = "pytest-cov", specifier = "~=7.1.0" },
+    { name = "ruff", specifier = "~=0.17.8" },
+    { name = "ty", specifier = "~=1.5.0" },
 ]
 
 [[package]]
