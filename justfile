@@ -16,6 +16,73 @@ lint: lint-rust lint-python
 # Run all tests (Rust and Python)
 test: test-rust test-python
 
+# Generate unified Rust and Python coverage reports (HTML: coverage/rust/html/index.html, coverage/python/index.html)
+[script("uv", "run", "--no-sync", "python")]
+coverage: sync-python-tools
+    import os
+    import shlex
+    import subprocess
+    import sys
+
+    show_env = subprocess.run(
+        ["cargo", "llvm-cov", "show-env", "--sh"],
+        capture_output=True,
+        encoding="utf-8",
+        check=True,
+    )
+    env = dict(os.environ)
+    for line in show_env.stdout.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        tokens = shlex.split(line)
+        if len(tokens) == 2 and tokens[0] == "export" and "=" in tokens[1]:
+            key, value = tokens[1].split("=", 1)
+            env[key] = value
+        elif len(tokens) == 2 and tokens[0] == "unset":
+            env.pop(tokens[1], None)
+        else:
+            raise ValueError(f"Unexpected cargo llvm-cov show-env line: {line!r}")
+
+    subprocess.run(["cargo", "llvm-cov", "clean", "--workspace"], env=env, check=True)
+    subprocess.run(
+        ["cargo", "test", "--workspace", "--all-features", "--locked"],
+        env=env,
+        check=True,
+    )
+    try:
+        subprocess.run(
+            ["uv", "sync", "--locked", "--reinstall-package", "hrafnix"],
+            env={**env, "MATURIN_PEP517_ARGS": "--profile=dev"},
+            check=True,
+        )
+        subprocess.run(
+            [
+                "uv",
+                "run",
+                "--locked",
+                "pytest",
+                "--cov=hrafnix",
+                "--cov-branch",
+                "--cov-report=term-missing",
+                "--cov-report=html:coverage/python",
+            ],
+            env=env,
+            check=True,
+        )
+        subprocess.run(
+            ["cargo", "llvm-cov", "report", "--html", "--output-dir", "coverage/rust"],
+            env=env,
+            check=True,
+        )
+    finally:
+        # Replace the instrumented bindings so later pytest runs don't emit stray .profraw files.
+        restore = subprocess.run(["uv", "sync", "--locked", "--reinstall-package", "hrafnix"])
+        if restore.returncode != 0:
+            print("Failed to restore non-instrumented hrafnix bindings; run `just sync-python`.", file=sys.stderr)
+            if sys.exc_info()[0] is None:
+                sys.exit(restore.returncode)
+
 # Install extra Rust tools
 [group('rust')]
 install-rust-tools:
@@ -55,7 +122,7 @@ test-rust:
     cargo nextest run --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
     cargo test --doc --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
 
-# Generate Rust workspace coverage (HTML: coverage/rust/html/index.html)
+# Generate Rust-only workspace coverage (HTML: coverage/rust/html/index.html; excludes pytest-driven hrafnix_python coverage)
 [group('rust')]
 coverage-rust:
     cargo llvm-cov --workspace --all-features --locked --html --output-dir coverage/rust
