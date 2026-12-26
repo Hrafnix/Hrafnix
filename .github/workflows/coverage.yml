@@ -1,0 +1,57 @@
+name: Coverage
+on: [ pull_request ]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  coverage:
+    runs-on: ubuntu-26.04
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: Update Rust
+        run: rustup update stable
+      - name: Install cargo-llvm-cov
+        uses: taiki-e/install-action@v2.91.4
+        with:
+          tool: cargo-llvm-cov
+      - name: Set up uv
+        uses: astral-sh/setup-uv@v10.4.2
+        with:
+          version: '0.14.0'
+          python-version: '3.13'
+          enable-cache: false
+      - name: Generate coverage reports
+        run: |
+          cargo llvm-cov show-env --sh > "$RUNNER_TEMP/llvm-cov-env.sh"
+          source "$RUNNER_TEMP/llvm-cov-env.sh"
+          cargo llvm-cov clean --workspace
+          cargo test --workspace --all-features --locked
+          MATURIN_PEP517_ARGS="--profile=dev" uv sync --locked --reinstall-package hrafnix
+          uv run --locked pytest --cov=hrafnix --cov-branch --cov-report=term-missing --cov-report=html:coverage/python
+          cargo llvm-cov report --html --output-dir coverage/rust
+      - name: Upload Rust coverage report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: rust-coverage
+          path: coverage/rust/html
+          if-no-files-found: error
+      - name: Upload Python coverage report
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: python-coverage
+          path: coverage/python
+          if-no-files-found: error
+      - name: Enforce Rust coverage threshold
+        run: |
+          source "$RUNNER_TEMP/llvm-cov-env.sh"
+          cargo llvm-cov report --fail-under-lines 85
+      - name: Enforce Python coverage threshold
+        run: uv run --locked coverage report --fail-under=85
