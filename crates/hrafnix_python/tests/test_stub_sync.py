@@ -66,7 +66,6 @@ class StubSyncTests(unittest.TestCase):
         }
         self.assertEqual(set(classes), native_classes)
         exception_public = {name for name in dir(Exception) if not name.startswith("_")}
-        dynamic_stub_members = {"HrafnixError": {"diagnostics"}}
         for name in sorted(native_classes):
             native_class = getattr(_internal, name)
             members = {
@@ -77,9 +76,8 @@ class StubSyncTests(unittest.TestCase):
             stub_public = {
                 member for member in classes[name] if not member.startswith("_")
             }
-            expected_public = members | dynamic_stub_members.get(name, set())
             with self.subTest(cls=name):
-                self.assertEqual(stub_public, expected_public)
+                self.assertEqual(stub_public, members)
 
     def test_public_package_surface_is_complete_and_sorted(self):
         # Why: hrafnix.__all__ is the documented public surface; every native export must be reachable.
@@ -92,3 +90,25 @@ class StubSyncTests(unittest.TestCase):
                 self.assertTrue(hasattr(hrafnix, name))
         native_public = _native_public_names()
         self.assertEqual(native_public - set(public), set())
+
+    def test_public_package_wraps_all_native_types(self):
+        # Why: Public exports must go through typed Python wrappers rather than exposing _internal directly.
+
+        # Verify no public export is an _internal object and every wrapper mirrors its native public members.
+        for name in sorted(_native_public_names()):
+            native_obj = getattr(_internal, name)
+            public_obj = getattr(hrafnix, name)
+            with self.subTest(name=name):
+                self.assertIsNot(public_obj, native_obj)
+                if isinstance(native_obj, type):
+                    native_members = {
+                        member
+                        for member in dir(native_obj)
+                        if not member.startswith("_")
+                    }
+                    public_members = {
+                        member
+                        for member in dir(public_obj)
+                        if not member.startswith("_")
+                    }
+                    self.assertEqual(native_members - public_members, set())

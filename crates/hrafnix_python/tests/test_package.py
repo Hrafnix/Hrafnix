@@ -2,14 +2,17 @@ import tempfile
 import unittest
 from importlib.resources import files
 from pathlib import Path
-from typing import get_type_hints
+from typing import Any, get_type_hints
 
+import hrafnix
 from hrafnix import (
     Component,
     Constraint,
     Diagnostic,
     GlobalSettings,
+    HrafnixError,
     Model,
+    ParameterDefinition,
     ParameterValues,
     Port,
     Project,
@@ -40,8 +43,13 @@ class PackageTests(unittest.TestCase):
             ParameterValues,
         )
 
-        # Verify every public member on Project, Model, and Component has resolvable hints.
-        for cls in (Project, Model, Component):
+        # Verify every public member on every public class has resolvable hints.
+        public_classes = [
+            obj
+            for name in hrafnix.__all__
+            if isinstance(obj := getattr(hrafnix, name), type)
+        ]
+        for cls in public_classes:
             for name, member in vars(cls).items():
                 if name.startswith("_"):
                     continue
@@ -50,6 +58,34 @@ class PackageTests(unittest.TestCase):
                     target = target.__func__
                 with self.subTest(cls=cls.__name__, member=name):
                     self.assertTrue(get_type_hints(target))
+
+    def test_error_diagnostics_are_public_wrappers(self):
+        # Why: Raised HrafnixError instances should expose public Diagnostic wrappers, not _internal objects.
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(HrafnixError) as error:
+                Project.open(Path(directory))
+            self.assertTrue(error.exception.diagnostics)
+            for diagnostic in error.exception.diagnostics:
+                self.assertIsInstance(diagnostic, Diagnostic)
+
+    def test_wrong_wrapper_argument_types_raise_type_error(self):
+        # Why: Passing wrong-type arguments should raise TypeError rather than leaking private _inner AttributeErrors.
+        bad: Any = "not a wrapper"
+        with tempfile.TemporaryDirectory() as directory:
+            project = Project.create(Path(directory), "example")
+            model = project.open_model("types.hxm")
+            mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
+            with self.assertRaisesRegex(TypeError, "expected ComponentInstance"):
+                model.update_component(bad)
+            with self.assertRaisesRegex(TypeError, "expected ParameterValues"):
+                mass.parameters = bad
+            with self.assertRaisesRegex(TypeError, "expected Constraint"):
+                model.update_constraints([bad])
+            with self.assertRaisesRegex(TypeError, "expected Constraint"):
+                with model.edit_constraints() as constraints:
+                    constraints.append(bad)
+            with self.assertRaisesRegex(TypeError, "expected ParameterDefinition"):
+                ParameterDefinition.table("t", "Table", [bad])
 
 
 class ReprTests(unittest.TestCase):

@@ -44,7 +44,6 @@ __all__ = [
     "ForegroundDecoration",
     "GlobalSettings",
     "GuiMetadata",
-    "HrafnixError",
     "InterfaceComponent",
     "MapValues",
     "Model",
@@ -981,9 +980,6 @@ class Diagnostic:
     @property
     def extra_detail(self) -> str | None: ...
 
-class HrafnixError(Exception):
-    diagnostics: list[Diagnostic]
-
 _EditValue = (
     ComponentInstance
     | Connection
@@ -995,6 +991,7 @@ _EditValue = (
     | Port
     | InterfaceComponent
 )
-_Editable = TypeVar("_Editable", bound=_EditValue)
+_CopyValue = _EditValue | Constraint | ParameterValues | GlobalSettings
+_Editable = TypeVar("_Editable", bound=_CopyValue)
 
 def _copy_edit_value(value: _Editable, /) -> _Editable: ...

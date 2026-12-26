@@ -7,13 +7,121 @@ from contextlib import contextmanager
 from typing import NoReturn, final
 
 from . import _component, _internal, _project
+from ._constraint import Constraint
+from ._copying import ImmutableCopy, NotCopyable
+from ._datastore import GlobalSettings, ParameterValues
+from ._decoration import BackgroundDecoration, ForegroundDecoration
+from ._definitions import ParameterDefinition, VariableDefinition
+from ._diagnostics import Diagnostic
+from ._instance import ComponentInstance, Connection
+from ._translations import Translations
 from ._types import Rotation, ValidationMode
+from ._unwrap import unwrap, unwrap_sequence
 
-__all__ = ["Model"]
+__all__ = ["Model", "ModelSnapshot"]
 
 
 @final
-class Model:
+class ModelSnapshot(ImmutableCopy):
+    """An immutable point-in-time snapshot of a Hrafnix model."""
+
+    __slots__ = ("_inner",)
+    _inner: _internal.ModelSnapshot
+
+    def __init__(self, _private: NoReturn, /) -> None:
+        raise TypeError("Capture a ModelSnapshot through Model.snapshot()")
+
+    @staticmethod
+    def _from_native(inner: _internal.ModelSnapshot) -> ModelSnapshot:
+        snapshot = object.__new__(ModelSnapshot)
+        snapshot._inner = inner
+        return snapshot
+
+    @property
+    def name(self) -> str:
+        """Return the snapshotted display name."""
+        return self._inner.name
+
+    @property
+    def description(self) -> str:
+        """Return the snapshotted description."""
+        return self._inner.description
+
+    @property
+    def author(self) -> str:
+        """Return the snapshotted author."""
+        return self._inner.author
+
+    @property
+    def minimum_version(self) -> str:
+        """Return the snapshotted minimum Hrafnix version."""
+        return self._inner.minimum_version
+
+    def components(self, /) -> list[ComponentInstance]:
+        """Return editable copies of the snapshotted component instances."""
+        return [
+            ComponentInstance._from_native(item) for item in self._inner.components()
+        ]
+
+    def connections(self, /) -> list[Connection]:
+        """Return editable copies of the snapshotted connections."""
+        return [Connection._from_native(item) for item in self._inner.connections()]
+
+    def global_settings(self, /) -> GlobalSettings:
+        """Return an editable copy of the snapshotted global settings."""
+        return GlobalSettings._from_native(self._inner.global_settings())
+
+    def parameter_definitions(self, /) -> list[ParameterDefinition]:
+        """Return the snapshotted parameter definitions."""
+        return [
+            ParameterDefinition._from_native(item)
+            for item in self._inner.parameter_definitions()
+        ]
+
+    def variable_definitions(self, /) -> list[VariableDefinition]:
+        """Return the snapshotted variable definitions."""
+        return [
+            VariableDefinition._from_native(item)
+            for item in self._inner.variable_definitions()
+        ]
+
+    def constraints(self, /) -> list[Constraint]:
+        """Return the snapshotted declarative constraints."""
+        return [Constraint._from_native(item) for item in self._inner.constraints()]
+
+    def describe(self, /) -> dict[str, object]:
+        """Describe the snapshotted model as a JSON-compatible dictionary."""
+        return self._inner.describe()
+
+    def translations(self, /) -> Translations:
+        """Return an editable copy of the snapshotted translations."""
+        return Translations._from_native(self._inner.translations())
+
+    def foreground_decorations(self, /) -> list[ForegroundDecoration]:
+        """Return editable copies of the snapshotted foreground decorations."""
+        return [
+            ForegroundDecoration._from_native(item)
+            for item in self._inner.foreground_decorations()
+        ]
+
+    def background_decorations(self, /) -> list[BackgroundDecoration]:
+        """Return editable copies of the snapshotted background decorations."""
+        return [
+            BackgroundDecoration._from_native(item)
+            for item in self._inner.background_decorations()
+        ]
+
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, ModelSnapshot):
+            return NotImplemented
+        return self._inner == other._inner
+
+    def __repr__(self) -> str:
+        return repr(self._inner)
+
+
+@final
+class Model(NotCopyable):
     """An open Hrafnix model.
 
     Lookups return detached, editable copies. Submit edited copies with the
@@ -23,6 +131,7 @@ class Model:
     """
 
     __slots__ = ("_inner",)
+    _copy_error = "Model is a shared document handle and cannot be copied"
     _inner: _internal.Model
 
     def __init__(self, _private: NoReturn, /) -> None:
@@ -86,21 +195,27 @@ class Model:
         """Return the minimum Hrafnix version recorded in the metadata."""
         return self._inner.minimum_version
 
-    def global_settings(self, /) -> _internal.GlobalSettings:
+    def global_settings(self, /) -> GlobalSettings:
         """Return the model's editable global settings."""
-        return self._inner.global_settings()
+        return GlobalSettings._from_native(self._inner.global_settings())
 
-    def update_global_settings(self, /, settings: _internal.GlobalSettings) -> None:
+    def update_global_settings(self, /, settings: GlobalSettings) -> None:
         """Merge edited global settings back into the model."""
-        self._inner.update_global_settings(settings)
+        self._inner.update_global_settings(unwrap(settings, GlobalSettings))
 
-    def parameter_definitions(self, /) -> list[_internal.ParameterDefinition]:
+    def parameter_definitions(self, /) -> list[ParameterDefinition]:
         """Return the model's ordered parameter definitions."""
-        return self._inner.parameter_definitions()
+        return [
+            ParameterDefinition._from_native(item)
+            for item in self._inner.parameter_definitions()
+        ]
 
-    def variable_definitions(self, /) -> list[_internal.VariableDefinition]:
+    def variable_definitions(self, /) -> list[VariableDefinition]:
         """Return the model's ordered variable definitions."""
-        return self._inner.variable_definitions()
+        return [
+            VariableDefinition._from_native(item)
+            for item in self._inner.variable_definitions()
+        ]
 
     def describe(self, /) -> dict[str, object]:
         """Describe the model, including nested definition schemas and instance GUI metadata.
@@ -110,45 +225,50 @@ class Model:
         """
         return self._inner.describe()
 
-    def constraints(self, /) -> list[_internal.Constraint]:
+    def constraints(self, /) -> list[Constraint]:
         """Return the model's declarative constraints."""
-        return self._inner.constraints()
+        return [Constraint._from_native(item) for item in self._inner.constraints()]
 
-    def update_constraints(
-        self, /, constraints: Sequence[_internal.Constraint]
-    ) -> None:
+    def update_constraints(self, /, constraints: Sequence[Constraint]) -> None:
         """Replace the model's declarative constraints."""
-        self._inner.update_constraints(constraints)
+        self._inner.update_constraints(unwrap_sequence(constraints, Constraint))
 
-    def translations(self, /) -> _internal.Translations:
+    def translations(self, /) -> Translations:
         """Return the model's editable source language and translations."""
-        return self._inner.translations()
+        return Translations._from_native(self._inner.translations())
 
-    def update_translations(self, /, translations: _internal.Translations) -> None:
+    def update_translations(self, /, translations: Translations) -> None:
         """Replace the model's source language and translations."""
-        self._inner.update_translations(translations)
+        self._inner.update_translations(unwrap(translations, Translations))
 
-    def foreground_decorations(self, /) -> list[_internal.ForegroundDecoration]:
+    def foreground_decorations(self, /) -> list[ForegroundDecoration]:
         """Return editable snapshots of all foreground decorations in the model."""
-        return self._inner.foreground_decorations()
+        return [
+            ForegroundDecoration._from_native(item)
+            for item in self._inner.foreground_decorations()
+        ]
 
-    def foreground_decoration(
-        self, /, decoration_id: str
-    ) -> _internal.ForegroundDecoration:
+    def foreground_decoration(self, /, decoration_id: str) -> ForegroundDecoration:
         """Return an editable snapshot of one foreground decoration by ID."""
-        return self._inner.foreground_decoration(decoration_id)
+        return ForegroundDecoration._from_native(
+            self._inner.foreground_decoration(decoration_id)
+        )
 
     def add_foreground_decoration(
-        self, /, decoration: _internal.ForegroundDecoration
-    ) -> _internal.ForegroundDecoration:
+        self, /, decoration: ForegroundDecoration
+    ) -> ForegroundDecoration:
         """Add a foreground decoration to the model and return it."""
-        return self._inner.add_foreground_decoration(decoration)
+        return ForegroundDecoration._from_native(
+            self._inner.add_foreground_decoration(
+                unwrap(decoration, ForegroundDecoration)
+            )
+        )
 
-    def update_foreground_decoration(
-        self, /, decoration: _internal.ForegroundDecoration
-    ) -> None:
+    def update_foreground_decoration(self, /, decoration: ForegroundDecoration) -> None:
         """Update an existing foreground decoration matching the snapshot's ID."""
-        self._inner.update_foreground_decoration(decoration)
+        self._inner.update_foreground_decoration(
+            unwrap(decoration, ForegroundDecoration)
+        )
 
     def rename_foreground_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a foreground decoration ID."""
@@ -156,31 +276,40 @@ class Model:
 
     def remove_foreground_decoration(
         self, /, decoration_id: str
-    ) -> _internal.ForegroundDecoration:
+    ) -> ForegroundDecoration:
         """Remove and return a foreground decoration by ID."""
-        return self._inner.remove_foreground_decoration(decoration_id)
+        return ForegroundDecoration._from_native(
+            self._inner.remove_foreground_decoration(decoration_id)
+        )
 
-    def background_decorations(self, /) -> list[_internal.BackgroundDecoration]:
+    def background_decorations(self, /) -> list[BackgroundDecoration]:
         """Return editable snapshots of all background decorations in the model."""
-        return self._inner.background_decorations()
+        return [
+            BackgroundDecoration._from_native(item)
+            for item in self._inner.background_decorations()
+        ]
 
-    def background_decoration(
-        self, /, decoration_id: str
-    ) -> _internal.BackgroundDecoration:
+    def background_decoration(self, /, decoration_id: str) -> BackgroundDecoration:
         """Return an editable snapshot of one background decoration by ID."""
-        return self._inner.background_decoration(decoration_id)
+        return BackgroundDecoration._from_native(
+            self._inner.background_decoration(decoration_id)
+        )
 
     def add_background_decoration(
-        self, /, decoration: _internal.BackgroundDecoration
-    ) -> _internal.BackgroundDecoration:
+        self, /, decoration: BackgroundDecoration
+    ) -> BackgroundDecoration:
         """Add a background decoration to the model and return it."""
-        return self._inner.add_background_decoration(decoration)
+        return BackgroundDecoration._from_native(
+            self._inner.add_background_decoration(
+                unwrap(decoration, BackgroundDecoration)
+            )
+        )
 
-    def update_background_decoration(
-        self, /, decoration: _internal.BackgroundDecoration
-    ) -> None:
+    def update_background_decoration(self, /, decoration: BackgroundDecoration) -> None:
         """Update an existing background decoration matching the snapshot's ID."""
-        self._inner.update_background_decoration(decoration)
+        self._inner.update_background_decoration(
+            unwrap(decoration, BackgroundDecoration)
+        )
 
     def rename_background_decoration(self, /, decoration_id: str, new_id: str) -> None:
         """Rename a background decoration ID."""
@@ -188,20 +317,24 @@ class Model:
 
     def remove_background_decoration(
         self, /, decoration_id: str
-    ) -> _internal.BackgroundDecoration:
+    ) -> BackgroundDecoration:
         """Remove and return a background decoration by ID."""
-        return self._inner.remove_background_decoration(decoration_id)
+        return BackgroundDecoration._from_native(
+            self._inner.remove_background_decoration(decoration_id)
+        )
 
-    def components(self, /) -> list[_internal.ComponentInstance]:
+    def components(self, /) -> list[ComponentInstance]:
         """Return editable snapshots of all component instances in the model."""
-        return self._inner.components()
+        return [
+            ComponentInstance._from_native(item) for item in self._inner.components()
+        ]
 
-    def component(self, /, instance_id: str) -> _internal.ComponentInstance:
+    def component(self, /, instance_id: str) -> ComponentInstance:
         """Return a detached copy of one component instance by ID.
 
         Submit edits with ``update_component()`` or use ``edit_component()``.
         """
-        return self._inner.component(instance_id)
+        return ComponentInstance._from_native(self._inner.component(instance_id))
 
     def add_builtin_component(
         self,
@@ -213,18 +346,20 @@ class Model:
         *,
         version: int | None = None,
         rotation: Rotation = 0,
-    ) -> _internal.ComponentInstance:
+    ) -> ComponentInstance:
         """Place a registered built-in component and return a detached copy of it.
 
         When ``version`` is omitted, the latest registered version is used.
         """
-        return self._inner.add_builtin_component(
-            instance_id,
-            plugin,
-            component_key,
-            position,
-            version=version,
-            rotation=rotation,
+        return ComponentInstance._from_native(
+            self._inner.add_builtin_component(
+                instance_id,
+                plugin,
+                component_key,
+                position,
+                version=version,
+                rotation=rotation,
+            )
         )
 
     def add_component(
@@ -235,65 +370,72 @@ class Model:
         position: tuple[int, int],
         *,
         rotation: Rotation = 0,
-    ) -> _internal.ComponentInstance:
+    ) -> ComponentInstance:
         """Place an instance of a component definition from this project and return it."""
-        return self._inner.add_component(
-            instance_id,
-            component._inner,
-            position,
-            rotation=rotation,
+        return ComponentInstance._from_native(
+            self._inner.add_component(
+                instance_id,
+                unwrap(component, _component.Component),
+                position,
+                rotation=rotation,
+            )
         )
 
-    def update_component(self, /, component: _internal.ComponentInstance) -> None:
-        """Replace the instance matching the copy\'s ID, including its parameters."""
-        self._inner.update_component(component)
+    def update_component(self, /, component: ComponentInstance) -> None:
+        """Replace the instance matching the copy's ID, including its parameters."""
+        self._inner.update_component(unwrap(component, ComponentInstance))
 
     def update_component_parameters(
-        self, /, instance_id: str, parameters: _internal.ParameterValues
+        self, /, instance_id: str, parameters: ParameterValues
     ) -> None:
         """Merge parameter values into an instance, leaving its other fields unchanged."""
-        self._inner.update_component_parameters(instance_id, parameters)
+        self._inner.update_component_parameters(
+            instance_id, unwrap(parameters, ParameterValues)
+        )
 
     def rename_component(self, /, instance_id: str, new_id: str) -> None:
         """Rename an existing component instance and rewrite its connections."""
         self._inner.rename_component(instance_id, new_id)
 
-    def remove_component(self, /, instance_id: str) -> _internal.ComponentInstance:
+    def remove_component(self, /, instance_id: str) -> ComponentInstance:
         """Remove and return a component instance and its connections."""
-        return self._inner.remove_component(instance_id)
+        return ComponentInstance._from_native(self._inner.remove_component(instance_id))
 
-    def refresh_component(self, /, instance_id: str) -> list[_internal.Connection]:
+    def refresh_component(self, /, instance_id: str) -> list[Connection]:
         """Refresh an instance from its source definition; return removed wires."""
-        return self._inner.refresh_component(instance_id)
+        return [
+            Connection._from_native(item)
+            for item in self._inner.refresh_component(instance_id)
+        ]
 
-    def connections(self, /) -> list[_internal.Connection]:
+    def connections(self, /) -> list[Connection]:
         """Return editable snapshots of all connections in the model."""
-        return self._inner.connections()
+        return [Connection._from_native(item) for item in self._inner.connections()]
 
     def connection(
         self, /, source: tuple[str, str], destination: tuple[str, str]
-    ) -> _internal.Connection:
+    ) -> Connection:
         """Return a detached copy of the connection with the directed endpoints.
 
         Submit edits with ``update_connection()`` or use ``edit_connection()``.
         """
-        return self._inner.connection(source, destination)
+        return Connection._from_native(self._inner.connection(source, destination))
 
     def connect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
-    ) -> _internal.Connection:
+    ) -> Connection:
         """Connect two ports specified as (component ID, port ID) pairs and return it."""
-        return self._inner.connect(source, destination)
+        return Connection._from_native(self._inner.connect(source, destination))
 
-    def update_connection(self, /, connection: _internal.Connection) -> None:
+    def update_connection(self, /, connection: Connection) -> None:
         """Submit an edited connection (endpoints and/or midpoints) back to the model."""
-        self._inner.update_connection(connection)
+        self._inner.update_connection(unwrap(connection, Connection))
 
     def disconnect(
         self, /, source: tuple[str, str], destination: tuple[str, str]
-    ) -> _internal.Connection:
+    ) -> Connection:
         """Remove and return the connection matching the directed endpoints."""
-        return self._inner.disconnect(source, destination)
+        return Connection._from_native(self._inner.disconnect(source, destination))
 
     def save(self, /) -> None:
         """Save the document to its current path."""
@@ -311,13 +453,13 @@ class Model:
         """Discard changes since the last load or save without reading disk."""
         self._inner.revert_to_last_save()
 
-    def snapshot(self, /) -> _internal.ModelSnapshot:
+    def snapshot(self, /) -> ModelSnapshot:
         """Capture an immutable point-in-time snapshot of this model."""
-        return self._inner.snapshot()
+        return ModelSnapshot._from_native(self._inner.snapshot())
 
-    def restore_snapshot(self, /, snapshot: _internal.ModelSnapshot) -> None:
+    def restore_snapshot(self, /, snapshot: ModelSnapshot) -> None:
         """Restore editable state from a previously captured ModelSnapshot."""
-        self._inner.restore_snapshot(snapshot)
+        self._inner.restore_snapshot(unwrap(snapshot, ModelSnapshot))
 
     def fork(self, /) -> Model:
         """Create an independent in-memory copy of this model in the same project."""
@@ -326,17 +468,17 @@ class Model:
     def copy_to_project(self, /, project: _project.Project, file_name: str) -> Model:
         """Copy this model into another project as an unsaved draft."""
         return Model._from_native(
-            self._inner.copy_to_project(project._inner, file_name)
+            self._inner.copy_to_project(unwrap(project, _project.Project), file_name)
         )
 
-    def validate(self, /, mode: ValidationMode = "full") -> list[_internal.Diagnostic]:
+    def validate(self, /, mode: ValidationMode = "full") -> list[Diagnostic]:
         """Return diagnostics without changing the model.
 
         ``"save"`` checks what ``save()`` enforces. ``"structure"`` also requires
         required ports to be connected. ``"expression"`` only evaluates
         expressions. ``"full"`` runs both structure and expression checks.
         """
-        return self._inner.validate(mode)
+        return [Diagnostic._from_native(item) for item in self._inner.validate(mode)]
 
     def check_component_sources(self, /) -> None:
         """Raise ``HrafnixError`` if any placed instance's source is stale or missing.
@@ -349,67 +491,72 @@ class Model:
     @contextmanager
     def edit_component(
         self, /, instance_id: str
-    ) -> Generator[_internal.ComponentInstance, None, None]:
+    ) -> Generator[ComponentInstance, None, None]:
         """Yield an editable component instance and submit it when the block exits cleanly."""
-        component = self._inner.component(instance_id)
-        baseline = _internal._copy_edit_value(component)
+        raw = self._inner.component(instance_id)
+        baseline = _internal._copy_edit_value(raw)
+        component = ComponentInstance._from_native(raw)
         yield component
-        self._inner._commit_edit(baseline, component)
+        self._inner._commit_edit(baseline, component._inner)
 
     @contextmanager
     def edit_connection(
         self, /, source: tuple[str, str], destination: tuple[str, str]
-    ) -> Generator[_internal.Connection, None, None]:
+    ) -> Generator[Connection, None, None]:
         """Edit a connection; assign ``midpoints`` or use ``append_midpoint()``."""
-        connection = self._inner.connection(source, destination)
-        baseline = _internal._copy_edit_value(connection)
+        raw = self._inner.connection(source, destination)
+        baseline = _internal._copy_edit_value(raw)
+        connection = Connection._from_native(raw)
         yield connection
-        self._inner._commit_edit(baseline, connection)
+        self._inner._commit_edit(baseline, connection._inner)
 
     @contextmanager
-    def edit_constraints(self, /) -> Generator[list[_internal.Constraint], None, None]:
+    def edit_constraints(self, /) -> Generator[list[Constraint], None, None]:
         """Yield the editable constraint list and submit it when the block exits cleanly."""
-        constraints = self._inner.constraints()
-        baseline = _internal._copy_edit_value(constraints)
+        raw = self._inner.constraints()
+        baseline = _internal._copy_edit_value(raw)
+        constraints = [Constraint._from_native(item) for item in raw]
         yield constraints
-        self._inner._commit_edit(baseline, constraints)
+        self._inner._commit_edit(baseline, unwrap_sequence(constraints, Constraint))
 
     @contextmanager
-    def edit_translations(self, /) -> Generator[_internal.Translations, None, None]:
+    def edit_translations(self, /) -> Generator[Translations, None, None]:
         """Edit translations with ``set_entry()``, ``remove_entry()``, or assignment."""
-        translations = self._inner.translations()
-        baseline = _internal._copy_edit_value(translations)
+        raw = self._inner.translations()
+        baseline = _internal._copy_edit_value(raw)
+        translations = Translations._from_native(raw)
         yield translations
-        self._inner._commit_edit(baseline, translations)
+        self._inner._commit_edit(baseline, translations._inner)
 
     @contextmanager
     def edit_foreground_decoration(
         self, /, decoration_id: str
-    ) -> Generator[_internal.ForegroundDecoration, None, None]:
+    ) -> Generator[ForegroundDecoration, None, None]:
         """Yield an editable foreground decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.foreground_decoration(decoration_id)
-        baseline = _internal._copy_edit_value(decoration)
+        raw = self._inner.foreground_decoration(decoration_id)
+        baseline = _internal._copy_edit_value(raw)
+        decoration = ForegroundDecoration._from_native(raw)
         yield decoration
-        self._inner._commit_edit(baseline, decoration)
+        self._inner._commit_edit(baseline, decoration._inner)
 
     @contextmanager
     def edit_background_decoration(
         self, /, decoration_id: str
-    ) -> Generator[_internal.BackgroundDecoration, None, None]:
+    ) -> Generator[BackgroundDecoration, None, None]:
         """Yield an editable background decoration and submit it when the block exits cleanly."""
-        decoration = self._inner.background_decoration(decoration_id)
-        baseline = _internal._copy_edit_value(decoration)
+        raw = self._inner.background_decoration(decoration_id)
+        baseline = _internal._copy_edit_value(raw)
+        decoration = BackgroundDecoration._from_native(raw)
         yield decoration
-        self._inner._commit_edit(baseline, decoration)
+        self._inner._commit_edit(baseline, decoration._inner)
 
     @contextmanager
-    def edit_global_settings(
-        self, /
-    ) -> Generator[_internal.GlobalSettings, None, None]:
+    def edit_global_settings(self, /) -> Generator[GlobalSettings, None, None]:
         """Commit changed settings on clean exit, raising HrafnixError on a conflict."""
-        baseline, settings = self._inner._begin_global_settings_edit()
+        baseline, raw = self._inner._begin_global_settings_edit()
+        settings = GlobalSettings._from_native(raw)
         yield settings
-        self._inner._commit_global_settings_edit(baseline, settings)
+        self._inner._commit_global_settings_edit(baseline, settings._inner)
 
     def __repr__(self) -> str:
         return repr(self._inner)

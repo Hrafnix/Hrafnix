@@ -2,15 +2,8 @@ use hrafnix_message::{message::Message, message_collector::MessageCollector};
 use hrafnix_shareable_string::{SharedStringStore, SharedStringTranslationMap};
 use hrafnix_translation::generate_translation_map;
 use hrafnix_validation::file_level_validation::FileValidationMode;
-use pyo3::exceptions::{PyException, PyValueError};
+use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
-
-pyo3::create_exception!(
-    hrafnix,
-    HrafnixError,
-    PyException,
-    "A Hrafnix design operation failed."
-);
 
 /// A validation diagnostic with its severity, location, and translated text.
 #[pyclass(module = "hrafnix", name = "Diagnostic", frozen, get_all, eq)]
@@ -82,10 +75,14 @@ fn design_error<'a>(
         .collect::<Vec<_>>()
         .join("\n");
     Python::attach(|py| {
-        let error = HrafnixError::new_err(text);
-        match error.value(py).setattr("diagnostics", diagnostics) {
-            Ok(()) => error,
-            Err(error) => error,
+        let result = (|| -> PyResult<PyErr> {
+            let module = py.import("hrafnix._diagnostics")?;
+            let error_cls = module.getattr("HrafnixError")?;
+            let error = error_cls.call_method1("_from_native", (text, diagnostics))?;
+            Ok(PyErr::from_value(error))
+        })();
+        match result {
+            Ok(error) | Err(error) => error,
         }
     })
 }

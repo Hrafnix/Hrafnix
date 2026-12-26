@@ -310,6 +310,13 @@ macro_rules! define_datastore_object {
                 }
             }
 
+            /// Returns an independent editable copy that shares no state with `self`.
+            pub(super) fn detached(&self) -> Self {
+                Self {
+                    inner: Arc::new(Mutex::new(lock_unpoisoned(&self.inner).clone())),
+                }
+            }
+
             /// Freezes the current editable state into a frozen datastore object for submission.
             #[allow(dead_code, reason = "Shared macro across all datastore object types")]
             pub(super) fn to_frozen(&self) -> $frozen_rs {
