@@ -55,31 +55,44 @@ class DatastoreTests(unittest.TestCase):
         )
 
     def test_datastore_mapping_protocol_and_typed_values(self):
-        # Why: Datastore objects should behave like Python mappings and accept typed numeric values while rejecting NaN.
+        # Why: Datastore objects should behave like Python mappings and accept typed numeric values while rejecting non-finite floats.
 
-        # Verify mapping views, fallback lookup, description, and allowed units.
+        # Verify mapping views, fallback lookup, description, and allowed units on settings and parameters.
         model = Project.create(self.root, "example").open_model("dict.hxm")
         settings = model.global_settings()
+        params = model.add_builtin_component(
+            "mass", "mechanical", "mass", (0, 0)
+        ).parameters
+        self.assertEqual(len(settings), len(settings.keys()))
+        self.assertIn("g_time_step", settings)
+        self.assertNotIn("g_missing", settings)
         self.assertEqual(list(settings), settings.keys())
         self.assertEqual(dict(settings.items()), settings.to_dict())
         self.assertEqual(settings.values(), list(settings.to_dict().values()))
+        self.assertEqual(len(params), len(params.keys()))
+        self.assertIn("p_mass", params)
+        self.assertNotIn("p_missing", params)
+        self.assertEqual(list(params), params.keys())
         fallback: str = settings.get("missing", "fallback")
         self.assertEqual(fallback, "fallback")
         self.assertIsNone(settings.get("missing"))
+        self.assertEqual(settings.get("g_stop_time"), "10.0")
         self.assertEqual(settings.description("g_time_step"), "Simulation time step")
         self.assertIn("u_time_millisecond", settings.allowed_units("g_time_step"))
         with self.assertRaises(KeyError):
             settings.allowed_units("missing")
 
-        # Assign Python int/float values, reject NaN, and confirm validation passes.
+        # Assign Python int/float values, reject non-finite floats without mutating, and confirm validation passes.
         settings["g_stop_time"] = 5
         settings["g_time_step"] = 0.25
         self.assertEqual(settings["g_stop_time"], "5.0")
         self.assertEqual(settings["g_time_step"], "0.25")
-        with self.assertRaises(ValueError):
-            settings["g_time_step"] = float("nan")
+        for non_finite in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(value=non_finite), self.assertRaises(ValueError):
+                settings["g_time_step"] = non_finite
+        self.assertEqual(settings["g_time_step"], "0.25")
         model.update_global_settings(settings)
-        self.assertEqual(model.validate(), [])
+        self.assertEqual(model.validate("expression"), [])
 
     def test_datastore_integer_overflow_leaves_value_unchanged(self):
         # Why: Out-of-range Python integers should raise OverflowError without mutating the stored value.

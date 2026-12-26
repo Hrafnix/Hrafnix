@@ -59,7 +59,7 @@ class ValidationTests(unittest.TestCase):
     def test_diagnostics_identify_offending_item(self):
         # Why: Validation diagnostics should pinpoint the exact global setting or component parameter that violated a constraint.
 
-        # Set an invalid global setting value and verify item_path identifies g_time_step.
+        # Set an invalid global setting value and verify item_path and diagnostic metadata.
         model = Project.create(self.root, "example").open_model("paths.hxm")
         settings = model.global_settings()
         settings["g_time_step"] = "0.0"
@@ -69,6 +69,9 @@ class ValidationTests(unittest.TestCase):
         self.assertEqual(
             diagnostic.key, "expression_engine_evaluation_value_not_above_minimum"
         )
+        self.assertEqual(diagnostic.category, "Expression Evaluation")
+        self.assertEqual(diagnostic.occurrence_count, 1)
+        self.assertIn("0.0", diagnostic.extra_detail or "")
         self.assertIn("must be greater than", diagnostic.message)
 
         # Reset global settings, set an invalid component parameter, and verify object_path and item_path.
