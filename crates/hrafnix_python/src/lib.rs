@@ -1,5 +1,7 @@
 //! Python bindings for the Hrafnix design API.
 
+/// Built-in component registry discovery and search bindings.
+mod builtins;
 /// Component definition bindings.
 mod component;
 /// Declarative constraint bindings.
@@ -8,6 +10,8 @@ mod constraint;
 mod datastore;
 /// Foreground and background decoration bindings.
 mod decoration;
+/// JSON-compatible snapshot dictionary renderers.
+mod describe;
 /// Shared diagnostic and validation conversions.
 mod diagnostics;
 /// Shared context-manager edit conversions.
@@ -25,16 +29,15 @@ mod structured;
 /// Document translation bindings.
 mod translations;
 
+use builtins::PyBuiltinComponentInfo;
 use component::{PyComponent, PyComponentSnapshot, PyGuiMetadata, PyInterfaceComponent, PyPort};
 use constraint::PyConstraint;
 use datastore::{PyGlobalSettings, PyParameterValues};
 use decoration::{PyBackgroundDecoration, PyForegroundDecoration};
 use diagnostics::{HrafnixError, PyDiagnostic};
-use instance::{
-    PyBuiltinComponentInfo, PyComponentInstance, PyConnection, list_builtin_components,
-};
+use instance::{PyComponentInstance, PyConnection};
 use model::{PyModel, PyModelSnapshot};
-use parameter_definition::PyParameterDefinition;
+use parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use project::PyProject;
 use pyo3::prelude::*;
 use structured::{PyMapValues, PyTableValues};
@@ -50,6 +53,7 @@ fn repr_option(value: Option<&str>) -> String {
 #[pyo3(name = "_internal")]
 fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyParameterDefinition>()?;
+    module.add_class::<PyVariableDefinition>()?;
     module.add_class::<PyMapValues>()?;
     module.add_class::<PyTableValues>()?;
     module.add_class::<PyProject>()?;
@@ -70,7 +74,6 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyGlobalSettings>()?;
     module.add_class::<PyParameterValues>()?;
     module.add_class::<PyDiagnostic>()?;
-    module.add_function(wrap_pyfunction!(list_builtin_components, module)?)?;
     module.add_function(wrap_pyfunction!(edit::copy_edit_value, module)?)?;
     module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())

@@ -15,7 +15,7 @@ pyo3 = { version = "0.30.1", features = ["abi3-py311"] }
 
 hrafnix_built_in_registry.workspace = true
 hrafnix_datastore.workspace = true
-hrafnix_design = { path = "../hrafnix_design" }
+hrafnix_design.workspace = true
 hrafnix_domain.workspace = true
 hrafnix_files.workspace = true
 hrafnix_keys.workspace = true

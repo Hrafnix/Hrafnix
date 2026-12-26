@@ -2,12 +2,14 @@ use super::component::PyComponent;
 use super::constraint::PyConstraint;
 use super::datastore::{PyGlobalSettings, PyParameterValues};
 use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
+use super::describe;
 use super::diagnostics::{PyDiagnostic, collector_error, message_error, validation_mode};
 use super::edit::{self, EditValue};
 use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
+use super::parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use super::project::PyProject;
 use super::translations::PyTranslations;
 use camino::Utf8Path;
@@ -18,6 +20,7 @@ use hrafnix_domain::constant::{self, Position};
 use hrafnix_domain::editable;
 use hrafnix_keys::ComponentKey;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use std::collections::BTreeMap;
 
 /// An immutable point-in-time snapshot of a Hrafnix model.
@@ -77,6 +80,16 @@ impl PyModelSnapshot {
         PyGlobalSettings::from_frozen(self.inner.global_settings())
     }
 
+    /// Parameter definitions captured in the snapshot.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(self.inner.parameter_definition())
+    }
+
+    /// Variable definitions captured in the snapshot.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variable_definition())
+    }
+
     /// Declarative constraints captured in the snapshot.
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
@@ -84,6 +97,11 @@ impl PyModelSnapshot {
             .iter()
             .map(PyConstraint::from_domain)
             .collect()
+    }
+
+    /// Returns a JSON-compatible dictionary describing the model snapshot.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        describe::describe_model(&self.inner, py)
     }
 
     /// Document translations captured in the snapshot.
@@ -245,6 +263,21 @@ impl PyModel {
             self.inner.translation_map(),
             |edit| self.inner.commit_edit(edit),
         )
+    }
+
+    /// Returns the model's ordered parameter definitions.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(&self.inner.parameter_definition())
+    }
+
+    /// Returns the model's ordered variable definitions.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(&self.inner.variable_definition())
+    }
+
+    /// Returns a JSON-compatible dictionary describing the model.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        describe::describe_model(&self.inner.snapshot(), py)
     }
 
     /// Returns the model's declarative constraints.

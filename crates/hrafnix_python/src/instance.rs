@@ -1,4 +1,7 @@
+use super::component::PyPort;
+use super::constraint::PyConstraint;
 use super::datastore::PyParameterValues;
+use super::parameter_definition::PyVariableDefinition;
 use hrafnix_built_in_registry::registry;
 use hrafnix_domain::constant::{self, ConnectionEndpoint, Position, Rotation};
 use hrafnix_domain::editable;
@@ -10,71 +13,6 @@ use hrafnix_shareable_string::SharedStringTranslationMap;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
 use pyo3::types::PyTuple;
-
-/// Metadata describing a registered built-in component definition.
-#[pyclass(module = "hrafnix", name = "BuiltinComponentInfo", frozen, get_all, eq)]
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub(super) struct PyBuiltinComponentInfo {
-    /// Plugin identifier.
-    plugin: String,
-    /// Component identifier within the plugin.
-    component_key: String,
-    /// Built-in definition version.
-    version: u32,
-    /// Palette category identifier.
-    category: String,
-    /// English display name.
-    display_name: String,
-    /// English description.
-    description: String,
-    /// Ordered functional port identifiers.
-    port_ids: Vec<String>,
-    /// Ordered parameter identifiers.
-    parameter_keys: Vec<String>,
-}
-
-#[pymethods]
-impl PyBuiltinComponentInfo {
-    /// Returns a concise debug representation.
-    fn __repr__(&self) -> String {
-        format!(
-            "BuiltinComponentInfo(plugin={:?}, component_key={:?}, version={})",
-            self.plugin, self.component_key, self.version
-        )
-    }
-}
-
-/// Lists all registered built-in components, optionally filtered by plugin name.
-#[pyfunction]
-#[pyo3(signature = (plugin = None))]
-pub(super) fn list_builtin_components(plugin: Option<&str>) -> Vec<PyBuiltinComponentInfo> {
-    registry::definitions()
-        .filter(|definition| plugin.is_none_or(|name| definition.key().plugin().as_str() == name))
-        .map(|definition| {
-            let key = definition.key();
-            let parameter_keys = definition
-                .parameters()
-                .into_definition()
-                .iter()
-                .map(|(param_key, _)| param_key.to_string())
-                .collect();
-            PyBuiltinComponentInfo {
-                plugin: key.plugin().as_str().to_owned(),
-                component_key: key.component_key().as_str().to_owned(),
-                version: key.version(),
-                category: definition.category_key().category().to_owned(),
-                display_name: definition.display_name().to_owned(),
-                description: definition.description().to_owned(),
-                port_ids: definition
-                    .ports()
-                    .iter()
-                    .map(|port| port.id().as_str().to_owned())
-                    .collect(),
-                parameter_keys,
-            }
-        })
-        .collect()
-}
 
 /// An editable detached component instance. Submit edits via `update_component()`.
 #[pyclass(module = "hrafnix", name = "ComponentInstance", eq)]
@@ -196,6 +134,30 @@ impl PyComponentInstance {
         Ok(())
     }
 
+    /// Display name of the placed component definition.
+    #[getter]
+    fn name(&self) -> String {
+        self.inner.metadata().display_name().to_string()
+    }
+
+    /// Description of the placed component definition.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.metadata().description().to_string()
+    }
+
+    /// Author of the placed component definition.
+    #[getter]
+    fn author(&self) -> String {
+        self.inner.metadata().author().to_string()
+    }
+
+    /// Minimum Hrafnix version required by the placed component definition as `major.minor`.
+    #[getter]
+    fn minimum_version(&self) -> String {
+        self.inner.metadata().minimum_version().to_string()
+    }
+
     /// Ordered functional port identifiers.
     #[getter]
     fn port_ids(&self) -> Vec<String> {
@@ -203,6 +165,42 @@ impl PyComponentInstance {
             .ports()
             .iter()
             .map(|port| port.id().to_string())
+            .collect()
+    }
+
+    /// Ordered functional port definitions.
+    #[getter]
+    fn ports(&self) -> Vec<PyPort> {
+        self.inner
+            .ports()
+            .iter()
+            .map(|port| PyPort::from_domain(port, port.required()))
+            .collect()
+    }
+
+    /// Groups of port identifiers where at least one port in each group must be connected.
+    #[getter]
+    fn required_port_groups(&self) -> Vec<Vec<String>> {
+        self.inner
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(ToString::to_string).collect())
+            .collect()
+    }
+
+    /// Ordered variable definitions of the placed component.
+    #[getter]
+    fn variables(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variables())
+    }
+
+    /// Declarative constraints of the placed component.
+    #[getter]
+    fn constraints(&self) -> Vec<PyConstraint> {
+        self.inner
+            .constraints()
+            .iter()
+            .map(PyConstraint::from_domain)
             .collect()
     }
 

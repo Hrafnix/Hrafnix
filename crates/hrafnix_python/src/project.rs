@@ -1,13 +1,16 @@
 use super::{
+    builtins::{self, PyBuiltinComponentInfo},
     component::PyComponent,
     diagnostics::{message_error, standalone_message_error},
     model::PyModel,
 };
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_built_in_registry::search::SearchDatabase;
 use hrafnix_design::project::Project;
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
+use std::sync::OnceLock;
 
 /// Converts Python path-like input without changing the filesystem path.
 fn project_path(path: PathBuf) -> PyResult<Utf8PathBuf> {
@@ -21,9 +24,19 @@ fn project_path(path: PathBuf) -> PyResult<Utf8PathBuf> {
 pub(super) struct PyProject {
     /// The underlying design project.
     inner: Project,
+    /// Lazily built built-in palette search index backed by this project's translations.
+    builtin_search: OnceLock<SearchDatabase>,
 }
 
 impl PyProject {
+    /// Wraps a design project handle with an uninitialized built-in search index.
+    const fn new(inner: Project) -> Self {
+        Self {
+            inner,
+            builtin_search: OnceLock::new(),
+        }
+    }
+
     /// Returns the underlying design project handle.
     pub(super) const fn inner(&self) -> &Project {
         &self.inner
@@ -36,7 +49,7 @@ impl PyProject {
     #[staticmethod]
     fn open(working_directory: PathBuf) -> PyResult<Self> {
         Project::open(project_path(working_directory)?)
-            .map(|inner| Self { inner })
+            .map(Self::new)
             .map_err(standalone_message_error)
     }
 
@@ -44,7 +57,7 @@ impl PyProject {
     #[staticmethod]
     fn create(working_directory: PathBuf, name: String) -> PyResult<Self> {
         Project::create(project_path(working_directory)?, name)
-            .map(|inner| Self { inner })
+            .map(Self::new)
             .map_err(standalone_message_error)
     }
 
@@ -159,6 +172,49 @@ impl PyProject {
             .open_component(Utf8Path::new(file_name))
             .map(PyComponent::new)
             .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Returns all registered built-in plugin identifiers in ascending lexical order.
+    #[allow(clippy::unused_self)]
+    fn list_builtin_plugins(&self) -> Vec<String> {
+        builtins::list_builtin_plugins()
+    }
+
+    /// Lists all registered built-in components, optionally filtered by plugin name.
+    #[pyo3(signature = (plugin = None))]
+    fn list_builtin_components(&self, plugin: Option<&str>) -> Vec<PyBuiltinComponentInfo> {
+        builtins::list_builtin_components(plugin, self.inner.translation_map())
+    }
+
+    /// Returns a built-in component's registered versions in ascending numeric order.
+    #[allow(clippy::unused_self)]
+    fn list_builtin_versions(&self, plugin: &str, component_key: &str) -> PyResult<Vec<u32>> {
+        builtins::list_builtin_versions(plugin, component_key)
+    }
+
+    /// Returns one registered built-in component, defaulting to its latest version.
+    #[pyo3(signature = (plugin, component_key, version = None))]
+    fn get_builtin_component(
+        &self,
+        plugin: &str,
+        component_key: &str,
+        version: Option<u32>,
+    ) -> PyResult<PyBuiltinComponentInfo> {
+        builtins::get_builtin_component(
+            plugin,
+            component_key,
+            version,
+            self.inner.translation_map(),
+        )
+    }
+
+    /// Returns latest built-in versions matching every query word in English, most relevant first.
+    fn search_builtin_components(&self, query: &str) -> Vec<PyBuiltinComponentInfo> {
+        let translations = self.inner.translation_map();
+        let search_db = self
+            .builtin_search
+            .get_or_init(|| builtins::build_search_database(translations));
+        builtins::search_builtin_components(query, search_db, translations)
     }
 
     /// Returns a concise debug representation.

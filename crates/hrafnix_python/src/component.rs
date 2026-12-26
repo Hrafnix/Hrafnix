@@ -1,6 +1,7 @@
 use super::constraint::PyConstraint;
 use super::datastore::PyParameterValues;
 use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
+use super::describe;
 use super::diagnostics::{
     PyDiagnostic, collector_error, message_error, standalone_message_error, validation_mode,
 };
@@ -9,11 +10,12 @@ use super::instance::{
     PyComponentInstance, PyConnection, builtin_key, connection_endpoint, positions,
     rotation_from_degrees,
 };
-use super::parameter_definition::PyParameterDefinition;
+use super::parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use super::project::PyProject;
 use super::repr_option;
 use super::translations::PyTranslations;
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_built_in_registry::definitions::port_definition::PortDefinition;
 use hrafnix_design::component::{Component, ComponentEditError};
 use hrafnix_design::edit::{DocumentEdit, Edit};
 use hrafnix_domain::Icon;
@@ -27,6 +29,7 @@ use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
 use pyo3::exceptions::PyValueError;
 use pyo3::prelude::*;
+use pyo3::types::PyDict;
 use std::collections::BTreeMap;
 
 /// An editable detached exposed component port. Submit edits via `add_port()` or `update_port()`.
@@ -126,7 +129,7 @@ impl PyPort {
 
 impl PyPort {
     /// Converts a domain port snapshot into its Python representation.
-    fn from_domain(port: &Port, required: bool) -> Self {
+    pub(super) fn from_domain(port: &Port, required: bool) -> Self {
         let port_type = port.port_type();
         let domain = port_domain(port_type).map(str::to_owned);
         let location = port.gui_metadata().location();
@@ -140,14 +143,54 @@ impl PyPort {
         }
     }
 
-    /// Builds port views using the same derived flags as the file writer.
-    fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+    /// Converts a built-in registry port definition into its Python representation.
+    pub(super) fn from_builtin_definition(port: &PortDefinition) -> Self {
+        let port_type = port.port_type();
+        let domain = port_domain(port_type).map(str::to_owned);
+        let location = port.gui_metadata().location();
+        Self {
+            id: port.id().as_str().to_owned(),
+            display_name: port.display_name().to_owned(),
+            role: port_type.as_str().to_owned(),
+            domain,
+            location: (location.x(), location.y()),
+            required: port.required(),
+        }
+    }
+
+    /// Renders this port as a JSON-compatible dictionary.
+    pub(super) fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("id", self.id.as_str())?;
+        dict.set_item("display_name", self.display_name.as_str())?;
+        dict.set_item("role", self.role.as_str())?;
+        dict.set_item("domain", self.domain.as_deref())?;
+        dict.set_item("required", self.required)?;
+        dict.set_item("location", [self.location.0, self.location.1])?;
+        Ok(dict.into())
+    }
+
+    /// Builds port views and derived required-port groups using the same logic as the file writer.
+    pub(super) fn snapshot_ports_and_groups(
+        snapshot: &constant::Component,
+    ) -> Result<(Vec<Self>, Vec<Vec<String>>), Message> {
         let file = ComponentFile::try_from(snapshot)?;
-        Ok(file
+        let ports = file
             .ports()
             .iter()
             .map(|port| Self::from_domain(&port.into(), port.required()))
-            .collect())
+            .collect();
+        let required_groups = file
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(ToString::to_string).collect())
+            .collect();
+        Ok((ports, required_groups))
+    }
+
+    /// Builds port views using the same derived flags as the file writer.
+    pub(super) fn from_snapshot(snapshot: &constant::Component) -> Result<Vec<Self>, Message> {
+        Self::snapshot_ports_and_groups(snapshot).map(|(ports, _)| ports)
     }
 
     /// Converts this Python port into a domain [`Port`], validating key and `(role, domain)`.
@@ -344,7 +387,7 @@ impl PyGuiMetadata {
 }
 
 /// Returns the signal or power domain identifier of a port type, if it has one.
-const fn port_domain(port_type: PortType) -> Option<&'static str> {
+pub(super) const fn port_domain(port_type: PortType) -> Option<&'static str> {
     match port_type {
         PortType::Input(kind)
         | PortType::Output(kind)
@@ -496,6 +539,16 @@ impl PyComponentSnapshot {
             .collect()
     }
 
+    /// Parameter definitions captured in the snapshot.
+    fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
+        PyParameterDefinition::from_domain(self.inner.parameter_definition())
+    }
+
+    /// Variable definitions captured in the snapshot.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(self.inner.variable_definition())
+    }
+
     /// Declarative constraints captured in the snapshot.
     fn constraints(&self) -> Vec<PyConstraint> {
         self.inner
@@ -503,6 +556,13 @@ impl PyComponentSnapshot {
             .iter()
             .map(PyConstraint::from_domain)
             .collect()
+    }
+
+    /// Returns a JSON-compatible dictionary describing the component snapshot.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let (ports, required_port_groups) =
+            PyPort::snapshot_ports_and_groups(&self.inner).map_err(standalone_message_error)?;
+        describe::describe_component(&self.inner, &ports, &required_port_groups, py)
     }
 
     /// Document translations captured in the snapshot.
@@ -689,6 +749,19 @@ impl PyComponent {
     /// Returns the component's ordered parameter definitions.
     fn parameter_definitions(&self) -> Vec<PyParameterDefinition> {
         PyParameterDefinition::from_domain(&self.inner.parameter_definition())
+    }
+
+    /// Returns the component's ordered variable definitions.
+    fn variable_definitions(&self) -> Vec<PyVariableDefinition> {
+        PyVariableDefinition::from_domain(&self.inner.variable_definition())
+    }
+
+    /// Returns a JSON-compatible dictionary describing the component definition.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let snapshot = self.inner.snapshot();
+        let (ports, required_port_groups) = PyPort::snapshot_ports_and_groups(&snapshot)
+            .map_err(|error| message_error(&error, self.inner.translation_map()))?;
+        describe::describe_component(&snapshot, &ports, &required_port_groups, py)
     }
 
     /// Validates keys and replaces the component's ordered parameter definitions.

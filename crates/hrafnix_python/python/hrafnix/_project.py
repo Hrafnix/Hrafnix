@@ -109,5 +109,31 @@ class Project:
         """Open a local .hxc file, or start a draft if it does not exist."""
         return _component.Component._from_native(self._inner.open_component(file_name))
 
+    def list_builtin_plugins(self, /) -> list[str]:
+        """Return all registered built-in plugin identifiers in ascending lexical order."""
+        return self._inner.list_builtin_plugins()
+
+    def list_builtin_components(
+        self, /, plugin: str | None = None
+    ) -> list[_internal.BuiltinComponentInfo]:
+        """List all registered built-in components, optionally filtered by plugin name."""
+        return self._inner.list_builtin_components(plugin)
+
+    def list_builtin_versions(self, /, plugin: str, component_key: str) -> list[int]:
+        """Return a built-in component's registered versions in ascending numeric order."""
+        return self._inner.list_builtin_versions(plugin, component_key)
+
+    def get_builtin_component(
+        self, /, plugin: str, component_key: str, version: int | None = None
+    ) -> _internal.BuiltinComponentInfo:
+        """Return one registered built-in component, defaulting to its latest version."""
+        return self._inner.get_builtin_component(plugin, component_key, version)
+
+    def search_builtin_components(
+        self, /, query: str
+    ) -> list[_internal.BuiltinComponentInfo]:
+        """Return latest built-in versions matching every query word in English."""
+        return self._inner.search_builtin_components(query)
+
     def __repr__(self) -> str:
         return repr(self._inner)

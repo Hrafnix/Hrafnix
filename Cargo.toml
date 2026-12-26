@@ -31,6 +31,7 @@ hotpath = { version = "0.34.0", default-features = false }
 hrafnix_common = { path = "crates/hrafnix_common" }
 hrafnix_built_in_registry = { path = "crates/hrafnix_built_in_registry" }
 hrafnix_datastore = { path = "crates/hrafnix_datastore" }
+hrafnix_design = { path = "crates/hrafnix_design" }
 hrafnix_expression_engine = { path = "crates/hrafnix_expression_engine" }
 hrafnix_files = { path = "crates/hrafnix_files" }
 hrafnix_graph = { path = "crates/hrafnix_graph" }

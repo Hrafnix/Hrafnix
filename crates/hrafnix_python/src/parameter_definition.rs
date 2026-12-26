@@ -5,6 +5,7 @@ use hrafnix_datastore::definition::{
     MapItemDefault, MapItemDefinition, NumberConstraint, NumberConstraintEnum, NumberDefinition,
     NumberWithUnitsDefinition, ParameterObjectDefinition, SeparatorDefinition, StringDefinition,
     TableColumnRequirement, TableDefinition, TableWithUnitsDefinition, UnitDefinition,
+    VariableObjectDefinition,
 };
 use hrafnix_keys::{ParameterKey, StoreKey};
 use hrafnix_message::message::{MessageCategory, MessageLevel};
@@ -13,6 +14,7 @@ use hrafnix_shareable_string::{ShareableString, SharedStringTranslationMap};
 use hrafnix_units::UnitId;
 use pyo3::exceptions::{PyTypeError, PyValueError};
 use pyo3::prelude::*;
+use pyo3::types::{PyDict, PyList};
 use std::collections::{BTreeMap, BTreeSet};
 
 /// A scalar expression or table rows used to override a map field's default.
@@ -256,7 +258,107 @@ pub(super) struct PyParameterDefinition {
     inner: ItemDefinitionType,
 }
 
+/// Renders a numeric `(minimum, maximum)` pair as JSON-native nested lists.
+fn describe_bound_pair<'py, T: IntoPyObject<'py>>(
+    py: Python<'py>,
+    bounds: (Option<BoundValue<T>>, Option<BoundValue<T>>),
+) -> PyResult<Py<PyAny>> {
+    use pyo3::IntoPyObjectExt as _;
+    let render = |bound: Option<BoundValue<T>>| -> PyResult<Py<PyAny>> {
+        match bound {
+            Some((value, inclusive)) => {
+                let list = PyList::empty(py);
+                list.append(value.into_py_any(py)?)?;
+                list.append(inclusive)?;
+                Ok(list.into_any().into())
+            }
+            None => Ok(py.None()),
+        }
+    };
+    let pair = PyList::empty(py);
+    pair.append(render(bounds.0)?)?;
+    pair.append(render(bounds.1)?)?;
+    Ok(pair.into_any().into())
+}
+
 impl PyParameterDefinition {
+    /// Renders numeric bounds as nested lists, or `None` for non-numeric kinds.
+    fn describe_bounds(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        match &self.inner {
+            ItemDefinitionType::Integer(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(IntegerConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::Number(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(NumberConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::NumberWithUnits(item) => describe_bound_pair(
+                py,
+                bounds_from_constraint!(NumberConstraintEnum, item.constraint()),
+            ),
+            ItemDefinitionType::Boolean(_)
+            | ItemDefinitionType::Choice(_)
+            | ItemDefinitionType::File(_)
+            | ItemDefinitionType::Folder(_)
+            | ItemDefinitionType::Map(_)
+            | ItemDefinitionType::Separator(_)
+            | ItemDefinitionType::String(_)
+            | ItemDefinitionType::Table(_)
+            | ItemDefinitionType::TableWithUnits(_)
+            | ItemDefinitionType::Unit(_) => Ok(py.None()),
+        }
+    }
+
+    /// Renders all definition properties, recursively describing map fields and table columns.
+    fn describe(&self, py: Python<'_>) -> PyResult<Py<PyDict>> {
+        let dict = PyDict::new(py);
+        dict.set_item("key", self.key.as_str())?;
+        dict.set_item("kind", self.kind())?;
+        dict.set_item("description", self.description())?;
+        dict.set_item("default", self.default())?;
+        dict.set_item("bounds", self.describe_bounds(py)?)?;
+        dict.set_item("unit_id", self.unit_id())?;
+        dict.set_item("boolean_labels", self.boolean_labels().map(|(t, f)| [t, f]))?;
+        dict.set_item(
+            "choices",
+            self.choices().map(|choices| {
+                choices
+                    .into_iter()
+                    .map(|(id, desc)| [id, desc])
+                    .collect::<Vec<_>>()
+            }),
+        )?;
+        dict.set_item("is_input", self.is_input())?;
+        dict.set_item("extension_filter", self.extension_filter())?;
+        dict.set_item(
+            "fields",
+            self.fields()
+                .map(|fields| {
+                    fields
+                        .iter()
+                        .map(|field| field.describe(py))
+                        .collect::<PyResult<Vec<_>>>()
+                })
+                .transpose()?,
+        )?;
+        dict.set_item("default_entries", self.default_entries())?;
+        dict.set_item(
+            "columns",
+            self.columns()
+                .map(|columns| {
+                    columns
+                        .iter()
+                        .map(|column| column.describe(py))
+                        .collect::<PyResult<Vec<_>>>()
+                })
+                .transpose()?,
+        )?;
+        dict.set_item("requirements", self.requirements())?;
+        dict.set_item("default_rows", self.default_rows())?;
+        Ok(dict.into())
+    }
+
     /// Associates a key with a native definition.
     fn from_item(key: String, inner: impl Into<ItemDefinitionType>) -> Self {
         Self {
@@ -637,63 +739,19 @@ impl PyParameterDefinition {
     /// Identifies which factory created this kind of definition.
     #[getter]
     const fn kind(&self) -> &'static str {
-        match &self.inner {
-            ItemDefinitionType::Boolean(_) => "boolean",
-            ItemDefinitionType::Choice(_) => "choice",
-            ItemDefinitionType::File(_) => "file",
-            ItemDefinitionType::Folder(_) => "folder",
-            ItemDefinitionType::Integer(_) => "integer",
-            ItemDefinitionType::Map(_) => "map",
-            ItemDefinitionType::Number(_) => "number",
-            ItemDefinitionType::NumberWithUnits(_) => "number_with_units",
-            ItemDefinitionType::Separator(_) => "separator",
-            ItemDefinitionType::String(_) => "string",
-            ItemDefinitionType::Table(_) => "table",
-            ItemDefinitionType::TableWithUnits(_) => "table_with_units",
-            ItemDefinitionType::Unit(_) => "unit",
-        }
+        item_kind(&self.inner)
     }
 
     /// Returns the definition's description.
     #[getter]
     fn description(&self) -> String {
-        let description = match &self.inner {
-            ItemDefinitionType::Boolean(item) => item.description_ref(),
-            ItemDefinitionType::Choice(item) => item.description_ref(),
-            ItemDefinitionType::File(item) => item.description_ref(),
-            ItemDefinitionType::Folder(item) => item.description_ref(),
-            ItemDefinitionType::Integer(item) => item.description_ref(),
-            ItemDefinitionType::Map(item) => item.description_ref(),
-            ItemDefinitionType::Number(item) => item.description_ref(),
-            ItemDefinitionType::NumberWithUnits(item) => item.description_ref(),
-            ItemDefinitionType::Separator(item) => item.description_ref(),
-            ItemDefinitionType::String(item) => item.description_ref(),
-            ItemDefinitionType::Table(item) => item.description_ref(),
-            ItemDefinitionType::TableWithUnits(item) => item.description_ref(),
-            ItemDefinitionType::Unit(item) => item.description_ref(),
-        };
-        description.to_string()
+        item_description(&self.inner)
     }
 
     /// Returns the default expression of a scalar, or `None` for structured kinds and separators.
     #[getter]
     fn default(&self) -> Option<String> {
-        let default = match &self.inner {
-            ItemDefinitionType::Boolean(item) => item.default_value_ref(),
-            ItemDefinitionType::Choice(item) => item.default_value_ref(),
-            ItemDefinitionType::File(item) => item.default_value_ref(),
-            ItemDefinitionType::Folder(item) => item.default_value_ref(),
-            ItemDefinitionType::Integer(item) => item.default_value_ref(),
-            ItemDefinitionType::Number(item) => item.default_value_ref(),
-            ItemDefinitionType::NumberWithUnits(item) => item.default_value_ref(),
-            ItemDefinitionType::String(item) => item.default_value_ref(),
-            ItemDefinitionType::Unit(item) => item.default_value_ref(),
-            ItemDefinitionType::Map(_)
-            | ItemDefinitionType::Separator(_)
-            | ItemDefinitionType::Table(_)
-            | ItemDefinitionType::TableWithUnits(_) => return None,
-        };
-        Some(default.to_string())
+        item_default(&self.inner)
     }
 
     /// Returns `(minimum, maximum)` with `(value, inclusive)` for each present bound.
@@ -895,6 +953,203 @@ impl PyParameterDefinition {
             "ParameterDefinition(key={:?}, kind={:?})",
             self.key,
             self.kind()
+        )
+    }
+}
+
+/// Renders a datastore definition using the same properties as Python definition accessors.
+pub(super) fn describe_item_definition(
+    py: Python<'_>,
+    key: &str,
+    item: &ItemDefinitionType,
+) -> PyResult<Py<PyDict>> {
+    PyParameterDefinition::from_item(key.to_owned(), item.clone()).describe(py)
+}
+
+/// Returns the stable `ItemKind` identifier for a datastore item definition.
+const fn item_kind(item: &ItemDefinitionType) -> &'static str {
+    match item {
+        ItemDefinitionType::Boolean(_) => "boolean",
+        ItemDefinitionType::Choice(_) => "choice",
+        ItemDefinitionType::File(_) => "file",
+        ItemDefinitionType::Folder(_) => "folder",
+        ItemDefinitionType::Integer(_) => "integer",
+        ItemDefinitionType::Map(_) => "map",
+        ItemDefinitionType::Number(_) => "number",
+        ItemDefinitionType::NumberWithUnits(_) => "number_with_units",
+        ItemDefinitionType::Separator(_) => "separator",
+        ItemDefinitionType::String(_) => "string",
+        ItemDefinitionType::Table(_) => "table",
+        ItemDefinitionType::TableWithUnits(_) => "table_with_units",
+        ItemDefinitionType::Unit(_) => "unit",
+    }
+}
+
+/// Returns the description string for a datastore item definition.
+fn item_description(item: &ItemDefinitionType) -> String {
+    let description = match item {
+        ItemDefinitionType::Boolean(item) => item.description_ref(),
+        ItemDefinitionType::Choice(item) => item.description_ref(),
+        ItemDefinitionType::File(item) => item.description_ref(),
+        ItemDefinitionType::Folder(item) => item.description_ref(),
+        ItemDefinitionType::Integer(item) => item.description_ref(),
+        ItemDefinitionType::Map(item) => item.description_ref(),
+        ItemDefinitionType::Number(item) => item.description_ref(),
+        ItemDefinitionType::NumberWithUnits(item) => item.description_ref(),
+        ItemDefinitionType::Separator(item) => item.description_ref(),
+        ItemDefinitionType::String(item) => item.description_ref(),
+        ItemDefinitionType::Table(item) => item.description_ref(),
+        ItemDefinitionType::TableWithUnits(item) => item.description_ref(),
+        ItemDefinitionType::Unit(item) => item.description_ref(),
+    };
+    description.to_string()
+}
+
+/// Returns the default expression of a scalar definition, or `None` for structured kinds and separators.
+fn item_default(item: &ItemDefinitionType) -> Option<String> {
+    let default = match item {
+        ItemDefinitionType::Boolean(item) => item.default_value_ref(),
+        ItemDefinitionType::Choice(item) => item.default_value_ref(),
+        ItemDefinitionType::File(item) => item.default_value_ref(),
+        ItemDefinitionType::Folder(item) => item.default_value_ref(),
+        ItemDefinitionType::Integer(item) => item.default_value_ref(),
+        ItemDefinitionType::Number(item) => item.default_value_ref(),
+        ItemDefinitionType::NumberWithUnits(item) => item.default_value_ref(),
+        ItemDefinitionType::String(item) => item.default_value_ref(),
+        ItemDefinitionType::Unit(item) => item.default_value_ref(),
+        ItemDefinitionType::Map(_)
+        | ItemDefinitionType::Separator(_)
+        | ItemDefinitionType::Table(_)
+        | ItemDefinitionType::TableWithUnits(_) => return None,
+    };
+    Some(default.to_string())
+}
+
+/// A read-only variable definition exposing the same schema properties as `ParameterDefinition`.
+#[pyclass(module = "hrafnix", name = "VariableDefinition", frozen, eq)]
+#[derive(Debug, Clone, PartialEq)]
+pub(super) struct PyVariableDefinition {
+    /// Underlying item definition backing all read-only schema getters.
+    inner: PyParameterDefinition,
+}
+
+impl PyVariableDefinition {
+    /// Builds a Python variable definition from one datastore item.
+    pub(super) fn from_item(key: String, item: &ItemDefinitionType) -> Self {
+        Self {
+            inner: PyParameterDefinition::from_item(key, item.clone()),
+        }
+    }
+
+    /// Copies the native variable definitions in declaration order.
+    pub(super) fn from_domain(definition: &VariableObjectDefinition) -> Vec<Self> {
+        definition
+            .iter()
+            .map(|(key, item)| Self::from_item(key.to_string(), item))
+            .collect()
+    }
+}
+
+#[pymethods]
+impl PyVariableDefinition {
+    /// Variable key within its object.
+    #[getter]
+    fn key(&self) -> String {
+        self.inner.key.clone()
+    }
+
+    /// Stable `ItemKind` identifier.
+    #[getter]
+    const fn kind(&self) -> &'static str {
+        self.inner.kind()
+    }
+
+    /// Human-readable description.
+    #[getter]
+    fn description(&self) -> String {
+        self.inner.description()
+    }
+
+    /// Default expression for scalar items, or `None` for structured/separator items.
+    #[getter]
+    fn default(&self) -> Option<String> {
+        self.inner.default()
+    }
+
+    /// Returns `(minimum, maximum)` with `(value, inclusive)` for each present bound.
+    #[getter]
+    fn bounds(&self, py: Python<'_>) -> PyResult<Py<PyAny>> {
+        self.inner.bounds(py)
+    }
+
+    /// Returns a numeric preferred unit or any representative unit for a unit selector.
+    #[getter]
+    fn unit_id(&self) -> Option<String> {
+        self.inner.unit_id()
+    }
+
+    /// Returns the boolean labels, in true/false order, if present.
+    #[getter]
+    fn boolean_labels(&self) -> Option<(String, String)> {
+        self.inner.boolean_labels()
+    }
+
+    /// Returns choice IDs and descriptions in definition order if present.
+    #[getter]
+    fn choices(&self) -> Option<Vec<(String, String)>> {
+        self.inner.choices()
+    }
+
+    /// Returns whether a file or folder is marked as an input.
+    #[getter]
+    const fn is_input(&self) -> Option<bool> {
+        self.inner.is_input()
+    }
+
+    /// Returns the file-dialog filter, if applicable.
+    #[getter]
+    fn extension_filter(&self) -> Option<String> {
+        self.inner.extension_filter()
+    }
+
+    /// Returns the ordered map fields, if applicable.
+    #[getter]
+    fn fields(&self) -> Option<Vec<PyParameterDefinition>> {
+        self.inner.fields()
+    }
+
+    /// Returns the default map entries, if set.
+    #[getter]
+    fn default_entries(&self) -> Option<BTreeMap<String, Vec<MapDefault>>> {
+        self.inner.default_entries()
+    }
+
+    /// Returns the ordered table columns, if applicable.
+    #[getter]
+    fn columns(&self) -> Option<Vec<PyParameterDefinition>> {
+        self.inner.columns()
+    }
+
+    /// Returns the table's adjacent-row requirements by column key, if applicable.
+    #[getter]
+    fn requirements(&self) -> Option<BTreeMap<String, &'static str>> {
+        self.inner.requirements()
+    }
+
+    /// Returns the default table rows, if set.
+    #[getter]
+    fn default_rows(&self) -> Option<Vec<Vec<String>>> {
+        self.inner.default_rows()
+    }
+
+    /// Returns a concise debug representation.
+    fn __repr__(&self) -> String {
+        let default = self.inner.default();
+        format!(
+            "VariableDefinition(key={:?}, kind={:?}, default={})",
+            self.inner.key,
+            self.inner.kind(),
+            super::repr_option(default.as_deref())
         )
     }
 }
