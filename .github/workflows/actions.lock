@@ -6,10 +6,11 @@ workflows:
     '.github/workflows/commit-lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
-    '.github/workflows/python-coverage.yml':
+    '.github/workflows/coverage.yml':
         - 'actions/checkout@v7.0.1'
         - 'actions/upload-artifact@v7.0.2'
         - 'astral-sh/setup-uv@v10.4.2'
+        - 'taiki-e/install-action@v2.91.4'
     '.github/workflows/python-lint.yml':
         - 'actions/checkout@v7.0.1'
         - 'astral-sh/setup-uv@v10.4.2'
@@ -18,10 +19,6 @@ workflows:
         - 'astral-sh/setup-uv@v10.4.2'
     '.github/workflows/rust-beta.yml':
         - 'actions/checkout@v7.0.1'
-    '.github/workflows/rust-coverage.yml':
-        - 'actions/checkout@v7.0.1'
-        - 'actions/upload-artifact@v7.0.2'
-        - 'taiki-e/install-action@v2.91.4'
     '.github/workflows/rust-deny.yml':
         - 'actions/checkout@v7.0.1'
         - 'embarkstudios/cargo-deny-action@v2.1.5'
