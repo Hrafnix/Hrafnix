@@ -26,12 +26,12 @@ jobs:
           cargo llvm-cov show-env --sh > "$RUNNER_TEMP/llvm-cov-env.sh"
           source "$RUNNER_TEMP/llvm-cov-env.sh"
           cargo test --workspace --all-features --locked --config 'target."cfg(all())".rustflags=["-D", "warnings"]'
-          cargo llvm-cov report --html
+          cargo llvm-cov report --html --output-dir coverage/rust
       - name: Upload coverage report
         uses: actions/upload-artifact@v7.0.2
         with:
           name: rust-coverage
-          path: target/llvm-cov/html
+          path: coverage/rust/html
           if-no-files-found: error
       - name: Enforce coverage threshold
         run: |
