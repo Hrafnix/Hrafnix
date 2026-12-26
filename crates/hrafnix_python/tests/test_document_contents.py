@@ -37,6 +37,9 @@ class DocumentContentsTests(unittest.TestCase):
 
                 # Update the constraint to pass and verify validation succeeds.
                 (fetched,) = doc.constraints()
+                self.assertEqual(fetched.expression, "false")
+                self.assertIn("Constraint(", repr(fetched))
+                self.assertNotEqual(fetched, "not a constraint")
                 fetched.expression = "true"
                 fetched.message = "Always holds."
                 doc.update_constraints((fetched,))
@@ -111,8 +114,17 @@ class DocumentContentsTests(unittest.TestCase):
                 self.assertEqual(doc.foreground_decoration("title"), label)
                 self.assertEqual(doc.foreground_decoration("diagram"), diagram)
                 self.assertEqual(doc.background_decoration("box"), frame)
+                self.assertEqual(label.kind, "text")
+                self.assertEqual(label.font_size, 1400)
+                self.assertEqual(diagram.kind, "image")
+                self.assertEqual(diagram.image_path, "diagram.png")
+                self.assertEqual(frame.kind, "frame")
+                self.assertIn("ForegroundDecoration.from_text(", repr(label))
+                self.assertIn("BackgroundDecoration.from_frame(", repr(frame))
+                self.assertNotEqual(label, "not a decoration")
+                self.assertNotEqual(frame, "not a decoration")
 
-                # Update and rename the foreground text decoration.
+                # Update and rename the foreground text and image decorations.
                 label.position = (12, 24)
                 label.dimensions = (110, 32)
                 label.text = "Spring-Mass"
@@ -121,6 +133,12 @@ class DocumentContentsTests(unittest.TestCase):
                 doc.rename_foreground_decoration("title", "heading")
                 self.assertEqual(
                     doc.foreground_decoration("heading").text, "Spring-Mass"
+                )
+                diagram.image_path = "updated.png"
+                diagram.image_fit = "fill"
+                doc.update_foreground_decoration(diagram)
+                self.assertEqual(
+                    doc.foreground_decoration("diagram").image_path, "updated.png"
                 )
 
                 # Update and rename the background frame decoration.
@@ -146,7 +164,7 @@ class DocumentContentsTests(unittest.TestCase):
                 doc.save()
                 reopened = getattr(Project.open(self.root), f"open_{kind}")(filename)
                 self.assertEqual(
-                    reopened.foreground_decoration("diagram").image_fit, "cover"
+                    reopened.foreground_decoration("diagram").image_fit, "fill"
                 )
                 self.assertEqual(
                     reopened.background_decoration("panel").position, (5, 5)

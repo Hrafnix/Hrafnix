@@ -65,6 +65,14 @@ class BuiltinDiscoveryTests(unittest.TestCase):
         self.assertTrue(
             all(isinstance(var, VariableDefinition) for var in mass.variables)
         )
+        param = mass.parameters[0]
+        self.assertTrue(param.description)
+        self.assertIsNotNone(param.unit_id)
+        self.assertIsNone(param.fields)
+        self.assertIsNone(param.columns)
+        self.assertEqual(param, mass.parameters[0])
+        self.assertNotEqual(param, "not a parameter")
+        self.assertIn("ParameterDefinition(", repr(param))
         self.assertTrue(
             all(isinstance(constraint, Constraint) for constraint in mass.constraints)
         )
@@ -566,7 +574,18 @@ class DocumentIntrospectionTests(unittest.TestCase):
         self.assertEqual(var.default, "1.0")
         self.assertEqual(var.unit_id, "u_length_meter")
         self.assertEqual(var.bounds, ((0.0, True), (10.0, False)))
+        self.assertIsNone(var.boolean_labels)
         self.assertIsNone(var.choices)
+        self.assertIsNone(var.is_input)
+        self.assertIsNone(var.extension_filter)
+        self.assertIsNone(var.fields)
+        self.assertIsNone(var.default_entries)
+        self.assertIsNone(var.columns)
+        self.assertIsNone(var.requirements)
+        self.assertIsNone(var.default_rows)
+        self.assertEqual(var, reopened.variable_definitions()[0])
+        self.assertNotEqual(var, "not a variable")
+        self.assertIn("VariableDefinition(", repr(var))
         described = json.loads(json.dumps(reopened.describe()))["variable_definitions"][
             0
         ]

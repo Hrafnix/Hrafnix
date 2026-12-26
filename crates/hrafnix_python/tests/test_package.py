@@ -1,3 +1,4 @@
+import copy
 import tempfile
 import unittest
 from importlib.resources import files
@@ -86,6 +87,93 @@ class PackageTests(unittest.TestCase):
                     constraints.append(bad)
             with self.assertRaisesRegex(TypeError, "expected ParameterDefinition"):
                 ParameterDefinition.table("t", "Table", [bad])
+
+    def test_copying_detaches_values_and_rejects_handles(self):
+        # Why: Copies of editable values must not alias the original, and handles have no unambiguous copy.
+        with tempfile.TemporaryDirectory() as directory:
+            project = Project.create(Path(directory), "example")
+            model = project.open_model("copies.hxm")
+            model.add_builtin_component(
+                "support", "mechanical", "fixed_support", (0, 4)
+            )
+            model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
+            model.connect(("support", "mechanical"), ("mass", "a"))
+            instance = model.component("mass")
+
+            def move(value: Any) -> None:
+                value.position = (5, 5)
+
+            def set_mass(value: Any) -> None:
+                value["p_mass"] = 9.0
+
+            def add_midpoint(value: Any) -> None:
+                value.append_midpoint((1, 1))
+
+            def set_stop_time(value: Any) -> None:
+                value["g_stop_time"] = 7.0
+
+            def rename(value: Any) -> None:
+                value.display_name = "Renamed"
+
+            def reword(value: Any) -> None:
+                value.message = "Changed"
+
+            def set_instance_mass(value: Any) -> None:
+                value.parameters["p_mass"] = 9.0
+
+            # Verify shallow and deep copies of editable values are equal but independent.
+            cases: list[tuple[Any, Any]] = [
+                (instance, move),
+                (instance, set_instance_mass),
+                (instance.parameters, set_mass),
+                (model.connections()[0], add_midpoint),
+                (model.global_settings(), set_stop_time),
+                (Port("p", "P", "power", domain="translational_mechanical"), rename),
+                (Constraint("true", "Always"), reword),
+            ]
+            for original, mutate in cases:
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(original).__name__, copier=copier):
+                        duplicate = copier(original)
+                        self.assertIsNot(duplicate, original)
+                        self.assertIs(type(duplicate), type(original))
+                        self.assertEqual(duplicate, original)
+                        mutate(duplicate)
+                        self.assertNotEqual(duplicate, original)
+
+            # Verify empty ParameterValues copy as ParameterValues rather than an empty constraint list.
+            empty_component = project.open_component("empty.hxc")
+            empty_component.save()
+            empty_params = model.add_component(
+                "empty", empty_component, (160, 0)
+            ).parameters
+            self.assertEqual(empty_params.keys(), [])
+            for copier in (copy.copy, copy.deepcopy):
+                with self.subTest(type="empty ParameterValues", copier=copier):
+                    duplicate = copier(empty_params)
+                    self.assertIsNot(duplicate, empty_params)
+                    self.assertIs(type(duplicate), ParameterValues)
+                    self.assertEqual(duplicate, empty_params)
+                    self.assertEqual(duplicate.keys(), [])
+
+            # Verify immutable values copy to themselves.
+            builtin = project.search_builtin_components("spring")[0]
+            for value in (
+                model.snapshot(),
+                builtin,
+                ParameterDefinition.string("s", "S"),
+            ):
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(value).__name__, copier=copier):
+                        self.assertIs(copier(value), value)
+
+            # Verify shared handles and owner-bound views refuse to copy.
+            handles: list[Any] = [project, model, project.open_component("c.hxc")]
+            for value in handles:
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(value).__name__, copier=copier):
+                        with self.assertRaisesRegex(TypeError, "cannot be copied"):
+                            copier(value)
 
 
 class ReprTests(unittest.TestCase):
