@@ -7,12 +7,16 @@ dependencies = [
     "hrafnix",
     "pyrefly>=1.5,<2",
     "pytest>=8.4.2",
+    "pytest-cov>=7,<8",
     "ruff>=0.15,<1",
     "ty>=1.5,<2",
 ]
 
 [tool.pytest.ini_options]
 testpaths = ["crates/hrafnix_python/tests"]
+
+[tool.coverage.run]
+data_file = "coverage/python/.coverage"
 
 [tool.ruff]
 target-version = "py311"
