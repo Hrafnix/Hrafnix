@@ -19,12 +19,14 @@ test: test-rust test-python
 # Install extra Rust tools
 [group('rust')]
 install-rust-tools:
-    cargo install --locked cargo-deny cargo-machete cargo-nextest
+    rustup component add llvm-tools-preview
+    cargo install --locked cargo-deny cargo-machete cargo-nextest cargo-llvm-cov
 
 # Force update extra Rust tools
 [group('rust')]
 update-rust-tools:
-    cargo install --locked --force cargo-deny cargo-machete cargo-nextest
+    rustup component add llvm-tools-preview
+    cargo install --locked --force cargo-deny cargo-machete cargo-nextest cargo-llvm-cov
 
 # Format Rust code
 [group('rust')]
@@ -52,6 +54,11 @@ build-rust:
 test-rust:
     cargo nextest run --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
     cargo test --doc --workspace --all-features --locked --config "build.warnings='deny'" --config "target.'cfg(all())'.rustflags=['-D', 'warnings']"
+
+# Generate Rust workspace coverage (HTML: coverage/rust/html/index.html)
+[group('rust')]
+coverage-rust:
+    cargo llvm-cov --workspace --all-features --locked --html --output-dir coverage/rust
 
 # Build Rust documentation with warnings denied
 [group('rust')]
