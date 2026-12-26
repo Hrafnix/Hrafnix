@@ -34,7 +34,7 @@ use component::{PyComponent, PyComponentSnapshot, PyGuiMetadata, PyInterfaceComp
 use constraint::PyConstraint;
 use datastore::{PyGlobalSettings, PyParameterValues};
 use decoration::{PyBackgroundDecoration, PyForegroundDecoration};
-use diagnostics::{HrafnixError, PyDiagnostic};
+use diagnostics::PyDiagnostic;
 use instance::{PyComponentInstance, PyConnection};
 use model::{PyModel, PyModelSnapshot};
 use parameter_definition::{PyParameterDefinition, PyVariableDefinition};
@@ -75,6 +75,5 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyParameterValues>()?;
     module.add_class::<PyDiagnostic>()?;
     module.add_function(wrap_pyfunction!(edit::copy_edit_value, module)?)?;
-    module.add("HrafnixError", module.py().get_type::<HrafnixError>())?;
     Ok(())
 }

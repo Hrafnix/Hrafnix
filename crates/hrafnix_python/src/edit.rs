@@ -1,5 +1,6 @@
 use super::component::{PyGuiMetadata, PyInterfaceComponent, PyPort};
 use super::constraint::PyConstraint;
+use super::datastore::{PyGlobalSettings, PyParameterValues};
 use super::decoration::{PyBackgroundDecoration, PyForegroundDecoration};
 use super::diagnostics::message_error;
 use super::instance::{PyComponentInstance, PyConnection};
@@ -19,8 +20,6 @@ pub(super) enum EditValue<'py> {
     Instance(PyRef<'py, PyComponentInstance>),
     /// A wire whose endpoint identity is updated after a successful submission.
     Connection(Bound<'py, PyConnection>),
-    /// A list of cloned constraint values.
-    Constraints(Vec<PyConstraint>),
     /// The editable translation table.
     Translations(PyRef<'py, PyTranslations>),
     /// A foreground text or image decoration.
@@ -33,12 +32,34 @@ pub(super) enum EditValue<'py> {
     Port(PyRef<'py, PyPort>),
     /// An interface node bound to an exposed port.
     Interface(PyRef<'py, PyInterfaceComponent>),
+    /// A list of cloned constraint values (tried last because `Vec` accepts any empty iterable).
+    Constraints(Vec<PyConstraint>),
 }
 
-/// Captures an independent baseline from the exact value yielded to the caller.
+/// Editable Python values that `_copy_edit_value` can detach from their source.
+#[derive(FromPyObject)]
+pub(super) enum CopyValue<'py> {
+    /// A single declarative constraint.
+    Constraint(PyConstraint),
+    /// Editable component instance parameters.
+    Parameters(PyRef<'py, PyParameterValues>),
+    /// Editable model global settings.
+    GlobalSettings(PyRef<'py, PyGlobalSettings>),
+    /// A value accepted by the edit context managers (tried after concrete datastore types
+    /// because `EditValue::Constraints(Vec<_>)` accepts any empty iterable).
+    Edit(EditValue<'py>),
+}
+
+/// Returns an independent copy of an editable value, sharing no state with the original.
 #[pyfunction]
 #[pyo3(name = "_copy_edit_value")]
-pub(super) fn copy_edit_value(value: EditValue<'_>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+pub(super) fn copy_edit_value(value: CopyValue<'_>, py: Python<'_>) -> PyResult<Py<PyAny>> {
+    let value = match value {
+        CopyValue::Edit(value) => value,
+        CopyValue::Constraint(value) => return value.into_py_any(py),
+        CopyValue::Parameters(value) => return value.detached().into_py_any(py),
+        CopyValue::GlobalSettings(value) => return value.detached().into_py_any(py),
+    };
     match value {
         EditValue::Instance(value) => {
             PyComponentInstance::from_domain(&value.to_domain()).into_py_any(py)

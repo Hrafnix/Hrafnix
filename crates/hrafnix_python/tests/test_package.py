@@ -1,15 +1,19 @@
+import copy
 import tempfile
 import unittest
 from importlib.resources import files
 from pathlib import Path
-from typing import get_type_hints
+from typing import Any, get_type_hints
 
+import hrafnix
 from hrafnix import (
     Component,
     Constraint,
     Diagnostic,
     GlobalSettings,
+    HrafnixError,
     Model,
+    ParameterDefinition,
     ParameterValues,
     Port,
     Project,
@@ -40,8 +44,13 @@ class PackageTests(unittest.TestCase):
             ParameterValues,
         )
 
-        # Verify every public member on Project, Model, and Component has resolvable hints.
-        for cls in (Project, Model, Component):
+        # Verify every public member on every public class has resolvable hints.
+        public_classes = [
+            obj
+            for name in hrafnix.__all__
+            if isinstance(obj := getattr(hrafnix, name), type)
+        ]
+        for cls in public_classes:
             for name, member in vars(cls).items():
                 if name.startswith("_"):
                     continue
@@ -50,6 +59,121 @@ class PackageTests(unittest.TestCase):
                     target = target.__func__
                 with self.subTest(cls=cls.__name__, member=name):
                     self.assertTrue(get_type_hints(target))
+
+    def test_error_diagnostics_are_public_wrappers(self):
+        # Why: Raised HrafnixError instances should expose public Diagnostic wrappers, not _internal objects.
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(HrafnixError) as error:
+                Project.open(Path(directory))
+            self.assertTrue(error.exception.diagnostics)
+            for diagnostic in error.exception.diagnostics:
+                self.assertIsInstance(diagnostic, Diagnostic)
+
+    def test_wrong_wrapper_argument_types_raise_type_error(self):
+        # Why: Passing wrong-type arguments should raise TypeError rather than leaking private _inner AttributeErrors.
+        bad: Any = "not a wrapper"
+        with tempfile.TemporaryDirectory() as directory:
+            project = Project.create(Path(directory), "example")
+            model = project.open_model("types.hxm")
+            mass = model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
+            with self.assertRaisesRegex(TypeError, "expected ComponentInstance"):
+                model.update_component(bad)
+            with self.assertRaisesRegex(TypeError, "expected ParameterValues"):
+                mass.parameters = bad
+            with self.assertRaisesRegex(TypeError, "expected Constraint"):
+                model.update_constraints([bad])
+            with self.assertRaisesRegex(TypeError, "expected Constraint"):
+                with model.edit_constraints() as constraints:
+                    constraints.append(bad)
+            with self.assertRaisesRegex(TypeError, "expected ParameterDefinition"):
+                ParameterDefinition.table("t", "Table", [bad])
+
+    def test_copying_detaches_values_and_rejects_handles(self):
+        # Why: Copies of editable values must not alias the original, and handles have no unambiguous copy.
+        with tempfile.TemporaryDirectory() as directory:
+            project = Project.create(Path(directory), "example")
+            model = project.open_model("copies.hxm")
+            model.add_builtin_component(
+                "support", "mechanical", "fixed_support", (0, 4)
+            )
+            model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
+            model.connect(("support", "mechanical"), ("mass", "a"))
+            instance = model.component("mass")
+
+            def move(value: Any) -> None:
+                value.position = (5, 5)
+
+            def set_mass(value: Any) -> None:
+                value["p_mass"] = 9.0
+
+            def add_midpoint(value: Any) -> None:
+                value.append_midpoint((1, 1))
+
+            def set_stop_time(value: Any) -> None:
+                value["g_stop_time"] = 7.0
+
+            def rename(value: Any) -> None:
+                value.display_name = "Renamed"
+
+            def reword(value: Any) -> None:
+                value.message = "Changed"
+
+            def set_instance_mass(value: Any) -> None:
+                value.parameters["p_mass"] = 9.0
+
+            # Verify shallow and deep copies of editable values are equal but independent.
+            cases: list[tuple[Any, Any]] = [
+                (instance, move),
+                (instance, set_instance_mass),
+                (instance.parameters, set_mass),
+                (model.connections()[0], add_midpoint),
+                (model.global_settings(), set_stop_time),
+                (Port("p", "P", "power", domain="translational_mechanical"), rename),
+                (Constraint("true", "Always"), reword),
+            ]
+            for original, mutate in cases:
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(original).__name__, copier=copier):
+                        duplicate = copier(original)
+                        self.assertIsNot(duplicate, original)
+                        self.assertIs(type(duplicate), type(original))
+                        self.assertEqual(duplicate, original)
+                        mutate(duplicate)
+                        self.assertNotEqual(duplicate, original)
+
+            # Verify empty ParameterValues copy as ParameterValues rather than an empty constraint list.
+            empty_component = project.open_component("empty.hxc")
+            empty_component.save()
+            empty_params = model.add_component(
+                "empty", empty_component, (160, 0)
+            ).parameters
+            self.assertEqual(empty_params.keys(), [])
+            for copier in (copy.copy, copy.deepcopy):
+                with self.subTest(type="empty ParameterValues", copier=copier):
+                    duplicate = copier(empty_params)
+                    self.assertIsNot(duplicate, empty_params)
+                    self.assertIs(type(duplicate), ParameterValues)
+                    self.assertEqual(duplicate, empty_params)
+                    self.assertEqual(duplicate.keys(), [])
+
+            # Verify immutable values copy to themselves.
+            builtin = project.search_builtin_components("spring")[0]
+            for value in (
+                model.snapshot(),
+                builtin,
+                ParameterDefinition.string("s", "S"),
+            ):
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(value).__name__, copier=copier):
+                        self.assertIs(copier(value), value)
+
+            # Verify shared handles and owner-bound views refuse to copy.
+            handles: list[Any] = [project, model, project.open_component("c.hxc")]
+            for value in handles:
+                for copier in (copy.copy, copy.deepcopy):
+                    with self.subTest(type=type(value).__name__, copier=copier):
+                        with self.assertRaisesRegex(TypeError, "cannot be copied"):
+                            copier(value)
 
 
 class ReprTests(unittest.TestCase):
