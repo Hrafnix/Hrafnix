@@ -1,3 +1,7 @@
+use crate::diagnostics::{
+    builtin_source_missing_error, external_source_unresolved_error, source_cycle_error,
+    source_stale_error,
+};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::registry;
 use hrafnix_common::paths::{get_component_relative_path, get_model_relative_path};
@@ -7,11 +11,7 @@ use hrafnix_files::{
     data::{component::ComponentFile, component_instance::ComponentInstance, model::ModelFile},
     formats::{component, model, project},
 };
-use hrafnix_message::{
-    message::{Message, MessageBuilder, MessageCategory, MessageLevel},
-    message_collector::MessageCollector,
-    path::Path,
-};
+use hrafnix_message::{message::Message, message_collector::MessageCollector, path::Path};
 use hrafnix_validation::file_level_validation::{
     FileValidationMode, validate_component_file, validate_model_file,
 };
@@ -85,6 +85,30 @@ impl ModelFiles {
         diagnostics
     }
 
+    /// Checks every instance source in the model and its loaded components without
+    /// re-running file structure or expression validation.
+    ///
+    /// Reports unregistered built-ins, stale local instance interfaces, and dependency
+    /// cycles: model diagnostics first, then component diagnostics in path order, then cycles.
+    #[must_use]
+    pub fn validate_sources(&self) -> MessageCollector {
+        let mut diagnostics = MessageCollector::new();
+        self.check_instance_sources(
+            self.model_file.file().components(),
+            &Path::new(self.model_relative_path.as_str()),
+            &mut diagnostics,
+        );
+        for (path, file) in &self.component_files {
+            self.check_instance_sources(
+                file.file().components(),
+                &Path::new(path.as_str()),
+                &mut diagnostics,
+            );
+        }
+        self.check_dependency_cycles(&mut diagnostics);
+        diagnostics
+    }
+
     /// Reports local instance references back to a component on the current DFS path.
     fn check_dependency_cycles(&self, diagnostics: &mut MessageCollector) {
         let mut visits = BTreeMap::new();
@@ -117,17 +141,11 @@ impl ModelFiles {
                         stack.push((child.as_path(), file.file().components().iter()));
                     }
                     Entry::Occupied(entry) if matches!(entry.get(), DependencyVisit::Active) => {
-                        diagnostics.push(
-                            MessageBuilder::new(
-                                MessageLevel::Error,
-                                MessageCategory::Component,
-                                "design_instance_source_cycle",
-                            )
-                            .with_param("source", path.as_str())
-                            .with_file_path(Some(Path::new(parent.as_str())))
-                            .with_object_path(Path::new(instance.id().as_str()))
-                            .build(),
-                        );
+                        diagnostics.push(source_cycle_error(
+                            path,
+                            &Path::new(parent.as_str()),
+                            instance.id().as_str(),
+                        ));
                     }
                     Entry::Occupied(_) => {}
                 }
@@ -152,32 +170,20 @@ impl ModelFiles {
                             file.file().interface_hash() != instance.interface_hash()
                         })
                     {
-                        diagnostics.push(
-                            MessageBuilder::new(
-                                MessageLevel::Error,
-                                MessageCategory::Component,
-                                "design_instance_source_stale",
-                            )
-                            .with_param("source", path.as_str())
-                            .with_file_path(Some(parent_path.clone()))
-                            .with_object_path(Path::new(instance.id().as_str()))
-                            .build(),
-                        );
+                        diagnostics.push(source_stale_error(
+                            path,
+                            parent_path,
+                            instance.id().as_str(),
+                        ));
                     }
                 }
                 ComponentSource::Builtin { key } => {
                     if registry::get(key).is_none() {
-                        diagnostics.push(
-                            MessageBuilder::new(
-                                MessageLevel::Error,
-                                MessageCategory::Component,
-                                "design_instance_builtin_source_missing",
-                            )
-                            .with_param("source", key.to_string())
-                            .with_file_path(Some(parent_path.clone()))
-                            .with_object_path(Path::new(instance.id().as_str()))
-                            .build(),
-                        );
+                        diagnostics.push(builtin_source_missing_error(
+                            key,
+                            parent_path,
+                            instance.id().as_str(),
+                        ));
                     }
                 }
                 ComponentSource::ExternalFile { .. } => {}
@@ -298,17 +304,12 @@ impl ModelFileLoader {
                     }
                 }
                 ComponentSource::ExternalFile { package, path } => {
-                    return Err(MessageBuilder::new(
-                        MessageLevel::Error,
-                        MessageCategory::Component,
-                        "design_instance_external_source_unresolved",
-                    )
-                    .with_param(
-                        "source",
-                        format!("{}@{}: {path}", package.name().as_str(), package.version()),
-                    )
-                    .with_file_path(Some(Path::new(parent_path.as_str())))
-                    .build());
+                    return Err(external_source_unresolved_error(
+                        package,
+                        path,
+                        &Path::new(parent_path.as_str()),
+                        None,
+                    ));
                 }
                 ComponentSource::Builtin { .. } => {}
             }

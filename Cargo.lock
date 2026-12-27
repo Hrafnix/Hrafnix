@@ -456,6 +456,7 @@ dependencies = [
  "hrafnix_common",
  "hrafnix_domain",
  "hrafnix_files",
+ "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
  "hrafnix_validation",
