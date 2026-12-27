@@ -49,6 +49,27 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
         ]),
     );
     translation_map.set_translation_key(
+        "design_model_tree_too_large",
+        HashMap::from([
+            ("en", "The model expands to more than %{limit} components"),
+            ("zh", "模型展开后超过 %{limit} 个组件"),
+            (
+                "de",
+                "Das Modell wird auf mehr als %{limit} Komponenten erweitert",
+            ),
+            ("es", "El modelo se expande a más de %{limit} componentes"),
+            (
+                "fr",
+                "Le modèle se développe en plus de %{limit} composants",
+            ),
+            (
+                "ja",
+                "モデルを展開すると %{limit} 個を超えるコンポーネントになります",
+            ),
+            ("ko", "모델을 펼치면 구성 요소가 %{limit}개를 초과합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "design_instance_source_stale",
         HashMap::from([
             (

@@ -193,6 +193,110 @@ fn generate_model_tree_keeps_simulation_ports_interfaces_and_connections() {
 }
 
 #[test]
+fn generate_model_tree_rejects_exponential_expansion_before_building() {
+    const LEVELS: usize = 64;
+    let directory = ProjectDir::new();
+    let pair = |level: usize| {
+        let source = json!({"type": "file", "path": format!("level_{level}.hxc")});
+        json!([instance("left", source.clone()), instance("right", source)])
+    };
+    directory.write("models/wide.hxm", "model", MODEL, pair(0));
+    for level in 0..LEVELS {
+        let children = if level + 1 == LEVELS {
+            json!([])
+        } else {
+            pair(level + 1)
+        };
+        directory.write(
+            &format!("components/level_{level}.hxc"),
+            "component",
+            COMPONENT,
+            children,
+        );
+    }
+
+    let loader = ModelFileLoader::new(FileCache::new(SharedStringStore::new()));
+    let files = loader.load_model(&directory.0, "wide.hxm".into()).unwrap();
+    let errors = generate_model_tree(&files).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    let error = errors.first().unwrap();
+    assert_eq!(
+        error.translate_data().message_key(),
+        "design_model_tree_too_large"
+    );
+    assert_eq!(error.file_path(), Some(&Path::new("models/wide.hxm")));
+}
+
+/// Writes a model whose tree has `2^(levels + 1) - 2` user components plus `extra_builtins`
+/// built-ins.
+fn write_wide_project(directory: &ProjectDir, levels: usize, extra_builtins: usize) {
+    let pair = |level: usize| {
+        let source = json!({"type": "file", "path": format!("level_{level}.hxc")});
+        vec![instance("left", source.clone()), instance("right", source)]
+    };
+    let mut root = pair(0);
+    root.extend((0..extra_builtins).map(|index| {
+        instance(
+            &format!("constant_{index}"),
+            json!({"type": "builtin", "plugin": "signal", "component_key": "constant", "version": 1}),
+        )
+    }));
+    directory.write("models/limit.hxm", "model", MODEL, json!(root));
+    for level in 0..levels {
+        let next = level.saturating_add(1);
+        let children = if next == levels {
+            Vec::new()
+        } else {
+            pair(next)
+        };
+        directory.write(
+            &format!("components/level_{level}.hxc"),
+            "component",
+            COMPONENT,
+            json!(children),
+        );
+    }
+}
+
+/// Counts every node in a resolved tree without recursion.
+fn count_components(components: &[Component]) -> usize {
+    let mut stack: Vec<&Component> = components.iter().collect();
+    let mut count = 0;
+    while let Some(component) = stack.pop() {
+        count = usize::saturating_add(count, 1);
+        if let Component::User(user) = component {
+            stack.extend(user.components());
+        }
+    }
+    count
+}
+
+#[test]
+fn generate_model_tree_builds_a_large_tree_under_the_limit() {
+    let directory = ProjectDir::new();
+    write_wide_project(&directory, 15, 2);
+    let loader = ModelFileLoader::new(FileCache::new(SharedStringStore::new()));
+    let files = loader.load_model(&directory.0, "limit.hxm".into()).unwrap();
+    let tree = generate_model_tree(&files).unwrap();
+    assert_eq!(count_components(tree.components()), 1 << 16);
+}
+
+#[test]
+fn generate_model_tree_rejects_one_component_over_the_limit() {
+    // 2^20 - 2 user components plus 3 built-ins is MAX_MODEL_TREE_COMPONENTS + 1.
+    let directory = ProjectDir::new();
+    write_wide_project(&directory, 19, 3);
+    let loader = ModelFileLoader::new(FileCache::new(SharedStringStore::new()));
+    let files = loader.load_model(&directory.0, "limit.hxm".into()).unwrap();
+    let errors = generate_model_tree(&files).unwrap_err();
+    assert_eq!(errors.len(), 1);
+    assert_eq!(
+        errors.first().unwrap().translate_data().message_key(),
+        "design_model_tree_too_large"
+    );
+}
+
+#[test]
 fn builds_and_drops_a_deep_tree_on_a_small_stack() {
     const DEPTH: usize = 1024;
     let directory = ProjectDir::new();

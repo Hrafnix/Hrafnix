@@ -16,11 +16,17 @@ use hrafnix_files::data::component_instance::ComponentInstance;
 use hrafnix_files::data::connection::Connection as ConnectionFile;
 use hrafnix_files::data::interface_component::InterfaceComponent as InterfaceComponentFile;
 use hrafnix_files::data::port::Port as PortFile;
-use hrafnix_message::message::Message;
+use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+
+/// Maximum number of resolved component nodes in a generated model tree (2^20).
+///
+/// Repeated references to the same component file are expanded into independent
+/// subtrees, so the resolved size can grow exponentially with nesting depth.
+pub const MAX_MODEL_TREE_COMPONENTS: usize = 1 << 20;
 
 /// DFS visit state for iterative component dependency ordering.
 enum VisitState {
@@ -77,7 +83,8 @@ struct ResolvedComponentFile {
 /// Returns every source diagnostic from [`ModelFiles::validate_sources`] (missing built-ins,
 /// stale local component interfaces, and dependency cycles) at once. Otherwise returns a
 /// single localized [`Message`] if an instance references an unresolved external package
-/// component or a missing local component file.
+/// component or a missing local component file, or if the expanded tree would exceed
+/// [`MAX_MODEL_TREE_COMPONENTS`] nodes. The size is checked before any node is built.
 pub fn generate_model_tree(model: &ModelFiles) -> Result<Model, MessageCollector> {
     let diagnostics = model.validate_sources();
     if diagnostics.has_errors() {
@@ -90,6 +97,7 @@ pub fn generate_model_tree(model: &ModelFiles) -> Result<Model, MessageCollector
 fn build_model_tree(model: &ModelFiles) -> Result<Model, Message> {
     let model_file = model.model_file().file();
     let order = resolve_component_order(model)?;
+    check_expanded_size(model, &order)?;
     let ComponentOrder { files, use_counts } = order;
     let mut resolved_files: BTreeMap<Utf8PathBuf, ResolvedComponentFile> = BTreeMap::new();
 
@@ -213,6 +221,41 @@ fn visit_reference(
     let count = use_counts.entry(relative_path).or_insert(0);
     *count = count.saturating_add(1);
     Ok(())
+}
+
+/// Rejects models whose fully expanded tree would exceed [`MAX_MODEL_TREE_COMPONENTS`] nodes.
+fn check_expanded_size(model: &ModelFiles, order: &ComponentOrder) -> Result<(), Message> {
+    let mut sizes: BTreeMap<&Utf8Path, usize> = BTreeMap::new();
+    for (path, component_file) in &order.files {
+        let size = expanded_size(component_file.file().components(), &sizes);
+        sizes.insert(path.as_path(), size);
+    }
+    if expanded_size(model.model_file().file().components(), &sizes) > MAX_MODEL_TREE_COMPONENTS {
+        return Err(MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::Component,
+            "design_model_tree_too_large",
+        )
+        .with_param("limit", MAX_MODEL_TREE_COMPONENTS.to_string())
+        .with_file_path(Some(Path::new(model.model_relative_path().as_str())))
+        .build());
+    }
+    Ok(())
+}
+
+/// Counts the nodes `instances` expand into, capped just above the limit to avoid overflow.
+fn expanded_size(instances: &[ComponentInstance], sizes: &BTreeMap<&Utf8Path, usize>) -> usize {
+    let cap = MAX_MODEL_TREE_COMPONENTS.saturating_add(1);
+    instances.iter().fold(0_usize, |total, instance| {
+        let nested = match instance.source() {
+            ComponentSource::File { path } => sizes
+                .get(get_component_relative_path(path).as_path())
+                .copied()
+                .unwrap_or(0),
+            ComponentSource::Builtin { .. } | ComponentSource::ExternalFile { .. } => 0,
+        };
+        total.saturating_add(1).saturating_add(nested).min(cap)
+    })
 }
 
 /// Resolves an ordered slice of component instances into model-tree [`Component`] nodes

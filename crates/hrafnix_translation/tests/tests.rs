@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 316] = [
+const TRANSLATION_KEYS: [&str; 317] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -81,6 +81,7 @@ const TRANSLATION_KEYS: [&str; 316] = [
     "design_model_foreground_decoration_not_found",
     "design_model_global_setting_edit_conflict",
     "design_model_no_saved_snapshot",
+    "design_model_tree_too_large",
     "design_project_create_manifest_check_failed",
     "design_project_create_manifest_exists",
     "design_project_create_working_directory_failed",
