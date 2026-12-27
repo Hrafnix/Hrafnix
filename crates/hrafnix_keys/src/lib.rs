@@ -12,7 +12,8 @@
 //! Built-in component keys combine a plugin key, a component key, and an
 //! unsigned 32-bit version.
 //! Palette category keys combine a plugin key and a category identifier, without a version.
-//! Use `plugin_key!`, `builtin_component_key!`, and `palette_category_key!` for compile-time identifiers.
+//! Component paths combine one or more validated component keys joined with `/`.
+//! Use `plugin_key!`, `builtin_component_key!`, `palette_category_key!`, and `component_path!` for compile-time identifiers.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -42,6 +43,8 @@ pub mod builtin_component_key;
 pub(crate) mod common;
 /// Keys for components.
 pub mod component_key;
+/// Hierarchical paths of component keys.
+pub mod component_path;
 /// Keys for global objects.
 pub mod global_key;
 /// Composite keys for palette categories.
@@ -63,6 +66,7 @@ pub mod variable_key;
 
 pub use builtin_component_key::*;
 pub use component_key::*;
+pub use component_path::*;
 pub use global_key::*;
 pub use palette_category_key::*;
 pub use parameter_key::*;

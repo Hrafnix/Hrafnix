@@ -1,5 +1,5 @@
 use hrafnix_common::math::canonicalize_f64;
-use hrafnix_shareable_string::ShareableString;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_units::UnitId;
 use std::fmt;
 
@@ -72,6 +72,13 @@ impl ComputedTable {
     #[must_use]
     pub const fn column_count(&self) -> usize {
         self.keys.len()
+    }
+
+    /// Interns every column key in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        for key in &mut self.keys {
+            *key = store.launder(&*key);
+        }
     }
 }
 
@@ -175,6 +182,11 @@ impl ComputedTableWithUnits {
     pub const fn column_count(&self) -> usize {
         self.table.column_count()
     }
+
+    /// Interns every column key in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        self.table.launder(store);
+    }
 }
 
 /// Represents a computed item that can be a float, string, or table.
@@ -229,6 +241,22 @@ impl ComputedItem {
                 table.column_count()
             ),
             Self::Unit(unit) => format!("unit {}", unit.string_id()),
+        }
+    }
+
+    /// Interns every string in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        match self {
+            Self::String(value) | Self::Identifier(value) | Self::Path(value) => {
+                *value = store.launder(&*value);
+            }
+            Self::Table(table) => table.launder(store),
+            Self::TableWithUnits(table) => table.launder(store),
+            Self::Boolean(_)
+            | Self::Integer(_)
+            | Self::Float(_)
+            | Self::FloatWithUnit { .. }
+            | Self::Unit(_) => {}
         }
     }
 

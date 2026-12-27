@@ -6,3 +6,5 @@ mod diagnostics;
 pub mod model_file_loader;
 /// Builds a resolved [`hrafnix_domain::model_tree::Model`] from loaded model files.
 pub mod model_tree_builder;
+/// Flattens a resolved [`hrafnix_domain::model_tree::Model`] into a [`hrafnix_domain::model_tree_flattened::Model`].
+pub mod model_tree_flattener;

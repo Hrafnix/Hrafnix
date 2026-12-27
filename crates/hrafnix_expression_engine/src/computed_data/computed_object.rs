@@ -1,5 +1,5 @@
 use crate::computed_data::ComputedItem;
-use hrafnix_shareable_string::ShareableString;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::collections::BTreeMap;
 
 /// Represents computed Global data for an object, mapping field names
@@ -47,6 +47,11 @@ impl GlobalObjectComputedData {
     pub fn iter(&self) -> impl Iterator<Item = (&ShareableString, &ComputedItem)> {
         self.data.iter()
     }
+
+    /// Interns every key and string value in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        launder_data(&mut self.data, store);
+    }
 }
 
 /// Represents computed Parameter data for an object, mapping field names
@@ -82,6 +87,11 @@ impl ParameterObjectComputedData {
     /// Returns an iterator over the key-value pairs in the parameter object computed data.
     pub fn iter(&self) -> impl Iterator<Item = (&ShareableString, &ComputedItem)> {
         self.data.iter()
+    }
+
+    /// Interns every key and string value in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        launder_data(&mut self.data, store);
     }
 }
 
@@ -119,4 +129,20 @@ impl VariableObjectComputedData {
     pub fn iter(&self) -> impl Iterator<Item = (&ShareableString, &ComputedItem)> {
         self.data.iter()
     }
+
+    /// Interns every key and string value in `store` in place, preserving contents.
+    pub fn launder(&mut self, store: &SharedStringStore) {
+        launder_data(&mut self.data, store);
+    }
+}
+
+/// Interns every key and item of a computed object map in `store`.
+fn launder_data(data: &mut BTreeMap<ShareableString, ComputedItem>, store: &SharedStringStore) {
+    *data = std::mem::take(data)
+        .into_iter()
+        .map(|(key, mut item)| {
+            item.launder(store);
+            (store.launder(&key), item)
+        })
+        .collect();
 }
