@@ -1497,7 +1497,7 @@ fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
 }
 
 #[test]
-fn multiport_to_multiport_connections_satisfy_both_requirements() {
+fn multiport_to_multiport_connections_are_rejected_and_do_not_satisfy_requirements() {
     let directory = TestDirectory::new();
     let path = directory.create_subdir("models").join("multiports.hxm");
     for (multi, kind) in [
@@ -1518,6 +1518,18 @@ fn multiport_to_multiport_connections_satisfy_both_requirements() {
         }]);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
         let model = read_model_file(&directory.path, Utf8Path::new("multiports.hxm")).unwrap();
-        assert_eq!(model.validate(), Ok(()));
+        let errors = model.validate().unwrap_err();
+        let keys: Vec<&str> = errors
+            .iter()
+            .map(|error| error.translate_data().message_key().as_str())
+            .collect();
+        assert_eq!(
+            keys,
+            vec![
+                "files_connection_incompatible_ports",
+                "files_required_ports_unconnected",
+                "files_required_ports_unconnected",
+            ],
+        );
     }
 }

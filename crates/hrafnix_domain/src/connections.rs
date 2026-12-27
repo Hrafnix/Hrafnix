@@ -7,10 +7,14 @@ use crate::port::PortType;
 /// Signal inputs, including multiports, connect to matching signal outputs.
 /// Bidirectional signals connect to matching bidirectional signals. Power ports
 /// require the same physical domain, and Petri-net ports connect to each other.
-/// Single and multi variants are compatible within those families.
+/// Single and multi variants are compatible within those families, except that
+/// two multiports cannot connect directly to each other.
 /// Unknown types are never compatible.
 #[must_use]
 pub fn can_connect(first: PortType, second: PortType) -> bool {
+    if first.is_multi_port() && second.is_multi_port() {
+        return false;
+    }
     match (first, second) {
         (PortType::Input(first) | PortType::InputMulti(first), PortType::Output(second))
         | (PortType::Output(first), PortType::Input(second) | PortType::InputMulti(second))
@@ -102,6 +106,7 @@ mod tests {
             for &(second, second_domain) in &types {
                 let expected = first_domain != "unknown"
                     && first_domain == second_domain
+                    && !(first.is_multi_port() && second.is_multi_port())
                     && matches!(
                         (first.as_str(), second.as_str()),
                         ("input" | "input-multi", "output")
@@ -137,7 +142,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(compatible, 52);
+        assert_eq!(compatible, 44);
         assert_eq!(interface_matches_count, 44);
     }
 }

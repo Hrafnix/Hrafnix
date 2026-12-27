@@ -1448,7 +1448,6 @@ fn duplicate_connections_are_rejected_for_all_compatible_port_pairs() {
             ("input-multi", "signal", "output", "signal"),
             ("power", "hydraulic", "power", "hydraulic"),
             ("power-multi", "hydraulic", "power", "hydraulic"),
-            ("power-multi", "hydraulic", "power-multi", "hydraulic"),
             (
                 "bidirectional-signal",
                 "signal",
