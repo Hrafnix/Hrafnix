@@ -1,4 +1,4 @@
-use crate::port::PortType;
+use hrafnix_domain::port::PortType;
 use hrafnix_keys::PortKey;
 use hrafnix_shareable_string::SharedStringStore;
 

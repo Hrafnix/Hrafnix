@@ -25,11 +25,11 @@ pub use user_component::UserComponent;
 #[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::{BuiltInComponent, Component, Model, UserComponent};
-    use crate::source::ComponentSource;
     use hrafnix_datastore::definition::{
         ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey};
     use hrafnix_model_settings::default_model_global_settings;
     use hrafnix_shareable_string::SharedStringStore;

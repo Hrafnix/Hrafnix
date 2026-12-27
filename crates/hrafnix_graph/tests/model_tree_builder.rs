@@ -5,10 +5,10 @@
 mod common;
 
 use common::{COMPONENT, MODEL, ProjectDir, instance};
-use hrafnix_domain::model_tree::Component;
 use hrafnix_domain::port::PortType;
 use hrafnix_files::cache::FileCache;
 use hrafnix_graph::model_file_loader::ModelFileLoader;
+use hrafnix_graph::model_tree::Component;
 use hrafnix_graph::model_tree_builder::generate_model_tree;
 use hrafnix_message::path::Path;
 use hrafnix_shareable_string::SharedStringStore;

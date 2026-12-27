@@ -1,4 +1,4 @@
-use crate::constant::ConnectionEndpoint;
+use hrafnix_domain::constant::ConnectionEndpoint;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_shareable_string::SharedStringStore;
 

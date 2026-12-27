@@ -1,9 +1,9 @@
 use super::{Component, Connection, InterfaceComponent, Port};
-use crate::source::ComponentSource;
 use hrafnix_datastore::definition::{
     ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
 };
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::ComponentKey;
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt;

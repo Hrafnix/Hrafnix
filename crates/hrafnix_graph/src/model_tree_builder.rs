@@ -3,12 +3,12 @@ use crate::diagnostics::{
     source_cycle_error, source_stale_error,
 };
 use crate::model_file_loader::ModelFiles;
+use crate::model_tree::{
+    BuiltInComponent, Component, Connection, InterfaceComponent, Model, Port, UserComponent,
+};
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::registry;
 use hrafnix_common::paths::get_component_relative_path;
-use hrafnix_domain::model_tree::{
-    BuiltInComponent, Component, Connection, InterfaceComponent, Model, Port, UserComponent,
-};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::cache::CachedFile;
 use hrafnix_files::data::component::ComponentFile;

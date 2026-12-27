@@ -1,13 +1,11 @@
 use crate::diagnostics::builtin_unregistered_error;
+use crate::model_tree::{Component, Connection, InterfaceComponent, Model, Port};
+use crate::model_tree_flattened::{Component as FlatComponent, Endpoint, Model as FlatModel, Node};
 use hrafnix_built_in_registry::registry;
 use hrafnix_datastore::definition::{ConstraintObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_domain::connections::{can_connect, interface_matches};
 use hrafnix_domain::constant::ConnectionEndpoint;
-use hrafnix_domain::model_tree::{Component, Connection, InterfaceComponent, Model, Port};
-use hrafnix_domain::model_tree_flattened::{
-    Component as FlatComponent, Endpoint, Model as FlatModel, Node,
-};
 use hrafnix_domain::port::{PortCausality, PortType};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_expression_engine::prelude::{

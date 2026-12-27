@@ -1,8 +1,8 @@
 use crate::diagnostics::builtin_unregistered_error;
-use hrafnix_built_in_registry::registry;
-use hrafnix_domain::model_tree_flattened::{
+use crate::model_tree_flattened::{
     Component as FlatComponent, Endpoint as FlatEndpoint, Model as FlatModel, Node as FlatNode,
 };
+use hrafnix_built_in_registry::registry;
 use hrafnix_keys::ComponentPath;
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
@@ -122,11 +122,11 @@ fn object_path(path: &ComponentPath) -> Path {
 #[allow(clippy::unwrap_used, clippy::indexing_slicing)]
 mod tests {
     use super::*;
+    use crate::model_tree::Port;
     use hrafnix_datastore::definition::{
         NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
-    use hrafnix_domain::model_tree::Port;
     use hrafnix_domain::port::{PortType, SignalKind};
     use hrafnix_expression_engine::prelude::{
         ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,

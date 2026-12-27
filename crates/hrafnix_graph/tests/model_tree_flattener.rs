@@ -7,13 +7,13 @@ use hrafnix_datastore::definition::{
     VariableObjectDefinition,
 };
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
-use hrafnix_domain::model_tree::{
-    BuiltInComponent, Component, Connection, InterfaceComponent, Model, Port, UserComponent,
-};
-use hrafnix_domain::model_tree_flattened::{Endpoint as FlatEndpoint, Node};
 use hrafnix_domain::port::{PortCausality, PortType, PowerKind, SignalKind};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_expression_engine::ComputedItem;
+use hrafnix_graph::model_tree::{
+    BuiltInComponent, Component, Connection, InterfaceComponent, Model, Port, UserComponent,
+};
+use hrafnix_graph::model_tree_flattened::{Endpoint as FlatEndpoint, Node};
 use hrafnix_graph::model_tree_flattener::flatten_model_tree;
 use hrafnix_keys::{
     BuiltinComponentKey, ComponentKey, ComponentPath, PluginKey, PortKey, parameter_key,

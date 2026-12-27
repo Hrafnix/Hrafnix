@@ -14,11 +14,11 @@ pub use node::{Endpoint, Node};
 mod tests {
     use super::{Component, Endpoint, Model, Node};
     use crate::model_tree::Port;
-    use crate::port::{PortType, SignalKind};
     use hrafnix_datastore::definition::{
         NumberDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+    use hrafnix_domain::port::{PortType, SignalKind};
     use hrafnix_expression_engine::prelude::{
         ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
     };
