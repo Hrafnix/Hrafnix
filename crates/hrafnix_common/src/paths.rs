@@ -45,6 +45,12 @@ pub fn get_components_dir(project_path: &Utf8Path) -> Utf8PathBuf {
     project_path.join(COMPONENTS_DIR)
 }
 
+/// Returns the project-relative path for a component file (`components/<file_name>`).
+#[must_use]
+pub fn get_component_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{COMPONENTS_DIR}/{file_name}"))
+}
+
 /// Returns user component `.hxc` files in the project's components directory, sorted by path.
 #[must_use]
 pub fn get_component_files(project_path: &Utf8Path) -> Vec<Utf8PathBuf> {
@@ -67,6 +73,12 @@ pub fn get_component_files(project_path: &Utf8Path) -> Vec<Utf8PathBuf> {
 #[must_use]
 pub fn get_models_dir(project_path: &Utf8Path) -> Utf8PathBuf {
     project_path.join(MODELS_DIR)
+}
+
+/// Returns the project-relative path for a model file (`models/<file_name>`).
+#[must_use]
+pub fn get_model_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{MODELS_DIR}/{file_name}"))
 }
 
 /// Returns model `.hxm` files in the project's models directory, sorted by path.
@@ -97,8 +109,9 @@ pub fn get_manifest_file(project_path: &Utf8Path) -> Utf8PathBuf {
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::{
-        get_component_files, get_components_dir, get_data_dir, get_dependencies_dir,
-        get_hrafnix_dir, get_icons_dir, get_manifest_file, get_model_files, get_models_dir,
+        get_component_files, get_component_relative_path, get_components_dir, get_data_dir,
+        get_dependencies_dir, get_hrafnix_dir, get_icons_dir, get_manifest_file, get_model_files,
+        get_model_relative_path, get_models_dir,
     };
     use camino::{Utf8Path, Utf8PathBuf};
     use std::fs;
@@ -143,7 +156,15 @@ mod tests {
         assert_eq!(get_data_dir(root), root.join("data"));
         assert_eq!(get_icons_dir(root), root.join("data").join("icons"));
         assert_eq!(get_components_dir(root), root.join("components"));
+        assert_eq!(
+            get_component_relative_path(Utf8Path::new("sensor.hxc")),
+            Utf8Path::new("components/sensor.hxc")
+        );
         assert_eq!(get_models_dir(root), root.join("models"));
+        assert_eq!(
+            get_model_relative_path(Utf8Path::new("main.hxm")),
+            Utf8Path::new("models/main.hxm")
+        );
         assert_eq!(get_manifest_file(root), root.join("hrafnix.toml"));
     }
 
