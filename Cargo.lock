@@ -403,6 +403,7 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_datastore",
+ "hrafnix_expression_engine",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_model_settings",
