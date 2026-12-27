@@ -453,6 +453,7 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_built_in_registry",
+ "hrafnix_common",
  "hrafnix_domain",
  "hrafnix_files",
  "hrafnix_message",

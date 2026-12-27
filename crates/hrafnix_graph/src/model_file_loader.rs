@@ -1,5 +1,6 @@
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::registry;
+use hrafnix_common::paths::{get_component_relative_path, get_model_relative_path};
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::{
     cache::{CachedFile, FileCache},
@@ -106,7 +107,7 @@ impl ModelFiles {
                 };
                 let Some((child, file)) = self
                     .component_files
-                    .get_key_value(&component_relative_path(path))
+                    .get_key_value(&get_component_relative_path(path))
                 else {
                     continue;
                 };
@@ -146,7 +147,7 @@ impl ModelFiles {
                 ComponentSource::File { path } => {
                     if self
                         .component_files
-                        .get(&component_relative_path(path))
+                        .get(&get_component_relative_path(path))
                         .is_some_and(|file| {
                             file.file().interface_hash() != instance.interface_hash()
                         })
@@ -239,7 +240,7 @@ impl ModelFileLoader {
     ) -> Result<ModelFiles, Message> {
         project::validate_root_path(root_path)?;
         model::validate_file_name(model_file)?;
-        let model_relative_path = Utf8PathBuf::from(format!("models/{model_file}"));
+        let model_relative_path = get_model_relative_path(model_file);
         let model_file = self
             .file_cache
             .read_model_file(root_path, model_file)
@@ -286,7 +287,7 @@ impl ModelFileLoader {
                 ComponentSource::File { path } => {
                     component::validate_file_name(path)
                         .map_err(|error| attach_file_path_if_missing(error, parent_path))?;
-                    let relative_path = component_relative_path(path);
+                    let relative_path = get_component_relative_path(path);
                     if let Entry::Vacant(entry) = component_files.entry(relative_path.clone()) {
                         let file = self
                             .file_cache
@@ -314,11 +315,6 @@ impl ModelFileLoader {
         }
         Ok(())
     }
-}
-
-/// Builds the key used to store and look up a local component snapshot.
-fn component_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
-    Utf8PathBuf::from(format!("components/{file_name}"))
 }
 
 /// Attaches `file_path` to a diagnostic when the reader did not already set one.
