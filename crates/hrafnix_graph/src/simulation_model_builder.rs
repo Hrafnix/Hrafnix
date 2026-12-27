@@ -21,7 +21,9 @@ use std::collections::BTreeMap;
 ///
 /// Returns a [`MessageCollector`] if any component key is unregistered or fails to
 /// construct.
-pub fn build_simulation_model(model: &FlatModel) -> Result<SimulationModel, MessageCollector> {
+pub(crate) fn build_simulation_model(
+    model: &FlatModel,
+) -> Result<SimulationModel, MessageCollector> {
     build_simulation_model_from_lookup(model, |component| {
         registry::create_component(
             component.key(),
@@ -40,7 +42,8 @@ pub fn build_simulation_model(model: &FlatModel) -> Result<SimulationModel, Mess
 /// # Errors
 ///
 /// Returns a [`MessageCollector`] if `create_component` fails for any component.
-pub fn build_simulation_model_with<F>(
+#[cfg(test)]
+pub(crate) fn build_simulation_model_with<F>(
     model: &FlatModel,
     mut create_component: F,
 ) -> Result<SimulationModel, MessageCollector>

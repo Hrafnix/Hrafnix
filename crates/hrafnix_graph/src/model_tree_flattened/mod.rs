@@ -1,13 +1,13 @@
 /// Flattened built-in component nodes.
-pub mod component;
+pub(crate) mod component;
 /// Flattened root model snapshots.
-pub mod model;
+pub(crate) mod model;
 /// Shared simulation nodes and their attached endpoints.
-pub mod node;
+pub(crate) mod node;
 
-pub use component::Component;
-pub use model::Model;
-pub use node::{Endpoint, Node};
+pub(crate) use component::Component;
+pub(crate) use model::Model;
+pub(crate) use node::{Endpoint, Node};
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::unwrap_used)]

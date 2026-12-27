@@ -1,11 +1,13 @@
 use super::Port;
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
 use hrafnix_keys::{BuiltinComponentKey, ComponentKey};
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::ShareableString;
+#[cfg(test)]
+use hrafnix_shareable_string::SharedStringStore;
 
 /// A resolved immutable built-in component node within a model tree.
 #[derive(Debug, Clone, PartialEq)]
-pub struct BuiltInComponent {
+pub(crate) struct BuiltInComponent {
     /// Identifier within the containing document.
     id: ComponentKey,
     /// Plugin, component identifier, and built-in version.
@@ -21,7 +23,7 @@ pub struct BuiltInComponent {
 impl BuiltInComponent {
     /// Creates an immutable resolved built-in component node.
     #[must_use]
-    pub const fn new(
+    pub(crate) const fn new(
         id: ComponentKey,
         key: BuiltinComponentKey,
         display_name: ShareableString,
@@ -39,36 +41,31 @@ impl BuiltInComponent {
 
     /// Returns the component identifier within its parent document.
     #[must_use]
-    pub const fn id(&self) -> &ComponentKey {
+    pub(crate) const fn id(&self) -> &ComponentKey {
         &self.id
     }
 
     /// Returns the built-in component registry key.
     #[must_use]
-    pub const fn key(&self) -> &BuiltinComponentKey {
+    pub(crate) const fn key(&self) -> &BuiltinComponentKey {
         &self.key
-    }
-
-    /// Returns the name shown in diagnostics.
-    #[must_use]
-    pub const fn display_name(&self) -> &ShareableString {
-        &self.display_name
     }
 
     /// Returns ordered functional ports.
     #[must_use]
-    pub fn ports(&self) -> &[Port] {
+    pub(crate) fn ports(&self) -> &[Port] {
         &self.ports
     }
 
     /// Returns frozen parameter definitions and expressions.
     #[must_use]
-    pub const fn parameters(&self) -> &ParameterObjectFrozen {
+    pub(crate) const fn parameters(&self) -> &ParameterObjectFrozen {
         &self.parameters
     }
 
     /// Interns nested values without changing the component's contents.
-    pub fn launder(&mut self, store: &SharedStringStore) {
+    #[cfg(test)]
+    pub(crate) fn launder(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
         self.key.launder(store);
         self.display_name = store.launder(&self.display_name);
