@@ -17,6 +17,7 @@ hrafnix_expression_engine.workspace = true
 hrafnix_files.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
+hrafnix_simulation_types.workspace = true
 hrafnix_validation.workspace = true
 
 [dev-dependencies]

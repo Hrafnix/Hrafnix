@@ -8,3 +8,5 @@ pub mod model_file_loader;
 pub mod model_tree_builder;
 /// Flattens a resolved [`hrafnix_domain::model_tree::Model`] into a [`hrafnix_domain::model_tree_flattened::Model`].
 pub mod model_tree_flattener;
+/// Builds a [`hrafnix_simulation_types::SimulationModel`] from a [`hrafnix_domain::model_tree_flattened::Model`].
+pub mod simulation_model_builder;
