@@ -77,3 +77,20 @@ pub(crate) fn external_source_unresolved_error(
         instance_id,
     )
 }
+
+/// A local component file missing from the loaded snapshot.
+pub(crate) fn missing_component_file_error(
+    relative_path: &Utf8Path,
+    parent_path: &Path,
+    instance_id: &str,
+) -> Message {
+    MessageBuilder::new(
+        MessageLevel::Error,
+        MessageCategory::File,
+        "files_io_not_found",
+    )
+    .with_param("path", relative_path.as_str())
+    .with_file_path(Some(parent_path.clone()))
+    .with_object_path(Path::new(instance_id))
+    .build()
+}

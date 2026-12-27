@@ -4,3 +4,5 @@
 mod diagnostics;
 /// Loads a model and the local component files it references, directly or indirectly.
 pub mod model_file_loader;
+/// Builds a resolved [`hrafnix_domain::model_tree::Model`] from loaded model files.
+pub mod model_tree_builder;
