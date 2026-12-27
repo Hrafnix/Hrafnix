@@ -1,5 +1,6 @@
-use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
-use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::built_in_component_definition::{
+    BuiltInComponentDefinition, built_in_component_definition, unimplemented_component,
+};
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::compile_time::NumberConstraint;
@@ -56,4 +57,5 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         (32, 16),
         false
     ),],
+    create_component = unimplemented_component,
 );

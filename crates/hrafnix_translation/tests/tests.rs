@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 323] = [
+const TRANSLATION_KEYS: [&str; 324] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -56,6 +56,7 @@ const TRANSLATION_KEYS: [&str; 323] = [
     "built_in_registry_ball_screw_zero_lead",
     "built_in_registry_lookup_table_2d_invalid_grid",
     "built_in_registry_lookup_table_3d_invalid_grid",
+    "built_in_registry_simulation_not_implemented",
     "datastore_index_not_found",
     "datastore_key_conflict",
     "datastore_key_not_found",

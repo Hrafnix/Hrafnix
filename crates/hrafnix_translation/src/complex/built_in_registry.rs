@@ -269,4 +269,34 @@ pub(crate) fn add_built_in_registry_translation_map(
             ("ko", "전달 함수의 분모 계수 중 적어도 하나는 0이 아니어야 합니다"),
         ]),
     );
+    translation_map.set_translation_key(
+        "built_in_registry_simulation_not_implemented",
+        HashMap::from([
+            (
+                "en",
+                "Simulation implementation is not yet available for this component",
+            ),
+            ("zh", "该组件尚未提供仿真实现"),
+            (
+                "de",
+                "Für diese Komponente ist noch keine Simulationsimplementierung verfügbar",
+            ),
+            (
+                "es",
+                "La implementación de simulación aún no está disponible para este componente",
+            ),
+            (
+                "fr",
+                "L'implémentation de simulation n'est pas encore disponible pour ce composant",
+            ),
+            (
+                "ja",
+                "このコンポーネントのシミュレーション実装はまだ利用できません",
+            ),
+            (
+                "ko",
+                "이 구성 요소에 대한 시뮬레이션 구현이 아직 제공되지 않습니다",
+            ),
+        ]),
+    );
 }

@@ -1,4 +1,5 @@
 use crate::definitions::built_in_component_definition::built_in_component_definition;
+use crate::definitions::built_in_component_definition::unimplemented_component;
 use crate::definitions::icon_definition::icon_definition;
 use crate::prelude::BuiltInComponentDefinition;
 use hrafnix_domain::minimum_version::MinimumVersion;
@@ -19,4 +20,5 @@ pub(crate) static DEFINITION: BuiltInComponentDefinition = built_in_component_de
     hrafnix_datastore::const_variable_object!([]),
     icon_definition!("<svg></svg>", (32, 32)),
     [],
+    create_component = unimplemented_component,
 );

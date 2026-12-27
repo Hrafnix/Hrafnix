@@ -17,13 +17,38 @@ use hrafnix_expression_engine::prelude::{
     ConstraintMessages, ExpressionEngine, ParameterObjectComputedData, VariableObjectComputedData,
 };
 use hrafnix_keys::{ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey};
+use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
+use hrafnix_simulation_types::SimulationComponent;
 use std::borrow::Cow;
 
 /// Function that validates relationships between evaluated parameters and variables.
 pub type ConstraintCheckFn =
     fn(&ParameterObjectComputedData, &VariableObjectComputedData) -> Result<(), MessageCollector>;
+
+/// Function that constructs a [`SimulationComponent`] from evaluated parameters and variables.
+pub type CreateComponentFn = fn(
+    &ParameterObjectComputedData,
+    &VariableObjectComputedData,
+) -> Result<SimulationComponent, MessageCollector>;
+
+/// Placeholder factory for built-in components whose simulation implementation is not yet available.
+pub(crate) fn unimplemented_component(
+    _parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+) -> Result<SimulationComponent, MessageCollector> {
+    let mut errors = MessageCollector::new();
+    errors.push(
+        MessageBuilder::new(
+            MessageLevel::Error,
+            MessageCategory::Component,
+            "built_in_registry_simulation_not_implemented",
+        )
+        .build(),
+    );
+    Err(errors)
+}
 
 /// Static metadata shared by a built-in component version.
 #[derive(Debug)]
@@ -46,6 +71,8 @@ pub struct BuiltInComponentDefinition {
     icon: IconDefinition,
     /// Ports of the component.
     ports: &'static [PortDefinition],
+    /// Factory constructing the runtime simulation component from evaluated parameters and variables.
+    create_component: CreateComponentFn,
     /// Translation catalog keys for additional palette search terms.
     search_terms: &'static [&'static str],
     /// Advisory removal notice for the component or this version.
@@ -70,6 +97,7 @@ impl BuiltInComponentDefinition {
         variables: VariableObjectCompileTime,
         icon: IconDefinition,
         ports: &'static [PortDefinition],
+        create_component: CreateComponentFn,
         search_terms: &'static [&'static str],
         deprecation: Option<ComponentDeprecation>,
         constraints: ConstraintObjectCompileTime,
@@ -91,6 +119,7 @@ impl BuiltInComponentDefinition {
             variables,
             icon,
             ports,
+            create_component,
             search_terms,
             deprecation,
             constraints,
@@ -275,6 +304,20 @@ impl BuiltInComponentDefinition {
         }
         errors
     }
+
+    /// Creates the runtime [`SimulationComponent`] for this definition from evaluated
+    /// parameters and variables.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if component construction fails or is not yet implemented.
+    pub fn create_component(
+        &self,
+        parameters: &ParameterObjectComputedData,
+        variables: &VariableObjectComputedData,
+    ) -> Result<SimulationComponent, MessageCollector> {
+        (self.create_component)(parameters, variables)
+    }
 }
 
 /// Creates a [`BuiltInComponentDefinition`] from a component's static metadata.
@@ -295,6 +338,7 @@ impl BuiltInComponentDefinition {
 ///     variables,
 ///     icon,
 ///     ports,
+///     create_component = factory_fn,
 ///     // Optional:
 ///     search_terms = ["palette_search_example"],
 ///     deprecation = ComponentDeprecation::new(
@@ -323,6 +367,8 @@ impl BuiltInComponentDefinition {
 /// - `ports`: an array expression or `&'static [PortDefinition]` containing the
 ///   component's ports. Port identifiers must be unique and port locations must
 ///   fit within `icon.dimensions()`.
+/// - `create_component = ...`: [`CreateComponentFn`] constructing the runtime
+///   [`SimulationComponent`] from evaluated parameters and variables.
 /// - `search_terms = [...]` (optional): translation keys for additional search terms.
 ///   Defaults to an empty array.
 /// - `deprecation = ...` (optional): a [`ComponentDeprecation`] notice for the component
@@ -351,6 +397,7 @@ impl BuiltInComponentDefinition {
 ///         (0, 16),
 ///         true,
 ///     )],
+///     create_component = unimplemented_component,
 /// );
 ///
 /// assert_eq!(DEFINITION.key(), builtin_component_key!("builtin", "adder", 1));
@@ -368,7 +415,8 @@ macro_rules! built_in_component_definition {
         $parameters:expr,
         $variables:expr,
         $icon:expr,
-        [$($port:expr),* $(,)?]
+        [$($port:expr),* $(,)?],
+        create_component = $create_component:expr
         $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, deprecation = $deprecation:expr)?
         $(, constraints = [$($constraint:expr),* $(,)?])?
@@ -383,7 +431,8 @@ macro_rules! built_in_component_definition {
             $parameters,
             $variables,
             $icon,
-            &[$($port),*]
+            &[$($port),*],
+            create_component = $create_component
             $(, search_terms = [$($search_term),*])?
             $(, deprecation = $deprecation)?
             $(, constraints = [$($constraint),*])?
@@ -399,7 +448,8 @@ macro_rules! built_in_component_definition {
         $parameters:expr,
         $variables:expr,
         $icon:expr,
-        $ports:expr
+        $ports:expr,
+        create_component = $create_component:expr
         $(, search_terms = [$($search_term:expr),* $(,)?])?
         $(, deprecation = $deprecation:expr)?
         $(, constraints = [$($constraint:expr),* $(,)?])?
@@ -407,7 +457,7 @@ macro_rules! built_in_component_definition {
     ) => {
         const {
             use $crate::definitions::built_in_component_definition::{
-                BuiltInComponentDefinition, ConstraintCheckFn,
+                BuiltInComponentDefinition, ConstraintCheckFn, CreateComponentFn,
             };
             use $crate::definitions::component_deprecation::ComponentDeprecation;
             use $crate::definitions::icon_definition::IconDefinition;
@@ -422,6 +472,7 @@ macro_rules! built_in_component_definition {
             let icon: IconDefinition = $icon;
             let dimensions = icon.dimensions();
             let ports: &'static [PortDefinition] = $ports;
+            let create_component: CreateComponentFn = $create_component;
             let deprecation = {
                 let value: Option<ComponentDeprecation> = None;
                 $(
@@ -487,6 +538,7 @@ macro_rules! built_in_component_definition {
                 $variables,
                 icon,
                 ports,
+                create_component,
                 &[$($($search_term),*)?],
                 deprecation,
                 constraints,
@@ -532,6 +584,7 @@ mod tests {
         hrafnix_datastore::const_variable_object!([]),
         icon_definition!("<svg></svg>", (32, 32)),
         PORTS,
+        create_component = unimplemented_component,
     );
 
     #[test]
@@ -575,6 +628,7 @@ mod tests {
                     hrafnix_datastore::const_variable_object!([]),
                     icon_definition!("<svg></svg>", (32, 32)),
                     [],
+                    create_component = unimplemented_component,
                     deprecation = $notice,
                 )
             };
@@ -630,6 +684,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
         );
 
         assert_eq!(
@@ -710,6 +765,7 @@ mod tests {
             )]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
             check_constraints = check_nonzero_denominators,
         );
 
@@ -763,5 +819,91 @@ mod tests {
                 "expression_engine_evaluation_division_by_zero"
             );
         }
+    }
+
+    #[test]
+    fn create_component_invokes_declared_factory_and_reports_unimplemented() {
+        use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+        use hrafnix_datastore::{const_item, const_number};
+        use hrafnix_expression_engine::prelude::{
+            ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
+        };
+        use hrafnix_simulation_types::{
+            PortData, SignalComponent, SimulationComponentKind, SimulationContext,
+        };
+
+        #[derive(Debug)]
+        struct TestGain {
+            gain: f64,
+        }
+
+        impl SignalComponent for TestGain {
+            fn initialize(
+                &mut self,
+                _context: &SimulationContext,
+                _ports: &mut PortData,
+            ) -> Result<(), MessageCollector> {
+                Ok(())
+            }
+
+            fn simulate_one_timestep(
+                &mut self,
+                _context: &SimulationContext,
+                _ports: &mut PortData,
+            ) -> Result<(), MessageCollector> {
+                let _ = self.gain;
+                Ok(())
+            }
+        }
+
+        fn create_test_gain(
+            parameters: &ParameterObjectComputedData,
+            _variables: &VariableObjectComputedData,
+        ) -> Result<SimulationComponent, MessageCollector> {
+            let gain = number(parameters.get("p_gain"));
+            Ok(SimulationComponent::from_signal(TestGain { gain }))
+        }
+
+        static IMPLEMENTED_DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
+            builtin_component_key!("builtin", "test_gain", 1),
+            "Test Gain",
+            "Constructs a signal component from computed parameters.",
+            category = "math",
+            MinimumVersion::new(0, 1),
+            hrafnix_datastore::const_parameter_object!([(
+                "p_gain",
+                const_item!(number = const_number!("Gain", default = "2.5")),
+            )]),
+            hrafnix_datastore::const_variable_object!([]),
+            icon_definition!("<svg></svg>", (32, 32)),
+            [],
+            create_component = create_test_gain,
+        );
+
+        let engine = ExpressionEngine::new();
+        let parameters =
+            ParameterObjectFrozen::new(IMPLEMENTED_DEFINITION.parameters().into_definition());
+        let variables =
+            VariableObjectFrozen::new(IMPLEMENTED_DEFINITION.variables().into_definition());
+        let (parameters, messages) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
+        assert!(messages.is_empty(), "{messages:?}");
+        let (variables, messages) =
+            engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
+        assert!(messages.is_empty(), "{messages:?}");
+
+        let component = IMPLEMENTED_DEFINITION
+            .create_component(&parameters, &variables)
+            .unwrap();
+        assert_eq!(component.kind(), SimulationComponentKind::Signal);
+
+        let errors = V1_DEFINITION
+            .create_component(&parameters, &variables)
+            .unwrap_err();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(
+            errors.first().unwrap().translate_data().message_key(),
+            "built_in_registry_simulation_not_implemented"
+        );
     }
 }

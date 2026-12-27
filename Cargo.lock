@@ -354,6 +354,7 @@ dependencies = [
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
+ "hrafnix_simulation_types",
  "hrafnix_translation",
  "hrafnix_units",
  "unicode-normalization",
@@ -524,6 +525,13 @@ dependencies = [
  "hotpath",
  "parking_lot",
  "rustc-hash",
+]
+
+[[package]]
+name = "hrafnix_simulation_types"
+version = "0.1.0"
+dependencies = [
+ "hrafnix_message",
 ]
 
 [[package]]
