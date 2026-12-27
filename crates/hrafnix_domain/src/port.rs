@@ -1,9 +1,24 @@
+/// TLM causality of a physical power or Petri-net port.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PortCausality {
+    /// C-type port (computes effort / wave variables from flow).
+    C,
+    /// Q-type port (computes flow / state from wave variables).
+    Q,
+}
+
+impl PortCausality {
+    /// Every causality variant, in declaration order.
+    pub const ALL: [Self; 2] = [Self::C, Self::Q];
+}
+
 /// A connection role together with a domain supported by that role.
 ///
-/// Signal roles accept only [`SignalKind`], power roles accept only [`PowerKind`],
-/// and Petri-net roles carry discrete state and token flow. Component boundaries
-/// use the same concrete types. [`PortType::Unknown`] is a temporary in-memory
-/// placeholder that must be resolved before saving.
+/// Signal roles accept only [`SignalKind`], power roles accept only [`PowerKind`]
+/// with a [`PortCausality`], and Petri-net roles carry discrete state and token
+/// flow with a [`PortCausality`]. Component boundaries use the same concrete
+/// types. [`PortType::Unknown`] is a temporary in-memory placeholder that must
+/// be resolved before saving.
 ///
 /// A power domain cannot be used with a signal role:
 ///
@@ -16,17 +31,17 @@
 /// A signal domain cannot be used with a power role:
 ///
 /// ```compile_fail
-/// use hrafnix_domain::port::{PortType, SignalKind};
+/// use hrafnix_domain::port::{PortCausality, PortType, SignalKind};
 ///
-/// let _ = PortType::Power(SignalKind::Scalar);
+/// let _ = PortType::Power(SignalKind::Scalar, PortCausality::C);
 /// ```
 ///
 /// Petri-net connections are not physical power connections:
 ///
 /// ```compile_fail
-/// use hrafnix_domain::port::PortType;
+/// use hrafnix_domain::port::{PortCausality, PortType};
 ///
-/// let _ = PortType::Power(PortType::PetriNet);
+/// let _ = PortType::Power(PortType::PetriNet(PortCausality::C), PortCausality::C);
 /// ```
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PortType {
@@ -34,23 +49,51 @@ pub enum PortType {
     Input(SignalKind),
     /// Emits a signal.
     Output(SignalKind),
-    /// Exchanges physical power.
-    Power(PowerKind),
+    /// Exchanges physical power with the given TLM causality.
+    Power(PowerKind, PortCausality),
     /// Exchanges signals in both directions.
     BidirectionalSignal(SignalKind),
-    /// Contains multiple power subports.
-    PowerMulti(PowerKind),
+    /// Contains multiple power subports with the given TLM causality.
+    PowerMulti(PowerKind, PortCausality),
+    /// Observes a physical power node without imposing C or Q causality.
+    PowerRead(PowerKind),
     /// Contains multiple signal-input subports.
     InputMulti(SignalKind),
-    /// Exchanges discrete Petri-net state and token flow.
-    PetriNet,
-    /// Contains multiple Petri-net subports.
-    PetriNetMulti,
+    /// Exchanges discrete Petri-net state and token flow with the given TLM causality.
+    PetriNet(PortCausality),
+    /// Contains multiple Petri-net subports with the given TLM causality.
+    PetriNetMulti(PortCausality),
     /// A temporary untyped placeholder that fails validation and cannot be saved.
     Unknown,
 }
 
 impl PortType {
+    /// Returns whether each connection to this port gets its own subport.
+    #[must_use]
+    pub const fn is_multi_port(self) -> bool {
+        matches!(
+            self,
+            Self::PowerMulti(_, _) | Self::InputMulti(_) | Self::PetriNetMulti(_)
+        )
+    }
+
+    /// Returns the TLM causality of a physical power or Petri-net port.
+    #[must_use]
+    pub const fn causality(self) -> Option<PortCausality> {
+        match self {
+            Self::Power(_, causality)
+            | Self::PowerMulti(_, causality)
+            | Self::PetriNet(causality)
+            | Self::PetriNetMulti(causality) => Some(causality),
+            Self::Input(_)
+            | Self::Output(_)
+            | Self::BidirectionalSignal(_)
+            | Self::PowerRead(_)
+            | Self::InputMulti(_)
+            | Self::Unknown => None,
+        }
+    }
+
     /// Returns the stable string representation of this connection's role.
     ///
     /// `unknown` is reserved for the temporary placeholder, not saved files.
@@ -59,12 +102,17 @@ impl PortType {
         match self {
             Self::Input(_) => "input",
             Self::Output(_) => "output",
-            Self::Power(_) => "power",
+            Self::Power(_, PortCausality::C) => "power-c",
+            Self::Power(_, PortCausality::Q) => "power-q",
             Self::BidirectionalSignal(_) => "bidirectional-signal",
-            Self::PowerMulti(_) => "power-multi",
+            Self::PowerMulti(_, PortCausality::C) => "power-c-multi",
+            Self::PowerMulti(_, PortCausality::Q) => "power-q-multi",
+            Self::PowerRead(_) => "power-read",
             Self::InputMulti(_) => "input-multi",
-            Self::PetriNet => "petri-net",
-            Self::PetriNetMulti => "petri-net-multi",
+            Self::PetriNet(PortCausality::C) => "petri-net-c",
+            Self::PetriNet(PortCausality::Q) => "petri-net-q",
+            Self::PetriNetMulti(PortCausality::C) => "petri-net-c-multi",
+            Self::PetriNetMulti(PortCausality::Q) => "petri-net-q-multi",
             Self::Unknown => "unknown",
         }
     }
@@ -179,7 +227,7 @@ impl PowerKind {
 
 #[cfg(test)]
 mod tests {
-    use super::{PortType, PowerKind, SignalKind};
+    use super::{PortCausality, PortType, PowerKind, SignalKind};
 
     #[test]
     fn signal_identifiers_round_trip_only_within_signal_domains() {
@@ -222,15 +270,32 @@ mod tests {
         for (port_type, role) in [
             (PortType::Input(signal), "input"),
             (PortType::Output(signal), "output"),
-            (PortType::Power(power), "power"),
+            (PortType::Power(power, PortCausality::C), "power-c"),
+            (PortType::Power(power, PortCausality::Q), "power-q"),
             (
                 PortType::BidirectionalSignal(signal),
                 "bidirectional-signal",
             ),
-            (PortType::PowerMulti(power), "power-multi"),
+            (
+                PortType::PowerMulti(power, PortCausality::C),
+                "power-c-multi",
+            ),
+            (
+                PortType::PowerMulti(power, PortCausality::Q),
+                "power-q-multi",
+            ),
+            (PortType::PowerRead(power), "power-read"),
             (PortType::InputMulti(signal), "input-multi"),
-            (PortType::PetriNet, "petri-net"),
-            (PortType::PetriNetMulti, "petri-net-multi"),
+            (PortType::PetriNet(PortCausality::C), "petri-net-c"),
+            (PortType::PetriNet(PortCausality::Q), "petri-net-q"),
+            (
+                PortType::PetriNetMulti(PortCausality::C),
+                "petri-net-c-multi",
+            ),
+            (
+                PortType::PetriNetMulti(PortCausality::Q),
+                "petri-net-q-multi",
+            ),
             (PortType::Unknown, "unknown"),
         ] {
             assert_eq!(port_type.as_str(), role);

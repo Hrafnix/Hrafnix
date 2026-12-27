@@ -280,7 +280,7 @@ mod tests {
     };
     use hrafnix_domain::editable;
     use hrafnix_domain::minimum_version::MinimumVersion;
-    use hrafnix_domain::port::{PortType, PowerKind};
+    use hrafnix_domain::port::{PortCausality, PortType, PowerKind};
     use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{ParameterKey, PortKey, component_key, port_key};
     use hrafnix_shareable_string::SharedStringStore;
@@ -480,7 +480,7 @@ mod tests {
         Port::new(
             port_key!("flow").into(),
             "Flow".into(),
-            PortType::Power(PowerKind::Hydraulic),
+            PortType::Power(PowerKind::Hydraulic, PortCausality::C),
             PortGuiMetadata::new(PortLocation::new(0, 5)),
             true,
         )
@@ -606,7 +606,7 @@ mod tests {
         assert_eq!(Port::from(constant::Port::from(edited.clone())), original);
         edited.set_id(port_key!("outlet").into());
         edited.set_display_name("Outlet".into());
-        edited.set_port_type(PortType::Power(PowerKind::Pneumatic));
+        edited.set_port_type(PortType::Power(PowerKind::Pneumatic, PortCausality::Q));
         edited.set_required(false);
         edited
             .gui_metadata_mut()
@@ -614,7 +614,10 @@ mod tests {
         let updated = Port::from(constant::Port::from(edited));
         assert_eq!(updated.id().as_str(), "outlet");
         assert_eq!(updated.display_name(), "Outlet");
-        assert_eq!(updated.port_type(), PortType::Power(PowerKind::Pneumatic));
+        assert_eq!(
+            updated.port_type(),
+            PortType::Power(PowerKind::Pneumatic, PortCausality::Q)
+        );
         assert!(!updated.required());
         assert_eq!(updated.gui_metadata().location(), PortLocation::new(10, 5));
         assert!(original.required());

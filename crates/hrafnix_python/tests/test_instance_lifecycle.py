@@ -27,7 +27,7 @@ class InstanceLifecycleTests(unittest.TestCase):
         project.save()
         model = project.open_model("m.hxm")
         model.name = "Original"
-        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 0))
+        model.add_builtin_component("support", "mechanical", "force_source", (0, 0))
         model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         mass = model.component("mass")
         mass.parameters["p_mass"] = "4.0"
@@ -68,7 +68,7 @@ class InstanceLifecycleTests(unittest.TestCase):
         project.save()
         block = project.open_component("b.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.add_interface_component(InterfaceComponent("node", "anchor", (0, 0)))
         block.add_builtin_component("mass", "mechanical", "mass", (80, 0))
@@ -95,7 +95,7 @@ class InstanceLifecycleTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         project.save()
         model = project.open_model("m.hxm")
-        model.add_builtin_component("support", "mechanical", "fixed_support", (0, 0))
+        model.add_builtin_component("support", "mechanical", "force_source", (0, 0))
         model.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         mass = model.component("mass")
         mass.parameters["p_mass"] = "4.0"

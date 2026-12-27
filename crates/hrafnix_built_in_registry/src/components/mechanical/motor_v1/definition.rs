@@ -4,7 +4,7 @@ use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::{const_item, const_number};
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, PowerKind, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -44,7 +44,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "mechanical",
             "Attachment",
-            PortType::Power(PowerKind::RotationalMechanical),
+            PortType::Power(PowerKind::RotationalMechanical, PortCausality::C),
             (32, 16),
             true
         ),

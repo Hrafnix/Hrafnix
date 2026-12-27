@@ -3,7 +3,7 @@ use crate::definitions::built_in_component_definition::built_in_component_defini
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, PowerKind};
+use hrafnix_domain::port::{PortCausality, PortType, PowerKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -22,7 +22,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     [port_definition!(
         "electric",
         "Connection",
-        PortType::Power(PowerKind::Electric),
+        PortType::Power(PowerKind::Electric, PortCausality::C),
         (8, 0),
         true
     ),],

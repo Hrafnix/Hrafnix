@@ -3,7 +3,7 @@ use crate::definitions::built_in_component_definition::built_in_component_defini
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -23,7 +23,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "petri_net",
             "Connection",
-            PortType::PetriNetMulti,
+            PortType::PetriNetMulti(PortCausality::C),
             (0, 12),
             true
         ),

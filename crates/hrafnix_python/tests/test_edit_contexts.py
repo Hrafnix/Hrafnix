@@ -67,7 +67,7 @@ class EditContextTests(unittest.TestCase):
         # Verify component port and GUI metadata edit contexts commit cleanly.
         block = project.open_component("block.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         with block.edit_port("anchor") as port:
             port.display_name = "Mount"
@@ -243,7 +243,7 @@ class EditContextTests(unittest.TestCase):
 
         # Merge disjoint display_name and location edits on a port.
         for id in ("anchor", "other"):
-            doc.add_port(Port(id, id, "power", domain="translational_mechanical"))
+            doc.add_port(Port(id, id, "power-q", domain="translational_mechanical"))
         with doc.edit_port("anchor") as outer:
             outer.display_name = "Anchor"
             with doc.edit_port("anchor") as inner:

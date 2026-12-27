@@ -36,7 +36,7 @@ class ValidationFailureTests(unittest.TestCase):
         self.assertEqual(diagnostic.key, "files_required_ports_unconnected")
 
         # Connecting the required port clears the diagnostic.
-        model.add_builtin_component("support", "mechanical", "fixed_support", (80, 0))
+        model.add_builtin_component("support", "mechanical", "force_source", (80, 0))
         model.connect(("support", "mechanical"), ("mass", "a"))
         self.assertEqual(model.validate("structure"), [])
 
@@ -75,8 +75,8 @@ class ValidationFailureTests(unittest.TestCase):
         # Verify two distinct ports of one component pass save-scope validation.
         project = Project.create(self.root, "example")
         model = project.open_model("example.hxm")
-        model.add_builtin_component("mass", "mechanical", "mass", (0, 0))
-        model.connect(("mass", "a"), ("mass", "b"))
+        model.add_builtin_component("gain", "signal", "gain", (0, 0))
+        model.connect(("gain", "output"), ("gain", "input"))
         self.assertEqual(model.validate("save"), [])
 
     def test_duplicate_connection_rejected_at_connect(self):

@@ -23,7 +23,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "hydraulic",
             "Connection",
-            PortType::Power(PowerKind::Hydraulic),
+            PortType::PowerRead(PowerKind::Hydraulic),
             (0, 16),
             false
         ),

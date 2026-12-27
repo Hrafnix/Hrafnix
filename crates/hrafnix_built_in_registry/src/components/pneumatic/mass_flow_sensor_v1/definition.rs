@@ -24,7 +24,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "pneumatic",
             "Connection",
-            PortType::Power(PowerKind::Pneumatic),
+            PortType::PowerRead(PowerKind::Pneumatic),
             (0, 16),
             false
         ),

@@ -23,7 +23,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "electric",
             "Connection",
-            PortType::Power(PowerKind::Electric),
+            PortType::PowerRead(PowerKind::Electric),
             (0, 12),
             true
         ),

@@ -61,18 +61,28 @@ enum PortTypeWriter {
     Input,
     /// Emits a signal.
     Output,
-    /// Exchanges physical power.
-    Power,
+    /// Exchanges physical power with C-type causality.
+    PowerC,
+    /// Exchanges physical power with Q-type causality.
+    PowerQ,
     /// Exchanges signals in both directions.
     BidirectionalSignal,
-    /// Contains multiple power subports.
-    PowerMulti,
+    /// Contains multiple C-type power subports.
+    PowerCMulti,
+    /// Contains multiple Q-type power subports.
+    PowerQMulti,
+    /// Observes a physical power node without imposing C or Q causality.
+    PowerRead,
     /// Contains multiple signal-input subports.
     InputMulti,
-    /// Exchanges discrete Petri-net state and token flow.
-    PetriNet,
-    /// Contains multiple Petri-net subports.
-    PetriNetMulti,
+    /// Exchanges discrete Petri-net state and token flow with C-type causality.
+    PetriNetC,
+    /// Exchanges discrete Petri-net state and token flow with Q-type causality.
+    PetriNetQ,
+    /// Contains multiple C-type Petri-net subports.
+    PetriNetCMulti,
+    /// Contains multiple Q-type Petri-net subports.
+    PetriNetQMulti,
     /// A temporary placeholder that cannot be serialized.
     #[serde(serialize_with = "serialize_unknown_port")]
     Unknown,
@@ -80,15 +90,21 @@ enum PortTypeWriter {
 
 impl From<PortType> for PortTypeWriter {
     fn from(port_type: PortType) -> Self {
+        use hrafnix_domain::port::PortCausality;
         match port_type {
             PortType::Input(_) => Self::Input,
             PortType::Output(_) => Self::Output,
-            PortType::Power(_) => Self::Power,
+            PortType::Power(_, PortCausality::C) => Self::PowerC,
+            PortType::Power(_, PortCausality::Q) => Self::PowerQ,
             PortType::BidirectionalSignal(_) => Self::BidirectionalSignal,
-            PortType::PowerMulti(_) => Self::PowerMulti,
+            PortType::PowerMulti(_, PortCausality::C) => Self::PowerCMulti,
+            PortType::PowerMulti(_, PortCausality::Q) => Self::PowerQMulti,
+            PortType::PowerRead(_) => Self::PowerRead,
             PortType::InputMulti(_) => Self::InputMulti,
-            PortType::PetriNet => Self::PetriNet,
-            PortType::PetriNetMulti => Self::PetriNetMulti,
+            PortType::PetriNet(PortCausality::C) => Self::PetriNetC,
+            PortType::PetriNet(PortCausality::Q) => Self::PetriNetQ,
+            PortType::PetriNetMulti(PortCausality::C) => Self::PetriNetCMulti,
+            PortType::PetriNetMulti(PortCausality::Q) => Self::PetriNetQMulti,
             PortType::Unknown => Self::Unknown,
         }
     }
@@ -136,8 +152,10 @@ impl From<PortType> for PortDomainWriter {
             | PortType::Output(kind)
             | PortType::BidirectionalSignal(kind)
             | PortType::InputMulti(kind) => kind.into(),
-            PortType::Power(kind) | PortType::PowerMulti(kind) => kind.into(),
-            PortType::PetriNet | PortType::PetriNetMulti => Self::PetriNet,
+            PortType::Power(kind, _)
+            | PortType::PowerMulti(kind, _)
+            | PortType::PowerRead(kind) => kind.into(),
+            PortType::PetriNet(_) | PortType::PetriNetMulti(_) => Self::PetriNet,
             PortType::Unknown => Self::Unknown,
         }
     }
@@ -199,18 +217,38 @@ mod tests {
 
     #[test]
     fn all_port_types_and_boundary_locations_round_trip() {
+        use hrafnix_domain::port::PortCausality;
         for (port_type, name, kind) in [
             (PortType::Input(SignalKind::Scalar), "input", "signal"),
             (PortType::Output(SignalKind::Scalar), "output", "signal"),
-            (PortType::Power(PowerKind::Hydraulic), "power", "hydraulic"),
+            (
+                PortType::Power(PowerKind::Hydraulic, PortCausality::C),
+                "power-c",
+                "hydraulic",
+            ),
+            (
+                PortType::Power(PowerKind::Hydraulic, PortCausality::Q),
+                "power-q",
+                "hydraulic",
+            ),
             (
                 PortType::BidirectionalSignal(SignalKind::Scalar),
                 "bidirectional-signal",
                 "signal",
             ),
             (
-                PortType::PowerMulti(PowerKind::Hydraulic),
-                "power-multi",
+                PortType::PowerMulti(PowerKind::Hydraulic, PortCausality::C),
+                "power-c-multi",
+                "hydraulic",
+            ),
+            (
+                PortType::PowerMulti(PowerKind::Hydraulic, PortCausality::Q),
+                "power-q-multi",
+                "hydraulic",
+            ),
+            (
+                PortType::PowerRead(PowerKind::Hydraulic),
+                "power-read",
                 "hydraulic",
             ),
             (
@@ -218,8 +256,26 @@ mod tests {
                 "input-multi",
                 "signal",
             ),
-            (PortType::PetriNet, "petri-net", "petri_net"),
-            (PortType::PetriNetMulti, "petri-net-multi", "petri_net"),
+            (
+                PortType::PetriNet(PortCausality::C),
+                "petri-net-c",
+                "petri_net",
+            ),
+            (
+                PortType::PetriNet(PortCausality::Q),
+                "petri-net-q",
+                "petri_net",
+            ),
+            (
+                PortType::PetriNetMulti(PortCausality::C),
+                "petri-net-c-multi",
+                "petri_net",
+            ),
+            (
+                PortType::PetriNetMulti(PortCausality::Q),
+                "petri-net-q-multi",
+                "petri_net",
+            ),
         ] {
             for (width, height) in [(100, 50), (0, 0), (0, u16::MAX), (u16::MAX, 0)] {
                 for (x, y) in [(0, 0), (width, height), (width, 0), (0, height)] {
@@ -251,7 +307,13 @@ mod tests {
 
     #[test]
     fn all_supported_port_types_round_trip() {
-        let mut port_types = vec![PortType::PetriNet, PortType::PetriNetMulti];
+        use hrafnix_domain::port::PortCausality;
+        let mut port_types = vec![
+            PortType::PetriNet(PortCausality::C),
+            PortType::PetriNet(PortCausality::Q),
+            PortType::PetriNetMulti(PortCausality::C),
+            PortType::PetriNetMulti(PortCausality::Q),
+        ];
         for kind in [
             SignalKind::Scalar,
             SignalKind::NDimensional,
@@ -274,9 +336,15 @@ mod tests {
             PowerKind::Electric,
             PowerKind::PlanarMechanical,
         ] {
-            port_types.extend([PortType::Power(kind), PortType::PowerMulti(kind)]);
+            port_types.extend([
+                PortType::Power(kind, PortCausality::C),
+                PortType::Power(kind, PortCausality::Q),
+                PortType::PowerMulti(kind, PortCausality::C),
+                PortType::PowerMulti(kind, PortCausality::Q),
+                PortType::PowerRead(kind),
+            ]);
         }
-        assert_eq!(port_types.len(), 32);
+        assert_eq!(port_types.len(), 55);
         for port_type in port_types {
             let port = Port::new(
                 port_key!("node").into(),

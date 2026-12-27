@@ -194,10 +194,21 @@ mod tests {
             PortType::Output(SignalKind::TwoDimensional),
             PortType::BidirectionalSignal(SignalKind::ThreeDimensional),
             PortType::InputMulti(SignalKind::Scalar),
-            PortType::Power(PowerKind::Electric),
-            PortType::PowerMulti(PowerKind::HydraulicTemperature),
-            PortType::PetriNet,
-            PortType::PetriNetMulti,
+            PortType::Power(PowerKind::Electric, hrafnix_domain::port::PortCausality::C),
+            PortType::Power(PowerKind::Electric, hrafnix_domain::port::PortCausality::Q),
+            PortType::PowerMulti(
+                PowerKind::HydraulicTemperature,
+                hrafnix_domain::port::PortCausality::C,
+            ),
+            PortType::PowerMulti(
+                PowerKind::HydraulicTemperature,
+                hrafnix_domain::port::PortCausality::Q,
+            ),
+            PortType::PowerRead(PowerKind::Electric),
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::C),
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::Q),
+            PortType::PetriNetMulti(hrafnix_domain::port::PortCausality::C),
+            PortType::PetriNetMulti(hrafnix_domain::port::PortCausality::Q),
         );
 
         for (expected_type, port) in PORTS {

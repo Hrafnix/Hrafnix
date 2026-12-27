@@ -147,14 +147,17 @@
 //! (or the corresponding `destination_` fields). Interface placement affects only the file
 //! hash. Wiring also affects the external interface hash when it changes derived
 //! connection requirements. Models have no interface components.
-//! Interface-to-instance connections require the same role and domain. Component
-//! files cannot declare multi ports (`power-multi`, `input-multi`, or
-//! `petri-net-multi`), because each connection to a multiport gets its own subport
-//! and fixed internal wiring cannot provide one per outside connection; such ports
-//! are reported by validation. An exposed single port may instead attach to a
-//! nested multiport of the same role and domain (`power` to `power-multi`, `input`
-//! to `input-multi`, or `petri-net` to `petri-net-multi`), using one subport, and
-//! stays a single port from outside. Otherwise the types must be exactly equal.
+//! Interface-to-instance connections require the same role, causality, and domain.
+//! Component files cannot declare multi ports (`power-c-multi`, `power-q-multi`,
+//! `input-multi`, `petri-net-c-multi`, or `petri-net-q-multi`), because each
+//! connection to a multiport gets its own subport and fixed internal wiring
+//! cannot provide one per outside connection; such ports are reported by
+//! validation. An exposed single port may instead attach to a nested multiport
+//! of the same role, causality, and domain (`power-c` to `power-c-multi`,
+//! `power-q` to `power-q-multi`, `input` to `input-multi`, `petri-net-c` to
+//! `petri-net-c-multi`, or `petri-net-q` to `petri-net-q-multi`), using one
+//! subport, and stays a single port from outside. Otherwise the types must be
+//! exactly equal.
 //!
 //! ## GUI metadata and ports
 //!
@@ -191,7 +194,7 @@
 //! domain `kind`, and a required `gui_metadata` object containing a `location`
 //! object with unsigned 16-bit `x` and `y` drawing coordinates. Readers and writers
 //! cap `x` to the containing component's declared icon width and `y` to its height.
-//! For example, `{"id":"flow","display_name":"Flow","type":"power","kind":"hydraulic","required":false,"gui_metadata":{"location":{"x":0,"y":20}}}`.
+//! For example, `{"id":"flow","display_name":"Flow","type":"power-c","kind":"hydraulic","required":false,"gui_metadata":{"location":{"x":0,"y":20}}}`.
 //! Port display names are free-form strings without identifier validation.
 //! Connections and uniqueness checks continue to use IDs, not display names.
 //! Port names contribute to snapshot hashes and, for exposed component ports,
@@ -212,7 +215,8 @@
 //! `required` flag is derived from whether it belongs to a derived group; saved
 //! component port flags are replaced on read, never preserved.
 //! A compatible ordinary internal port on another instance can satisfy a
-//! requirement; loopback wiring between ports of the same instance cannot. An interface
+//! requirement; loopback wiring between ports of the same instance cannot, and
+//! passive `power-read` observer ports cannot satisfy required power ports. An interface
 //! alone defers it to the parent. Multiple exposed aliases form one alternative
 //! group, so connecting any one is sufficient. Only exposed ports that could be
 //! wired directly to the requiring port (the same type, or a single port for a
@@ -232,19 +236,23 @@
 //! Derivation permits at most 1,000,000 total candidate port entries before
 //! redundant groups are removed. Reads return a localized error before expanding
 //! aliases beyond this fixed limit; the saved group format is unchanged.
-//! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
-//! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
+//! Concrete roles are `input`, `output`, `power-c`, `power-q`,
+//! `bidirectional-signal`, `power-c-multi`, `power-q-multi`, `power-read`,
+//! `input-multi`, `petri-net-c`, `petri-net-q`, `petri-net-c-multi`, and
+//! `petri-net-q-multi`.
 //! Signal roles (`input`, `output`,
 //! `bidirectional-signal`, and `input-multi`) accept only `signal`, `signal_nd`,
-//! `signal_2d`, and `signal_3d`. Power roles (`power` and `power-multi`) accept
+//! `signal_2d`, and `signal_3d`. Power roles (`power-c`, `power-q`,
+//! `power-c-multi`, `power-q-multi`, and `power-read`) accept
 //! only `hydraulic`, `hydraulic_temperature`, `pneumatic`,
 //! `translational_mechanical`, `rotational_mechanical`, `electric`,
-//! and `planar_mechanical`. Petri-net roles (`petri-net` and `petri-net-multi`)
+//! and `planar_mechanical`. Petri-net roles (`petri-net-c`, `petri-net-q`,
+//! `petri-net-c-multi`, and `petri-net-q-multi`)
 //! accept only `petri_net`, representing discrete state and token flow rather
 //! than physical power. Component boundaries use these same concrete types;
 //! `system`, `empty`, and `modelica` are not supported.
-//! Petri-net ports formerly tagged `power` or `power-multi` are rejected; use
-//! `petri-net` or `petri-net-multi` respectively, retaining `kind: "petri_net"`.
+//! Unqualified `power`, `power-multi`, `petri-net`, and `petri-net-multi` roles
+//! are rejected; use the causality-qualified `-c`/`-q` roles or `power-read`.
 //! In memory, [`hrafnix_domain::port::PortType`] carries its supported domain;
 //! ports do not store a separate, freely interchangeable kind.
 //! [`hrafnix_domain::port::PortType::Unknown`] is a temporary placeholder.

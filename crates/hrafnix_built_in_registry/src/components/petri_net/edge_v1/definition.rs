@@ -4,7 +4,7 @@ use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::{const_boolean, const_item};
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -24,8 +24,20 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     hrafnix_datastore::const_variable_object!([]),
     icon_definition!(include_str!("edge.svg"), (32, 16)),
     [
-        port_definition!("a", "Left end", PortType::PetriNet, (0, 8), true),
-        port_definition!("b", "Right end", PortType::PetriNet, (32, 8), true),
+        port_definition!(
+            "a",
+            "Left end",
+            PortType::PetriNet(PortCausality::Q),
+            (0, 8),
+            true
+        ),
+        port_definition!(
+            "b",
+            "Right end",
+            PortType::PetriNet(PortCausality::Q),
+            (32, 8),
+            true
+        ),
         port_definition!(
             "event",
             "Event",

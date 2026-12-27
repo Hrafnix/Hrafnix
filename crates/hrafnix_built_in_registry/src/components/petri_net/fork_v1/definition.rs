@@ -4,7 +4,7 @@ use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::{const_boolean, const_item};
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
@@ -24,9 +24,27 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     hrafnix_datastore::const_variable_object!([]),
     icon_definition!(include_str!("fork.svg"), (32, 32)),
     [
-        port_definition!("in_port", "Input", PortType::PetriNet, (0, 16), true),
-        port_definition!("branch_1", "Branch 1", PortType::PetriNet, (32, 12), true),
-        port_definition!("branch_2", "Branch 2", PortType::PetriNet, (32, 20), true),
+        port_definition!(
+            "in_port",
+            "Input",
+            PortType::PetriNet(PortCausality::Q),
+            (0, 16),
+            true
+        ),
+        port_definition!(
+            "branch_1",
+            "Branch 1",
+            PortType::PetriNet(PortCausality::Q),
+            (32, 12),
+            true
+        ),
+        port_definition!(
+            "branch_2",
+            "Branch 2",
+            PortType::PetriNet(PortCausality::Q),
+            (32, 20),
+            true
+        ),
         port_definition!(
             "event",
             "Event",

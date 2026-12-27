@@ -75,18 +75,28 @@ enum PortTypeReaderV1 {
     Input,
     /// Emits a signal.
     Output,
-    /// Exchanges physical power.
-    Power,
+    /// Exchanges physical power with C-type causality.
+    PowerC,
+    /// Exchanges physical power with Q-type causality.
+    PowerQ,
     /// Exchanges signals in both directions.
     BidirectionalSignal,
-    /// Contains multiple power subports.
-    PowerMulti,
+    /// Contains multiple C-type power subports.
+    PowerCMulti,
+    /// Contains multiple Q-type power subports.
+    PowerQMulti,
+    /// Observes a physical power node without imposing C or Q causality.
+    PowerRead,
     /// Contains multiple signal-input subports.
     InputMulti,
-    /// Exchanges discrete Petri-net state and token flow.
-    PetriNet,
-    /// Contains multiple Petri-net subports.
-    PetriNetMulti,
+    /// Exchanges discrete Petri-net state and token flow with C-type causality.
+    PetriNetC,
+    /// Exchanges discrete Petri-net state and token flow with Q-type causality.
+    PetriNetQ,
+    /// Contains multiple C-type Petri-net subports.
+    PetriNetCMulti,
+    /// Contains multiple Q-type Petri-net subports.
+    PetriNetQMulti,
     /// A temporary placeholder retained for semantic validation.
     Unknown,
 }
@@ -94,18 +104,40 @@ enum PortTypeReaderV1 {
 impl PortTypeReaderV1 {
     /// Combines a role with its domain, rejecting unsupported pairs.
     fn try_into_port_type(self, kind: PortDomainReaderV1) -> Result<PortType, Message> {
+        use hrafnix_domain::port::PortCausality;
         let domain = kind.as_str();
         let port_type = match self {
             Self::Input => SignalKind::from_id(domain).map(PortType::Input),
             Self::Output => SignalKind::from_id(domain).map(PortType::Output),
-            Self::Power => PowerKind::from_id(domain).map(PortType::Power),
+            Self::PowerC => {
+                PowerKind::from_id(domain).map(|k| PortType::Power(k, PortCausality::C))
+            }
+            Self::PowerQ => {
+                PowerKind::from_id(domain).map(|k| PortType::Power(k, PortCausality::Q))
+            }
             Self::BidirectionalSignal => {
                 SignalKind::from_id(domain).map(PortType::BidirectionalSignal)
             }
-            Self::PowerMulti => PowerKind::from_id(domain).map(PortType::PowerMulti),
+            Self::PowerCMulti => {
+                PowerKind::from_id(domain).map(|k| PortType::PowerMulti(k, PortCausality::C))
+            }
+            Self::PowerQMulti => {
+                PowerKind::from_id(domain).map(|k| PortType::PowerMulti(k, PortCausality::Q))
+            }
+            Self::PowerRead => PowerKind::from_id(domain).map(PortType::PowerRead),
             Self::InputMulti => SignalKind::from_id(domain).map(PortType::InputMulti),
-            Self::PetriNet => (domain == "petri_net").then_some(PortType::PetriNet),
-            Self::PetriNetMulti => (domain == "petri_net").then_some(PortType::PetriNetMulti),
+            Self::PetriNetC => {
+                (domain == "petri_net").then_some(PortType::PetriNet(PortCausality::C))
+            }
+            Self::PetriNetQ => {
+                (domain == "petri_net").then_some(PortType::PetriNet(PortCausality::Q))
+            }
+            Self::PetriNetCMulti => {
+                (domain == "petri_net").then_some(PortType::PetriNetMulti(PortCausality::C))
+            }
+            Self::PetriNetQMulti => {
+                (domain == "petri_net").then_some(PortType::PetriNetMulti(PortCausality::Q))
+            }
             Self::Unknown => (domain == "unknown").then_some(PortType::Unknown),
         };
         port_type.ok_or_else(|| invalid_port_kind_error(self.as_str(), domain))
@@ -116,12 +148,17 @@ impl PortTypeReaderV1 {
         match self {
             Self::Input => "input",
             Self::Output => "output",
-            Self::Power => "power",
+            Self::PowerC => "power-c",
+            Self::PowerQ => "power-q",
             Self::BidirectionalSignal => "bidirectional-signal",
-            Self::PowerMulti => "power-multi",
+            Self::PowerCMulti => "power-c-multi",
+            Self::PowerQMulti => "power-q-multi",
+            Self::PowerRead => "power-read",
             Self::InputMulti => "input-multi",
-            Self::PetriNet => "petri-net",
-            Self::PetriNetMulti => "petri-net-multi",
+            Self::PetriNetC => "petri-net-c",
+            Self::PetriNetQ => "petri-net-q",
+            Self::PetriNetCMulti => "petri-net-c-multi",
+            Self::PetriNetQMulti => "petri-net-q-multi",
             Self::Unknown => "unknown",
         }
     }
@@ -344,8 +381,19 @@ mod tests {
     #[test]
     fn port_type_kind_matrix_accepts_only_supported_combinations() {
         let signal_roles = ["input", "output", "bidirectional-signal", "input-multi"];
-        let power_roles = ["power", "power-multi"];
-        let petri_net_roles = ["petri-net", "petri-net-multi"];
+        let power_roles = [
+            "power-c",
+            "power-q",
+            "power-c-multi",
+            "power-q-multi",
+            "power-read",
+        ];
+        let petri_net_roles = [
+            "petri-net-c",
+            "petri-net-q",
+            "petri-net-c-multi",
+            "petri-net-q-multi",
+        ];
         let mut accepted = 0;
         let mut rejected = 0;
         for (kind, roles) in [
@@ -366,12 +414,17 @@ mod tests {
             for role in [
                 "input",
                 "output",
-                "power",
+                "power-c",
+                "power-q",
                 "bidirectional-signal",
-                "power-multi",
+                "power-c-multi",
+                "power-q-multi",
+                "power-read",
                 "input-multi",
-                "petri-net",
-                "petri-net-multi",
+                "petri-net-c",
+                "petri-net-q",
+                "petri-net-c-multi",
+                "petri-net-q-multi",
                 "unknown",
             ] {
                 let mut value = port_json();
@@ -385,10 +438,12 @@ mod tests {
                         | PortType::Output(domain)
                         | PortType::BidirectionalSignal(domain)
                         | PortType::InputMulti(domain) => assert_eq!(domain.as_str(), kind),
-                        PortType::Power(domain) | PortType::PowerMulti(domain) => {
+                        PortType::Power(domain, _)
+                        | PortType::PowerMulti(domain, _)
+                        | PortType::PowerRead(domain) => {
                             assert_eq!(domain.as_str(), kind);
                         }
-                        PortType::PetriNet | PortType::PetriNetMulti => {
+                        PortType::PetriNet(_) | PortType::PetriNetMulti(_) => {
                             assert_eq!(kind, "petri_net");
                         }
                         PortType::Unknown => assert_eq!(kind, "unknown"),
@@ -412,7 +467,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((accepted, rejected), (33, 84));
+        assert_eq!((accepted, rejected), (56, 126));
     }
 
     #[test]

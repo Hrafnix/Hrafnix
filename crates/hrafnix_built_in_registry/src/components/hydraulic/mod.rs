@@ -226,14 +226,17 @@ mod tests {
             &volume_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) = port.port_type() {
+                if let PortType::Power(kind, _) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::Hydraulic);
                 }
             }
         }
         assert_eq!(
             fixed_displacement_motor_v1::DEFINITION.ports()[2].port_type(),
-            PortType::Power(PowerKind::RotationalMechanical)
+            PortType::Power(
+                PowerKind::RotationalMechanical,
+                hrafnix_domain::port::PortCausality::Q
+            )
         );
         for definition in [&cylinder_v1::DEFINITION, &symmetric_cylinder_v1::DEFINITION] {
             let [first, second, rod] = definition.ports() else {
@@ -242,20 +245,26 @@ mod tests {
             for chamber in [first, second] {
                 assert_eq!(
                     chamber.port_type(),
-                    PortType::PowerMulti(PowerKind::Hydraulic)
+                    PortType::PowerMulti(
+                        PowerKind::Hydraulic,
+                        hrafnix_domain::port::PortCausality::C
+                    )
                 );
                 assert!(chamber.required());
             }
             assert_eq!(
                 rod.port_type(),
-                PortType::Power(PowerKind::TranslationalMechanical)
+                PortType::Power(
+                    PowerKind::TranslationalMechanical,
+                    hrafnix_domain::port::PortCausality::C
+                )
             );
         }
         let hydraulic_port = check_valve_v1::DEFINITION.ports()[0].port_type();
         let rotational_port = fixed_displacement_motor_v1::DEFINITION.ports()[2].port_type();
         assert!(can_connect(
             hydraulic_port,
-            check_valve_v1::DEFINITION.ports()[1].port_type()
+            volume_v1::DEFINITION.ports()[0].port_type()
         ));
         assert!(!can_connect(hydraulic_port, rotational_port));
         assert!(can_connect(
@@ -285,7 +294,7 @@ mod tests {
             let ports = definition.ports();
             let mut taps = ports
                 .iter()
-                .filter(|port| port.port_type() == PortType::Power(PowerKind::Hydraulic))
+                .filter(|port| port.port_type() == PortType::PowerRead(PowerKind::Hydraulic))
                 .peekable();
             assert!(taps.peek().is_some());
             assert!(taps.all(|port| !port.required()));
@@ -303,7 +312,10 @@ mod tests {
             let [port] = definition.ports() else {
                 panic!("sources and tanks should have exactly one port");
             };
-            assert_eq!(port.port_type(), PortType::Power(PowerKind::Hydraulic));
+            assert!(matches!(
+                port.port_type(),
+                PortType::Power(PowerKind::Hydraulic, _)
+            ));
             assert!(port.required());
             assert!(definition.parameters().count() > 0);
         }

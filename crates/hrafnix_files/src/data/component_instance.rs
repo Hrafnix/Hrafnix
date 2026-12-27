@@ -454,7 +454,7 @@ pub(crate) mod tests {
         dimension::Dimension, metadata_gui::GuiMetadata, position::Position, rotation::Rotation,
     };
     use hrafnix_domain::minimum_version::MinimumVersion;
-    use hrafnix_domain::port::{PortType, PowerKind};
+    use hrafnix_domain::port::{PortCausality, PortType, PowerKind};
     use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{ParameterKey, PortKey, component_key, port_key};
     use std::collections::BTreeMap;
@@ -501,7 +501,7 @@ pub(crate) mod tests {
         Port::new(
             id,
             "Flow".into(),
-            PortType::Power(PowerKind::Hydraulic),
+            PortType::Power(PowerKind::Hydraulic, PortCausality::C),
             PortGuiMetadata::new(PortLocation::new(0, 5)),
             required,
         )

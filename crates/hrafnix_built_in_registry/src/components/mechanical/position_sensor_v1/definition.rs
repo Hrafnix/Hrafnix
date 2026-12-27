@@ -24,7 +24,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "mechanical",
             "Attachment",
-            PortType::Power(PowerKind::TranslationalMechanical),
+            PortType::PowerRead(PowerKind::TranslationalMechanical),
             (0, 16),
             false
         ),
