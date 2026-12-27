@@ -166,7 +166,9 @@ fn update_ports_hash(hasher: &mut blake3::Hasher, ports: &[Port]) {
             | PortType::Output(kind)
             | PortType::BidirectionalSignal(kind)
             | PortType::InputMulti(kind) => kind.as_str(),
-            PortType::Power(kind) | PortType::PowerMulti(kind) => kind.as_str(),
+            PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
+                kind.as_str()
+            }
             PortType::PetriNet | PortType::PetriNetMulti => "petri_net",
             PortType::Unknown => "unknown",
         };
@@ -329,5 +331,6 @@ const fn port_type_discriminant(port_type: PortType) -> u8 {
         PortType::PetriNet => 7,
         PortType::PetriNetMulti => 8,
         PortType::Unknown => 9,
+        PortType::PowerRead(_) => 13,
     }
 }

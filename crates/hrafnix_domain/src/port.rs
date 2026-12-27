@@ -40,6 +40,8 @@ pub enum PortType {
     BidirectionalSignal(SignalKind),
     /// Contains multiple power subports.
     PowerMulti(PowerKind),
+    /// Observes a physical power node without imposing power causality.
+    PowerRead(PowerKind),
     /// Contains multiple signal-input subports.
     InputMulti(SignalKind),
     /// Exchanges discrete Petri-net state and token flow.
@@ -71,6 +73,7 @@ impl PortType {
             Self::Power(_) => "power",
             Self::BidirectionalSignal(_) => "bidirectional-signal",
             Self::PowerMulti(_) => "power-multi",
+            Self::PowerRead(_) => "power-read",
             Self::InputMulti(_) => "input-multi",
             Self::PetriNet => "petri-net",
             Self::PetriNetMulti => "petri-net-multi",
@@ -237,6 +240,7 @@ mod tests {
                 "bidirectional-signal",
             ),
             (PortType::PowerMulti(power), "power-multi"),
+            (PortType::PowerRead(power), "power-read"),
             (PortType::InputMulti(signal), "input-multi"),
             (PortType::PetriNet, "petri-net"),
             (PortType::PetriNetMulti, "petri-net-multi"),

@@ -117,7 +117,7 @@ mod tests {
             &volume_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) = port.port_type() {
+                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::Pneumatic);
                 }
             }
@@ -150,7 +150,7 @@ mod tests {
             let [power, output] = definition.ports() else {
                 panic!("sensors should have exactly two ports");
             };
-            assert_eq!(power.port_type(), PortType::Power(PowerKind::Pneumatic));
+            assert_eq!(power.port_type(), PortType::PowerRead(PowerKind::Pneumatic));
             assert!(!power.required());
             assert_eq!(output.port_type(), PortType::Output(SignalKind::Scalar));
             assert!(!output.required());

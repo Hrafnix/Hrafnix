@@ -393,7 +393,9 @@ pub(super) const fn port_domain(port_type: PortType) -> Option<&'static str> {
         | PortType::Output(kind)
         | PortType::BidirectionalSignal(kind)
         | PortType::InputMulti(kind) => Some(kind.as_str()),
-        PortType::Power(kind) | PortType::PowerMulti(kind) => Some(kind.as_str()),
+        PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
+            Some(kind.as_str())
+        }
         PortType::PetriNet | PortType::PetriNetMulti | PortType::Unknown => None,
     }
 }
@@ -404,7 +406,9 @@ fn role_domains(role: &str) -> Option<Vec<&'static str>> {
         "input" | "output" | "bidirectional-signal" | "input-multi" => {
             Some(SignalKind::ALL.iter().map(|kind| kind.as_str()).collect())
         }
-        "power" | "power-multi" => Some(PowerKind::ALL.iter().map(|kind| kind.as_str()).collect()),
+        "power" | "power-multi" | "power-read" => {
+            Some(PowerKind::ALL.iter().map(|kind| kind.as_str()).collect())
+        }
         "petri-net" | "petri-net-multi" => Some(Vec::new()),
         _ => None,
     }
@@ -445,6 +449,7 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
         "input-multi" => Ok(PortType::InputMulti(parse_signal()?)),
         "power" => Ok(PortType::Power(parse_power()?)),
         "power-multi" => Ok(PortType::PowerMulti(parse_power()?)),
+        "power-read" => Ok(PortType::PowerRead(parse_power()?)),
         "petri-net" => {
             if domain.is_some() {
                 return Err(PyValueError::new_err(
@@ -463,7 +468,8 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
         }
         _ => Err(PyValueError::new_err(format!(
             "unknown port role '{role}' (expected one of: input, output, power, \
-             bidirectional-signal, power-multi, input-multi, petri-net, petri-net-multi)"
+             bidirectional-signal, power-multi, power-read, input-multi, petri-net, \
+             petri-net-multi)"
         ))),
     }
 }

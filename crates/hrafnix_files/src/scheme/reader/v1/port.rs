@@ -81,6 +81,8 @@ enum PortTypeReaderV1 {
     BidirectionalSignal,
     /// Contains multiple power subports.
     PowerMulti,
+    /// Observes a physical power node without imposing power causality.
+    PowerRead,
     /// Contains multiple signal-input subports.
     InputMulti,
     /// Exchanges discrete Petri-net state and token flow.
@@ -103,6 +105,7 @@ impl PortTypeReaderV1 {
                 SignalKind::from_id(domain).map(PortType::BidirectionalSignal)
             }
             Self::PowerMulti => PowerKind::from_id(domain).map(PortType::PowerMulti),
+            Self::PowerRead => PowerKind::from_id(domain).map(PortType::PowerRead),
             Self::InputMulti => SignalKind::from_id(domain).map(PortType::InputMulti),
             Self::PetriNet => (domain == "petri_net").then_some(PortType::PetriNet),
             Self::PetriNetMulti => (domain == "petri_net").then_some(PortType::PetriNetMulti),
@@ -119,6 +122,7 @@ impl PortTypeReaderV1 {
             Self::Power => "power",
             Self::BidirectionalSignal => "bidirectional-signal",
             Self::PowerMulti => "power-multi",
+            Self::PowerRead => "power-read",
             Self::InputMulti => "input-multi",
             Self::PetriNet => "petri-net",
             Self::PetriNetMulti => "petri-net-multi",
@@ -344,7 +348,7 @@ mod tests {
     #[test]
     fn port_type_kind_matrix_accepts_only_supported_combinations() {
         let signal_roles = ["input", "output", "bidirectional-signal", "input-multi"];
-        let power_roles = ["power", "power-multi"];
+        let power_roles = ["power", "power-multi", "power-read"];
         let petri_net_roles = ["petri-net", "petri-net-multi"];
         let mut accepted = 0;
         let mut rejected = 0;
@@ -369,6 +373,7 @@ mod tests {
                 "power",
                 "bidirectional-signal",
                 "power-multi",
+                "power-read",
                 "input-multi",
                 "petri-net",
                 "petri-net-multi",
@@ -385,7 +390,9 @@ mod tests {
                         | PortType::Output(domain)
                         | PortType::BidirectionalSignal(domain)
                         | PortType::InputMulti(domain) => assert_eq!(domain.as_str(), kind),
-                        PortType::Power(domain) | PortType::PowerMulti(domain) => {
+                        PortType::Power(domain)
+                        | PortType::PowerMulti(domain)
+                        | PortType::PowerRead(domain) => {
                             assert_eq!(domain.as_str(), kind);
                         }
                         PortType::PetriNet | PortType::PetriNetMulti => {
@@ -412,7 +419,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!((accepted, rejected), (33, 84));
+        assert_eq!((accepted, rejected), (40, 90));
     }
 
     #[test]

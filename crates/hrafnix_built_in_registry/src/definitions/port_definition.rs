@@ -196,6 +196,7 @@ mod tests {
             PortType::InputMulti(SignalKind::Scalar),
             PortType::Power(PowerKind::Electric),
             PortType::PowerMulti(PowerKind::HydraulicTemperature),
+            PortType::PowerRead(PowerKind::Electric),
             PortType::PetriNet,
             PortType::PetriNetMulti,
         );

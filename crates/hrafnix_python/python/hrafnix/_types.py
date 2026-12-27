@@ -31,6 +31,7 @@ PortRole = Literal[
     "power",
     "bidirectional-signal",
     "power-multi",
+    "power-read",
     "input-multi",
     "petri-net",
     "petri-net-multi",

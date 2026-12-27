@@ -67,6 +67,8 @@ enum PortTypeWriter {
     BidirectionalSignal,
     /// Contains multiple power subports.
     PowerMulti,
+    /// Observes a physical power node without imposing power causality.
+    PowerRead,
     /// Contains multiple signal-input subports.
     InputMulti,
     /// Exchanges discrete Petri-net state and token flow.
@@ -86,6 +88,7 @@ impl From<PortType> for PortTypeWriter {
             PortType::Power(_) => Self::Power,
             PortType::BidirectionalSignal(_) => Self::BidirectionalSignal,
             PortType::PowerMulti(_) => Self::PowerMulti,
+            PortType::PowerRead(_) => Self::PowerRead,
             PortType::InputMulti(_) => Self::InputMulti,
             PortType::PetriNet => Self::PetriNet,
             PortType::PetriNetMulti => Self::PetriNetMulti,
@@ -136,7 +139,9 @@ impl From<PortType> for PortDomainWriter {
             | PortType::Output(kind)
             | PortType::BidirectionalSignal(kind)
             | PortType::InputMulti(kind) => kind.into(),
-            PortType::Power(kind) | PortType::PowerMulti(kind) => kind.into(),
+            PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
+                kind.into()
+            }
             PortType::PetriNet | PortType::PetriNetMulti => Self::PetriNet,
             PortType::Unknown => Self::Unknown,
         }
@@ -214,6 +219,11 @@ mod tests {
                 "hydraulic",
             ),
             (
+                PortType::PowerRead(PowerKind::Hydraulic),
+                "power-read",
+                "hydraulic",
+            ),
+            (
                 PortType::InputMulti(SignalKind::Scalar),
                 "input-multi",
                 "signal",
@@ -274,9 +284,13 @@ mod tests {
             PowerKind::Electric,
             PowerKind::PlanarMechanical,
         ] {
-            port_types.extend([PortType::Power(kind), PortType::PowerMulti(kind)]);
+            port_types.extend([
+                PortType::Power(kind),
+                PortType::PowerMulti(kind),
+                PortType::PowerRead(kind),
+            ]);
         }
-        assert_eq!(port_types.len(), 32);
+        assert_eq!(port_types.len(), 39);
         for port_type in port_types {
             let port = Port::new(
                 port_key!("node").into(),

@@ -226,7 +226,7 @@ mod tests {
             &volume_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) = port.port_type() {
+                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::Hydraulic);
                 }
             }
@@ -285,7 +285,7 @@ mod tests {
             let ports = definition.ports();
             let mut taps = ports
                 .iter()
-                .filter(|port| port.port_type() == PortType::Power(PowerKind::Hydraulic))
+                .filter(|port| port.port_type() == PortType::PowerRead(PowerKind::Hydraulic))
                 .peekable();
             assert!(taps.peek().is_some());
             assert!(taps.all(|port| !port.required()));

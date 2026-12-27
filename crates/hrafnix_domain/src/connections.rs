@@ -6,9 +6,11 @@ use crate::port::PortType;
 ///
 /// Signal inputs, including multiports, connect to matching signal outputs.
 /// Bidirectional signals connect to matching bidirectional signals. Power ports
-/// require the same physical domain, and Petri-net ports connect to each other.
-/// Single and multi variants are compatible within those families, except that
-/// two multiports cannot connect directly to each other.
+/// require the same physical domain, [`PortType::PowerRead`] observer ports
+/// connect to any single or multi power port of the same physical domain, and
+/// Petri-net ports connect to each other. Single and multi variants are
+/// compatible within those families, except that two multiports cannot connect
+/// directly to each other.
 /// Unknown types are never compatible.
 #[must_use]
 pub fn can_connect(first: PortType, second: PortType) -> bool {
@@ -25,6 +27,10 @@ pub fn can_connect(first: PortType, second: PortType) -> bool {
             PortType::Power(first) | PortType::PowerMulti(first),
             PortType::Power(second) | PortType::PowerMulti(second),
         ) => first == second,
+        (PortType::PowerRead(first), PortType::Power(second) | PortType::PowerMulti(second))
+        | (PortType::Power(first) | PortType::PowerMulti(first), PortType::PowerRead(second)) => {
+            first == second
+        }
         (
             PortType::PetriNet | PortType::PetriNetMulti,
             PortType::PetriNet | PortType::PetriNetMulti,
@@ -91,6 +97,7 @@ mod tests {
             types.extend([
                 (PortType::Power(kind), id),
                 (PortType::PowerMulti(kind), id),
+                (PortType::PowerRead(kind), id),
             ]);
         }
         types
@@ -99,7 +106,7 @@ mod tests {
     #[test]
     fn all_type_pairs_have_exact_compatibility_and_interface_matching() {
         let types = all_port_types();
-        assert_eq!(types.len(), 33);
+        assert_eq!(types.len(), 40);
         let mut compatible = 0;
         let mut interface_matches_count = 0;
         for &(first, first_domain) in &types {
@@ -113,6 +120,8 @@ mod tests {
                             | ("output", "input" | "input-multi")
                             | ("bidirectional-signal", "bidirectional-signal")
                             | ("power" | "power-multi", "power" | "power-multi")
+                            | ("power-read", "power" | "power-multi")
+                            | ("power" | "power-multi", "power-read")
                             | (
                                 "petri-net" | "petri-net-multi",
                                 "petri-net" | "petri-net-multi"
@@ -142,7 +151,7 @@ mod tests {
                 }
             }
         }
-        assert_eq!(compatible, 44);
-        assert_eq!(interface_matches_count, 44);
+        assert_eq!(compatible, 72);
+        assert_eq!(interface_matches_count, 51);
     }
 }

@@ -971,6 +971,12 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             "hydraulic",
         ),
         (
+            PortType::PowerRead(PowerKind::Hydraulic),
+            "power-read",
+            "power-read",
+            "hydraulic",
+        ),
+        (
             PortType::BidirectionalSignal(SignalKind::Scalar),
             "bidirectional-signal",
             "bidirectional-signal",
@@ -1164,6 +1170,9 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
                 true,
             ),
             ("power", "electric", "power-multi", "electric", true),
+            ("power-read", "electric", "power", "electric", true),
+            ("power-read", "electric", "power-multi", "electric", true),
+            ("power-read", "electric", "power-read", "electric", false),
             ("power", "electric", "power", "hydraulic", false),
             (
                 "power",
@@ -1448,6 +1457,7 @@ fn duplicate_connections_are_rejected_for_all_compatible_port_pairs() {
             ("input-multi", "signal", "output", "signal"),
             ("power", "hydraulic", "power", "hydraulic"),
             ("power-multi", "hydraulic", "power", "hydraulic"),
+            ("power-read", "hydraulic", "power", "hydraulic"),
             (
                 "bidirectional-signal",
                 "signal",
@@ -1665,6 +1675,7 @@ fn port_types_reject_incompatible_kinds_in_definitions_and_snapshots() {
             ("input-multi", "pneumatic"),
             ("power", "signal"),
             ("power-multi", "signal_2d"),
+            ("power-read", "signal"),
             ("power", "petri_net"),
             ("power-multi", "petri_net"),
             ("petri-net", "signal"),
@@ -2070,36 +2081,44 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 });
                 first["metadata"]["minimum-version-major"] = json!(saved.major());
                 first["metadata"]["minimum-version-minor"] = json!(saved.minor());
-                let mut second = first.clone();
+                let mut second = instances_json()[1].clone();
                 second["id"] = json!("partner");
                 second["position"] = json!({"x": 200, "y": 0});
-                let partner_definition = if key
-                    == hrafnix_keys::builtin_component_key!("signal", "stop_simulation", 1)
-                {
-                    // Stop Simulation is input-only; another instance cannot drive it.
-                    let source =
-                        &hrafnix_built_in_registry::components::signal::constant_v1::DEFINITION;
-                    let source_key = source.key();
-                    second["source"] = json!({
-                        "type": "builtin",
-                        "plugin": source_key.plugin().as_str(),
-                        "component_key": source_key.component_key().as_str(),
-                        "version": source_key.version()
-                    });
-                    source
-                } else {
+                second["ports"] = json!(
                     definition
-                };
+                        .ports()
+                        .iter()
+                        .filter(|port| port.required())
+                        .map(|port| {
+                            let (port_type, kind) = compatible_partner_port(port.port_type());
+                            json!({
+                                "id": port.id().as_str(),
+                                "display_name": port.display_name(),
+                                "required": false,
+                                "type": port_type,
+                                "kind": kind,
+                                "gui_metadata": {"location": {"x": 0, "y": 0}}
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                );
                 let mut value = document(root, json!([first, second]));
-                value[root]["connections"] = if std::ptr::eq(partner_definition, definition) {
-                    builtin_partner_connections(definition)
-                } else {
-                    json!([{
-                        "source_component": "partner", "source_port": "output",
-                        "destination_component": "simulation_clock", "destination_port": "input",
-                        "line": {"midpoints": []}
-                    }])
-                };
+                value[root]["connections"] = json!(
+                    definition
+                        .ports()
+                        .iter()
+                        .filter(|port| port.required())
+                        .map(|port| {
+                            json!({
+                                "source_component": "simulation_clock",
+                                "source_port": port.id().as_str(),
+                                "destination_component": "partner",
+                                "destination_port": port.id().as_str(),
+                                "line": {"midpoints": []}
+                            })
+                        })
+                        .collect::<Vec<_>>()
+                );
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
@@ -2136,21 +2155,14 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 );
                 write(root, &directory.path, &file_name).unwrap();
                 assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
-                for (instance, definition) in value[root]["components"]
-                    .as_array_mut()
-                    .unwrap()
-                    .iter_mut()
-                    .zip([definition, partner_definition])
-                {
-                    let minimum_version = definition.minimum_version();
-                    instance["metadata"] = json!({
-                        "display-name": definition.display_name(),
-                        "description": definition.description(),
-                        "author": "",
-                        "minimum-version-major": minimum_version.major(),
-                        "minimum-version-minor": minimum_version.minor()
-                    });
-                }
+                let minimum_version = definition.minimum_version();
+                value[root]["components"][0]["metadata"] = json!({
+                    "display-name": definition.display_name(),
+                    "description": definition.description(),
+                    "author": "",
+                    "minimum-version-major": minimum_version.major(),
+                    "minimum-version-minor": minimum_version.minor()
+                });
                 value[root]["metadata"]["minimum-version-major"] = json!(expected.major());
                 value[root]["metadata"]["minimum-version-minor"] = json!(expected.minor());
                 let mut written: Value =
@@ -2168,6 +2180,20 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 assert_eq!(written, value);
             }
         }
+    }
+}
+
+/// Returns a single-port `(type, kind)` pair compatible with `port_type`.
+fn compatible_partner_port(port_type: PortType) -> (&'static str, &'static str) {
+    match port_type {
+        PortType::Input(kind) | PortType::InputMulti(kind) => ("output", kind.as_str()),
+        PortType::Output(kind) => ("input", kind.as_str()),
+        PortType::BidirectionalSignal(kind) => ("bidirectional-signal", kind.as_str()),
+        PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
+            ("power", kind.as_str())
+        }
+        PortType::PetriNet | PortType::PetriNetMulti => ("petri-net", "petri_net"),
+        PortType::Unknown => panic!("built-in required ports cannot be unknown"),
     }
 }
 

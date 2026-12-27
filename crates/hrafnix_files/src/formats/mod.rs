@@ -212,7 +212,8 @@
 //! `required` flag is derived from whether it belongs to a derived group; saved
 //! component port flags are replaced on read, never preserved.
 //! A compatible ordinary internal port on another instance can satisfy a
-//! requirement; loopback wiring between ports of the same instance cannot. An interface
+//! requirement; loopback wiring between ports of the same instance cannot, and
+//! passive `power-read` observer ports cannot satisfy required power ports. An interface
 //! alone defers it to the parent. Multiple exposed aliases form one alternative
 //! group, so connecting any one is sufficient. Only exposed ports that could be
 //! wired directly to the requiring port (the same type, or a single port for a
@@ -233,10 +234,10 @@
 //! redundant groups are removed. Reads return a localized error before expanding
 //! aliases beyond this fixed limit; the saved group format is unchanged.
 //! Concrete roles are `input`, `output`, `power`, `bidirectional-signal`,
-//! `power-multi`, `input-multi`, `petri-net`, and `petri-net-multi`.
+//! `power-multi`, `power-read`, `input-multi`, `petri-net`, and `petri-net-multi`.
 //! Signal roles (`input`, `output`,
 //! `bidirectional-signal`, and `input-multi`) accept only `signal`, `signal_nd`,
-//! `signal_2d`, and `signal_3d`. Power roles (`power` and `power-multi`) accept
+//! `signal_2d`, and `signal_3d`. Power roles (`power`, `power-multi`, and `power-read`) accept
 //! only `hydraulic`, `hydraulic_temperature`, `pneumatic`,
 //! `translational_mechanical`, `rotational_mechanical`, `electric`,
 //! and `planar_mechanical`. Petri-net roles (`petri-net` and `petri-net-multi`)

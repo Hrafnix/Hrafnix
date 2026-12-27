@@ -24,14 +24,14 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "a",
             "Left end",
-            PortType::Power(PowerKind::Hydraulic),
+            PortType::PowerRead(PowerKind::Hydraulic),
             (0, 16),
             false
         ),
         port_definition!(
             "b",
             "Right end",
-            PortType::Power(PowerKind::Hydraulic),
+            PortType::PowerRead(PowerKind::Hydraulic),
             (32, 16),
             false
         ),

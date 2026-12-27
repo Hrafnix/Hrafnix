@@ -1533,3 +1533,78 @@ fn multiport_to_multiport_connections_are_rejected_and_do_not_satisfy_requiremen
         );
     }
 }
+
+#[test]
+fn power_read_does_not_satisfy_required_power_ports_or_suppress_inheritance() {
+    let directory = TestDirectory::new();
+    let path = directory.create_subdir("models").join("power_read.hxm");
+    for power_role in ["power", "power-multi"] {
+        let mut power = instances_json()[1].clone();
+        power["ports"][0]["type"] = json!(power_role);
+        power["ports"][0]["kind"] = json!("hydraulic");
+        power["ports"][0]["required"] = json!(true);
+        let mut sensor = power.clone();
+        sensor["id"] = json!("sensor");
+        sensor["ports"][0]["type"] = json!("power-read");
+        sensor["ports"][0]["required"] = json!(true);
+        sensor["position"] = json!({"x":500,"y":0});
+        let mut value = document("model", json!([power, sensor]));
+        value["model"]["connections"] = json!([{
+            "source_component":"heater","source_port":"temperature_input",
+            "destination_component":"sensor","destination_port":"temperature_input","line":{"midpoints":[]}
+        }]);
+        fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
+        let model = read_model_file(&directory.path, Utf8Path::new("power_read.hxm")).unwrap();
+        let errors = model.validate().unwrap_err();
+        let reported: Vec<(&str, Option<String>)> = errors
+            .iter()
+            .map(|error| {
+                (
+                    error.translate_data().message_key().as_str(),
+                    error.object_path().map(ToString::to_string),
+                )
+            })
+            .collect();
+        // The sensor's required power-read port is satisfied by the power port,
+        // while the power port itself remains unsatisfied without a power partner.
+        assert_eq!(
+            reported,
+            vec![("files_required_ports_unconnected", Some("heater".into()))],
+            "power_role={power_role}"
+        );
+    }
+
+    // In a component file, wiring a power-read sensor alongside an exposed interface
+    // still inherits the power port's requirement to the boundary.
+    let mut value = requirement_document();
+    let component = &mut value["component"];
+    component["ports"].as_array_mut().unwrap().truncate(1);
+    component["ports"][0]["type"] = json!("power");
+    component["ports"][0]["kind"] = json!("hydraulic");
+    component["interface_components"]
+        .as_array_mut()
+        .unwrap()
+        .truncate(1);
+    component["components"][0]["ports"][0]["type"] = json!("power");
+    component["components"][0]["ports"][0]["kind"] = json!("hydraulic");
+    let mut sensor = component["components"][0].clone();
+    sensor["id"] = json!("sensor");
+    sensor["ports"][0]["type"] = json!("power-read");
+    sensor["ports"][0]["required"] = json!(true);
+    sensor["position"] = json!({"x":500,"y":0});
+    component["components"].as_array_mut().unwrap().push(sensor);
+    component["connections"] = json!([
+        {"source_component":"inlet","source_port":"setpoint","destination_component":"heater","destination_port":"temperature_input","line":{"midpoints":[]}},
+        {"source_component":"heater","source_port":"temperature_input","destination_component":"sensor","destination_port":"temperature_input","line":{"midpoints":[]}}
+    ]);
+    let loaded = load_component(&directory, &value);
+    assert_eq!(loaded.validate(), Ok(()));
+    assert_eq!(
+        loaded
+            .required_port_groups()
+            .iter()
+            .map(|group| group.iter().map(PortKey::as_str).collect::<Vec<_>>())
+            .collect::<Vec<_>>(),
+        [vec!["setpoint"]]
+    );
+}

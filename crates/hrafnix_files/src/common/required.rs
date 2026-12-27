@@ -62,10 +62,14 @@ impl<'a> Network<'a> {
     /// Checks whether a compatible ordinary endpoint on an instance other than
     /// `component` in this physical network satisfies a requirement of `required_type`.
     ///
-    /// Loopback wiring between ports of the same instance never satisfies its requirements.
+    /// Passive [`PortType::PowerRead`] observer ports do not satisfy required power
+    /// ports, though power ports satisfy a required `PowerRead` port. Loopback wiring
+    /// between ports of the same instance never satisfies its requirements.
     fn satisfies(&self, required_type: PortType, component: &ComponentKey) -> bool {
         self.real_ports.iter().any(|(port_type, owners)| {
-            can_connect(required_type, *port_type) && owners.iter().any(|&owner| owner != component)
+            !matches!(port_type, PortType::PowerRead(_))
+                && can_connect(required_type, *port_type)
+                && owners.iter().any(|&owner| owner != component)
         })
     }
 }
