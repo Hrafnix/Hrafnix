@@ -16,9 +16,7 @@ use hrafnix_domain::constant::{
 };
 use hrafnix_domain::editable;
 use hrafnix_domain::source::ComponentSource;
-use hrafnix_domain::{
-    Icon, MINIMUM_COMPONENT_SIZE, minimum_version::MinimumVersion, port::PortType,
-};
+use hrafnix_domain::{Icon, MINIMUM_COMPONENT_SIZE, minimum_version::MinimumVersion};
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_files::formats::component::component_file_exists;
 use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PortKey};
@@ -1528,10 +1526,7 @@ impl ComponentData {
 
     /// Rejects multiports, which can only belong to nested instances.
     fn check_exposed_port(port: &Port) -> Result<(), Message> {
-        if matches!(
-            port.port_type(),
-            PortType::PowerMulti(_) | PortType::InputMulti(_) | PortType::PetriNetMulti
-        ) {
+        if port.port_type().is_multi_port() {
             return Err(MessageBuilder::new(
                 MessageLevel::Error,
                 MessageCategory::Component,

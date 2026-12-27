@@ -51,6 +51,15 @@ pub enum PortType {
 }
 
 impl PortType {
+    /// Returns whether each connection to this port gets its own subport.
+    #[must_use]
+    pub const fn is_multi_port(self) -> bool {
+        matches!(
+            self,
+            Self::PowerMulti(_) | Self::InputMulti(_) | Self::PetriNetMulti
+        )
+    }
+
     /// Returns the stable string representation of this connection's role.
     ///
     /// `unknown` is reserved for the temporary placeholder, not saved files.

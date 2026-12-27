@@ -1,4 +1,4 @@
-use super::validate::{ConnectionPort, connection_endpoints, is_multi_port};
+use super::validate::{ConnectionPort, connection_endpoints};
 use crate::data::{
     component_instance::ComponentInstance, connection::Connection,
     interface_component::InterfaceComponent, port::Port,
@@ -54,7 +54,7 @@ impl<'a> Network<'a> {
         required_type: PortType,
     ) -> impl Iterator<Item = &BTreeSet<&'a PortKey>> + '_ {
         self.exposed.iter().filter_map(move |(port_type, keys)| {
-            (!is_multi_port(*port_type) && interface_matches(*port_type, required_type))
+            (!port_type.is_multi_port() && interface_matches(*port_type, required_type))
                 .then_some(keys)
         })
     }
@@ -109,7 +109,7 @@ impl<'a> Graph<'a> {
         }
         let mut edges: BTreeMap<Attachment<'a>, BTreeSet<Attachment<'a>>> = nodes
             .iter()
-            .filter(|(_, info)| !info.port_type.is_some_and(is_multi_port))
+            .filter(|(_, info)| !info.port_type.is_some_and(PortType::is_multi_port))
             .map(|(&endpoint, _)| ((endpoint, None), BTreeSet::new()))
             .collect();
         for (index, connection) in connections.iter().enumerate() {
@@ -124,11 +124,17 @@ impl<'a> Graph<'a> {
             {
                 let source = (
                     source,
-                    first.port_type.is_some_and(is_multi_port).then_some(index),
+                    first
+                        .port_type
+                        .is_some_and(PortType::is_multi_port)
+                        .then_some(index),
                 );
                 let destination = (
                     destination,
-                    second.port_type.is_some_and(is_multi_port).then_some(index),
+                    second
+                        .port_type
+                        .is_some_and(PortType::is_multi_port)
+                        .then_some(index),
                 );
                 link(&mut edges, source, destination);
             }

@@ -504,14 +504,6 @@ pub(super) fn connection_endpoints<'a>(
     endpoints
 }
 
-/// Returns whether `port_type` gives each connection its own subport.
-pub(super) const fn is_multi_port(port_type: PortType) -> bool {
-    matches!(
-        port_type,
-        PortType::PowerMulti(_) | PortType::InputMulti(_) | PortType::PetriNetMulti
-    )
-}
-
 /// Appends errors for multi-type ports declared by a component file.
 ///
 /// Each connection to a multiport gets its own subport, which a component file's
@@ -519,7 +511,7 @@ pub(super) const fn is_multi_port(port_type: PortType) -> bool {
 /// one may still attach to a nested multiport, using one subport.
 fn collect_component_multi_port_errors(ports: &[Port], errors: &mut MessageCollector) {
     for port in ports {
-        if is_multi_port(port.port_type()) {
+        if port.port_type().is_multi_port() {
             errors.push(
                 MessageBuilder::new(
                     MessageLevel::Error,
