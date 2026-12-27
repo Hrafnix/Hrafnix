@@ -8,7 +8,7 @@ pub struct Endpoint {
     component: ComponentPath,
     /// Port identifier on that component.
     port: PortKey,
-    /// Dense index among this multiport's attachments, ordered by the connected peer's
+    /// Dense index among this multiport's surviving attachments, ordered by the connected peer's
     /// component and port in the containing document; stable when wires are reordered.
     subport: Option<usize>,
 }
@@ -36,7 +36,7 @@ impl Endpoint {
         &self.port
     }
 
-    /// Returns the dense multiport subport index, ordered by connected peer, if any.
+    /// Returns the dense index among surviving multiport attachments, ordered by connected peer.
     #[must_use]
     pub const fn subport(&self) -> Option<usize> {
         self.subport

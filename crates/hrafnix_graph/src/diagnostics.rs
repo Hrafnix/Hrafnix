@@ -63,6 +63,18 @@ pub(crate) fn builtin_source_missing_error(
     )
 }
 
+/// A built-in instance at `object_path` within a model tree whose key is not registered.
+pub(crate) fn builtin_unregistered_error(key: &BuiltinComponentKey, object_path: &Path) -> Message {
+    MessageBuilder::new(
+        MessageLevel::Error,
+        MessageCategory::Component,
+        "design_instance_builtin_source_missing",
+    )
+    .with_param("source", key.to_string())
+    .with_object_path(object_path.clone())
+    .build()
+}
+
 /// An external package component reference that cannot be resolved yet.
 pub(crate) fn external_source_unresolved_error(
     package: &ProjectPackage,
