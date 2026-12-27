@@ -32,12 +32,12 @@ class PortAndInterfaceTests(unittest.TestCase):
         persisted = block.port("in")
         self.assertEqual((persisted.role, persisted.domain), ("output", "signal"))
         with self.assertRaisesRegex(ValueError, "requires a power domain"):
-            persisted.set_type("power")
+            persisted.set_type("power-q")
         self.assertEqual((persisted.role, persisted.domain), ("output", "signal"))
         with self.assertRaisesRegex(ValueError, "unknown power domain"):
-            persisted.set_type("power", "signal")
-        persisted.set_type("petri-net", None)
-        self.assertEqual((persisted.role, persisted.domain), ("petri-net", None))
+            persisted.set_type("power-q", "signal")
+        persisted.set_type("petri-net-c", None)
+        self.assertEqual((persisted.role, persisted.domain), ("petri-net-c", None))
         with self.assertRaisesRegex(ValueError, "unknown port role"):
             persisted.set_type("bogus", None)  # type: ignore
 
@@ -58,7 +58,7 @@ class PortAndInterfaceTests(unittest.TestCase):
         project.save()
         block = project.open_component("b.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         with self.assertRaises(HrafnixError) as error:
             block.add_port(Port("anchor", "Other", "input", domain="signal"))
@@ -77,10 +77,10 @@ class PortAndInterfaceTests(unittest.TestCase):
         project.save()
         block = project.open_component("b.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.add_port(
-            Port("other", "Other", "power", domain="translational_mechanical")
+            Port("other", "Other", "power-q", domain="translational_mechanical")
         )
         block.add_interface_component(InterfaceComponent("node", "anchor", (0, 0)))
         block.add_interface_component(InterfaceComponent("node2", "other", (8, 0)))
@@ -146,7 +146,7 @@ class PortAndInterfaceTests(unittest.TestCase):
         project.save()
         block = project.open_component("b.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.add_interface_component(InterfaceComponent("node", "anchor", (0, 0)))
         block.add_builtin_component("mass", "mechanical", "mass", (80, 0))
@@ -230,7 +230,7 @@ class PortAndInterfaceTests(unittest.TestCase):
         gui.height = 48
         block.update_gui_metadata(gui)
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.save()
         component_snapshot = block.snapshot()

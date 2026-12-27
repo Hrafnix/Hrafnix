@@ -190,7 +190,7 @@ mod tests {
             &voltage_source_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
+                if let PortType::Power(kind, _) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::Electric);
                 }
             }
@@ -198,14 +198,17 @@ mod tests {
         for definition in [&motor_v1::DEFINITION, &ac_machine_v1::DEFINITION] {
             assert_eq!(
                 definition.ports()[2].port_type(),
-                PortType::Power(PowerKind::RotationalMechanical)
+                PortType::Power(
+                    PowerKind::RotationalMechanical,
+                    hrafnix_domain::port::PortCausality::Q
+                )
             );
         }
         let electric_port = resistor_v1::DEFINITION.ports()[0].port_type();
         let rotational_port = motor_v1::DEFINITION.ports()[2].port_type();
         assert!(can_connect(
             electric_port,
-            resistor_v1::DEFINITION.ports()[1].port_type()
+            capacitance_v1::DEFINITION.ports()[0].port_type()
         ));
         assert!(!can_connect(electric_port, rotational_port));
         assert!(can_connect(
@@ -235,14 +238,20 @@ mod tests {
             let [port] = definition.ports() else {
                 panic!("sources should have exactly one port");
             };
-            assert_eq!(port.port_type(), PortType::Power(PowerKind::Electric));
+            assert!(matches!(
+                port.port_type(),
+                PortType::Power(PowerKind::Electric, _)
+            ));
             assert!(port.required());
             assert!(definition.parameters().count() > 0);
         }
         let [ground] = ground_v1::DEFINITION.ports() else {
             panic!("ground should have exactly one port");
         };
-        assert_eq!(ground.port_type(), PortType::Power(PowerKind::Electric));
+        assert_eq!(
+            ground.port_type(),
+            PortType::Power(PowerKind::Electric, hrafnix_domain::port::PortCausality::C)
+        );
         assert!(ground.required());
         assert_eq!(ground_v1::DEFINITION.parameters().count(), 0);
     }

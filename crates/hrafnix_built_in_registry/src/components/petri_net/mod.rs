@@ -58,8 +58,8 @@ mod tests {
             for port in definition.ports() {
                 assert!(matches!(
                     port.port_type(),
-                    PortType::PetriNet
-                        | PortType::PetriNetMulti
+                    PortType::PetriNet(_)
+                        | PortType::PetriNetMulti(_)
                         | PortType::Input(SignalKind::Scalar)
                         | PortType::Output(SignalKind::Scalar)
                 ));
@@ -79,7 +79,8 @@ mod tests {
         let edge_port = edge_v1::DEFINITION.ports()[0].port_type();
         let multi_port = action_multi_v1::DEFINITION.ports()[0].port_type();
         assert!(can_connect(action_port, edge_port));
-        assert!(can_connect(action_port, multi_port));
+        assert!(can_connect(edge_port, multi_port));
+        assert!(!can_connect(action_port, multi_port));
         assert!(!can_connect(
             action_port,
             action_v1::DEFINITION.ports()[2].port_type()

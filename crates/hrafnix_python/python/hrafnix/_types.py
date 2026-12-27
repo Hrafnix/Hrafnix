@@ -28,13 +28,17 @@ ItemKind = Literal[
 PortRole = Literal[
     "input",
     "output",
-    "power",
+    "power-c",
+    "power-q",
     "bidirectional-signal",
-    "power-multi",
+    "power-c-multi",
+    "power-q-multi",
     "power-read",
     "input-multi",
-    "petri-net",
-    "petri-net-multi",
+    "petri-net-c",
+    "petri-net-q",
+    "petri-net-c-multi",
+    "petri-net-q-multi",
 ]
 Scalar = str | bool | int | float
 DiagnosticLevel = Literal["debug", "info", "warning", "error"]

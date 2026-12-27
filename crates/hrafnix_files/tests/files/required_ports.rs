@@ -291,8 +291,8 @@ fn invalid_connections_and_alias_only_loops_cannot_satisfy_requirements() {
         .as_array_mut()
         .unwrap()
     {
-        port["type"] = json!("power");
-        port["kind"] = json!("translational_mechanical");
+        port["type"] = json!("bidirectional-signal");
+        port["kind"] = json!("signal");
     }
     value["model"]["connections"] = json!([{
         "source_component":"composite","source_port":"alternative",
@@ -598,13 +598,13 @@ fn exposed_multiports_do_not_inherit_requirements() {
     let directory = TestDirectory::new();
     let mut value = requirement_document();
     let component = &mut value["component"];
-    component["ports"][0]["type"] = json!("power-multi");
-    component["ports"][1]["type"] = json!("power");
+    component["ports"][0]["type"] = json!("power-c-multi");
+    component["ports"][1]["type"] = json!("power-c");
     for port in component["ports"].as_array_mut().unwrap() {
         port["kind"] = json!("hydraulic");
     }
     let nested = &mut component["components"][0]["ports"][0];
-    nested["type"] = json!("power-multi");
+    nested["type"] = json!("power-c-multi");
     nested["kind"] = json!("hydraulic");
     let component = load_component(&directory, &value);
     assert_eq!(
@@ -752,11 +752,11 @@ fn cyclic_interface_connections_do_not_satisfy_their_own_internal_requirement() 
     let directory = TestDirectory::new();
     let mut value = requirement_document();
     for port in value["component"]["ports"].as_array_mut().unwrap() {
-        port["type"] = json!("power");
-        port["kind"] = json!("translational_mechanical");
+        port["type"] = json!("bidirectional-signal");
+        port["kind"] = json!("signal");
     }
-    value["component"]["components"][0]["ports"][0]["type"] = json!("power");
-    value["component"]["components"][0]["ports"][0]["kind"] = json!("translational_mechanical");
+    value["component"]["components"][0]["ports"][0]["type"] = json!("bidirectional-signal");
+    value["component"]["components"][0]["ports"][0]["kind"] = json!("signal");
     value["component"]["connections"]
         .as_array_mut()
         .unwrap()
@@ -1163,8 +1163,10 @@ fn loopback_wiring_on_one_instance_does_not_satisfy_its_requirements() {
     let inner = load_component(&directory, &inner_value);
     let mut value = parent_document(&inner, &inner_value);
     let composite = &mut value["model"]["components"][0];
-    for port in composite["ports"].as_array_mut().unwrap() {
-        port["type"] = json!("power");
+    let ports = composite["ports"].as_array_mut().unwrap();
+    ports[0]["type"] = json!("power-c");
+    ports[1]["type"] = json!("power-q");
+    for port in ports {
         port["kind"] = json!("translational_mechanical");
     }
     composite["ports"][1]["required"] = json!(false);
@@ -1227,7 +1229,7 @@ fn known_builtin_snapshots_rebuild_ports_and_dimensions_from_the_registry() {
     );
     let stale_ports = json!([
         {"id":"output","display_name":"Renamed","required":true,"type":"input","kind":"signal_nd","gui_metadata":{"location":{"x":5,"y":5}}},
-        {"id":"extra","display_name":"Extra","required":true,"type":"power","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":0}}}
+        {"id":"extra","display_name":"Extra","required":true,"type":"power-c","kind":"hydraulic","gui_metadata":{"location":{"x":0,"y":0}}}
     ]);
     for (dimensions, ports) in [
         (json!({"width": 120, "height": 60}), json!([])),
@@ -1263,7 +1265,7 @@ fn known_builtin_snapshots_skip_validating_discarded_ports_and_groups() {
     let directory = TestDirectory::new();
     let path = directory.create_subdir("models").join("gain.hxm");
     let invalid_ports = json!([{
-        "id":"Not a key","display_name":"Bad","required":true,"type":"power","kind":"signal",
+        "id":"Not a key","display_name":"Bad","required":true,"type":"power-c","kind":"signal",
         "gui_metadata":{"location":{"x":0,"y":0}}
     }]);
     let invalid_groups = json!([["Not a key"]]);
@@ -1338,8 +1340,13 @@ fn multiport_requirements_are_inherited_unless_an_attachment_is_internally_satis
     let directory = TestDirectory::new();
     for (single, multi, kind, source) in [
         ("input", "input-multi", "signal", "output"),
-        ("power", "power-multi", "hydraulic", "power"),
-        ("petri-net", "petri-net-multi", "petri_net", "petri-net"),
+        ("power-c", "power-c-multi", "hydraulic", "power-q"),
+        (
+            "petri-net-c",
+            "petri-net-c-multi",
+            "petri_net",
+            "petri-net-q",
+        ),
     ] {
         let mut value = requirement_document();
         for port in value["component"]["ports"].as_array_mut().unwrap() {
@@ -1462,9 +1469,14 @@ fn multiport_attachments_do_not_bridge_an_internal_source_to_an_unrelated_requir
 #[test]
 fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
     let directory = TestDirectory::new();
-    for (single, multi, kind) in [
-        ("power", "power-multi", "hydraulic"),
-        ("petri-net", "petri-net-multi", "petri_net"),
+    for (single, multi, partner, kind) in [
+        ("power-c", "power-c-multi", "power-q", "hydraulic"),
+        (
+            "petri-net-c",
+            "petri-net-c-multi",
+            "petri-net-q",
+            "petri_net",
+        ),
     ] {
         let mut value = requirement_document();
         for port in value["component"]["ports"].as_array_mut().unwrap() {
@@ -1473,7 +1485,7 @@ fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
             port["required"] = json!(false);
         }
         let mut nested = value["component"]["components"][0]["ports"][0].clone();
-        nested["type"] = json!(single);
+        nested["type"] = json!(partner);
         nested["kind"] = json!(kind);
         let mut collector = nested.clone();
         collector["id"] = json!("collector");
@@ -1500,16 +1512,17 @@ fn multiport_attachments_do_not_expose_unconnected_loopback_requirements() {
 fn multiport_to_multiport_connections_are_rejected_and_do_not_satisfy_requirements() {
     let directory = TestDirectory::new();
     let path = directory.create_subdir("models").join("multiports.hxm");
-    for (multi, kind) in [
-        ("power-multi", "hydraulic"),
-        ("petri-net-multi", "petri_net"),
+    for (first_multi, second_multi, kind) in [
+        ("power-c-multi", "power-q-multi", "hydraulic"),
+        ("petri-net-c-multi", "petri-net-q-multi", "petri_net"),
     ] {
         let mut first = instances_json()[1].clone();
-        first["ports"][0]["type"] = json!(multi);
+        first["ports"][0]["type"] = json!(first_multi);
         first["ports"][0]["kind"] = json!(kind);
         first["ports"][0]["required"] = json!(true);
         let mut second = first.clone();
         second["id"] = json!("partner");
+        second["ports"][0]["type"] = json!(second_multi);
         second["position"] = json!({"x":500,"y":0});
         let mut value = document("model", json!([first, second]));
         value["model"]["connections"] = json!([{
@@ -1538,7 +1551,7 @@ fn multiport_to_multiport_connections_are_rejected_and_do_not_satisfy_requiremen
 fn power_read_does_not_satisfy_required_power_ports_or_suppress_inheritance() {
     let directory = TestDirectory::new();
     let path = directory.create_subdir("models").join("power_read.hxm");
-    for power_role in ["power", "power-multi"] {
+    for power_role in ["power-c", "power-q", "power-c-multi", "power-q-multi"] {
         let mut power = instances_json()[1].clone();
         power["ports"][0]["type"] = json!(power_role);
         power["ports"][0]["kind"] = json!("hydraulic");
@@ -1566,7 +1579,7 @@ fn power_read_does_not_satisfy_required_power_ports_or_suppress_inheritance() {
             })
             .collect();
         // The sensor's required power-read port is satisfied by the power port,
-        // while the power port itself remains unsatisfied without a power partner.
+        // while the power port itself remains unsatisfied without an opposite C/Q partner.
         assert_eq!(
             reported,
             vec![("files_required_ports_unconnected", Some("heater".into()))],
@@ -1579,13 +1592,13 @@ fn power_read_does_not_satisfy_required_power_ports_or_suppress_inheritance() {
     let mut value = requirement_document();
     let component = &mut value["component"];
     component["ports"].as_array_mut().unwrap().truncate(1);
-    component["ports"][0]["type"] = json!("power");
+    component["ports"][0]["type"] = json!("power-c");
     component["ports"][0]["kind"] = json!("hydraulic");
     component["interface_components"]
         .as_array_mut()
         .unwrap()
         .truncate(1);
-    component["components"][0]["ports"][0]["type"] = json!("power");
+    component["components"][0]["ports"][0]["type"] = json!("power-c");
     component["components"][0]["ports"][0]["kind"] = json!("hydraulic");
     let mut sensor = component["components"][0].clone();
     sensor["id"] = json!("sensor");

@@ -23,7 +23,7 @@ use hrafnix_domain::constant::{
     self, Dimension, GuiMetadata, InterfaceComponent, Port, PortGuiMetadata, PortLocation, Position,
 };
 use hrafnix_domain::editable;
-use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, PowerKind, SignalKind};
 use hrafnix_files::data::component::ComponentFile;
 use hrafnix_keys::{ComponentKey, PortKey};
 use hrafnix_message::message::Message;
@@ -40,7 +40,7 @@ pub(super) struct PyPort {
     id: String,
     /// Human-readable display name.
     display_name: String,
-    /// Connection role identifier (for example `"power"`, `"input"`, or `"petri-net"`).
+    /// Connection role identifier (for example `"power-c"`, `"input"`, or `"petri-net-c"`).
     role: String,
     /// Signal or power domain identifier, or `None` for domainless roles.
     domain: Option<String>,
@@ -393,10 +393,10 @@ pub(super) const fn port_domain(port_type: PortType) -> Option<&'static str> {
         | PortType::Output(kind)
         | PortType::BidirectionalSignal(kind)
         | PortType::InputMulti(kind) => Some(kind.as_str()),
-        PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
+        PortType::Power(kind, _) | PortType::PowerMulti(kind, _) | PortType::PowerRead(kind) => {
             Some(kind.as_str())
         }
-        PortType::PetriNet | PortType::PetriNetMulti | PortType::Unknown => None,
+        PortType::PetriNet(_) | PortType::PetriNetMulti(_) | PortType::Unknown => None,
     }
 }
 
@@ -406,10 +406,12 @@ fn role_domains(role: &str) -> Option<Vec<&'static str>> {
         "input" | "output" | "bidirectional-signal" | "input-multi" => {
             Some(SignalKind::ALL.iter().map(|kind| kind.as_str()).collect())
         }
-        "power" | "power-multi" | "power-read" => {
+        "power-c" | "power-q" | "power-c-multi" | "power-q-multi" | "power-read" => {
             Some(PowerKind::ALL.iter().map(|kind| kind.as_str()).collect())
         }
-        "petri-net" | "petri-net-multi" => Some(Vec::new()),
+        "petri-net-c" | "petri-net-q" | "petri-net-c-multi" | "petri-net-q-multi" => {
+            Some(Vec::new())
+        }
         _ => None,
     }
 }
@@ -442,34 +444,44 @@ fn parse_port_type(role: &str, domain: Option<&str>) -> PyResult<PortType> {
             ))
         })
     };
+    let reject_domain = || -> PyResult<()> {
+        if domain.is_some() {
+            return Err(PyValueError::new_err(format!(
+                "role '{role}' does not accept a domain"
+            )));
+        }
+        Ok(())
+    };
     match role {
         "input" => Ok(PortType::Input(parse_signal()?)),
         "output" => Ok(PortType::Output(parse_signal()?)),
         "bidirectional-signal" => Ok(PortType::BidirectionalSignal(parse_signal()?)),
         "input-multi" => Ok(PortType::InputMulti(parse_signal()?)),
-        "power" => Ok(PortType::Power(parse_power()?)),
-        "power-multi" => Ok(PortType::PowerMulti(parse_power()?)),
+        "power-c" => Ok(PortType::Power(parse_power()?, PortCausality::C)),
+        "power-q" => Ok(PortType::Power(parse_power()?, PortCausality::Q)),
+        "power-c-multi" => Ok(PortType::PowerMulti(parse_power()?, PortCausality::C)),
+        "power-q-multi" => Ok(PortType::PowerMulti(parse_power()?, PortCausality::Q)),
         "power-read" => Ok(PortType::PowerRead(parse_power()?)),
-        "petri-net" => {
-            if domain.is_some() {
-                return Err(PyValueError::new_err(
-                    "role 'petri-net' does not accept a domain",
-                ));
-            }
-            Ok(PortType::PetriNet)
+        "petri-net-c" => {
+            reject_domain()?;
+            Ok(PortType::PetriNet(PortCausality::C))
         }
-        "petri-net-multi" => {
-            if domain.is_some() {
-                return Err(PyValueError::new_err(
-                    "role 'petri-net-multi' does not accept a domain",
-                ));
-            }
-            Ok(PortType::PetriNetMulti)
+        "petri-net-q" => {
+            reject_domain()?;
+            Ok(PortType::PetriNet(PortCausality::Q))
+        }
+        "petri-net-c-multi" => {
+            reject_domain()?;
+            Ok(PortType::PetriNetMulti(PortCausality::C))
+        }
+        "petri-net-q-multi" => {
+            reject_domain()?;
+            Ok(PortType::PetriNetMulti(PortCausality::Q))
         }
         _ => Err(PyValueError::new_err(format!(
-            "unknown port role '{role}' (expected one of: input, output, power, \
-             bidirectional-signal, power-multi, power-read, input-multi, petri-net, \
-             petri-net-multi)"
+            "unknown port role '{role}' (expected one of: input, output, power-c, power-q, \
+             bidirectional-signal, power-c-multi, power-q-multi, power-read, input-multi, \
+             petri-net-c, petri-net-q, petri-net-c-multi, petri-net-q-multi)"
         ))),
     }
 }

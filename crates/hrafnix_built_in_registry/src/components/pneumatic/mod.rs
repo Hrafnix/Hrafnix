@@ -117,25 +117,28 @@ mod tests {
             &volume_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
+                if let PortType::Power(kind, _) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::Pneumatic);
                 }
             }
         }
         assert_eq!(
             machine_v1::DEFINITION.ports()[2].port_type(),
-            PortType::Power(PowerKind::RotationalMechanical)
+            PortType::Power(
+                PowerKind::RotationalMechanical,
+                hrafnix_domain::port::PortCausality::Q
+            )
         );
         let pneumatic_port = orifice_v1::DEFINITION.ports()[0].port_type();
         let rotational_port = machine_v1::DEFINITION.ports()[2].port_type();
         assert!(can_connect(
             pneumatic_port,
-            orifice_v1::DEFINITION.ports()[1].port_type()
+            volume_v1::DEFINITION.ports()[0].port_type()
         ));
         assert!(!can_connect(pneumatic_port, rotational_port));
         assert!(can_connect(
             rotational_port,
-            crate::components::mechanical::rotational_inertia_v1::DEFINITION.ports()[0].port_type()
+            crate::components::mechanical::rotational_shaft_v1::DEFINITION.ports()[0].port_type()
         ));
     }
 
@@ -159,7 +162,10 @@ mod tests {
             let [port] = definition.ports() else {
                 panic!("sources should have exactly one port");
             };
-            assert_eq!(port.port_type(), PortType::Power(PowerKind::Pneumatic));
+            assert!(matches!(
+                port.port_type(),
+                PortType::Power(PowerKind::Pneumatic, _)
+            ));
             assert!(port.required());
             assert!(definition.parameters().count() > 0);
         }

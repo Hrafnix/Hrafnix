@@ -130,9 +130,9 @@ class InstanceAndConnectionTests(unittest.TestCase):
         project = Project.create(self.root, "example")
         component = project.open_component("supported_mass.hxc")
         support = component.add_builtin_component(
-            "support", "mechanical", "fixed_support", (0, 4)
+            "support", "mechanical", "force_source", (0, 4)
         )
-        support.parameters["p_position"] = "0.1"
+        support.parameters["p_force"] = "0.1"
         component.update_component(support)
 
         mass = component.add_builtin_component("mass", "mechanical", "mass", (80, 0))
@@ -166,7 +166,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
             }
             for instance in saved["components"]
         }
-        self.assertEqual(parameters["support"]["p_position"], "0.1")
+        self.assertEqual(parameters["support"]["p_force"], "0.1")
         self.assertEqual(parameters["mass"]["p_mass"], "2.0")
         (wire,) = saved["connections"]
         self.assertEqual(
@@ -348,7 +348,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
         project.save()
 
         sub = project.open_component("sub.hxc")
-        sub.add_builtin_component("support", "mechanical", "fixed_support", (0, 4))
+        sub.add_builtin_component("support", "mechanical", "force_source", (0, 4))
         sub.add_builtin_component("mass", "mechanical", "mass", (80, 0))
         sub.connect(("support", "mechanical"), ("mass", "a"))
         sub.save()

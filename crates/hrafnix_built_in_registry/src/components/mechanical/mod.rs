@@ -140,10 +140,10 @@ mod tests {
             assert_eq!(definition.ports().len(), port_ids.len());
             for (port, id) in definition.ports().iter().zip(port_ids) {
                 assert_eq!(port.id(), *id);
-                assert_eq!(
+                assert!(matches!(
                     port.port_type(),
-                    PortType::Power(PowerKind::TranslationalMechanical)
-                );
+                    PortType::Power(PowerKind::TranslationalMechanical, _)
+                ));
                 assert_eq!(
                     port.gui_metadata().location().y(),
                     definition.icon().dimensions().height() / 2
@@ -399,7 +399,7 @@ mod tests {
             &spring_with_slack_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
+                if let PortType::Power(kind, _) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::TranslationalMechanical);
                 }
             }
@@ -416,7 +416,7 @@ mod tests {
             &angular_velocity_source_v1::DEFINITION,
         ] {
             for port in definition.ports() {
-                if let PortType::Power(kind) | PortType::PowerRead(kind) = port.port_type() {
+                if let PortType::Power(kind, _) | PortType::PowerRead(kind) = port.port_type() {
                     assert_eq!(kind, PowerKind::RotationalMechanical);
                 }
             }
@@ -425,7 +425,7 @@ mod tests {
         let rotational_port = torsional_spring_v1::DEFINITION.ports()[0].port_type();
         assert!(can_connect(
             translational_port,
-            mass_v1::DEFINITION.ports()[0].port_type()
+            linear_spring_v1::DEFINITION.ports()[0].port_type()
         ));
         assert!(can_connect(
             rotational_port,
@@ -434,7 +434,7 @@ mod tests {
         assert!(!can_connect(translational_port, rotational_port));
         assert!(can_connect(
             ball_screw_v1::DEFINITION.ports()[0].port_type(),
-            mass_v1::DEFINITION.ports()[0].port_type()
+            linear_spring_v1::DEFINITION.ports()[0].port_type()
         ));
         assert!(can_connect(
             ball_screw_v1::DEFINITION.ports()[1].port_type(),
@@ -468,7 +468,7 @@ mod tests {
             let [power] = definition.ports() else {
                 panic!("sources should have exactly one port");
             };
-            assert!(matches!(power.port_type(), PortType::Power(_)));
+            assert!(matches!(power.port_type(), PortType::Power(_, _)));
             assert!(power.required());
             assert!(definition.parameters().count() > 0);
         }
@@ -477,7 +477,10 @@ mod tests {
         };
         assert_eq!(
             power.port_type(),
-            PortType::Power(PowerKind::RotationalMechanical)
+            PortType::Power(
+                PowerKind::RotationalMechanical,
+                hrafnix_domain::port::PortCausality::Q
+            )
         );
         assert!(power.required());
         for command in [angle, angular_velocity] {

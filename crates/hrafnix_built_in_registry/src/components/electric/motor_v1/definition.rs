@@ -5,7 +5,7 @@ use crate::definitions::port_definition::port_definition;
 use hrafnix_datastore::compile_time::NumberConstraint;
 use hrafnix_datastore::{const_item, const_number_with_units};
 use hrafnix_domain::minimum_version::MinimumVersion;
-use hrafnix_domain::port::{PortType, PowerKind};
+use hrafnix_domain::port::{PortCausality, PortType, PowerKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 use hrafnix_units::UnitId;
 
@@ -93,21 +93,21 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
         port_definition!(
             "a",
             "Left end",
-            PortType::Power(PowerKind::Electric),
+            PortType::Power(PowerKind::Electric, PortCausality::Q),
             (0, 16),
             true
         ),
         port_definition!(
             "b",
             "Right end",
-            PortType::Power(PowerKind::Electric),
+            PortType::Power(PowerKind::Electric, PortCausality::Q),
             (32, 16),
             true
         ),
         port_definition!(
             "mechanical",
             "Attachment",
-            PortType::Power(PowerKind::RotationalMechanical),
+            PortType::Power(PowerKind::RotationalMechanical, PortCausality::Q),
             (16, 32),
             true
         ),

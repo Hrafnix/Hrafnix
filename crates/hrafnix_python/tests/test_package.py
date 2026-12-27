@@ -128,7 +128,7 @@ class PackageTests(unittest.TestCase):
                 (instance.parameters, set_mass),
                 (model.connections()[0], add_midpoint),
                 (model.global_settings(), set_stop_time),
-                (Port("p", "P", "power", domain="translational_mechanical"), rename),
+                (Port("p", "P", "power-q", domain="translational_mechanical"), rename),
                 (Constraint("true", "Always"), reword),
             ]
             for original, mutate in cases:
@@ -208,10 +208,10 @@ class ReprTests(unittest.TestCase):
         # Why: Optional Rust fields should format using Python None/values in repr rather than Rust Option syntax.
 
         # Verify unset optional domain renders as None and set domain omits Some(...).
-        port = Port("a", "A", "petri-net")
+        port = Port("a", "A", "petri-net-c")
         self.assertEqual(
             repr(port),
-            'Port(id="a", display_name="A", role="petri-net", domain=None, '
+            'Port(id="a", display_name="A", role="petri-net-c", domain=None, '
             "location=(0, 0), required=False)",
         )
         self.assertNotIn("Some(", repr(Port("b", "B", "input", domain="signal")))

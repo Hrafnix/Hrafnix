@@ -225,7 +225,7 @@ fn populated_component_sections_round_trip_through_disk() {
     });
     component["ports"] = json!([
         {"id": "temperature", "display_name": "Temperature", "required": false, "type": "output", "kind": "signal", "gui_metadata": {"location": {"x": 100, "y": 25}}},
-        {"id": "power", "display_name": "Power", "required": false, "type": "power", "kind": "electric", "gui_metadata": {"location": {"x": 0, "y": 50}}}
+        {"id": "power", "display_name": "Power", "required": false, "type": "power-c", "kind": "electric", "gui_metadata": {"location": {"x": 0, "y": 50}}}
     ]);
     component["foreground_decorations"] = json!([{
         "id": "label", "position": {"x": -10, "y": 60},

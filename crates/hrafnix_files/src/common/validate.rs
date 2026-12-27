@@ -1223,7 +1223,7 @@ mod tests {
 
     #[test]
     fn incompatible_port_kinds_have_localized_diagnostics() {
-        for (port_type, kind) in [("input", "hydraulic"), ("power", "signal")] {
+        for (port_type, kind) in [("input", "hydraulic"), ("power-c", "signal")] {
             assert_translates_everywhere(
                 &invalid_port_kind_error(port_type, kind),
                 &format!("Port type '{port_type}' does not support kind '{kind}'"),
@@ -1318,10 +1318,10 @@ mod tests {
             )
             .with_params(HashMap::from([
                 ("port".into(), "flow".into()),
-                ("type".into(), "power-multi".into()),
+                ("type".into(), "power-c-multi".into()),
             ]))
             .build(),
-            "Component port 'flow' cannot be a multiport (power-multi); expose a single port and connect it to a nested multiport instead",
+            "Component port 'flow' cannot be a multiport (power-c-multi); expose a single port and connect it to a nested multiport instead",
         );
     }
 

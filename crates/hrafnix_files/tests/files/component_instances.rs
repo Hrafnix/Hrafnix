@@ -959,15 +959,27 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             "signal",
         ),
         (
-            PortType::Power(PowerKind::Hydraulic),
-            "power",
-            "power",
+            PortType::Power(PowerKind::Hydraulic, hrafnix_domain::port::PortCausality::C),
+            "power-c",
+            "power-c",
             "hydraulic",
         ),
         (
-            PortType::Power(PowerKind::Hydraulic),
-            "power",
-            "power-multi",
+            PortType::Power(PowerKind::Hydraulic, hrafnix_domain::port::PortCausality::Q),
+            "power-q",
+            "power-q",
+            "hydraulic",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic, hrafnix_domain::port::PortCausality::C),
+            "power-c",
+            "power-c-multi",
+            "hydraulic",
+        ),
+        (
+            PortType::Power(PowerKind::Hydraulic, hrafnix_domain::port::PortCausality::Q),
+            "power-q",
+            "power-q-multi",
             "hydraulic",
         ),
         (
@@ -982,11 +994,28 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
             "bidirectional-signal",
             "signal",
         ),
-        (PortType::PetriNet, "petri-net", "petri-net", "petri_net"),
         (
-            PortType::PetriNet,
-            "petri-net",
-            "petri-net-multi",
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::C),
+            "petri-net-c",
+            "petri-net-c",
+            "petri_net",
+        ),
+        (
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::Q),
+            "petri-net-q",
+            "petri-net-q",
+            "petri_net",
+        ),
+        (
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::C),
+            "petri-net-c",
+            "petri-net-c-multi",
+            "petri_net",
+        ),
+        (
+            PortType::PetriNet(hrafnix_domain::port::PortCausality::Q),
+            "petri-net-q",
+            "petri-net-q-multi",
             "petri_net",
         ),
     ] {
@@ -1041,31 +1070,63 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
                 "output",
                 "signal_3d",
             ),
-            (PortType::Power(PowerKind::Hydraulic), "power", "hydraulic"),
             (
-                PortType::Power(PowerKind::HydraulicTemperature),
-                "power",
+                PortType::Power(PowerKind::Hydraulic, hrafnix_domain::port::PortCausality::C),
+                "power-c",
+                "hydraulic",
+            ),
+            (
+                PortType::Power(
+                    PowerKind::HydraulicTemperature,
+                    hrafnix_domain::port::PortCausality::C,
+                ),
+                "power-c",
                 "hydraulic_temperature",
             ),
-            (PortType::Power(PowerKind::Pneumatic), "power", "pneumatic"),
             (
-                PortType::Power(PowerKind::TranslationalMechanical),
-                "power",
+                PortType::Power(PowerKind::Pneumatic, hrafnix_domain::port::PortCausality::Q),
+                "power-q",
+                "pneumatic",
+            ),
+            (
+                PortType::Power(
+                    PowerKind::TranslationalMechanical,
+                    hrafnix_domain::port::PortCausality::Q,
+                ),
+                "power-q",
                 "translational_mechanical",
             ),
             (
-                PortType::Power(PowerKind::RotationalMechanical),
-                "power",
+                PortType::Power(
+                    PowerKind::RotationalMechanical,
+                    hrafnix_domain::port::PortCausality::C,
+                ),
+                "power-c",
                 "rotational_mechanical",
             ),
-            (PortType::Power(PowerKind::Electric), "power", "electric"),
             (
-                PortType::Power(PowerKind::PlanarMechanical),
-                "power",
+                PortType::Power(PowerKind::Electric, hrafnix_domain::port::PortCausality::C),
+                "power-c",
+                "electric",
+            ),
+            (
+                PortType::Power(
+                    PowerKind::PlanarMechanical,
+                    hrafnix_domain::port::PortCausality::Q,
+                ),
+                "power-q",
                 "planar_mechanical",
             ),
-            (PortType::PetriNet, "petri-net", "petri_net"),
-            (PortType::PetriNetMulti, "petri-net-multi", "petri_net"),
+            (
+                PortType::PetriNet(hrafnix_domain::port::PortCausality::C),
+                "petri-net-c",
+                "petri_net",
+            ),
+            (
+                PortType::PetriNetMulti(hrafnix_domain::port::PortCausality::C),
+                "petri-net-c-multi",
+                "petri_net",
+            ),
         ] {
             let mut document = if root == "component" {
                 interface_document()
@@ -1076,11 +1137,15 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             document[root]["components"][0]["ports"][0]["type"] = json!(role);
             // Component files cannot declare multiports, so they expose the single
             // counterpart, which attaches to the nested multiport.
-            let (exposed_type, exposed_role) = if port_type == PortType::PetriNetMulti {
-                (PortType::PetriNet, "petri-net")
-            } else {
-                (port_type, role)
-            };
+            let (exposed_type, exposed_role) =
+                if port_type == PortType::PetriNetMulti(hrafnix_domain::port::PortCausality::C) {
+                    (
+                        PortType::PetriNet(hrafnix_domain::port::PortCausality::C),
+                        "petri-net-c",
+                    )
+                } else {
+                    (port_type, role)
+                };
             if root == "component" {
                 document[root]["ports"][0]["kind"] = json!(name);
                 document[root]["ports"][0]["type"] = json!(exposed_role);
@@ -1169,26 +1234,26 @@ fn connections_check_basic_port_type_compatibility_in_models_and_components() {
                 "signal_nd",
                 true,
             ),
-            ("power", "electric", "power-multi", "electric", true),
-            ("power-read", "electric", "power", "electric", true),
-            ("power-read", "electric", "power-multi", "electric", true),
-            ("power-read", "electric", "power-read", "electric", false),
-            ("power", "electric", "power", "hydraulic", false),
+            ("power-c", "electric", "power-q-multi", "electric", true),
+            ("power-read", "electric", "power-c-multi", "electric", true),
+            ("power-read", "electric", "power-q-multi", "electric", true),
+            ("power-c", "electric", "power-c", "electric", false),
+            ("power-c", "electric", "power-q", "hydraulic", false),
             (
-                "power",
+                "power-c",
                 "hydraulic",
-                "power",
+                "power-q",
                 "hydraulic_temperature",
                 false,
             ),
             (
-                "petri-net",
+                "petri-net-c",
                 "petri_net",
-                "petri-net-multi",
+                "petri-net-q-multi",
                 "petri_net",
                 true,
             ),
-            ("power", "electric", "petri-net", "petri_net", false),
+            ("power-c", "electric", "petri-net-q", "petri_net", false),
         ] {
             let mut value = document(root, instances_json());
             value[root]["components"][0]["ports"][0]["type"] = json!(from_role);
@@ -1246,20 +1311,28 @@ fn interface_connections_require_matching_port_types_at_either_end() {
             ("input", "signal", "input-multi", "signal", true),
             ("input-multi", "signal", "input-multi", "signal", false),
             ("output", "signal", "output", "signal_2d", false),
-            ("power", "electric", "power", "electric", true),
-            ("power", "electric", "power-multi", "electric", true),
-            ("power-multi", "electric", "power-multi", "electric", false),
+            ("power-c", "electric", "power-c", "electric", true),
+            ("power-c", "electric", "power-q", "electric", false),
+            ("power-c", "electric", "power-c-multi", "electric", true),
+            ("power-c", "electric", "power-q-multi", "electric", false),
             (
-                "petri-net",
+                "power-c-multi",
+                "electric",
+                "power-c-multi",
+                "electric",
+                false,
+            ),
+            (
+                "petri-net-c",
                 "petri_net",
-                "petri-net-multi",
+                "petri-net-c-multi",
                 "petri_net",
                 true,
             ),
             (
-                "petri-net-multi",
+                "petri-net-c-multi",
                 "petri_net",
-                "petri-net-multi",
+                "petri-net-c-multi",
                 "petri_net",
                 false,
             ),
@@ -1329,9 +1402,11 @@ fn component_files_cannot_declare_multi_ports() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("component_multi_ports.hxc");
     for (multi, kind) in [
-        ("power-multi", "hydraulic"),
+        ("power-c-multi", "hydraulic"),
+        ("power-q-multi", "hydraulic"),
         ("input-multi", "signal"),
-        ("petri-net-multi", "petri_net"),
+        ("petri-net-c-multi", "petri_net"),
+        ("petri-net-q-multi", "petri_net"),
     ] {
         let mut value = interface_document();
         value["component"]["ports"][0]["type"] = json!(multi);
@@ -1358,9 +1433,11 @@ fn exposed_single_ports_attach_to_nested_multiports_using_one_subport_each() {
     let directory = TestDirectory::new();
     let file_name = Utf8Path::new("exposed_single_ports.hxc");
     for (single, multi, kind) in [
-        ("power", "power-multi", "hydraulic"),
+        ("power-c", "power-c-multi", "hydraulic"),
+        ("power-q", "power-q-multi", "hydraulic"),
         ("input", "input-multi", "signal"),
-        ("petri-net", "petri-net-multi", "petri_net"),
+        ("petri-net-c", "petri-net-c-multi", "petri_net"),
+        ("petri-net-q", "petri-net-q-multi", "petri_net"),
     ] {
         let mut value = interface_document();
         for port in value["component"]["ports"].as_array_mut().unwrap() {
@@ -1385,9 +1462,9 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
     for root in ["model", "component"] {
         let file_name = file_name_for(root, "self_connections");
         for (role, kind) in [
-            ("power", "hydraulic"),
+            ("power-c", "hydraulic"),
             ("bidirectional-signal", "signal"),
-            ("petri-net", "petri_net"),
+            ("petri-net-c", "petri_net"),
             ("input", "signal"),
         ] {
             let mut value = document(root, instances_json());
@@ -1430,7 +1507,7 @@ fn self_connections_are_rejected_while_distinct_ports_on_same_component_are_allo
 
     let file_name = Utf8Path::new("interface_self_connection.hxc");
     let mut interface_self = interface_document();
-    interface_self["component"]["ports"][0]["type"] = json!("power");
+    interface_self["component"]["ports"][0]["type"] = json!("power-c");
     interface_self["component"]["ports"][0]["kind"] = json!("hydraulic");
     interface_self["component"]["connections"] = json!([{
         "source_component": "inlet", "source_port": "setpoint",
@@ -1455,17 +1532,17 @@ fn duplicate_connections_are_rejected_for_all_compatible_port_pairs() {
             ("output", "signal", "input", "signal"),
             ("output", "signal", "input-multi", "signal"),
             ("input-multi", "signal", "output", "signal"),
-            ("power", "hydraulic", "power", "hydraulic"),
-            ("power-multi", "hydraulic", "power", "hydraulic"),
-            ("power-read", "hydraulic", "power", "hydraulic"),
+            ("power-c", "hydraulic", "power-q", "hydraulic"),
+            ("power-c-multi", "hydraulic", "power-q", "hydraulic"),
+            ("power-read", "hydraulic", "power-c", "hydraulic"),
             (
                 "bidirectional-signal",
                 "signal",
                 "bidirectional-signal",
                 "signal",
             ),
-            ("petri-net", "petri_net", "petri-net", "petri_net"),
-            ("petri-net-multi", "petri_net", "petri-net", "petri_net"),
+            ("petri-net-c", "petri_net", "petri-net-q", "petri_net"),
+            ("petri-net-c-multi", "petri_net", "petri-net-q", "petri_net"),
         ] {
             for reversed in [false, true] {
                 let mut value = document(root, instances_json());
@@ -1564,7 +1641,7 @@ fn port_domains_are_required_known_strings_in_definitions_and_snapshots() {
         let file_name = file_name_for(root, "port_domain_schema");
         let mut original = document(root, instances_json());
         original[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
-            "id": "flow", "display_name": "Flow", "required": false, "type": "power", "kind": "hydraulic",
+            "id": "flow", "display_name": "Flow", "required": false, "type": "power-c", "kind": "hydraulic",
             "gui_metadata": {"location": {"x": 0, "y": 0}}
         }]);
         let mut missing = original.clone();
@@ -1673,21 +1750,21 @@ fn port_types_reject_incompatible_kinds_in_definitions_and_snapshots() {
             ("output", "electric"),
             ("bidirectional-signal", "petri_net"),
             ("input-multi", "pneumatic"),
-            ("power", "signal"),
-            ("power-multi", "signal_2d"),
+            ("power-c", "signal"),
+            ("power-c-multi", "signal_2d"),
             ("power-read", "signal"),
-            ("power", "petri_net"),
-            ("power-multi", "petri_net"),
-            ("petri-net", "signal"),
-            ("petri-net", "hydraulic"),
-            ("petri-net-multi", "signal_2d"),
-            ("petri-net-multi", "electric"),
+            ("power-q", "petri_net"),
+            ("power-q-multi", "petri_net"),
+            ("petri-net-c", "signal"),
+            ("petri-net-q", "hydraulic"),
+            ("petri-net-c-multi", "signal_2d"),
+            ("petri-net-q-multi", "electric"),
             ("unknown", "signal"),
             ("unknown", "hydraulic"),
             ("unknown", "petri_net"),
             ("input", "unknown"),
-            ("power", "unknown"),
-            ("petri-net", "unknown"),
+            ("power-c", "unknown"),
+            ("petri-net-c", "unknown"),
         ] {
             let mut value = document(root, instances_json());
             value[root].pointer_mut(pointer).unwrap()["ports"] = json!([{
@@ -2185,44 +2262,64 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
 
 /// Returns a single-port `(type, kind)` pair compatible with `port_type`.
 fn compatible_partner_port(port_type: PortType) -> (&'static str, &'static str) {
+    use hrafnix_domain::port::PortCausality;
     match port_type {
         PortType::Input(kind) | PortType::InputMulti(kind) => ("output", kind.as_str()),
         PortType::Output(kind) => ("input", kind.as_str()),
         PortType::BidirectionalSignal(kind) => ("bidirectional-signal", kind.as_str()),
-        PortType::Power(kind) | PortType::PowerMulti(kind) | PortType::PowerRead(kind) => {
-            ("power", kind.as_str())
+        PortType::Power(kind, PortCausality::C) | PortType::PowerMulti(kind, PortCausality::C) => {
+            ("power-q", kind.as_str())
         }
-        PortType::PetriNet | PortType::PetriNetMulti => ("petri-net", "petri_net"),
+        PortType::Power(kind, PortCausality::Q) | PortType::PowerMulti(kind, PortCausality::Q) => {
+            ("power-c", kind.as_str())
+        }
+        PortType::PowerRead(kind) => ("power-c", kind.as_str()),
+        PortType::PetriNet(PortCausality::C) | PortType::PetriNetMulti(PortCausality::C) => {
+            ("petri-net-q", "petri_net")
+        }
+        PortType::PetriNet(PortCausality::Q) | PortType::PetriNetMulti(PortCausality::Q) => {
+            ("petri-net-c", "petri_net")
+        }
         PortType::Unknown => panic!("built-in required ports cannot be unknown"),
     }
 }
 
-/// Wires each required port of `simulation_clock` and `partner`, two instances of
-/// one built-in, to a compatible port on the other instance, preferring the same port.
+/// Wires each required port of `simulation_clock` and `partner` to a compatible port
+/// on the other instance, preferring the same port id when available.
 fn builtin_partner_connections(
-    definition: &hrafnix_built_in_registry::prelude::BuiltInComponentDefinition,
+    first: &hrafnix_built_in_registry::prelude::BuiltInComponentDefinition,
+    second: &hrafnix_built_in_registry::prelude::BuiltInComponentDefinition,
 ) -> Value {
-    let ports = definition.ports();
-    let partner = |port: &hrafnix_built_in_registry::prelude::PortDefinition| {
-        if hrafnix_domain::connections::can_connect(port.port_type(), port.port_type()) {
-            port.id()
-        } else {
-            ports
+    let partner =
+        |port: &hrafnix_built_in_registry::prelude::PortDefinition,
+         other_ports: &[hrafnix_built_in_registry::prelude::PortDefinition]| {
+            other_ports
                 .iter()
                 .find(|other| {
-                    hrafnix_domain::connections::can_connect(port.port_type(), other.port_type())
+                    other.id() == port.id()
+                        && hrafnix_domain::connections::can_connect(
+                            port.port_type(),
+                            other.port_type(),
+                        )
+                })
+                .or_else(|| {
+                    other_ports.iter().find(|other| {
+                        hrafnix_domain::connections::can_connect(
+                            port.port_type(),
+                            other.port_type(),
+                        )
+                    })
                 })
                 .expect("built-in required ports need a compatible partner port")
                 .id()
-        }
-    };
+        };
     let mut pairs = BTreeSet::new();
-    for port in ports.iter().filter(|port| port.required()) {
-        let other = partner(port);
-        for (source, destination) in [
-            ("simulation_clock", "partner"),
-            ("partner", "simulation_clock"),
-        ] {
+    for (source, destination, source_ports, destination_ports) in [
+        ("simulation_clock", "partner", first.ports(), second.ports()),
+        ("partner", "simulation_clock", second.ports(), first.ports()),
+    ] {
+        for port in source_ports.iter().filter(|port| port.required()) {
+            let other = partner(port, destination_ports);
             let mut pair = [(source, port.id().as_str()), (destination, other.as_str())];
             pair.sort_unstable();
             pairs.insert(pair);
@@ -2292,7 +2389,7 @@ fn registered_builtin_parameters_merge_saved_values_into_registry_definitions() 
                 .as_array_mut()
                 .unwrap()
                 .push(partner);
-            value[root]["connections"] = builtin_partner_connections(definition);
+            value[root]["connections"] = builtin_partner_connections(definition, definition);
             fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
 
             let instances = read(root, &directory.path, &file_name).unwrap();

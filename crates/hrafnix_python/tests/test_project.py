@@ -298,7 +298,7 @@ class ProjectAndDocumentTests(unittest.TestCase):
         component = project.open_component("snap.hxc")
         component.name = "Initial component"
         component.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         component.add_interface_component(
             InterfaceComponent("if_anchor", "anchor", (0, 0))

@@ -60,7 +60,7 @@ class ComponentInterfaceTests(unittest.TestCase):
             Port(
                 "mount",
                 "Mount",
-                "power",
+                "power-q",
                 domain="translational_mechanical",
                 location=(0, 16),
             )
@@ -71,15 +71,15 @@ class ComponentInterfaceTests(unittest.TestCase):
 
         # Verify invalid role/domain combinations are rejected on construction.
         with self.assertRaises(ValueError):
-            Port("bad", "Bad", "power")
+            Port("bad", "Bad", "power-q")
         with self.assertRaises(ValueError):
-            Port("bad", "Bad", "petri-net", domain="signal")
+            Port("bad", "Bad", "petri-net-c", domain="signal")
 
         # Inspect the added power port's properties.
         mount = block.port("mount")
         self.assertIsInstance(mount, Port)
         self.assertEqual(mount.display_name, "Mount")
-        self.assertEqual(mount.role, "power")
+        self.assertEqual(mount.role, "power-q")
         self.assertEqual(mount.domain, "translational_mechanical")
         self.assertEqual(mount.location, (0, 16))
         self.assertFalse(mount.required)
@@ -91,7 +91,7 @@ class ComponentInterfaceTests(unittest.TestCase):
         self.assertEqual(
             (block.port("extra").role, block.port("extra").domain), ("output", "signal")
         )
-        extra.role = "power"
+        extra.role = "power-q"
         with self.assertRaises(ValueError):
             block.update_port(extra)
 
@@ -120,7 +120,7 @@ class ComponentInterfaceTests(unittest.TestCase):
             Port(
                 "mount",
                 "Mount",
-                "power",
+                "power-q",
                 domain="translational_mechanical",
                 location=(0, 10),
             )
@@ -145,7 +145,7 @@ class ComponentInterfaceTests(unittest.TestCase):
             Port(
                 "mount",
                 "Mount",
-                "power",
+                "power-q",
                 domain="translational_mechanical",
                 location=(0, 10),
             )
@@ -165,7 +165,7 @@ class ComponentInterfaceTests(unittest.TestCase):
             Port(
                 "anchor",
                 "Anchor",
-                "power",
+                "power-c",
                 domain="translational_mechanical",
                 location=(0, 12),
             )
@@ -237,8 +237,8 @@ class ComponentInterfaceTests(unittest.TestCase):
 
         # Verify valid roles return their expected domain lists.
         self.assertIn("signal", Port.domains("input"))
-        self.assertIn("translational_mechanical", Port.domains("power"))
-        self.assertEqual(Port.domains("petri-net"), [])
+        self.assertIn("translational_mechanical", Port.domains("power-q"))
+        self.assertEqual(Port.domains("petri-net-c"), [])
 
         # Verify unknown roles raise ValueError.
         with self.assertRaises(ValueError):

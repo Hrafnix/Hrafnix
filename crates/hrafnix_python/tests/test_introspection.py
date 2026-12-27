@@ -129,7 +129,7 @@ class DocumentIntrospectionTests(unittest.TestCase):
         self.assertEqual(mass.author, "")
         self.assertTrue(mass.minimum_version)
         self.assertEqual([port.id for port in mass.ports], ["a", "b"])
-        self.assertEqual(mass.ports[0].role, "power")
+        self.assertEqual(mass.ports[0].role, "power-q")
         self.assertTrue(mass.ports[0].required)
         self.assertTrue(
             all(isinstance(var, VariableDefinition) for var in mass.variables)
@@ -139,7 +139,7 @@ class DocumentIntrospectionTests(unittest.TestCase):
         # Place a local component with a derived required port group and verify it appears on the instance.
         block = project.open_component("block.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.add_interface_component(InterfaceComponent("node", "anchor", (0, 0)))
         block.add_builtin_component("inner", "mechanical", "mass", (80, 0))
@@ -203,7 +203,7 @@ class DocumentIntrospectionTests(unittest.TestCase):
         # Build a component and verify its snapshot definitions and JSON-serializable describe() output.
         block = project.open_component("block.hxc")
         block.add_port(
-            Port("anchor", "Anchor", "power", domain="translational_mechanical")
+            Port("anchor", "Anchor", "power-q", domain="translational_mechanical")
         )
         block.add_interface_component(InterfaceComponent("node", "anchor", (0, 0)))
         block.update_parameter_definitions(

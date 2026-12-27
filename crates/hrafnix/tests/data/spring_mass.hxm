@@ -91,7 +91,7 @@
             "id": "mechanical",
             "display_name": "Attachment",
             "required": true,
-            "type": "power",
+            "type": "power-q",
             "kind": "translational_mechanical",
             "gui_metadata": { "location": { "x": 24, "y": 8 } }
           }
@@ -140,7 +140,7 @@
             "id": "a",
             "display_name": "Left end",
             "required": true,
-            "type": "power",
+            "type": "power-c",
             "kind": "translational_mechanical",
             "gui_metadata": { "location": { "x": 0, "y": 8 } }
           },
@@ -148,7 +148,7 @@
             "id": "b",
             "display_name": "Right end",
             "required": true,
-            "type": "power",
+            "type": "power-c",
             "kind": "translational_mechanical",
             "gui_metadata": { "location": { "x": 32, "y": 8 } }
           }
@@ -217,7 +217,7 @@
             "id": "a",
             "display_name": "Left attachment",
             "required": true,
-            "type": "power",
+            "type": "power-q",
             "kind": "translational_mechanical",
             "gui_metadata": { "location": { "x": 0, "y": 12 } }
           },
@@ -225,7 +225,7 @@
             "id": "b",
             "display_name": "Right attachment",
             "required": false,
-            "type": "power",
+            "type": "power-q",
             "kind": "translational_mechanical",
             "gui_metadata": { "location": { "x": 32, "y": 12 } }
           }
