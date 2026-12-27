@@ -1,35 +1,35 @@
 /// Resolved built-in component nodes.
-pub mod built_in_component;
+pub(crate) mod built_in_component;
 /// Resolved component enum (built-in or user-defined).
-pub mod component;
+pub(crate) mod component;
 /// Resolved connections without drawing paths.
-pub mod connection;
+pub(crate) mod connection;
 /// Resolved exposed-port connection points without drawing data.
-pub mod interface_component;
+pub(crate) mod interface_component;
 /// Resolved root model snapshots.
-pub mod model;
+pub(crate) mod model;
 /// Resolved functional ports without display or drawing data.
-pub mod port;
+pub(crate) mod port;
 /// Resolved user-defined component nodes.
-pub mod user_component;
+pub(crate) mod user_component;
 
-pub use built_in_component::BuiltInComponent;
-pub use component::Component;
-pub use connection::Connection;
-pub use interface_component::InterfaceComponent;
-pub use model::Model;
-pub use port::Port;
-pub use user_component::UserComponent;
+pub(crate) use built_in_component::BuiltInComponent;
+pub(crate) use component::Component;
+pub(crate) use connection::Connection;
+pub(crate) use interface_component::InterfaceComponent;
+pub(crate) use model::Model;
+pub(crate) use port::Port;
+pub(crate) use user_component::UserComponent;
 
 #[cfg(test)]
 #[allow(clippy::indexing_slicing, clippy::unwrap_used, clippy::panic)]
 mod tests {
     use super::{BuiltInComponent, Component, Model, UserComponent};
-    use crate::source::ComponentSource;
     use hrafnix_datastore::definition::{
         ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
     };
     use hrafnix_datastore::frozen::ParameterObjectFrozen;
+    use hrafnix_domain::source::ComponentSource;
     use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey};
     use hrafnix_model_settings::default_model_global_settings;
     use hrafnix_shareable_string::SharedStringStore;

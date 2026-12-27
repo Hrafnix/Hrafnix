@@ -1,18 +1,20 @@
 use super::{Component, Connection, InterfaceComponent, Port};
-use crate::source::ComponentSource;
-use hrafnix_datastore::definition::{
-    ConstraintObjectDefinition, ParameterObjectDefinition, VariableObjectDefinition,
-};
+#[cfg(test)]
+use hrafnix_datastore::definition::ParameterObjectDefinition;
+use hrafnix_datastore::definition::{ConstraintObjectDefinition, VariableObjectDefinition};
 use hrafnix_datastore::frozen::ParameterObjectFrozen;
+use hrafnix_domain::source::ComponentSource;
 use hrafnix_keys::ComponentKey;
-use hrafnix_shareable_string::{ShareableString, SharedStringStore};
+use hrafnix_shareable_string::ShareableString;
+#[cfg(test)]
+use hrafnix_shareable_string::SharedStringStore;
 use std::fmt;
 
 /// A resolved immutable user-component node within a model tree.
 ///
-/// [`Clone`], [`PartialEq`], [`Drop`], [`fmt::Debug`], and [`Self::launder`] are iterative or
+/// [`Clone`], [`PartialEq`], [`Drop`], and [`fmt::Debug`] are iterative or
 /// shallow so arbitrarily deep trees do not overflow the stack.
-pub struct UserComponent {
+pub(crate) struct UserComponent {
     /// Identifier within the containing document.
     id: ComponentKey,
     /// Name shown in diagnostics.
@@ -39,7 +41,7 @@ impl UserComponent {
     /// Creates an immutable resolved user-component node.
     #[must_use]
     #[allow(clippy::too_many_arguments)]
-    pub const fn new(
+    pub(crate) const fn new(
         id: ComponentKey,
         display_name: ShareableString,
         source: ComponentSource,
@@ -65,91 +67,77 @@ impl UserComponent {
         }
     }
 
-    /// Creates an empty user-component node with empty definitions.
-    #[must_use]
-    pub fn empty(id: ComponentKey, display_name: ShareableString, source: ComponentSource) -> Self {
-        Self::new(
-            id,
-            display_name,
-            source,
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            Vec::new(),
-            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish()),
-            VariableObjectDefinition::builder().finish(),
-            ConstraintObjectDefinition::builder().finish(),
-        )
-    }
-
     /// Returns the component identifier within its parent document.
     #[must_use]
-    pub const fn id(&self) -> &ComponentKey {
+    pub(crate) const fn id(&self) -> &ComponentKey {
         &self.id
     }
 
     /// Returns the name shown in diagnostics.
+    #[cfg(test)]
     #[must_use]
-    pub const fn display_name(&self) -> &ShareableString {
+    pub(crate) const fn display_name(&self) -> &ShareableString {
         &self.display_name
     }
 
     /// Returns definition provenance.
     #[must_use]
-    pub const fn source(&self) -> &ComponentSource {
+    pub(crate) const fn source(&self) -> &ComponentSource {
         &self.source
     }
 
     /// Returns exposed functional ports.
     #[must_use]
-    pub fn ports(&self) -> &[Port] {
+    pub(crate) fn ports(&self) -> &[Port] {
         &self.ports
     }
 
     /// Returns ordered nested resolved components.
     #[must_use]
-    pub fn components(&self) -> &[Component] {
+    pub(crate) fn components(&self) -> &[Component] {
         &self.components
     }
 
     /// Returns internal exposed-port connection points.
     #[must_use]
-    pub fn interface_components(&self) -> &[InterfaceComponent] {
+    pub(crate) fn interface_components(&self) -> &[InterfaceComponent] {
         &self.interface_components
     }
 
     /// Returns ordered internal connections.
     #[must_use]
-    pub fn connections(&self) -> &[Connection] {
+    pub(crate) fn connections(&self) -> &[Connection] {
         &self.connections
     }
 
     /// Returns frozen parameter definitions and expressions.
     #[must_use]
-    pub const fn parameters(&self) -> &ParameterObjectFrozen {
+    pub(crate) const fn parameters(&self) -> &ParameterObjectFrozen {
         &self.parameters
     }
 
     /// Returns parameter definitions.
+    #[cfg(test)]
     #[must_use]
-    pub const fn parameter_definition(&self) -> &ParameterObjectDefinition {
+    pub(crate) const fn parameter_definition(&self) -> &ParameterObjectDefinition {
         self.parameters.definition()
     }
 
     /// Returns variable definitions.
     #[must_use]
-    pub const fn variable_definition(&self) -> &VariableObjectDefinition {
+    pub(crate) const fn variable_definition(&self) -> &VariableObjectDefinition {
         &self.variable_definition
     }
 
     /// Returns declarative constraint definitions.
     #[must_use]
-    pub const fn constraint_definition(&self) -> &ConstraintObjectDefinition {
+    pub(crate) const fn constraint_definition(&self) -> &ConstraintObjectDefinition {
         &self.constraint_definition
     }
 
     /// Interns nested values without changing the component's contents.
-    pub fn launder(&mut self, store: &SharedStringStore) {
+    #[cfg(test)]
+    pub(crate) fn launder(&mut self, store: &SharedStringStore) {
         let mut stack = vec![self];
         while let Some(user) = stack.pop() {
             user.launder_without_components(store);
@@ -163,6 +151,7 @@ impl UserComponent {
     }
 
     /// Interns this node's own fields without recursing into nested components.
+    #[cfg(test)]
     fn launder_without_components(&mut self, store: &SharedStringStore) {
         self.id.launder(store);
         self.display_name = store.launder(&self.display_name);

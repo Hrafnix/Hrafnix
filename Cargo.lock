@@ -404,7 +404,6 @@ version = "0.1.0"
 dependencies = [
  "camino",
  "hrafnix_datastore",
- "hrafnix_expression_engine",
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_model_settings",
@@ -464,6 +463,7 @@ dependencies = [
  "hrafnix_message",
  "hrafnix_model_settings",
  "hrafnix_shareable_string",
+ "hrafnix_simulation_types",
  "hrafnix_validation",
  "serde_json",
 ]
@@ -531,7 +531,10 @@ dependencies = [
 name = "hrafnix_simulation_types"
 version = "0.1.0"
 dependencies = [
+ "hrafnix_expression_engine",
+ "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_shareable_string",
 ]
 
 [[package]]

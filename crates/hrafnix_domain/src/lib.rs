@@ -62,10 +62,6 @@ pub mod editable;
 pub mod icon;
 /// Minimum Hrafnix version requirements shared by files and component definitions.
 pub mod minimum_version;
-/// Resolved model-tree snapshots with nested built-in and user components.
-pub mod model_tree;
-/// Flattened model snapshots containing evaluated built-in components and shared simulation nodes.
-pub mod model_tree_flattened;
 /// Connection types with role-specific node domains.
 pub mod port;
 /// Shared project package metadata and versions.

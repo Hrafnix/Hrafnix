@@ -1,10 +1,11 @@
-use crate::constant::ConnectionEndpoint;
+use hrafnix_domain::constant::ConnectionEndpoint;
 use hrafnix_keys::{ComponentKey, PortKey};
+#[cfg(test)]
 use hrafnix_shareable_string::SharedStringStore;
 
 /// A resolved directed connection between ports, without its drawing path.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Connection {
+pub(crate) struct Connection {
     /// Source endpoint.
     source: ConnectionEndpoint,
     /// Destination endpoint.
@@ -14,7 +15,7 @@ pub struct Connection {
 impl Connection {
     /// Creates a resolved directed connection.
     #[must_use]
-    pub const fn new(
+    pub(crate) const fn new(
         source_component: ComponentKey,
         source_port: PortKey,
         destination_component: ComponentKey,
@@ -28,18 +29,19 @@ impl Connection {
 
     /// Returns the source endpoint.
     #[must_use]
-    pub const fn source(&self) -> &ConnectionEndpoint {
+    pub(crate) const fn source(&self) -> &ConnectionEndpoint {
         &self.source
     }
 
     /// Returns the destination endpoint.
     #[must_use]
-    pub const fn destination(&self) -> &ConnectionEndpoint {
+    pub(crate) const fn destination(&self) -> &ConnectionEndpoint {
         &self.destination
     }
 
     /// Interns both endpoints without changing their values.
-    pub fn launder(&mut self, store: &SharedStringStore) {
+    #[cfg(test)]
+    pub(crate) fn launder(&mut self, store: &SharedStringStore) {
         self.source.launder(store);
         self.destination.launder(store);
     }

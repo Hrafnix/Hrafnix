@@ -30,6 +30,10 @@
 pub mod component;
 /// Simulation execution context and port data types.
 pub mod context;
+/// Executable simulation model containing constructed components and shared nodes.
+pub mod model;
+/// Shared simulation nodes and their attached port endpoints.
+pub mod node;
 /// Convenience re-exports for simulation component types and traits.
 pub mod prelude;
 /// Simulation component traits (`Q`, `C`, `Signal`, and `PetriNet`).
@@ -37,4 +41,6 @@ pub mod traits;
 
 pub use component::{SimulationComponent, SimulationComponentKind};
 pub use context::{PortData, SimulationContext};
+pub use model::SimulationModel;
+pub use node::{SimulationEndpoint, SimulationNode};
 pub use traits::{CComponent, PetriNetComponent, QComponent, SignalComponent};
