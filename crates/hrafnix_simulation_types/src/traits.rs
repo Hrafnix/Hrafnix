@@ -1,0 +1,172 @@
+//! Simulation component traits.
+
+use crate::context::{PortData, SimulationContext};
+use hrafnix_message::message_collector::MessageCollector;
+use std::fmt::Debug;
+
+/// A TLM Q-type component (resistive, inertial, or flow-computing).
+///
+/// Q-type components read wave variables from connected C-type nodes and compute
+/// flow and effort variables each time step.
+pub trait QComponent: Debug + Send {
+    /// Initializes component state before the first simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if initialization fails.
+    fn initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Advances the component by one simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the time step fails.
+    fn simulate_one_timestep(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Performs optional cleanup after the final simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if finalization fails.
+    fn finalize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+}
+
+/// A TLM C-type component (capacitive or wave-emitting).
+///
+/// C-type components read flow and effort variables from connected Q-type components
+/// and compute wave variables and characteristic impedances each time step.
+pub trait CComponent: Debug + Send {
+    /// Initializes component state before the first simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if initialization fails.
+    fn initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Advances the component by one simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the time step fails.
+    fn simulate_one_timestep(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Performs optional cleanup after the final simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if finalization fails.
+    fn finalize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+}
+
+/// A directional signal component.
+///
+/// Signal components read directional input signals and compute output signals
+/// (such as math operations, filters, controllers, sources, and sensors).
+pub trait SignalComponent: Debug + Send {
+    /// Initializes component state before the first simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if initialization fails.
+    fn initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Advances the component by one simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the time step fails.
+    fn simulate_one_timestep(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Performs optional cleanup after the final simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if finalization fails.
+    fn finalize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+}
+
+/// A discrete Petri-net component.
+///
+/// Petri-net components evaluate discrete state and token flow across Petri-net ports.
+pub trait PetriNetComponent: Debug + Send {
+    /// Initializes component state before the first simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if initialization fails.
+    fn initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Advances the component by one simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the time step fails.
+    fn simulate_one_timestep(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector>;
+
+    /// Performs optional cleanup after the final simulation time step.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if finalization fails.
+    fn finalize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+}
