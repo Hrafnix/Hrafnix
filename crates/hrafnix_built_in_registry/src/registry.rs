@@ -30,10 +30,13 @@
 
 use crate::definitions::built_in_component_definition::BuiltInComponentDefinition;
 use hrafnix_datastore::definition::ConstraintObjectDefinition;
+use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_keys::{
     BuiltinComponentKey, ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryKey,
     PaletteCategoryKey, PluginKey,
 };
+use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_simulation_types::SimulationComponent;
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -359,10 +362,27 @@ pub fn latest(
     REGISTRY.latest(plugin, component_key)
 }
 
+/// Looks up `key` in the registry and constructs its [`SimulationComponent`] from
+/// evaluated parameters and variables.
+///
+/// Returns `None` when `key` is not registered, or `Some(result)` from the registered
+/// definition's component factory.
+#[must_use]
+pub fn create_component(
+    key: &BuiltinComponentKey,
+    parameters: &ParameterObjectComputedData,
+    variables: &VariableObjectComputedData,
+) -> Option<Result<SimulationComponent, MessageCollector>> {
+    let definition = REGISTRY.get(key)?;
+    Some(definition.create_component(parameters, variables))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::definitions::built_in_component_definition::built_in_component_definition;
+    use crate::definitions::built_in_component_definition::{
+        built_in_component_definition, unimplemented_component,
+    };
     use crate::definitions::icon_definition::icon_definition;
     use hrafnix_keys::builtin_component_key;
 
@@ -812,6 +832,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
         );
         validate_definitions(&[&DEFINITION]);
     }
@@ -828,6 +849,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
         );
         const { validate_definitions(&[&DEFINITION]) };
         let registry = Registry::new(&[&DEFINITION]);
@@ -885,6 +907,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
             deprecation = ComponentDeprecation::new(
                 DeprecationScope::Version,
                 "Superseded.",
@@ -912,6 +935,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
             deprecation = ComponentDeprecation::new(
                 DeprecationScope::Version,
                 "Superseded.",
@@ -938,6 +962,7 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
             deprecation = ComponentDeprecation::new(
                 DeprecationScope::Version,
                 "Superseded.",
@@ -956,10 +981,44 @@ mod tests {
             hrafnix_datastore::const_variable_object!([]),
             icon_definition!("<svg></svg>", (32, 32)),
             [],
+            create_component = unimplemented_component,
         );
         const { validate_definitions(&[&OLD, &NEW]) };
         let registry = Registry::new(&[&OLD, &NEW]);
         assert!(registry.get(&OLD.key().into()).is_some());
         assert!(registry.get(&NEW.key().into()).is_some());
+    }
+
+    #[test]
+    fn create_component_returns_none_for_unknown_keys_and_runs_factory_for_known_keys() {
+        use hrafnix_datastore::frozen::{ParameterObjectFrozen, VariableObjectFrozen};
+        use hrafnix_expression_engine::prelude::{
+            ExpressionEngine, ParameterObjectInputData, VariableObjectInputData,
+        };
+
+        let engine = ExpressionEngine::new();
+        let gain_key: BuiltinComponentKey = builtin_component_key!("signal", "gain", 1).into();
+        let definition = get(&gain_key).unwrap();
+        let parameters = ParameterObjectFrozen::new(definition.parameters().into_definition());
+        let variables = VariableObjectFrozen::new(definition.variables().into_definition());
+        let (parameters, messages) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
+        assert!(messages.is_empty(), "{messages:?}");
+        let (variables, messages) =
+            engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
+        assert!(messages.is_empty(), "{messages:?}");
+
+        let unknown_key: BuiltinComponentKey =
+            builtin_component_key!("signal", "missing", 1).into();
+        assert!(create_component(&unknown_key, &parameters, &variables).is_none());
+
+        let errors = create_component(&gain_key, &parameters, &variables)
+            .unwrap()
+            .unwrap_err();
+        assert_eq!(errors.len(), 1);
+        assert_eq!(
+            errors.first().unwrap().translate_data().message_key(),
+            "built_in_registry_simulation_not_implemented"
+        );
     }
 }

@@ -9,7 +9,7 @@
 
 pub use crate::components::{electric, hydraulic, mechanical, petri_net, pneumatic, signal};
 pub use crate::definitions::built_in_component_definition::{
-    BuiltInComponentDefinition, ConstraintCheckFn,
+    BuiltInComponentDefinition, ConstraintCheckFn, CreateComponentFn,
 };
 pub use crate::definitions::component_deprecation::{ComponentDeprecation, DeprecationScope};
 pub use crate::definitions::icon_definition::IconDefinition;
