@@ -1023,8 +1023,13 @@ mod tests {
         );
 
         let unimplemented_key: BuiltinComponentKey =
+<<<<<<< HEAD
             builtin_component_key!("signal", "pulse", 1).into();
         let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
+=======
+            builtin_component_key!("hydraulic", "accumulator", 1).into();
+        let errors = create_component(&unimplemented_key, &parameters, &variables)
+>>>>>>> a1b5e68 (feat(built-in): implement remaining signal sources and timing/routing components)
             .unwrap()
             .unwrap_err();
         assert_eq!(errors.len(), 1);
