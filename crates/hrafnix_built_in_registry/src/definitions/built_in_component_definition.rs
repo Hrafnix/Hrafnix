@@ -293,6 +293,7 @@ pub(crate) fn extract_table_rows(
 }
 
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
+#[cfg(test)]
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,

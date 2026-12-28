@@ -3,16 +3,17 @@
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, SignalComponent, SimulationComponent,
+    SimulationContext,
 };
 
 /// Reads temperature (`K`) from a passive `PowerRead` pneumatic node.
 #[derive(Debug)]
 struct PneumaticTemperatureSensor {
     /// Bound `pneumatic` read port handle.
-    pneumatic: Option<PortHandle>,
+    pneumatic: PortHandle,
     /// Bound `output` scalar signal port handle.
-    output: Option<PortHandle>,
+    output: PortHandle,
 }
 
 impl SignalComponent for PneumaticTemperatureSensor {
@@ -21,10 +22,8 @@ impl SignalComponent for PneumaticTemperatureSensor {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let pneumatic = ports.port("pneumatic")?;
-        let output = ports.port("output")?;
-        self.pneumatic = Some(pneumatic);
-        self.output = Some(output);
+        let pneumatic = self.pneumatic;
+        let output = self.output;
         let value = ports.pneumatic(pneumatic)?.temperature;
         ports.set_signal_scalar(output, value)?;
         Ok(())
@@ -35,14 +34,8 @@ impl SignalComponent for PneumaticTemperatureSensor {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let pneumatic = match self.pneumatic {
-            Some(handle) => handle,
-            None => ports.port("pneumatic")?,
-        };
-        let output = match self.output {
-            Some(handle) => handle,
-            None => ports.port("output")?,
-        };
+        let pneumatic = self.pneumatic;
+        let output = self.output;
         let value = ports.pneumatic(pneumatic)?.temperature;
         ports.set_signal_scalar(output, value)?;
         Ok(())
@@ -50,13 +43,14 @@ impl SignalComponent for PneumaticTemperatureSensor {
 }
 
 /// Constructs a [`SimulationComponent`] for `pneumatic::temperature_sensor` v1.
-#[allow(clippy::unnecessary_wraps)]
 pub(crate) fn create_component(
     _parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
-    Ok(SimulationComponent::from_signal(PneumaticTemperatureSensor {
-        pneumatic: None,
-        output: None,
-    }))
+    let pneumatic = ports.port("pneumatic")?;
+    let output = ports.port("output")?;
+    Ok(SimulationComponent::from_signal(
+        PneumaticTemperatureSensor { pneumatic, output },
+    ))
 }

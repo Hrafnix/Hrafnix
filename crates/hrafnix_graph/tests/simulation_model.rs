@@ -110,7 +110,7 @@ fn load_simulation_model_rejects_unwired_required_port_during_structure_verifica
 }
 
 #[test]
-fn load_simulation_model_propagates_component_factory_errors() {
+fn load_simulation_model_builds_builtin_component_from_path() {
     let directory = ProjectDir::new();
     let builtin = instance(
         "diff_p_1",
@@ -127,17 +127,9 @@ fn load_simulation_model_propagates_component_factory_errors() {
     let (model, diagnostics) =
         load_simulation_model(cache, &directory.0, Utf8Path::new("with_builtin.hxm"));
 
-    assert!(model.is_none());
-    assert_eq!(diagnostics.len(), 1);
-    let message = diagnostics.first().unwrap();
-    assert_eq!(
-        message.translate_data().message_key().as_str(),
-        "built_in_registry_simulation_not_implemented"
-    );
-    assert_eq!(
-        message.object_path().map(ToString::to_string).as_deref(),
-        Some("diff_p_1")
-    );
+    assert!(diagnostics.is_empty(), "{diagnostics:?}");
+    let model = model.unwrap();
+    assert_eq!(model.components().len(), 1);
 }
 
 fn write_parameterized_spring_mass(directory: &ProjectDir) {

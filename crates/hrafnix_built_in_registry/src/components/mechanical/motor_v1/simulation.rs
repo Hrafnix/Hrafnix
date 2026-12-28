@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    CComponent, PortData, PortHandle, SimulationComponent, SimulationContext,
+    CComponent, ComponentPortBindings, PortData, PortHandle, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -22,9 +22,9 @@ struct RotationalMotor {
     /// Previous speed error (`rad/s`).
     prev_err: f64,
     /// Bound `omega_ref` signal input.
-    omega_ref: Option<PortHandle>,
+    omega_ref: PortHandle,
     /// Bound `mechanical` rotational port.
-    mechanical: Option<PortHandle>,
+    mechanical: PortHandle,
 }
 
 impl CComponent for RotationalMotor {
@@ -33,10 +33,8 @@ impl CComponent for RotationalMotor {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let omega_ref = ports.port("omega_ref")?;
-        let mechanical = ports.port("mechanical")?;
-        self.omega_ref = Some(omega_ref);
-        self.mechanical = Some(mechanical);
+        let omega_ref = self.omega_ref;
+        let mechanical = self.mechanical;
 
         let w_ref = ports.signal_scalar(omega_ref)?;
         let w = ports.rotational_mechanical(mechanical)?.angular_velocity;
@@ -54,14 +52,8 @@ impl CComponent for RotationalMotor {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let omega_ref = match self.omega_ref {
-            Some(handle) => handle,
-            None => ports.port("omega_ref")?,
-        };
-        let mechanical = match self.mechanical {
-            Some(handle) => handle,
-            None => ports.port("mechanical")?,
-        };
+        let omega_ref = self.omega_ref;
+        let mechanical = self.mechanical;
 
         let w_ref = ports.signal_scalar(omega_ref)?;
         let w = ports.rotational_mechanical(mechanical)?.angular_velocity;
@@ -75,11 +67,7 @@ impl CComponent for RotationalMotor {
         } else {
             0.0
         };
-        let tau = self
-            .kp
-            .mul(err)
-            .add(self.integral)
-            .add(self.kd.mul(deriv));
+        let tau = self.kp.mul(err).add(self.integral).add(self.kd.mul(deriv));
         self.prev_err = err;
 
         let node = ports.rotational_mechanical_mut(mechanical)?;
@@ -97,17 +85,20 @@ impl CComponent for RotationalMotor {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let kp = extract_number(parameters, "p_proportional_gain")?;
     let ki = extract_number(parameters, "p_integral_gain")?;
     let kd = extract_number(parameters, "p_derivative_gain")?;
+    let omega_ref = ports.port("omega_ref")?;
+    let mechanical = ports.port("mechanical")?;
     Ok(SimulationComponent::from_c(RotationalMotor {
         kp,
         ki,
         kd,
         integral: 0.0,
         prev_err: 0.0,
-        omega_ref: None,
-        mechanical: None,
+        omega_ref,
+        mechanical,
     }))
 }

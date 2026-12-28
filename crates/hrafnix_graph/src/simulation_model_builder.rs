@@ -553,7 +553,7 @@ mod tests {
     }
 
     #[test]
-    fn build_simulation_model_reports_unregistered_and_unimplemented_with_object_paths() {
+    fn build_simulation_model_reports_unregistered_and_factory_errors_with_object_paths() {
         let (flat, _, _) = sample_flat_model(("hydraulic", "accumulator"), ("signal", "missing"));
 
         let errors = build_simulation_model(&flat).unwrap_err();
@@ -577,8 +577,8 @@ mod tests {
                     Some("sink".to_string()),
                 ),
                 (
-                    "built_in_registry_simulation_not_implemented",
-                    Some("subsystem/source".to_string()),
+                    "built_in_registry_parameter_missing",
+                    Some("subsystem/source/p_volume".to_string()),
                 ),
             ]
         );

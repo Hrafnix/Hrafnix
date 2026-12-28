@@ -3,7 +3,7 @@
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, SignalComponent, SimulationComponent, SimulationContext,
 };
 
 /// Consumes connected scalar signals without producing an output.
@@ -33,6 +33,7 @@ impl SignalComponent for SignalSink {
 pub(crate) fn create_component(
     _parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    _ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     Ok(SimulationComponent::from_signal(SignalSink))
 }

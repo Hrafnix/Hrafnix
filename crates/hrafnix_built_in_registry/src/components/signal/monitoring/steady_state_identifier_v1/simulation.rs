@@ -4,7 +4,8 @@ use crate::definitions::built_in_component_definition::{extract_number, extract_
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, SignalComponent, SimulationComponent,
+    SimulationContext,
 };
 use std::collections::VecDeque;
 use std::ops::{Add, Div, Mul, Sub};
@@ -50,9 +51,9 @@ struct SteadyStateIdentifier {
     /// Previous sample for step difference.
     prev_x: f64,
     /// Bound `input` port handle.
-    input: Option<PortHandle>,
+    input: PortHandle,
     /// Bound `output` port handle.
-    output: Option<PortHandle>,
+    output: PortHandle,
 }
 
 impl SteadyStateIdentifier {
@@ -120,10 +121,7 @@ impl SteadyStateIdentifier {
                 self.prev_x = x;
 
                 let denom = self.ewma_var2.max(1e-18);
-                let ratio = 2.0_f64
-                    .sub(self.lambda1)
-                    .mul(self.ewma_var1)
-                    .div(denom);
+                let ratio = 2.0_f64.sub(self.lambda1).mul(self.ewma_var1).div(denom);
                 ratio <= self.tolerance
             }
         }
@@ -141,17 +139,12 @@ impl SignalComponent for SteadyStateIdentifier {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let input = ports.port("input")?;
-        let output = ports.port("output")?;
-        self.input = Some(input);
-        self.output = Some(output);
+        let input = self.input;
+        let output = self.output;
 
         let x0 = ports.signal_scalar(input)?;
         let steps = if context.time_step() > 0.0 {
-            self.window_length
-                .div(context.time_step())
-                .round()
-                .max(2.0) as usize
+            self.window_length.div(context.time_step()).round().max(2.0) as usize
         } else {
             2
         };
@@ -171,14 +164,8 @@ impl SignalComponent for SteadyStateIdentifier {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let input = match self.input {
-            Some(handle) => handle,
-            None => ports.port("input")?,
-        };
-        let output = match self.output {
-            Some(handle) => handle,
-            None => ports.port("output")?,
-        };
+        let input = self.input;
+        let output = self.output;
         let x = ports.signal_scalar(input)?;
         let out = if self.is_steady(x) { 1.0 } else { 0.0 };
         ports.set_signal_scalar(output, out)?;
@@ -194,6 +181,7 @@ impl SignalComponent for SteadyStateIdentifier {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let method_str = extract_string(parameters, "p_estimation_method")?;
     let method = match method_str.as_str() {
@@ -207,6 +195,8 @@ pub(crate) fn create_component(
     let lambda1 = extract_number(parameters, "p_filter_factor_1")?;
     let lambda2 = extract_number(parameters, "p_filter_factor_2")?;
     let lambda3 = extract_number(parameters, "p_filter_factor_3")?;
+    let input = ports.port("input")?;
+    let output = ports.port("output")?;
     Ok(SimulationComponent::from_signal(SteadyStateIdentifier {
         method,
         tolerance,
@@ -221,7 +211,7 @@ pub(crate) fn create_component(
         ewma_var1: 0.0,
         ewma_var2: 0.0,
         prev_x: 0.0,
-        input: None,
-        output: None,
+        input,
+        output,
     }))
 }

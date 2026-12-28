@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Mul};
 
@@ -18,7 +18,7 @@ struct PneumaticMassFlowSource {
     /// Specific heat capacity `c_p` (`J / (kg * K)`).
     cp: f64,
     /// Bound `pneumatic` port handle.
-    port: Option<PortHandle>,
+    port: PortHandle,
 }
 
 impl QComponent for PneumaticMassFlowSource {
@@ -27,8 +27,7 @@ impl QComponent for PneumaticMassFlowSource {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let handle = ports.port("pneumatic")?;
-        self.port = Some(handle);
+        let handle = self.port;
         let qdot = self.mass_flow.mul(self.cp).mul(self.temperature);
         let node = ports.pneumatic_mut(handle)?;
         node.mass_flow = self.mass_flow;
@@ -42,15 +41,15 @@ impl QComponent for PneumaticMassFlowSource {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let handle = match self.port {
-            Some(handle) => handle,
-            None => ports.port("pneumatic")?,
-        };
+        let handle = self.port;
         let qdot = self.mass_flow.mul(self.cp).mul(self.temperature);
         let node = ports.pneumatic_mut(handle)?;
         node.mass_flow = self.mass_flow;
         node.energy_flow = qdot;
-        node.pressure = node.wave_variable.add(node.char_impedance.mul(qdot)).max(0.0);
+        node.pressure = node
+            .wave_variable
+            .add(node.char_impedance.mul(qdot))
+            .max(0.0);
         node.density = node
             .density_wave_variable
             .add(node.density_char_impedance.mul(self.mass_flow))
@@ -68,14 +67,16 @@ impl QComponent for PneumaticMassFlowSource {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let mass_flow = extract_number(parameters, "p_mass_flow_rate")?;
     let temperature = extract_number(parameters, "p_temperature")?;
     let cp = extract_number(parameters, "p_specific_heat_capacity")?;
+    let port = ports.port("pneumatic")?;
     Ok(SimulationComponent::from_q(PneumaticMassFlowSource {
         mass_flow,
         temperature,
         cp,
-        port: None,
+        port,
     }))
 }

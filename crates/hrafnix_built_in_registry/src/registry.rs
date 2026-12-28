@@ -810,6 +810,35 @@ mod tests {
                 .count();
             assert_eq!(parameters.data().len(), expected_parameters);
             assert_eq!(variables.data().len(), definition.variables().count());
+            if definition.key().plugin().as_str() != "registry_test" {
+                let mut bindings = hrafnix_simulation_types::ComponentPortBindings::new();
+                for (idx, port_def) in definition.ports().iter().enumerate() {
+                    let port_type = port_def.port_type();
+                    if port_type.is_multi_port() {
+                        bindings.push_multi_port(hrafnix_simulation_types::MultiPortBinding::new(
+                            port_def.id().into(),
+                            vec![hrafnix_simulation_types::NodeId::new(idx)],
+                            port_type,
+                        ));
+                    } else {
+                        bindings.push_single_port(
+                            hrafnix_simulation_types::SinglePortBinding::new(
+                                port_def.id().into(),
+                                hrafnix_simulation_types::NodeId::new(idx),
+                                port_type,
+                                false,
+                            ),
+                        );
+                    }
+                }
+                let created = definition.create_component(&parameters, &variables, &bindings);
+                assert!(
+                    created.is_ok(),
+                    "failed to create {}: {:?}",
+                    definition.key(),
+                    created.err()
+                );
+            }
         }
     }
 
@@ -1009,7 +1038,15 @@ mod tests {
             engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
         assert!(messages.is_empty(), "{messages:?}");
 
-        let ports = hrafnix_simulation_types::ComponentPortBindings::new();
+        let mut ports = hrafnix_simulation_types::ComponentPortBindings::new();
+        for (idx, port_def) in definition.ports().iter().enumerate() {
+            ports.push_single_port(hrafnix_simulation_types::SinglePortBinding::new(
+                port_def.id().into(),
+                hrafnix_simulation_types::NodeId::new(idx),
+                port_def.port_type(),
+                false,
+            ));
+        }
         let unknown_key: BuiltinComponentKey =
             builtin_component_key!("signal", "missing", 1).into();
         assert!(create_component(&unknown_key, &parameters, &variables, &ports).is_none());
@@ -1023,13 +1060,8 @@ mod tests {
         );
 
         let unimplemented_key: BuiltinComponentKey =
-<<<<<<< HEAD
-            builtin_component_key!("signal", "pulse", 1).into();
+            builtin_component_key!("registry_test", "dummy", 1).into();
         let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
-=======
-            builtin_component_key!("hydraulic", "accumulator", 1).into();
-        let errors = create_component(&unimplemented_key, &parameters, &variables)
->>>>>>> a1b5e68 (feat(built-in): implement remaining signal sources and timing/routing components)
             .unwrap()
             .unwrap_err();
         assert_eq!(errors.len(), 1);

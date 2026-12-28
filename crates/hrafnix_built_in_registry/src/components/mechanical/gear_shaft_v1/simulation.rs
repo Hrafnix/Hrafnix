@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    CComponent, PortData, PortHandle, SimulationComponent, SimulationContext,
+    CComponent, ComponentPortBindings, PortData, PortHandle, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -18,9 +18,9 @@ struct GearShaft {
     /// Numerical damping factor `alpha` in `[0, 1)`.
     alpha: f64,
     /// Bound port `a`.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound port `b`.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
 }
 
 impl CComponent for GearShaft {
@@ -29,10 +29,8 @@ impl CComponent for GearShaft {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let zc_a = self
             .stiffness
@@ -49,14 +47,8 @@ impl CComponent for GearShaft {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let n = self.gear_ratio;
         let zc_a = self
@@ -76,15 +68,18 @@ impl CComponent for GearShaft {
 
         let one_minus_alpha = 1.0_f64.sub(self.alpha);
         let left_c_raw = if n.abs() > 1e-12 {
-            right_c_prev.div(n).add(2.0_f64.mul(zc_a).mul(n).mul(right_w))
+            right_c_prev
+                .div(n)
+                .add(2.0_f64.mul(zc_a).mul(n).mul(right_w))
         } else {
             0.0
         };
-        let right_c_raw = n
-            .mul(left_c_prev)
-            .add(2.0_f64.mul(zc_a).mul(n).mul(left_w));
+        let right_c_raw = n.mul(left_c_prev).add(2.0_f64.mul(zc_a).mul(n).mul(left_w));
 
-        let c_a = self.alpha.mul(left_c_prev).add(one_minus_alpha.mul(left_c_raw));
+        let c_a = self
+            .alpha
+            .mul(left_c_prev)
+            .add(one_minus_alpha.mul(left_c_raw));
         let c_b = self
             .alpha
             .mul(right_c_prev)
@@ -109,15 +104,18 @@ impl CComponent for GearShaft {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let gear_ratio = extract_number(parameters, "p_gear_ratio")?;
     let stiffness = extract_number(parameters, "p_stiffness")?;
     let alpha = extract_number(parameters, "p_numerical_damping")?;
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
     Ok(SimulationComponent::from_c(GearShaft {
         gear_ratio,
         stiffness,
         alpha,
-        port_a: None,
-        port_b: None,
+        port_a,
+        port_b,
     }))
 }

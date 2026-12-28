@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -28,11 +28,11 @@ struct CurrentController {
     /// Previous reference current (`A`).
     prev_ref: f64,
     /// Bound `a` electric port.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound `b` electric port.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
     /// Bound `current_ref` signal input.
-    current_ref: Option<PortHandle>,
+    current_ref: PortHandle,
 }
 
 impl QComponent for CurrentController {
@@ -41,13 +41,10 @@ impl QComponent for CurrentController {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        let current_ref = ports.port("current_ref")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
-        self.current_ref = Some(current_ref);
-        let r0 = ports.signal_scalar(current_ref)?.clamp(self.i_min, self.i_max);
+        let current_ref = self.current_ref;
+        let r0 = ports
+            .signal_scalar(current_ref)?
+            .clamp(self.i_min, self.i_max);
         self.prev_ref = r0;
         self.current = r0;
         Ok(())
@@ -58,18 +55,9 @@ impl QComponent for CurrentController {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
-        let ref_port = match self.current_ref {
-            Some(handle) => handle,
-            None => ports.port("current_ref")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
+        let ref_port = self.current_ref;
 
         let i_ref = ports.signal_scalar(ref_port)?.clamp(self.i_min, self.i_max);
         let k = 2.0_f64.div(context.time_step());
@@ -120,6 +108,7 @@ impl QComponent for CurrentController {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let resistance = extract_number(parameters, "p_resistance")?;
     let wc = extract_number(parameters, "p_break_frequency")?;
@@ -127,6 +116,9 @@ pub(crate) fn create_component(
     let u_max = extract_number(parameters, "p_maximum_voltage")?;
     let i_min = extract_number(parameters, "p_minimum_current")?;
     let i_max = extract_number(parameters, "p_maximum_current")?;
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
+    let current_ref = ports.port("current_ref")?;
     Ok(SimulationComponent::from_q(CurrentController {
         resistance,
         wc,
@@ -136,8 +128,8 @@ pub(crate) fn create_component(
         i_max,
         current: 0.0,
         prev_ref: 0.0,
-        port_a: None,
-        port_b: None,
-        current_ref: None,
+        port_a,
+        port_b,
+        current_ref,
     }))
 }

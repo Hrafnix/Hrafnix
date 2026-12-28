@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -30,9 +30,9 @@ struct MassWithCoulombFriction {
     /// Previous net force (`N`).
     prev_net_force: f64,
     /// Bound port `a`.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound port `b`.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
 }
 
 impl QComponent for MassWithCoulombFriction {
@@ -41,10 +41,8 @@ impl QComponent for MassWithCoulombFriction {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let b = ports.translational_mechanical(port_b)?;
         self.position = b.position.clamp(self.min_pos, self.max_pos);
@@ -59,14 +57,8 @@ impl QComponent for MassWithCoulombFriction {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let (c_a, z_a) = {
             let a = ports.translational_mechanical(port_a)?;
@@ -81,27 +73,25 @@ impl QComponent for MassWithCoulombFriction {
         let half_dt = 0.5_f64.mul(context.time_step());
         let total_damp = self.damping.add(z_a).add(z_b);
 
-        let (mut v_new, f_fric) = if self.velocity.abs() < 1e-6 && drive.abs() <= self.static_friction
-        {
-            (0.0, drive)
-        } else {
-            let dir = if self.velocity.abs() >= 1e-6 {
-                self.velocity.signum()
+        let (mut v_new, f_fric) =
+            if self.velocity.abs() < 1e-6 && drive.abs() <= self.static_friction {
+                (0.0, drive)
             } else {
-                drive.signum()
+                let dir = if self.velocity.abs() >= 1e-6 {
+                    self.velocity.signum()
+                } else {
+                    drive.signum()
+                };
+                let fk = self.kinetic_friction.mul(dir);
+                let v_cand = self
+                    .mass
+                    .mul(self.velocity)
+                    .add(half_dt.mul(self.prev_net_force.add(drive).sub(fk)))
+                    .div(self.mass.add(half_dt.mul(total_damp)));
+                (v_cand, fk)
             };
-            let fk = self.kinetic_friction.mul(dir);
-            let v_cand = self
-                .mass
-                .mul(self.velocity)
-                .add(half_dt.mul(self.prev_net_force.add(drive).sub(fk)))
-                .div(self.mass.add(half_dt.mul(total_damp)));
-            (v_cand, fk)
-        };
 
-        let mut x_new = self
-            .position
-            .add(half_dt.mul(v_new.add(self.velocity)));
+        let mut x_new = self.position.add(half_dt.mul(v_new.add(self.velocity)));
         if x_new < self.min_pos {
             x_new = self.min_pos;
             v_new = 0.0;
@@ -141,6 +131,7 @@ impl QComponent for MassWithCoulombFriction {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let mass = extract_number(parameters, "p_mass")?;
     let damping = extract_number(parameters, "p_viscous_friction")?;
@@ -148,6 +139,8 @@ pub(crate) fn create_component(
     let kinetic_friction = extract_number(parameters, "p_kinetic_friction")?;
     let min_pos = extract_number(parameters, "p_minimum_position")?;
     let max_pos = extract_number(parameters, "p_maximum_position")?;
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
     Ok(SimulationComponent::from_q(MassWithCoulombFriction {
         mass,
         damping,
@@ -158,7 +151,7 @@ pub(crate) fn create_component(
         position: 0.0,
         velocity: 0.0,
         prev_net_force: 0.0,
-        port_a: None,
-        port_b: None,
+        port_a,
+        port_b,
     }))
 }

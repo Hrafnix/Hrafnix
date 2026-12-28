@@ -4,7 +4,8 @@ use crate::definitions::built_in_component_definition::{extract_integer, extract
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, SignalComponent, SimulationComponent,
+    SimulationContext,
 };
 use std::ops::{Add, Div, Mul};
 
@@ -16,9 +17,9 @@ struct AdditiveNoise {
     /// PRNG state.
     state: u64,
     /// Bound `input` port handle.
-    input: Option<PortHandle>,
+    input: PortHandle,
     /// Bound `output` port handle.
-    output: Option<PortHandle>,
+    output: PortHandle,
 }
 
 impl AdditiveNoise {
@@ -47,8 +48,8 @@ impl AdditiveNoise {
         }
         let u1 = self.next_uniform();
         let u2 = self.next_uniform();
-        let z = libm::sqrt((-2.0_f64).mul(libm::log(u1)))
-            .mul(libm::cos(std::f64::consts::TAU.mul(u2)));
+        let z =
+            libm::sqrt((-2.0_f64).mul(libm::log(u1))).mul(libm::cos(std::f64::consts::TAU.mul(u2)));
         self.std_dev.mul(z)
     }
 }
@@ -59,10 +60,8 @@ impl SignalComponent for AdditiveNoise {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let input = ports.port("input")?;
-        let output = ports.port("output")?;
-        self.input = Some(input);
-        self.output = Some(output);
+        let input = self.input;
+        let output = self.output;
         let value = ports.signal_scalar(input)?.add(self.next_noise());
         ports.set_signal_scalar(output, value)?;
         Ok(())
@@ -73,14 +72,8 @@ impl SignalComponent for AdditiveNoise {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let input = match self.input {
-            Some(handle) => handle,
-            None => ports.port("input")?,
-        };
-        let output = match self.output {
-            Some(handle) => handle,
-            None => ports.port("output")?,
-        };
+        let input = self.input;
+        let output = self.output;
         let value = ports.signal_scalar(input)?.add(self.next_noise());
         ports.set_signal_scalar(output, value)?;
         Ok(())
@@ -95,15 +88,22 @@ impl SignalComponent for AdditiveNoise {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let seed = extract_integer(parameters, "p_seed")?;
     let std_dev = extract_number(parameters, "p_standard_deviation")?;
     let state = seed.cast_unsigned() ^ 0x9E37_79B9_7F4A_7C15;
-    let non_zero_state = if state == 0 { 0x9E37_79B9_7F4A_7C15 } else { state };
+    let non_zero_state = if state == 0 {
+        0x9E37_79B9_7F4A_7C15
+    } else {
+        state
+    };
+    let input = ports.port("input")?;
+    let output = ports.port("output")?;
     Ok(SimulationComponent::from_signal(AdditiveNoise {
         std_dev,
         state: non_zero_state,
-        input: None,
-        output: None,
+        input,
+        output,
     }))
 }

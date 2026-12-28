@@ -3,7 +3,7 @@
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -15,9 +15,9 @@ struct LosslessConnector {
     /// Previous velocity of port `b` (`m/s`).
     velocity: f64,
     /// Bound port `a`.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound port `b`.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
 }
 
 impl QComponent for LosslessConnector {
@@ -26,10 +26,7 @@ impl QComponent for LosslessConnector {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
+        let port_b = self.port_b;
         let b = ports.translational_mechanical(port_b)?;
         self.position = b.position;
         self.velocity = b.velocity;
@@ -41,14 +38,8 @@ impl QComponent for LosslessConnector {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let (c1, z1) = {
             let a = ports.translational_mechanical(port_a)?;
@@ -60,7 +51,11 @@ impl QComponent for LosslessConnector {
         };
 
         let z_sum = z1.add(z2);
-        let v2 = if z_sum > 0.0 { c1.sub(c2).div(z_sum) } else { 0.0 };
+        let v2 = if z_sum > 0.0 {
+            c1.sub(c2).div(z_sum)
+        } else {
+            0.0
+        };
         let v1 = v2.neg();
         let x2 = self
             .position
@@ -85,15 +80,17 @@ impl QComponent for LosslessConnector {
 }
 
 /// Constructs a [`SimulationComponent`] for `mechanical::lossless_connector` v1.
-#[allow(clippy::unnecessary_wraps)]
 pub(crate) fn create_component(
     _parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
     Ok(SimulationComponent::from_q(LosslessConnector {
         position: 0.0,
         velocity: 0.0,
-        port_a: None,
-        port_b: None,
+        port_a,
+        port_b,
     }))
 }

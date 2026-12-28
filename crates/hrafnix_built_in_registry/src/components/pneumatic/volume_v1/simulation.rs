@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    CComponent, PortData, PortHandle, SimulationComponent, SimulationContext,
+    CComponent, ComponentPortBindings, PortData, PortHandle, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -26,11 +26,11 @@ struct PneumaticVolume {
     /// Minimum pressure clamp (`Pa`).
     min_pressure: f64,
     /// Bound port `a`.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound port `b`.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
     /// Bound `mass` signal output port.
-    mass_port: Option<PortHandle>,
+    mass_port: PortHandle,
 }
 
 impl PneumaticVolume {
@@ -52,12 +52,9 @@ impl CComponent for PneumaticVolume {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        let mass_port = ports.port("mass")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
-        self.mass_port = Some(mass_port);
+        let port_a = self.port_a;
+        let port_b = self.port_b;
+        let mass_port = self.mass_port;
 
         let (zc_p, zc_rho) = self.impedances(context.time_step());
         let (p_a, rho_a) = {
@@ -91,18 +88,9 @@ impl CComponent for PneumaticVolume {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
-        let mass_port = match self.mass_port {
-            Some(handle) => handle,
-            None => ports.port("mass")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
+        let mass_port = self.mass_port;
 
         let (zc_p, zc_rho) = self.impedances(context.time_step());
         let (left_energy_flow, left_mass_flow, left_cp, left_crho, left_t) = {
@@ -127,13 +115,21 @@ impl CComponent for PneumaticVolume {
         };
 
         let mean_t = 0.5_f64.mul(left_t.add(right_t));
-        let q_ambient = self.heat_conductance.mul(self.outside_temperature.sub(mean_t));
+        let q_ambient = self
+            .heat_conductance
+            .mul(self.outside_temperature.sub(mean_t));
         let one_minus_alpha = 1.0_f64.sub(self.alpha);
 
-        let left_cp_raw = right_cp
-            .add(2.0_f64.mul(zc_p).mul(right_energy_flow.add(0.5_f64.mul(q_ambient))));
-        let right_cp_raw = left_cp
-            .add(2.0_f64.mul(zc_p).mul(left_energy_flow.add(0.5_f64.mul(q_ambient))));
+        let left_cp_raw = right_cp.add(
+            2.0_f64
+                .mul(zc_p)
+                .mul(right_energy_flow.add(0.5_f64.mul(q_ambient))),
+        );
+        let right_cp_raw = left_cp.add(
+            2.0_f64
+                .mul(zc_p)
+                .mul(left_energy_flow.add(0.5_f64.mul(q_ambient))),
+        );
         let new_left_cp = self
             .alpha
             .mul(left_cp)
@@ -158,7 +154,9 @@ impl CComponent for PneumaticVolume {
             .add(one_minus_alpha.mul(right_crho_raw))
             .max(1e-6);
 
-        let new_left_t = new_left_cp.div(self.gas_constant.mul(new_left_crho)).max(1.0);
+        let new_left_t = new_left_cp
+            .div(self.gas_constant.mul(new_left_crho))
+            .max(1.0);
         let new_right_t = new_right_cp
             .div(self.gas_constant.mul(new_right_crho))
             .max(1.0);
@@ -177,7 +175,9 @@ impl CComponent for PneumaticVolume {
         b.density_char_impedance = zc_rho;
         b.temperature = new_right_t;
 
-        let gas_mass = 0.5_f64.mul(new_left_crho.add(new_right_crho)).mul(self.volume);
+        let gas_mass = 0.5_f64
+            .mul(new_left_crho.add(new_right_crho))
+            .mul(self.volume);
         ports.set_signal_scalar(mass_port, gas_mass)?;
         Ok(())
     }
@@ -191,6 +191,7 @@ impl CComponent for PneumaticVolume {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let volume = extract_number(parameters, "p_volume")?;
     let gas_constant = extract_number(parameters, "p_gas_constant")?;
@@ -200,6 +201,9 @@ pub(crate) fn create_component(
     let alpha = extract_number(parameters, "p_numerical_damping")?;
     let min_pressure = extract_number(parameters, "p_minimum_pressure")?;
     let cv = cp.sub(gas_constant).max(1.0);
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
+    let mass_port = ports.port("mass")?;
     Ok(SimulationComponent::from_c(PneumaticVolume {
         volume,
         gas_constant,
@@ -208,8 +212,8 @@ pub(crate) fn create_component(
         outside_temperature,
         alpha,
         min_pressure,
-        port_a: None,
-        port_b: None,
-        mass_port: None,
+        port_a,
+        port_b,
+        mass_port,
     }))
 }

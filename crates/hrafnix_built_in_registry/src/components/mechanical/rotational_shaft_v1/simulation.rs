@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    CComponent, PortData, PortHandle, SimulationComponent, SimulationContext,
+    CComponent, ComponentPortBindings, PortData, PortHandle, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -16,9 +16,9 @@ struct RotationalShaft {
     /// Numerical damping factor `alpha` in `[0, 1)`.
     alpha: f64,
     /// Bound port `a`.
-    port_a: Option<PortHandle>,
+    port_a: PortHandle,
     /// Bound port `b`.
-    port_b: Option<PortHandle>,
+    port_b: PortHandle,
     /// Whether initial wave variables have been seeded.
     seeded_initial_waves: bool,
 }
@@ -36,10 +36,8 @@ impl CComponent for RotationalShaft {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = ports.port("a")?;
-        let port_b = ports.port("b")?;
-        self.port_a = Some(port_a);
-        self.port_b = Some(port_b);
+        let port_a = self.port_a;
+        let port_b = self.port_b;
         self.seeded_initial_waves = false;
 
         let zc = self.char_impedance(context.time_step());
@@ -53,14 +51,8 @@ impl CComponent for RotationalShaft {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let port_a = match self.port_a {
-            Some(handle) => handle,
-            None => ports.port("a")?,
-        };
-        let port_b = match self.port_b {
-            Some(handle) => handle,
-            None => ports.port("b")?,
-        };
+        let port_a = self.port_a;
+        let port_b = self.port_b;
 
         let zc = self.char_impedance(context.time_step());
         let (left_angle, left_w, left_c_prev) = {
@@ -83,8 +75,14 @@ impl CComponent for RotationalShaft {
         let one_minus_alpha = 1.0_f64.sub(self.alpha);
         let left_c_raw = last_c_b.add(2.0_f64.mul(zc).mul(right_w));
         let right_c_raw = last_c_a.add(2.0_f64.mul(zc).mul(left_w));
-        let c_a = self.alpha.mul(last_c_a).add(one_minus_alpha.mul(left_c_raw));
-        let c_b = self.alpha.mul(last_c_b).add(one_minus_alpha.mul(right_c_raw));
+        let c_a = self
+            .alpha
+            .mul(last_c_a)
+            .add(one_minus_alpha.mul(left_c_raw));
+        let c_b = self
+            .alpha
+            .mul(last_c_b)
+            .add(one_minus_alpha.mul(right_c_raw));
 
         let a = ports.rotational_mechanical_mut(port_a)?;
         a.wave_variable = c_a;
@@ -105,14 +103,17 @@ impl CComponent for RotationalShaft {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let stiffness = extract_number(parameters, "p_stiffness")?;
     let alpha = extract_number(parameters, "p_numerical_damping")?;
+    let port_a = ports.port("a")?;
+    let port_b = ports.port("b")?;
     Ok(SimulationComponent::from_c(RotationalShaft {
         stiffness,
         alpha,
-        port_a: None,
-        port_b: None,
+        port_a,
+        port_b,
         seeded_initial_waves: false,
     }))
 }

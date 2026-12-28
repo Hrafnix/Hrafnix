@@ -4,7 +4,7 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Neg};
 
@@ -20,7 +20,7 @@ struct FreeLengthWall {
     /// Previous boundary velocity (`m/s`).
     velocity: f64,
     /// Bound `mechanical` port handle.
-    port: Option<PortHandle>,
+    port: PortHandle,
 }
 
 impl QComponent for FreeLengthWall {
@@ -29,8 +29,7 @@ impl QComponent for FreeLengthWall {
         _context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let handle = ports.port("mechanical")?;
-        self.port = Some(handle);
+        let handle = self.port;
         let node = ports.translational_mechanical(handle)?;
         self.position = node.position.min(self.stop_position);
         self.velocity = node.velocity;
@@ -42,10 +41,7 @@ impl QComponent for FreeLengthWall {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let handle = match self.port {
-            Some(handle) => handle,
-            None => ports.port("mechanical")?,
-        };
+        let handle = self.port;
         let (c, zc) = {
             let node = ports.translational_mechanical(handle)?;
             (node.wave_variable, node.char_impedance)
@@ -53,9 +49,11 @@ impl QComponent for FreeLengthWall {
 
         let denom = self.damping.add(zc).max(1e-9);
         let mut v_new = c.neg().div(denom);
-        let mut x_new = self
-            .position
-            .add(0.5_f64.mul(context.time_step()).mul(v_new.add(self.velocity)));
+        let mut x_new = self.position.add(
+            0.5_f64
+                .mul(context.time_step())
+                .mul(v_new.add(self.velocity)),
+        );
 
         if x_new >= self.stop_position {
             x_new = self.stop_position;
@@ -84,14 +82,16 @@ impl QComponent for FreeLengthWall {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let damping = extract_number(parameters, "p_viscous_friction")?;
     let stop_position = extract_number(parameters, "p_stop_position")?;
+    let port = ports.port("mechanical")?;
     Ok(SimulationComponent::from_q(FreeLengthWall {
         damping,
         stop_position,
         position: 0.0,
         velocity: 0.0,
-        port: None,
+        port,
     }))
 }

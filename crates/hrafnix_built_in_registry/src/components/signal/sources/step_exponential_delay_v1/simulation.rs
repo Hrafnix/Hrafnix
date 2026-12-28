@@ -4,7 +4,8 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, SignalComponent, SimulationComponent,
+    SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Neg, Sub};
 
@@ -20,7 +21,7 @@ struct StepExponentialDelaySource {
     /// Step start time (`s`).
     step_time: f64,
     /// Bound `output` port handle.
-    output: Option<PortHandle>,
+    output: PortHandle,
 }
 
 impl StepExponentialDelaySource {
@@ -33,8 +34,7 @@ impl StepExponentialDelaySource {
             return self.base_value.add(self.amplitude);
         }
         let decay = libm::exp(time.sub(self.step_time).div(self.time_constant).neg());
-        self.base_value
-            .add(self.amplitude.mul(1.0_f64.sub(decay)))
+        self.base_value.add(self.amplitude.mul(1.0_f64.sub(decay)))
     }
 }
 
@@ -44,8 +44,7 @@ impl SignalComponent for StepExponentialDelaySource {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let out = ports.port("output")?;
-        self.output = Some(out);
+        let out = self.output;
         ports.set_signal_scalar(out, self.eval(context.time()))?;
         Ok(())
     }
@@ -55,10 +54,7 @@ impl SignalComponent for StepExponentialDelaySource {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let out = match self.output {
-            Some(handle) => handle,
-            None => ports.port("output")?,
-        };
+        let out = self.output;
         ports.set_signal_scalar(out, self.eval(context.time()))?;
         Ok(())
     }
@@ -72,18 +68,20 @@ impl SignalComponent for StepExponentialDelaySource {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let base_value = extract_number(parameters, "p_base_value")?;
     let amplitude = extract_number(parameters, "p_amplitude")?;
     let time_constant = extract_number(parameters, "p_time_constant")?;
     let step_time = extract_number(parameters, "p_step_time")?;
+    let output = ports.port("output")?;
     Ok(SimulationComponent::from_signal(
         StepExponentialDelaySource {
             base_value,
             amplitude,
             time_constant,
             step_time,
-            output: None,
+            output,
         },
     ))
 }

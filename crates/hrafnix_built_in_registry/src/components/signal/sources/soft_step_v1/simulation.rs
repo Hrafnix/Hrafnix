@@ -4,7 +4,8 @@ use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{
-    PortData, PortHandle, SignalComponent, SimulationComponent, SimulationContext,
+    ComponentPortBindings, PortData, PortHandle, SignalComponent, SimulationComponent,
+    SimulationContext,
 };
 use std::ops::{Add, Div, Mul, Sub};
 
@@ -20,7 +21,7 @@ struct SoftStepSource {
     /// Transition time constant (`s`).
     time_constant: f64,
     /// Bound `output` port handle.
-    output: Option<PortHandle>,
+    output: PortHandle,
 }
 
 impl SoftStepSource {
@@ -33,7 +34,9 @@ impl SoftStepSource {
                 self.base_value
             };
         }
-        let arg = 2.0_f64.mul(time.sub(self.step_time)).div(self.time_constant);
+        let arg = 2.0_f64
+            .mul(time.sub(self.step_time))
+            .div(self.time_constant);
         let frac = 0.5_f64.mul(1.0_f64.add(libm::tanh(arg)));
         self.base_value.add(self.amplitude.mul(frac))
     }
@@ -45,8 +48,7 @@ impl SignalComponent for SoftStepSource {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let out = ports.port("output")?;
-        self.output = Some(out);
+        let out = self.output;
         ports.set_signal_scalar(out, self.eval(context.time()))?;
         Ok(())
     }
@@ -56,10 +58,7 @@ impl SignalComponent for SoftStepSource {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
-        let out = match self.output {
-            Some(handle) => handle,
-            None => ports.port("output")?,
-        };
+        let out = self.output;
         ports.set_signal_scalar(out, self.eval(context.time()))?;
         Ok(())
     }
@@ -73,16 +72,18 @@ impl SignalComponent for SoftStepSource {
 pub(crate) fn create_component(
     parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let base_value = extract_number(parameters, "p_base_value")?;
     let amplitude = extract_number(parameters, "p_amplitude")?;
     let step_time = extract_number(parameters, "p_step_time")?;
     let time_constant = extract_number(parameters, "p_time_constant")?;
+    let output = ports.port("output")?;
     Ok(SimulationComponent::from_signal(SoftStepSource {
         base_value,
         amplitude,
         step_time,
         time_constant,
-        output: None,
+        output,
     }))
 }
