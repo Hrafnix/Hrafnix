@@ -113,11 +113,11 @@ fn load_simulation_model_rejects_unwired_required_port_during_structure_verifica
 fn load_simulation_model_propagates_component_factory_errors() {
     let directory = ProjectDir::new();
     let builtin = instance(
-        "sink_1",
+        "diff_p_1",
         json!({
             "type": "builtin",
-            "plugin": "signal",
-            "component_key": "sink",
+            "plugin": "hydraulic",
+            "component_key": "differential_pressure_sensor",
             "version": 1
         }),
     );
@@ -136,7 +136,7 @@ fn load_simulation_model_propagates_component_factory_errors() {
     );
     assert_eq!(
         message.object_path().map(ToString::to_string).as_deref(),
-        Some("sink_1")
+        Some("diff_p_1")
     );
 }
 
