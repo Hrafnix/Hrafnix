@@ -88,6 +88,57 @@ pub(crate) fn extract_number(
     }
 }
 
+/// Extracts an evaluated boolean parameter from `parameters`.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if `key` is missing or not a boolean.
+pub(crate) fn extract_bool(
+    parameters: &ParameterObjectComputedData,
+    key: &str,
+) -> Result<bool, MessageCollector> {
+    use hrafnix_expression_engine::prelude::ComputedItem;
+
+    let Some(item) = parameters.get(key) else {
+        let mut errors = MessageCollector::new();
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_parameter_missing",
+            )
+            .with_object_path(Path::new(key))
+            .build(),
+        );
+        return Err(errors);
+    };
+
+    match item {
+        ComputedItem::Boolean(value) => Ok(*value),
+        ComputedItem::Integer(_)
+        | ComputedItem::Float(_)
+        | ComputedItem::FloatWithUnit { .. }
+        | ComputedItem::String(_)
+        | ComputedItem::Identifier(_)
+        | ComputedItem::Path(_)
+        | ComputedItem::Table(_)
+        | ComputedItem::TableWithUnits(_)
+        | ComputedItem::Unit(_) => {
+            let mut errors = MessageCollector::new();
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "built_in_registry_parameter_invalid_type",
+                )
+                .with_object_path(Path::new(key))
+                .build(),
+            );
+            Err(errors)
+        }
+    }
+}
+
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,
