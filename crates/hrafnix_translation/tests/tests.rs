@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 356] = [
+const TRANSLATION_KEYS: [&str; 357] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -350,6 +350,7 @@ const TRANSLATION_KEYS: [&str; 356] = [
     "simulation_port_invalid_subport",
     "simulation_port_not_multi",
     "simulation_port_not_single",
+    "simulation_port_read_only",
     "simulation_port_unknown",
     "simulation_port_unknown_type",
     "simulation_power_node_invalid_causality",

@@ -20,6 +20,25 @@ pub trait QComponent: Debug + Send {
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
+    /// Optional second-pass initialization run after all components have completed
+    /// [`Self::initialize`] and all C-type components have completed [`CComponent::post_initialize`].
+    ///
+    /// Q-type components can use this hook to compute initial effort variables (such as forces
+    /// or pressures) from seeded wave variables before the `t = start_time` output sample is
+    /// recorded.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if post-initialization fails.
+    fn post_initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+
     /// Advances the component by one simulation time step.
     ///
     /// # Errors
@@ -61,6 +80,25 @@ pub trait CComponent: Debug + Send {
         context: &SimulationContext,
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
+
+    /// Optional second-pass initialization run after all components have completed
+    /// [`Self::initialize`] and before Q-type [`QComponent::post_initialize`] and the `t = start_time`
+    /// output sample.
+    ///
+    /// C-type components can use this hook to seed initial wave variables from Q-component start
+    /// positions and velocities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if post-initialization fails.
+    fn post_initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
 
     /// Advances the component by one simulation time step.
     ///

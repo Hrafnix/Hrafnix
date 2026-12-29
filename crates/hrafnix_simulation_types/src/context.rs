@@ -6,7 +6,7 @@ use crate::node_data::{
     PetriNetNodeData, PlanarMechanicalNodeData, PneumaticNodeData, RotationalMechanicalNodeData,
     TranslationalMechanicalNodeData,
 };
-use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use hrafnix_domain::port::{PortCausality, PortType, PowerKind, SignalKind};
 use hrafnix_keys::{ComponentPath, PortKey};
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
@@ -88,8 +88,7 @@ impl MultiPortHandle {
     }
 }
 
-/// Error returned when a component accesses a port with an unknown name, invalid handle, or
-/// mismatched node domain.
+/// Error returned when a component cannot access a simulation port.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PortAccessError {
     /// No port with the given name is bound on this component.
@@ -109,6 +108,8 @@ pub enum PortAccessError {
     },
     /// The referenced [`NodeId`] does not exist in the backing node slice.
     InvalidNode(NodeId),
+    /// The current TLM phase does not allow writing through this port.
+    ReadOnlyPort(PortKey),
     /// The node's runtime domain does not match the typed accessor that was called.
     KindMismatch {
         /// Expected node domain.
@@ -144,6 +145,9 @@ impl fmt::Display for PortAccessError {
             ),
             Self::InvalidNode(node_id) => {
                 write!(f, "invalid simulation node id {}", node_id.index())
+            }
+            Self::ReadOnlyPort(port) => {
+                write!(f, "simulation port '{port}' is read-only in this TLM phase")
             }
             Self::KindMismatch { expected, actual } => write!(
                 f,
@@ -206,6 +210,13 @@ impl From<PortAccessError> for MessageCollector {
                 "simulation_node_invalid_id",
             )
             .with_param("node", node_id.index().to_string())
+            .build(),
+            PortAccessError::ReadOnlyPort(port) => MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "simulation_port_read_only",
+            )
+            .with_param("port", port.as_str())
             .build(),
             PortAccessError::KindMismatch { expected, actual } => MessageBuilder::new(
                 MessageLevel::Error,
@@ -576,13 +587,39 @@ pub struct PortData<'a> {
     bindings: &'a ComponentPortBindings,
     /// Backing runtime node store.
     nodes: &'a mut [NodeData],
+    /// Restricts writes during a C or Q timestep, regardless of the execution schedule.
+    tlm_phase: Option<PortCausality>,
 }
 
 impl<'a> PortData<'a> {
     /// Creates a [`PortData`] view over `bindings` and `nodes`.
     #[must_use]
     pub const fn new(bindings: &'a ComponentPortBindings, nodes: &'a mut [NodeData]) -> Self {
-        Self { bindings, nodes }
+        Self {
+            bindings,
+            nodes,
+            tlm_phase: None,
+        }
+    }
+
+    /// Reborrows the view with writes restricted to the specified TLM phase.
+    pub(crate) const fn for_tlm_step(&mut self, phase: PortCausality) -> PortData<'_> {
+        PortData {
+            bindings: self.bindings,
+            nodes: self.nodes,
+            tlm_phase: Some(phase),
+        }
+    }
+
+    /// Rejects mutable access through ports not owned by the current TLM phase.
+    fn check_write(&self, key: &PortKey, port_type: PortType) -> Result<(), PortAccessError> {
+        if self
+            .tlm_phase
+            .is_some_and(|phase| !port_type.is_writable_in_tlm_phase(phase))
+        {
+            return Err(PortAccessError::ReadOnlyPort(key.clone()));
+        }
+        Ok(())
     }
 
     /// Resolves a single port by its identifier into an O(1) [`PortHandle`].
@@ -641,9 +678,12 @@ impl<'a> PortData<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`PortAccessError`] if the handle or backing node identifier is invalid.
+    /// Returns [`PortAccessError`] if the handle or backing node identifier is invalid or the port
+    /// is read-only in the current TLM phase.
     pub fn node_mut(&mut self, handle: PortHandle) -> Result<&mut NodeData, PortAccessError> {
-        let node_id = self.single_binding(handle)?.node_id;
+        let binding = self.single_binding(handle)?;
+        self.check_write(binding.key(), binding.port_type())?;
+        let node_id = binding.node_id;
         self.nodes
             .get_mut(node_id.index())
             .ok_or(PortAccessError::InvalidNode(node_id))
@@ -669,13 +709,16 @@ impl<'a> PortData<'a> {
     ///
     /// # Errors
     ///
-    /// Returns [`PortAccessError`] if the handle, subport index, or node identifier is invalid.
+    /// Returns [`PortAccessError`] if the handle, subport index, or node identifier is invalid or
+    /// the port is read-only in the current TLM phase.
     pub fn multi_node_mut(
         &mut self,
         handle: MultiPortHandle,
         subport: usize,
     ) -> Result<&mut NodeData, PortAccessError> {
         let node_id = self.subport_node_id(handle, subport)?;
+        let binding = self.multi_binding(handle)?;
+        self.check_write(binding.key(), binding.port_type())?;
         self.nodes
             .get_mut(node_id.index())
             .ok_or(PortAccessError::InvalidNode(node_id))
@@ -818,7 +861,7 @@ impl<'a> PortData<'a> {
     pub fn signal_nd(&self, handle: PortHandle) -> Result<&[f64], PortAccessError> {
         let node = self.node(handle)?;
         if let NodeData::SignalND(values) = node {
-            Ok(values)
+            Ok(values.as_slice())
         } else {
             Err(kind_mismatch(
                 NodeKind::Signal(SignalKind::NDimensional),
@@ -835,7 +878,7 @@ impl<'a> PortData<'a> {
     pub fn signal_nd_mut(&mut self, handle: PortHandle) -> Result<&mut Vec<f64>, PortAccessError> {
         let node = self.node_mut(handle)?;
         if let NodeData::SignalND(values) = node {
-            Ok(values)
+            Ok(std::sync::Arc::make_mut(values))
         } else {
             Err(kind_mismatch(
                 NodeKind::Signal(SignalKind::NDimensional),
@@ -898,7 +941,7 @@ impl<'a> PortData<'a> {
     ) -> Result<&[f64], PortAccessError> {
         let node = self.multi_node(handle, subport)?;
         if let NodeData::SignalND(values) = node {
-            Ok(values)
+            Ok(values.as_slice())
         } else {
             Err(kind_mismatch(
                 NodeKind::Signal(SignalKind::NDimensional),

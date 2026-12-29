@@ -106,6 +106,36 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_port_read_only",
+        HashMap::from([
+            (
+                "en",
+                "Simulation port '%{port}' is read-only in this TLM phase",
+            ),
+            ("zh", "仿真端口“%{port}”在当前 TLM 阶段为只读"),
+            (
+                "de",
+                "Simulationsport '%{port}' ist in dieser TLM-Phase schreibgeschützt",
+            ),
+            (
+                "es",
+                "El puerto de simulación «%{port}» es de solo lectura en esta fase de TLM",
+            ),
+            (
+                "fr",
+                "Le port de simulation « %{port} » est en lecture seule pendant cette phase TLM",
+            ),
+            (
+                "ja",
+                "シミュレーションポート「%{port}」はこの TLM フェーズでは読み取り専用です",
+            ),
+            (
+                "ko",
+                "시뮬레이션 포트 '%{port}'는 이 TLM 단계에서 읽기 전용입니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_port_not_single",
         HashMap::from([
             (
