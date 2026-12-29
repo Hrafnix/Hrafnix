@@ -115,6 +115,32 @@ pub trait SignalComponent: Debug + Send {
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
+    /// Returns whether this signal component breaks algebraic loops (for example, a unit delay
+    /// whose output depends only on previous-step state rather than its current-step input).
+    ///
+    /// Loop-breaking components run before all other signal components each step: their
+    /// [`Self::simulate_one_timestep`] must write outputs from internal state only, without
+    /// reading inputs. After every component has stepped, [`Self::update_state`] reads the
+    /// current-step inputs and stores them for the next step.
+    fn breaks_algebraic_loop(&self) -> bool {
+        false
+    }
+
+    /// Stores current-step inputs into internal state after every component has completed the
+    /// time step. Called only when [`Self::breaks_algebraic_loop`] returns `true`.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the state update fails.
+    fn update_state(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        let _ = (context, ports);
+        Ok(())
+    }
+
     /// Performs optional cleanup after the final simulation time step.
     ///
     /// # Errors

@@ -66,6 +66,15 @@ impl SimulationComponent {
         }
     }
 
+    /// Returns whether this component breaks algebraic loops during signal sorting.
+    #[must_use]
+    pub fn breaks_algebraic_loop(&self) -> bool {
+        match self {
+            Self::Signal(component) => component.breaks_algebraic_loop(),
+            Self::Q(_) | Self::C(_) | Self::PetriNet(_) => false,
+        }
+    }
+
     /// Initializes the wrapped component before the first simulation time step.
     ///
     /// # Errors
@@ -99,6 +108,23 @@ impl SimulationComponent {
             Self::C(component) => component.simulate_one_timestep(context, ports),
             Self::Signal(component) => component.simulate_one_timestep(context, ports),
             Self::PetriNet(component) => component.simulate_one_timestep(context, ports),
+        }
+    }
+
+    /// Stores current-step inputs into a loop-breaking component's internal state after all
+    /// components complete the time step. No-op for non-signal components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the state update fails.
+    pub fn update_state(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        match self {
+            Self::Signal(component) => component.update_state(context, ports),
+            Self::Q(_) | Self::C(_) | Self::PetriNet(_) => Ok(()),
         }
     }
 
