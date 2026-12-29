@@ -14,6 +14,8 @@ hrafnix_message.workspace = true
 hrafnix_model_settings.workspace = true
 hrafnix_simulation_types.workspace = true
 hrafnix_units.workspace = true
+zarrs.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 hrafnix_datastore.workspace = true

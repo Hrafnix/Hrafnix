@@ -22,8 +22,11 @@
 pub mod engine;
 /// Pre-simulation validation, component partitioning, and topological scheduling.
 pub mod plan;
+/// Read-only and writer utilities for single-file `.hxrc` ZIP-backed Zarr stores.
+pub mod zip_store;
 
 pub use engine::{
     NoopOutputSink, SimulationConfig, SimulationEngine, SimulationOutputSink, SimulationSummary,
 };
 pub use plan::ExecutionPlan;
+pub use zip_store::{ZipZarrStore, write_store_to_zip};
