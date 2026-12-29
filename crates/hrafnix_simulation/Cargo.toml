@@ -33,6 +33,7 @@ zarrs.workspace = true
 zip.workspace = true
 
 [dev-dependencies]
+hrafnix_built_in_registry.workspace = true
 hrafnix_datastore.workspace = true
 
 [lints]

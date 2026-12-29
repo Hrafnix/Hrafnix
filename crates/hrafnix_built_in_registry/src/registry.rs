@@ -1014,7 +1014,17 @@ mod tests {
             builtin_component_key!("signal", "missing", 1).into();
         assert!(create_component(&unknown_key, &parameters, &variables, &ports).is_none());
 
-        let errors = create_component(&gain_key, &parameters, &variables, &ports)
+        let component = create_component(&gain_key, &parameters, &variables, &ports)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            component.kind(),
+            hrafnix_simulation_types::SimulationComponentKind::Signal
+        );
+
+        let unimplemented_key: BuiltinComponentKey =
+            builtin_component_key!("signal", "pulse", 1).into();
+        let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();
         assert_eq!(errors.len(), 1);

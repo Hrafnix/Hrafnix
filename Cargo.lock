@@ -731,6 +731,7 @@ dependencies = [
  "hrafnix_simulation_types",
  "hrafnix_translation",
  "hrafnix_units",
+ "libm",
  "unicode-normalization",
 ]
 
@@ -912,6 +913,7 @@ name = "hrafnix_simulation"
 version = "0.1.0"
 dependencies = [
  "hotpath",
+ "hrafnix_built_in_registry",
  "hrafnix_datastore",
  "hrafnix_domain",
  "hrafnix_expression_engine",
