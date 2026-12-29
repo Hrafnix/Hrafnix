@@ -421,6 +421,7 @@ pub fn apply_model_parameter_overrides(
 /// Returns `(Some(model), diagnostics)` when construction succeeds (preserving any
 /// non-fatal warnings in `diagnostics`), or `(None, diagnostics)` on any file-load,
 /// structure-validation, tree-building, flattening, or component-factory error.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 #[must_use]
 pub fn load_simulation_model(
     file_cache: FileCache,

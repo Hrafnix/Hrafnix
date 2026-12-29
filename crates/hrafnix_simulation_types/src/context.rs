@@ -482,6 +482,7 @@ impl ComponentPortBindings {
     /// Returns the precomputed port bindings for every component in `model`, preserving
     /// empty bindings for declared unconnected multiports.
     #[must_use]
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn from_model(model: &SimulationModel) -> BTreeMap<ComponentPath, Self> {
         model.port_bindings().clone()
     }

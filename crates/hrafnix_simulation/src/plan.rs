@@ -42,6 +42,7 @@ impl ExecutionPlan {
     ///
     /// Returns a [`MessageCollector`] containing all discovered node-invariant or algebraic-loop
     /// errors.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn build(model: &SimulationModel) -> Result<Self, MessageCollector> {
         let mut diagnostics = MessageCollector::new();
 
@@ -151,6 +152,7 @@ impl ExecutionPlan {
 
 /// Validates that all node endpoints reference existing components, use port types supported by
 /// the engine, and obey domain causality rules.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn validate_nodes(model: &SimulationModel, diagnostics: &mut MessageCollector) {
     for (node_index, node) in model.nodes().iter().enumerate() {
         for endpoint in node.endpoints() {
@@ -286,6 +288,7 @@ fn validate_shared_causal_node(
 /// from internal state only, so they carry no same-step input dependencies. They are scheduled
 /// first in component path order, which lets them break algebraic loops (including cycles made
 /// only of loop breakers) independently of naming.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn sort_bucket(
     model: &SimulationModel,
     bucket: &[ComponentPath],

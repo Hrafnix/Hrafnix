@@ -571,6 +571,7 @@ impl ChunkedSeries {
     }
 
     /// Writes a full chunk at `self.flushed_chunks` and clears the buffer.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn flush_full_chunk(&mut self) -> Result<(), MessageCollector> {
         self.array
             .store_chunk(&[self.flushed_chunks], &self.buffer)
@@ -1100,6 +1101,7 @@ impl ZarrOutputSink {
 
     /// Records a single time sample across `/time` and all component port arrays, flushing full
     /// chunks in parallel whenever the active chunk buffer fills.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn record_sample(&mut self, time: f64, nodes: &[NodeData]) -> Result<(), MessageCollector> {
         // Validate before buffering anything so a mismatch never leaves series misaligned.
         for record in &self.port_records {
@@ -1228,6 +1230,7 @@ impl ZarrOutputSink {
 }
 
 impl SimulationOutputSink for ZarrOutputSink {
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn on_initialize(
         &mut self,
         model: &SimulationModel,
@@ -1394,6 +1397,7 @@ impl SimulationOutputSink for ZarrOutputSink {
         self.record_sample(time, nodes)
     }
 
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn on_finalize(&mut self, _steps_completed: usize) -> Result<(), MessageCollector> {
         if !self.initialized {
             return Ok(());
