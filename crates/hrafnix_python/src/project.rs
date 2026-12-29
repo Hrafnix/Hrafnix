@@ -3,10 +3,12 @@ use super::{
     component::PyComponent,
     diagnostics::{message_error, standalone_message_error},
     model::PyModel,
+    results::{self, PySimulationResult},
 };
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::search::SearchDatabase;
 use hrafnix_design::project::Project;
+use hrafnix_simulation::RESULTS_DIR;
 use pyo3::{exceptions::PyValueError, prelude::*};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -104,6 +106,15 @@ impl PyProject {
         self.inner.dependencies_dir().into_string()
     }
 
+    /// Absolute path of the project's simulation results directory.
+    #[getter]
+    fn results_dir(&self) -> String {
+        self.inner
+            .working_directory()
+            .join(RESULTS_DIR)
+            .into_string()
+    }
+
     /// Declared package dependencies keyed by project key.
     #[getter]
     fn dependencies(&self) -> BTreeMap<String, String> {
@@ -156,6 +167,17 @@ impl PyProject {
             .list_component_files()
             .map(|files| files.into_iter().map(Utf8PathBuf::into_string).collect())
             .map_err(|error| message_error(&error, self.inner.translation_map()))
+    }
+
+    /// Lists saved `.hxr` result folders and `.hxrc` result files under `results/`.
+    fn list_result_files(&self) -> PyResult<Vec<String>> {
+        results::list_result_files(self.inner.working_directory().as_std_path())
+    }
+
+    /// Opens a saved `.hxr` or `.hxrc` simulation result under `results/`.
+    fn open_result(&self, py: Python<'_>, file_name: &str) -> PyResult<PySimulationResult> {
+        let project_root = self.inner.working_directory().as_std_path().to_path_buf();
+        py.detach(|| PySimulationResult::open_in_project(&project_root, file_name))
     }
 
     /// Opens a local .hxm file, or starts a draft if it does not exist.

@@ -707,6 +707,7 @@ fn run_components<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::evaluated_globals;
     use hrafnix_datastore::editable::ItemEditable;
     use hrafnix_domain::port::{PortCausality, PortType, PowerKind, SignalKind};
     use hrafnix_expression_engine::prelude::{ExpressionEngine, GlobalObjectInputData};
@@ -717,28 +718,6 @@ mod tests {
         SimulationComponent, SimulationEndpoint, SimulationNode,
     };
     use std::sync::{Arc, Mutex};
-
-    fn evaluated_globals(start: &str, stop: &str, time_step: &str) -> GlobalObjectComputedData {
-        let mut settings = default_model_global_settings().thaw();
-        for (key, value) in [
-            (START_TIME_KEY, start),
-            (STOP_TIME_KEY, stop),
-            (TIME_STEP_KEY, time_step),
-        ] {
-            settings
-                .edit_item(key, |item| {
-                    let ItemEditable::NumberWithUnits(number) = item else {
-                        panic!("expected number with units");
-                    };
-                    number.set(value);
-                    Ok(())
-                })
-                .unwrap();
-        }
-        let mut engine = ExpressionEngine::new();
-        drop(engine.evaluate_globals(&GlobalObjectInputData::new(&settings.freeze())));
-        engine.globals().clone()
-    }
 
     #[derive(Debug)]
     struct ConstantSource {

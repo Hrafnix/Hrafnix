@@ -24,6 +24,8 @@ mod model;
 mod parameter_definition;
 /// Project bindings.
 mod project;
+/// Simulation Zarr results reader bindings.
+mod results;
 /// Structured datastore value bindings.
 mod structured;
 /// Document translation bindings.
@@ -40,6 +42,7 @@ use model::{PyModel, PyModelSnapshot};
 use parameter_definition::{PyParameterDefinition, PyVariableDefinition};
 use project::PyProject;
 use pyo3::prelude::*;
+use results::{PyResultPortInfo, PySimulationResult, open_result};
 use structured::{PyMapValues, PyTableValues};
 use translations::PyTranslations;
 
@@ -74,6 +77,9 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyGlobalSettings>()?;
     module.add_class::<PyParameterValues>()?;
     module.add_class::<PyDiagnostic>()?;
+    module.add_class::<PyResultPortInfo>()?;
+    module.add_class::<PySimulationResult>()?;
     module.add_function(wrap_pyfunction!(edit::copy_edit_value, module)?)?;
+    module.add_function(wrap_pyfunction!(open_result, module)?)?;
     Ok(())
 }

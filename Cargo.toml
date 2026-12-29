@@ -24,6 +24,8 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 toml = "1.2.3"
 unicode-normalization = "0.1.26"
+zarrs = { version = "0.23.15", default-features = false, features = ["filesystem", "gzip"] }
+zip = { version = "9.10.1", default-features = false }
 
 # Optional dependencies
 hotpath = { version = "0.34.0", default-features = false }
@@ -40,6 +42,7 @@ hrafnix_keys = { path = "crates/hrafnix_keys" }
 hrafnix_message = { path = "crates/hrafnix_message" }
 hrafnix_model_settings = { path = "crates/hrafnix_model_settings" }
 hrafnix_shareable_string = { path = "crates/hrafnix_shareable_string" }
+hrafnix_simulation = { path = "crates/hrafnix_simulation" }
 hrafnix_simulation_types = { path = "crates/hrafnix_simulation_types" }
 hrafnix_translation = { path = "crates/hrafnix_translation" }
 hrafnix_units = { path = "crates/hrafnix_units" }
