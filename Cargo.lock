@@ -698,6 +698,8 @@ dependencies = [
  "hrafnix_shareable_string",
  "hrafnix_simulation",
  "hrafnix_translation",
+ "libm",
+ "zarrs",
 ]
 
 [[package]]

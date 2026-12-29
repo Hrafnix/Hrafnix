@@ -1,6 +1,6 @@
 //! Integration tests for the `hrafnix check` subcommand.
 
-use super::common::TempProject;
+use crate::common::TempProject;
 use std::process::Command;
 
 /// Minimal valid spring-mass model fixture.

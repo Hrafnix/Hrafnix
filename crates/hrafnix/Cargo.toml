@@ -19,5 +19,9 @@ hrafnix_shareable_string.workspace = true
 hrafnix_simulation.workspace = true
 hrafnix_translation.workspace = true
 
+[dev-dependencies]
+libm.workspace = true
+zarrs.workspace = true
+
 [lints]
 workspace = true
