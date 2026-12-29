@@ -223,6 +223,126 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_config_missing_setting",
+        HashMap::from([
+            ("en", "Model global settings are missing required simulation timing setting '%{setting}'"),
+            ("zh", "模型全局设置缺少必需的仿真时间设置“%{setting}”"),
+            ("de", "In den globalen Modelleinstellungen fehlt die erforderliche Simulationszeiteinstellung '%{setting}'"),
+            ("es", "A la configuración global del modelo le falta el ajuste obligatorio de tiempo de simulación «%{setting}»"),
+            ("fr", "Les paramètres globaux du modèle ne contiennent pas le paramètre de temps de simulation requis « %{setting} »"),
+            ("ja", "モデルのグローバル設定に必要なシミュレーション時間設定「%{setting}」がありません"),
+            ("ko", "모델 전역 설정에 필수 시뮬레이션 시간 설정 '%{setting}'이(가) 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_setting",
+        HashMap::from([
+            ("en", "Model global setting '%{setting}' is not a valid simulation time value"),
+            ("zh", "模型全局设置“%{setting}”不是有效的仿真时间值"),
+            ("de", "Die globale Modelleinstellung '%{setting}' ist kein gültiger Simulationszeitwert"),
+            ("es", "La configuración global del modelo «%{setting}» no es un valor de tiempo de simulación válido"),
+            ("fr", "Le paramètre global du modèle « %{setting} » n’est pas une valeur de temps de simulation valide"),
+            ("ja", "モデルのグローバル設定「%{setting}」は有効なシミュレーション時間値ではありません"),
+            ("ko", "모델 전역 설정 '%{setting}'은(는) 유효한 시뮬레이션 시간 값이 아닙니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_start_time",
+        HashMap::from([
+            (
+                "en",
+                "Simulation start time %{start_time} must be greater than or equal to zero",
+            ),
+            ("zh", "仿真开始时间 %{start_time} 必须大于或等于零"),
+            (
+                "de",
+                "Die Simulationsstartzeit %{start_time} muss größer oder gleich null sein",
+            ),
+            (
+                "es",
+                "El tiempo de inicio de simulación %{start_time} debe ser mayor o igual que cero",
+            ),
+            (
+                "fr",
+                "Le temps de début de simulation %{start_time} doit être supérieur ou égal à zéro",
+            ),
+            (
+                "ja",
+                "シミュレーション開始時刻 %{start_time} は 0 以上でなければなりません",
+            ),
+            (
+                "ko",
+                "시뮬레이션 시작 시간 %{start_time}은(는) 0 이상이어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_non_finite",
+        HashMap::from([
+            ("en", "Simulation start time, stop time, and time step must be finite numbers"),
+            ("zh", "仿真开始时间、停止时间和时间步长必须为有限数值"),
+            ("de", "Startzeit, Stoppzeit und Zeitschritt der Simulation müssen endliche Zahlen sein"),
+            ("es", "El tiempo de inicio, el tiempo de parada y el paso de tiempo de la simulación deben ser números finitos"),
+            ("fr", "Le temps de début, le temps d’arrêt et le pas de temps de la simulation doivent être des nombres finis"),
+            ("ja", "シミュレーションの開始時刻、停止時刻、時間ステップは有限の数値である必要があります"),
+            ("ko", "시뮬레이션 시작 시간, 종료 시간 및 시간 간격은 유한한 숫자여야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_time_step",
+        HashMap::from([
+            (
+                "en",
+                "Simulation time step %{time_step} must be greater than zero",
+            ),
+            ("zh", "仿真时间步长 %{time_step} 必须大于零"),
+            (
+                "de",
+                "Der Simulationszeitschritt %{time_step} muss größer als null sein",
+            ),
+            (
+                "es",
+                "El paso de tiempo de simulación %{time_step} debe ser mayor que cero",
+            ),
+            (
+                "fr",
+                "Le pas de temps de simulation %{time_step} doit être supérieur à zéro",
+            ),
+            (
+                "ja",
+                "シミュレーション時間ステップ %{time_step} は 0 より大きくなければなりません",
+            ),
+            (
+                "ko",
+                "시뮬레이션 시간 간격 %{time_step}은(는) 0보다 커야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_too_many_steps",
+        HashMap::from([
+            ("en", "Simulation requires too many time steps (%{steps}); the maximum is %{max_steps}"),
+            ("zh", "仿真所需的时间步数过多（%{steps}）；最大值为 %{max_steps}"),
+            ("de", "Die Simulation erfordert zu viele Zeitschritte (%{steps}); das Maximum ist %{max_steps}"),
+            ("es", "La simulación requiere demasiados pasos de tiempo (%{steps}); el máximo es %{max_steps}"),
+            ("fr", "La simulation nécessite trop de pas de temps (%{steps}) ; le maximum est %{max_steps}"),
+            ("ja", "シミュレーションに必要な時間ステップ数（%{steps}）が多すぎます。最大値は %{max_steps} です"),
+            ("ko", "시뮬레이션에 필요한 시간 간격 수(%{steps})가 너무 많습니다. 최대값은 %{max_steps}입니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_unrepresentable_timestamps",
+        HashMap::from([
+            ("en", "The fixed time step cannot produce finite, strictly increasing simulation times over the requested range"),
+            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且严格递增的仿真时间"),
+            ("de", "Mit dem festen Zeitschritt lassen sich im angeforderten Zeitbereich keine endlichen, streng ansteigenden Simulationszeiten erzeugen"),
+            ("es", "El paso de tiempo fijo no puede generar tiempos de simulación finitos y estrictamente crecientes en el intervalo solicitado"),
+            ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis et strictement croissants sur l’intervalle demandé"),
+            ("ja", "指定された範囲では、固定時間ステップで有限かつ狭義単調増加のシミュレーション時刻を生成できません"),
+            ("ko", "요청된 범위에서는 고정 시간 간격으로 유한하고 엄격히 증가하는 시뮬레이션 시간을 생성할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_node_unknown_component",
         HashMap::from([
             ("en", "Simulation node %{node} references port '%{port}' on a component that does not exist"),

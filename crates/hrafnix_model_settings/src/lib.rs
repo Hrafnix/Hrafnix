@@ -5,6 +5,7 @@ use hrafnix_datastore::compile_time::{
 };
 use hrafnix_datastore::definition::{ConstraintObjectDefinition, GlobalObjectDefinition};
 use hrafnix_datastore::frozen::GlobalObjectFrozen;
+use hrafnix_datastore::prelude::global_key;
 use hrafnix_datastore::{
     const_constraint, const_constraint_object, const_global_object, const_item,
     const_number_with_units,
@@ -12,10 +13,17 @@ use hrafnix_datastore::{
 use hrafnix_units::UnitId;
 use std::sync::LazyLock;
 
+/// Canonical global setting key for simulation start time.
+pub const START_TIME_KEY: &str = "g_start_time";
+/// Canonical global setting key for simulation stop time.
+pub const STOP_TIME_KEY: &str = "g_stop_time";
+/// Canonical global setting key for simulation fixed time step.
+pub const TIME_STEP_KEY: &str = "g_time_step";
+
 /// Canonical compile-time definition of Hrafnix model global settings.
-pub const MODEL_GLOBAL_SETTINGS: GlobalObjectCompileTime = const_global_object!([
+pub const MODEL_GLOBAL_SETTINGS: GlobalObjectCompileTime = const_global_object!(&[
     (
-        "g_start_time",
+        global_key!(START_TIME_KEY),
         const_item!(
             number_with_units = const_number_with_units!(
                 "Simulation start time",
@@ -26,7 +34,7 @@ pub const MODEL_GLOBAL_SETTINGS: GlobalObjectCompileTime = const_global_object!(
         ),
     ),
     (
-        "g_stop_time",
+        global_key!(STOP_TIME_KEY),
         const_item!(
             number_with_units = const_number_with_units!(
                 "Simulation stop time",
@@ -37,7 +45,7 @@ pub const MODEL_GLOBAL_SETTINGS: GlobalObjectCompileTime = const_global_object!(
         ),
     ),
     (
-        "g_time_step",
+        global_key!(TIME_STEP_KEY),
         const_item!(
             number_with_units = const_number_with_units!(
                 "Simulation time step",
@@ -60,6 +68,7 @@ pub const MODEL_GLOBAL_SETTINGS_CONSTRAINTS: ConstraintObjectCompileTime =
             "g_start_time < g_stop_time && approx_le(g_time_step, g_stop_time - g_start_time)",
             "model_settings_time_step_exceeds_duration"
         ),
+        const_constraint!("g_time_step > 0.0", "model_settings_time_step_not_positive"),
     ]);
 
 /// Cached default frozen global settings built from [`MODEL_GLOBAL_SETTINGS`].
@@ -113,7 +122,10 @@ mod tests {
         model_global_settings_constraints, model_global_settings_definition,
     };
     use hrafnix_datastore::compile_time::ItemCompileTime;
+    use hrafnix_datastore::definition::{GlobalObjectDefinition, NumberWithUnitsDefinition};
     use hrafnix_datastore::editable::ItemEditable;
+    use hrafnix_datastore::frozen::GlobalObjectFrozen;
+    use hrafnix_datastore::prelude::global_key;
     use hrafnix_expression_engine::prelude::{
         ConstraintMessages, ExpressionEngine, GlobalObjectInputData,
     };
@@ -134,7 +146,7 @@ mod tests {
     #[test]
     fn canonical_simulation_timing_settings_are_defined_and_evaluate() {
         assert_eq!(MODEL_GLOBAL_SETTINGS.count(), 3);
-        assert_eq!(MODEL_GLOBAL_SETTINGS_CONSTRAINTS.count(), 2);
+        assert_eq!(MODEL_GLOBAL_SETTINGS_CONSTRAINTS.count(), 3);
         let definition = model_global_settings_definition();
         assert!(definition.contains("g_start_time"));
         assert!(definition.contains("g_stop_time"));
@@ -228,6 +240,49 @@ mod tests {
             .map(|msg| msg.translate_data().message_key().as_str())
             .collect();
         assert_eq!(keys, vec!["model_settings_time_step_exceeds_duration"]);
+    }
+
+    #[test]
+    fn model_constraints_reject_nonpositive_time_steps_without_field_bounds() {
+        for step in ["0.0", "-1.0"] {
+            let globals = GlobalObjectFrozen::new(
+                GlobalObjectDefinition::builder()
+                    .with(
+                        global_key!("g_start_time"),
+                        NumberWithUnitsDefinition::new_with_default(
+                            "Start",
+                            "0.0",
+                            UnitId::Time_Second,
+                        ),
+                    )
+                    .with(
+                        global_key!("g_stop_time"),
+                        NumberWithUnitsDefinition::new_with_default(
+                            "Stop",
+                            "1.0",
+                            UnitId::Time_Second,
+                        ),
+                    )
+                    .with(
+                        global_key!("g_time_step"),
+                        NumberWithUnitsDefinition::new_with_default(
+                            "Step",
+                            step,
+                            UnitId::Time_Millisecond,
+                        ),
+                    )
+                    .finish(),
+            );
+            let mut engine = ExpressionEngine::new();
+            let messages = engine.evaluate_globals(&GlobalObjectInputData::new(&globals));
+            assert!(messages.is_empty(), "{messages:?}");
+            let errors = evaluate_model_settings_constraints(&engine);
+            let keys: Vec<_> = errors
+                .iter()
+                .map(|msg| msg.translate_data().message_key().as_str())
+                .collect();
+            assert_eq!(keys, vec!["model_settings_time_step_not_positive"]);
+        }
     }
 
     #[test]

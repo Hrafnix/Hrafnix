@@ -531,11 +531,14 @@ dependencies = [
 name = "hrafnix_simulation"
 version = "0.1.0"
 dependencies = [
+ "hrafnix_datastore",
  "hrafnix_domain",
  "hrafnix_expression_engine",
  "hrafnix_keys",
  "hrafnix_message",
+ "hrafnix_model_settings",
  "hrafnix_simulation_types",
+ "hrafnix_units",
 ]
 
 [[package]]
