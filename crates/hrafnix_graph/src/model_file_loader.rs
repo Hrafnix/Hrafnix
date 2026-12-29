@@ -42,6 +42,12 @@ enum DependencyVisit {
 }
 
 impl ModelFiles {
+    /// Returns the project-relative paths of all transitively loaded local component files
+    /// in deterministic sorted order.
+    pub fn component_relative_paths(&self) -> impl Iterator<Item = &Utf8Path> {
+        self.component_files.keys().map(Utf8PathBuf::as_path)
+    }
+
     /// Checks structure, component sources, and expressions for all loaded files.
     /// Returns the combined diagnostics from the model and its loaded components.
     #[must_use]

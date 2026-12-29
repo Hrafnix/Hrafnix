@@ -7,14 +7,16 @@ use camino::Utf8Path;
 use clap::Args;
 use hrafnix_common::paths::get_model_relative_path;
 use hrafnix_files::cache::FileCache;
-use hrafnix_graph::load_simulation_model;
+use hrafnix_graph::load_simulation_model_with_files;
+use hrafnix_graph::model_file_loader::ModelFiles;
 use hrafnix_keys::FileNameKey;
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path as DiagnosticPath;
 use hrafnix_shareable_string::SharedStringStore;
 use hrafnix_simulation::{
-    SimulationEngine, SimulationOptions, SimulationSummary, ZarrOutputOptions, ZarrOutputSink,
+    ModelSnapshot, SimulationEngine, SimulationOptions, SimulationSummary, ZarrOutputOptions,
+    ZarrOutputSink,
 };
 use hrafnix_translation::generate_translation_map;
 use std::io::Write;
@@ -109,12 +111,12 @@ fn simulate_project_with_interrupt(
     let model_file_path = DiagnosticPath::new(model_rel_path.as_str());
 
     let (loaded, load_diagnostics) =
-        load_simulation_model(file_cache, root, Utf8Path::new(&file_name));
+        load_simulation_model_with_files(file_cache, root, Utf8Path::new(&file_name));
     diagnostics.extend_with_file_path(&model_file_path, load_diagnostics);
     if is_interrupted(interrupt_flag) {
         return (None, diagnostics);
     }
-    let Some(mut sim_model) = loaded else {
+    let Some((mut sim_model, loaded_files)) = loaded else {
         return (None, diagnostics);
     };
 
@@ -131,13 +133,14 @@ fn simulate_project_with_interrupt(
     } else {
         ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options)
     };
-    let (mut sink, output_path) = match sink_result {
+    let (sink, output_path) = match sink_result {
         Ok(pair) => pair,
         Err(errors) => {
             diagnostics.extend_with_file_path(&model_file_path, errors);
             return (None, diagnostics);
         }
     };
+    let mut sink = sink.with_snapshot(collect_model_snapshot(root, &loaded_files));
     if let Some(flag) = interrupt_flag {
         sink = sink.with_interrupt_flag(Arc::clone(flag));
     }
@@ -155,6 +158,29 @@ fn simulate_project_with_interrupt(
     };
 
     (run, diagnostics)
+}
+
+/// Captures `hrafnix.toml`, the root model `.hxm`, and all transitive `.hxc` component files
+/// into a [`ModelSnapshot`] for embedding under `/snapshot` in the Zarr result store.
+fn collect_model_snapshot(root: &Utf8Path, model_files: &ModelFiles) -> ModelSnapshot {
+    let mut snapshot = ModelSnapshot::new(model_files.model_relative_path().as_str());
+    let manifest_path = root.as_std_path().join("hrafnix.toml");
+    if let Ok(manifest) = std::fs::read_to_string(&manifest_path) {
+        snapshot = snapshot.with_manifest(manifest);
+    }
+
+    let model_rel = model_files.model_relative_path();
+    if let Ok(contents) = std::fs::read_to_string(root.join(model_rel).as_std_path()) {
+        snapshot.insert_file(model_rel.as_str(), contents);
+    }
+
+    for comp_rel in model_files.component_relative_paths() {
+        if let Ok(contents) = std::fs::read_to_string(root.join(comp_rel).as_std_path()) {
+            snapshot.insert_file(comp_rel.as_str(), contents);
+        }
+    }
+
+    snapshot
 }
 
 /// Runs the `simulate` subcommand, writing completion notices to stdout and diagnostics to stderr.
@@ -404,6 +430,11 @@ mod tests {
         let zarr_root = entries[0].path();
         assert!(zarr_root.join("zarr.json").exists());
         assert!(zarr_root.join("time").join("zarr.json").exists());
+        let snapshot_meta =
+            fs::read_to_string(zarr_root.join("snapshot").join("zarr.json")).unwrap();
+        assert!(snapshot_meta.contains("models/demo.hxm"));
+        assert!(snapshot_meta.contains("sim_demo"));
+        assert!(snapshot_meta.contains("Empty Demo"));
 
         drop(fs::remove_dir_all(&root));
     }
