@@ -373,6 +373,18 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_interrupted",
+        HashMap::from([
+            ("en", "Simulation interrupted"),
+            ("zh", "仿真已中断"),
+            ("de", "Simulation unterbrochen"),
+            ("es", "Simulación interrumpida"),
+            ("fr", "Simulation interrompue"),
+            ("ja", "シミュレーションが中断されました"),
+            ("ko", "시뮬레이션이 중단되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_worker_spawn_failed",
         HashMap::from([
             ("en", "Could not start a simulation worker thread"),

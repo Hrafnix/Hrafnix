@@ -70,6 +70,21 @@ fn create_temp_zip_file(zip_path: &Path) -> Result<(PathBuf, File), String> {
     create_temp_zip_file_with_counter(zip_path, &COUNTER)
 }
 
+/// Checks hard-link support on the results volume before simulation starts.
+pub(crate) fn check_archive_publication(staging_dir: &Path) -> io::Result<()> {
+    let source = staging_dir.join("archive-probe");
+    let destination = staging_dir.join("archive-probe-published");
+    OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(&source)?;
+    let linked = std::fs::hard_link(&source, &destination);
+    let cleanup = std::fs::remove_file(source);
+    linked?;
+    std::fs::remove_file(destination)?;
+    cleanup
+}
+
 /// Writes every key from `store` into a standards-compliant `ZIP_STORED` archive at `zip_path`.
 ///
 /// The archive is written to a sibling temporary file and renamed into place only after all
@@ -84,6 +99,23 @@ pub fn write_store_to_zip<S: ReadableStorageTraits + ListableStorageTraits + ?Si
     store: &S,
     zip_path: &Path,
 ) -> Result<(), String> {
+    write_store_to_zip_unless_interrupted(store, zip_path, true, || false).map(|_| ())
+}
+
+/// Returns `false` if interrupted before publishing the archive.
+///
+/// First publication uses an atomic hard link. Intentional replacement uses rename.
+pub(crate) fn write_store_to_zip_unless_interrupted<
+    S: ReadableStorageTraits + ListableStorageTraits + ?Sized,
+>(
+    store: &S,
+    zip_path: &Path,
+    replace_existing: bool,
+    interrupted: impl Fn() -> bool,
+) -> Result<bool, String> {
+    if interrupted() {
+        return Ok(false);
+    }
     if let Some(parent) = zip_path.parent()
         && !parent.as_os_str().is_empty()
     {
@@ -97,21 +129,31 @@ pub fn write_store_to_zip<S: ReadableStorageTraits + ListableStorageTraits + ?Si
     keys.sort();
 
     let (temp_path, file) = create_temp_zip_file(zip_path)?;
-    if let Err(err) = write_store_to_zip_file(store, keys, file) {
-        drop(std::fs::remove_file(&temp_path));
-        return Err(err);
+    match write_store_to_zip_file(store, keys, file, &interrupted) {
+        Ok(true) if !interrupted() => {}
+        result => {
+            drop(std::fs::remove_file(&temp_path));
+            return result.map(|_| false);
+        }
     }
 
-    if let Err(err) = std::fs::rename(&temp_path, zip_path) {
+    let result = if replace_existing {
+        std::fs::rename(&temp_path, zip_path)
+    } else {
+        std::fs::hard_link(&temp_path, zip_path)
+    };
+    if let Err(err) = result {
         drop(std::fs::remove_file(&temp_path));
         return Err(format!(
-            "failed to move '{}' into place at '{}': {err}",
+            "failed to publish '{}' at '{}': {err}",
             temp_path.display(),
             zip_path.display()
         ));
     }
-
-    Ok(())
+    if !replace_existing {
+        drop(std::fs::remove_file(&temp_path));
+    }
+    Ok(true)
 }
 
 /// Streams all `keys` from `store` into an already-created ZIP `file`.
@@ -119,10 +161,14 @@ fn write_store_to_zip_file<S: ReadableStorageTraits + ?Sized>(
     store: &S,
     keys: StoreKeys,
     file: File,
-) -> Result<(), String> {
+    interrupted: impl Fn() -> bool,
+) -> Result<bool, String> {
     let mut writer = ZipWriter::new(BufWriter::new(file));
 
     for key in keys {
+        if interrupted() {
+            return Ok(false);
+        }
         let Some(bytes) = store
             .get(&key)
             .map_err(|err| format!("failed to read Zarr key '{}': {err}", key.as_str()))?
@@ -149,7 +195,7 @@ fn write_store_to_zip_file<S: ReadableStorageTraits + ?Sized>(
         .finish()
         .map_err(|err| format!("failed to finalize ZIP archive: {err}"))?;
     inner.flush().map_err(|err| err.to_string())?;
-    Ok(())
+    Ok(true)
 }
 
 /// Indexed metadata for one `Stored` entry inside a [`ZipZarrStore`].
@@ -534,6 +580,86 @@ mod tests {
         assert!(!zip_path.exists());
         assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
 
+        drop(std::fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn interrupted_zip_write_preserves_destination_and_removes_temporary_archive() {
+        let dir =
+            std::env::temp_dir().join(format!("hrafnix_zip_interrupted_{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("out.hxrc");
+        std::fs::write(&zip_path, b"existing archive").unwrap();
+        let store = MemoryStore::new();
+        for key in ["time/c/0", "time/c/1"] {
+            store
+                .set(&StoreKey::new(key).unwrap(), b"chunk".to_vec().into())
+                .unwrap();
+        }
+
+        for interrupt_at in [3, 4] {
+            let checks = std::cell::Cell::new(0_u32);
+            let published = write_store_to_zip_unless_interrupted(&store, &zip_path, true, || {
+                checks.set(checks.get().saturating_add(1));
+                checks.get() >= interrupt_at
+            })
+            .unwrap();
+            assert!(!published);
+            assert_eq!(std::fs::read(&zip_path).unwrap(), b"existing archive");
+            assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        }
+        drop(std::fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn first_zip_publication_preserves_a_destination_created_during_finalization() {
+        let dir = std::env::temp_dir().join(format!(
+            "hrafnix_zip_publication_collision_{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        let zip_path = dir.join("out.hxrc");
+        let store = MemoryStore::new();
+        store
+            .set(
+                &StoreKey::new("time/c/0").unwrap(),
+                b"chunk".to_vec().into(),
+            )
+            .unwrap();
+
+        let checks = std::cell::Cell::new(0_u32);
+        let err = write_store_to_zip_unless_interrupted(&store, &zip_path, false, || {
+            checks.set(checks.get().saturating_add(1));
+            if checks.get() == 3 {
+                std::fs::write(&zip_path, b"concurrent result").unwrap();
+            }
+            false
+        })
+        .unwrap_err();
+        assert!(err.contains("failed to publish"));
+        assert_eq!(std::fs::read(&zip_path).unwrap(), b"concurrent result");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        drop(std::fs::remove_dir_all(&dir));
+    }
+
+    #[test]
+    fn archive_publication_probe_does_not_leave_probe_files_behind() {
+        let dir = std::env::temp_dir().join(format!(
+            "hrafnix_zip_publication_probe_{}",
+            std::process::id()
+        ));
+        std::fs::create_dir_all(&dir).unwrap();
+        check_archive_publication(&dir).unwrap();
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 0);
+
+        let destination = dir.join("archive-probe-published");
+        std::fs::write(&destination, b"existing file").unwrap();
+        assert_eq!(
+            check_archive_publication(&dir).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert_eq!(std::fs::read(&destination).unwrap(), b"existing file");
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
         drop(std::fs::remove_dir_all(&dir));
     }
 
