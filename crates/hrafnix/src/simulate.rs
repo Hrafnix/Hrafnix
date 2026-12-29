@@ -64,6 +64,7 @@ pub fn simulate_project(
 }
 
 /// Runs the selected model until it finishes or an archive run is interrupted.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn simulate_project_with_interrupt(
     root: &Utf8Path,
     args: &SimulateArgs,

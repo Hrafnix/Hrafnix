@@ -521,6 +521,7 @@ impl ComponentPortBindings {
     /// Endpoints whose [`PortType::is_multi_port`] is true become multiport bindings ordered by
     /// subport index; all others become single-port bindings.
     #[must_use]
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn from_nodes(nodes: &[crate::node::SimulationNode]) -> BTreeMap<ComponentPath, Self> {
         let mut bindings: BTreeMap<ComponentPath, Self> = BTreeMap::new();
         let mut multi_entries: BTreeMap<ComponentPath, MultiPortAccumulator> = BTreeMap::new();

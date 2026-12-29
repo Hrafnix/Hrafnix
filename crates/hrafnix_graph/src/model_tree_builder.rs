@@ -85,6 +85,7 @@ struct ResolvedComponentFile {
 /// single localized [`Message`] if an instance references an unresolved external package
 /// component or a missing local component file, or if the expanded tree would exceed
 /// [`MAX_MODEL_TREE_COMPONENTS`] nodes. The size is checked before any node is built.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub(crate) fn generate_model_tree(model: &ModelFiles) -> Result<Model, MessageCollector> {
     let diagnostics = model.validate_sources();
     if diagnostics.has_errors() {

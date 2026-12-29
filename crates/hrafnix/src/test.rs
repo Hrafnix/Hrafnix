@@ -94,6 +94,7 @@ pub fn test_project(
 }
 
 /// Runs all selected project tests in `root` with an optional cooperative interrupt flag.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 #[must_use]
 pub fn test_project_with_interrupt(
     root: &Utf8Path,

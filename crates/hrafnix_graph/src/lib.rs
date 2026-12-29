@@ -432,6 +432,7 @@ pub fn load_simulation_model(
 
 /// Loads a model file with sparse model-level parameter overrides (leaving globals untouched)
 /// and builds an executable [`SimulationModel`].
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 #[must_use]
 pub fn load_simulation_model_with_parameters(
     file_cache: FileCache,

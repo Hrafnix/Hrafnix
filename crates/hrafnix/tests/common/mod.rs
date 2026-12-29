@@ -2,9 +2,19 @@
 
 use std::fs;
 use std::path::PathBuf;
-use std::process;
+use std::process::{self, Command};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::SystemTime;
+
+/// Builds a [`Command`] for the `hrafnix` binary with hotpath's background
+/// metrics server and console report disabled so parallel `--all-features`
+/// test processes do not contend for port `6770` or pollute stdout.
+pub(crate) fn hrafnix_command() -> Command {
+    let mut command = Command::new(env!("CARGO_BIN_EXE_hrafnix"));
+    command.env("HOTPATH_METRICS_SERVER_OFF", "1");
+    command.env("HOTPATH_OUTPUT_FORMAT", "none");
+    command
+}
 
 /// Isolated temporary directory for a Hrafnix project fixture.
 pub(crate) struct TempProject {

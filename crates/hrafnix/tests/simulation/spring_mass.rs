@@ -1,8 +1,7 @@
 //! End-to-end simulation integration tests for the spring-mass oscillator model.
 
-use crate::common::TempProject;
+use crate::common::{TempProject, hrafnix_command};
 use std::fs;
-use std::process::Command;
 use std::sync::Arc;
 use zarrs::array::{Array, ArraySubset};
 use zarrs::filesystem::FilesystemStore;
@@ -51,7 +50,7 @@ fn simulate_free_mass_preserves_finite_state_at_numeric_limits() {
             );
         project.write_file("models/spring_mass.hxm", &model);
 
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .arg("simulate")
             .arg(&project.root)
             .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -107,7 +106,7 @@ fn simulate_mass_preserves_finite_velocity_at_numeric_limits() {
         project.write_file("hrafnix.toml", VALID_MANIFEST);
         project.write_file("models/spring_mass.hxm", &model);
 
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .arg("simulate")
             .arg(&project.root)
             .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -149,7 +148,7 @@ fn simulate_spring_preserves_finite_initial_force_when_displacement_sum_overflow
     project.write_file("hrafnix.toml", VALID_MANIFEST);
     project.write_file("models/spring_mass.hxm", &model);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("simulate")
         .arg(&project.root)
         .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -196,7 +195,7 @@ fn simulate_spring_preserves_finite_reflected_waves_at_numeric_limits() {
         project.write_file("hrafnix.toml", VALID_MANIFEST);
         project.write_file("models/spring_mass.hxm", &model);
 
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .arg("simulate")
             .arg(&project.root)
             .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -235,7 +234,7 @@ fn simulate_rejects_non_finite_mechanical_state_before_recording_it() {
         project.write_file("hrafnix.toml", VALID_MANIFEST);
         project.write_file("models/spring_mass.hxm", &model);
 
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .arg("simulate")
             .arg(&project.root)
             .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -279,7 +278,7 @@ fn simulate_spring_mass_matches_analytical_harmonic_oscillator() {
     project.write_file("hrafnix.toml", VALID_MANIFEST);
     project.write_file("models/spring_mass.hxm", SPRING_MASS_MODEL);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("simulate")
         .arg(&project.root)
         .args(["--model", "spring_mass.hxm"])

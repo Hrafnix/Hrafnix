@@ -1,7 +1,6 @@
 //! End-to-end integration tests for `hrafnix test` and `hrafnix check` test validation.
 
-use crate::common::TempProject;
-use std::process::Command;
+use crate::common::{TempProject, hrafnix_command};
 
 /// Real spring-mass oscillator model fixture.
 const SPRING_MASS_MODEL: &str = include_str!("../data/spring_mass.hxm");
@@ -85,7 +84,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
     project.write_file("tests/spring_mass.toml", test_toml);
 
     // 1. `hrafnix check` fails while baselines are missing.
-    let check_before = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_before = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -100,7 +99,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
     );
 
     // 2. `hrafnix test --update` generates both `.hxrc` baselines.
-    let update = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--update")
@@ -132,7 +131,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
     );
 
     // 3. `hrafnix check` passes now that baselines exist.
-    let check_after = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_after = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -152,7 +151,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
         .join("tests/baselines/spring_mass/stale_case.hxrc");
     std::fs::write(&orphan_top, b"orphan").unwrap();
     std::fs::write(&orphan_case, b"stale").unwrap();
-    let check_extra = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_extra = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -171,7 +170,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
     std::fs::remove_file(&orphan_case).unwrap();
 
     // 4. `hrafnix test` passes against the saved baselines.
-    let pass_run = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let pass_run = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -194,7 +193,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
     );
 
     // 4b. `--keep-results` keeps the run folder under `results/test/` even on pass.
-    let keep_run = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let keep_run = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--keep-results")
@@ -218,7 +217,7 @@ p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
         "tests/spring_mass.toml",
         &test_toml.replace("value = 400.0", "value = 800.0"),
     );
-    let fail_run = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let fail_run = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .args(["--test", "spring_mass.toml", "--case", "stiff"])
@@ -273,7 +272,7 @@ name = "beta_only"
 "#,
     );
 
-    let update = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--update")
@@ -288,7 +287,7 @@ name = "beta_only"
     );
 
     // `--case` without `--test` matches across files without failing on non-matching files.
-    let single_case = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let single_case = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .args(["--case", "beta_only"])
@@ -305,7 +304,7 @@ name = "beta_only"
     assert!(String::from_utf8_lossy(&single_case.stdout).contains("PASS beta.toml::beta_only"));
 
     // `--case` matching no file still errors cleanly.
-    let unknown_case = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let unknown_case = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .args(["--case", "does_not_exist"])
@@ -320,7 +319,7 @@ name = "beta_only"
     let original_beta_bytes = std::fs::read(&beta_baseline).unwrap();
 
     // Refreshing an existing baseline with `--update` replaces it cleanly.
-    let reupdate = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let reupdate = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .args(["--test", "beta.toml", "--update"])
@@ -350,7 +349,7 @@ min-r2 = 0.99
 name = "beta_only"
 "#,
     );
-    let check_typo = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_typo = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -360,7 +359,7 @@ name = "beta_only"
     assert!(!check_typo.status.success());
     assert!(String::from_utf8_lossy(&check_typo.stderr).contains("mass/a/nonexistent_signal"));
 
-    let update_typo = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update_typo = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .args(["--test", "beta.toml", "--update"])
@@ -395,7 +394,7 @@ name = "beta_only"
 "#,
     );
     std::fs::write(&beta_baseline, b"not a zip archive").unwrap();
-    let check_corrupt = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_corrupt = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -422,7 +421,7 @@ min-r2 = 0.99
 "#,
     );
 
-    let update = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--update")
@@ -444,7 +443,7 @@ min-r2 = 0.99
         let baselines_dir = project.root.join("tests/baselines");
         std::os::unix::fs::symlink(&baselines_dir, baselines_dir.join("loop_a")).unwrap();
         std::os::unix::fs::symlink(&baselines_dir, baselines_dir.join("loop_b")).unwrap();
-        let check_symlink = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let check_symlink = hrafnix_command()
             .arg("check")
             .arg(&project.root)
             .env("LC_ALL", "en")
@@ -462,7 +461,7 @@ min-r2 = 0.99
         // Verify orphaned symlinked `.hxrc` files ARE still detected as unexpected baselines.
         let orphan_link = baselines_dir.join("orphaned_link.hxrc");
         std::os::unix::fs::symlink(&baseline_path, &orphan_link).unwrap();
-        let check_orphan_link = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let check_orphan_link = hrafnix_command()
             .arg("check")
             .arg(&project.root)
             .env("LC_ALL", "en")
@@ -501,7 +500,7 @@ min-r2 = 0.99
     raw[data_offset] ^= 0xff;
     std::fs::write(&baseline_path, &raw).unwrap();
 
-    let check_corrupt_chunk = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check_corrupt_chunk = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -536,7 +535,7 @@ min-r2 = 0.99
 "#,
     );
 
-    let update = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--update")
@@ -558,7 +557,7 @@ min-r2 = 0.99
     assert_ne!(renamed_model, model);
     project.write_file("models/spring_mass.hxm", &renamed_model);
 
-    let check = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -592,7 +591,7 @@ min-r2 = 0.99
 "#,
     );
 
-    let update = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let update = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .arg("--update")
@@ -617,7 +616,7 @@ max-smape = 0.5
 "#,
     );
 
-    let check = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check = hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -634,7 +633,7 @@ max-smape = 0.5
         String::from_utf8_lossy(&check.stderr)
     );
 
-    let run = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let run = hrafnix_command()
         .arg("test")
         .arg(&project.root)
         .env("LC_ALL", "en")

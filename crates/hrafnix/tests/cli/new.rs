@@ -1,12 +1,11 @@
 //! Integration tests for the `hrafnix new` subcommand.
 
-use crate::common::TempProject;
+use crate::common::{TempProject, hrafnix_command};
 use std::fs;
-use std::process::Command;
 
 #[test]
 fn localizes_new_subcommand_help() {
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .args(["new", "--help"])
         .env("LC_ALL", "de")
         .env_remove("LANGUAGE")
@@ -28,7 +27,7 @@ fn new_creates_project_layout_and_passes_check() {
     let parent = TempProject::new();
     let project_dir = parent.root.join("my_oscillator");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("new")
         .arg(&project_dir)
         .env("LC_ALL", "en")
@@ -56,7 +55,7 @@ fn new_creates_project_layout_and_passes_check() {
     assert!(manifest.contains(r#"name = "my_oscillator""#));
     assert!(manifest.contains(r#"version = "0.1.0""#));
 
-    let check = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let check = hrafnix_command()
         .arg("check")
         .arg(&project_dir)
         .output()
@@ -73,7 +72,7 @@ fn new_accepts_explicit_scoped_package_name() {
     let parent = TempProject::new();
     let project_dir = parent.root.join("NotAValidKeyName");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("new")
         .arg(&project_dir)
         .args(["--name", "@acme/hydraulics"])
@@ -97,7 +96,7 @@ fn new_rejects_existing_manifest_without_overwriting() {
     let original = "existing manifest content";
     project.write_file("hrafnix.toml", original);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("new")
         .arg(&project.root)
         .args(["--name", "example"])
@@ -122,7 +121,7 @@ fn new_rejects_invalid_package_name_before_creating_directory() {
     let parent = TempProject::new();
     let project_dir = parent.root.join("BadName");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("new")
         .arg(&project_dir)
         .env("LC_ALL", "en")
@@ -145,7 +144,7 @@ fn new_infers_name_through_parent_directory_components() {
     let nested = project_dir.join("nested");
     fs::create_dir_all(&nested).expect("failed to create nested directory");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("new")
         .arg("..")
         .current_dir(&nested)
@@ -168,7 +167,7 @@ fn new_rejects_parent_components_through_a_regular_file() {
     parent.write_file("blocker", "not a directory");
 
     for path in ["blocker/../fresh", "blocker/child/../../fresh"] {
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .args(["new", path])
             .current_dir(&parent.root)
             .env("LC_ALL", "en")
@@ -197,7 +196,7 @@ fn new_resolves_symlinks_after_returning_from_a_missing_component() {
     fs::create_dir_all(&other_child).expect("failed to create other/child");
     std::os::unix::fs::symlink(&other_child, base.join("link")).expect("failed to create link");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .args(["new", "base/missing/../link/../demo"])
         .current_dir(&parent.root)
         .env("LC_ALL", "en")
@@ -231,7 +230,7 @@ fn new_rejects_parent_components_through_a_dangling_symlink() {
     std::os::unix::fs::symlink("../other/missing", base.join("link"))
         .expect("failed to create dangling symlink");
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .args(["new", "base/link/../demo"])
         .current_dir(&parent.root)
         .env("LC_ALL", "en")
