@@ -12,6 +12,8 @@ pub(crate) mod files;
 pub(crate) mod keys;
 /// This module contains canonical model global settings validation translations.
 pub(crate) mod model_settings;
+/// This module contains simulation model construction and port access translations.
+pub(crate) mod simulation;
 
 use crate::complex::built_in_registry::add_built_in_registry_translation_map;
 use crate::complex::datastore::add_datastore_translation_map;
@@ -20,6 +22,7 @@ use crate::complex::expression_engine::add_expression_engine_translation_map;
 use crate::complex::files::add_files_translation_map;
 use crate::complex::keys::add_keys_translation_map;
 use crate::complex::model_settings::add_model_settings_translation_map;
+use crate::complex::simulation::add_simulation_translation_map;
 use hrafnix_shareable_string::SharedStringTranslationMap;
 
 /// Adds complex translations to the provided `SharedStringTranslationMap`.
@@ -31,4 +34,5 @@ pub(crate) fn add_complex_translations(translation_map: &mut SharedStringTransla
     add_keys_translation_map(translation_map);
     add_design_translation_map(translation_map);
     add_model_settings_translation_map(translation_map);
+    add_simulation_translation_map(translation_map);
 }

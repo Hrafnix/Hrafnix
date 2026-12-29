@@ -363,7 +363,7 @@ pub fn latest(
 }
 
 /// Looks up `key` in the registry and constructs its [`SimulationComponent`] from
-/// evaluated parameters and variables.
+/// evaluated parameters, variables, and pre-resolved port bindings.
 ///
 /// Returns `None` when `key` is not registered, or `Some(result)` from the registered
 /// definition's component factory.
@@ -372,9 +372,10 @@ pub fn create_component(
     key: &BuiltinComponentKey,
     parameters: &ParameterObjectComputedData,
     variables: &VariableObjectComputedData,
+    ports: &hrafnix_simulation_types::ComponentPortBindings,
 ) -> Option<Result<SimulationComponent, MessageCollector>> {
     let definition = REGISTRY.get(key)?;
-    Some(definition.create_component(parameters, variables))
+    Some(definition.create_component(parameters, variables, ports))
 }
 
 #[cfg(test)]
@@ -1008,11 +1009,12 @@ mod tests {
             engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
         assert!(messages.is_empty(), "{messages:?}");
 
+        let ports = hrafnix_simulation_types::ComponentPortBindings::new();
         let unknown_key: BuiltinComponentKey =
             builtin_component_key!("signal", "missing", 1).into();
-        assert!(create_component(&unknown_key, &parameters, &variables).is_none());
+        assert!(create_component(&unknown_key, &parameters, &variables, &ports).is_none());
 
-        let errors = create_component(&gain_key, &parameters, &variables)
+        let errors = create_component(&gain_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();
         assert_eq!(errors.len(), 1);

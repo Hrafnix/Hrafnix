@@ -34,13 +34,23 @@ pub mod context;
 pub mod model;
 /// Shared simulation nodes and their attached port endpoints.
 pub mod node;
+/// Typed runtime storage for shared simulation nodes.
+pub mod node_data;
 /// Convenience re-exports for simulation component types and traits.
 pub mod prelude;
 /// Simulation component traits (`Q`, `C`, `Signal`, and `PetriNet`).
 pub mod traits;
 
 pub use component::{SimulationComponent, SimulationComponentKind};
-pub use context::{PortData, SimulationContext};
+pub use context::{
+    ComponentPortBindings, MultiPortBinding, MultiPortHandle, PortAccessError, PortData,
+    PortHandle, SimulationContext, SinglePortBinding,
+};
 pub use model::SimulationModel;
 pub use node::{SimulationEndpoint, SimulationNode};
+pub use node_data::{
+    ElectricNodeData, HydraulicNodeData, HydraulicTemperatureNodeData, NodeData, NodeId, NodeKind,
+    PetriNetNodeData, PlanarMechanicalNodeData, PneumaticNodeData, RotationalMechanicalNodeData,
+    TranslationalMechanicalNodeData,
+};
 pub use traits::{CComponent, PetriNetComponent, QComponent, SignalComponent};

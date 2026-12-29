@@ -3,13 +3,16 @@ use crate::model_tree_flattened::{
     Component as FlatComponent, Endpoint as FlatEndpoint, Model as FlatModel, Node as FlatNode,
 };
 use hrafnix_built_in_registry::registry;
-use hrafnix_keys::ComponentPath;
+use hrafnix_domain::port::PortType;
+use hrafnix_keys::{ComponentPath, PortKey};
+use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_simulation_types::{
-    SimulationComponent, SimulationEndpoint, SimulationModel, SimulationNode,
+    ComponentPortBindings, MultiPortBinding, NodeKind, SimulationComponent, SimulationEndpoint,
+    SimulationModel, SimulationNode,
 };
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// Converts a flattened model into an executable [`SimulationModel`] by instantiating
 /// each component through the built-in registry.
@@ -24,11 +27,12 @@ use std::collections::BTreeMap;
 pub(crate) fn build_simulation_model(
     model: &FlatModel,
 ) -> Result<SimulationModel, MessageCollector> {
-    build_simulation_model_from_lookup(model, |component| {
+    build_simulation_model_from_lookup(model, |component, ports| {
         registry::create_component(
             component.key(),
             component.parameters(),
             component.variables(),
+            ports,
         )
     })
 }
@@ -48,9 +52,14 @@ pub(crate) fn build_simulation_model_with<F>(
     mut create_component: F,
 ) -> Result<SimulationModel, MessageCollector>
 where
-    F: FnMut(&FlatComponent) -> Result<SimulationComponent, MessageCollector>,
+    F: FnMut(
+        &FlatComponent,
+        &ComponentPortBindings,
+    ) -> Result<SimulationComponent, MessageCollector>,
 {
-    build_simulation_model_from_lookup(model, |component| Some(create_component(component)))
+    build_simulation_model_from_lookup(model, |component, ports| {
+        Some(create_component(component, ports))
+    })
 }
 
 /// Shared conversion implementation supporting both registry lookup (`Option<Result<..>>`)
@@ -60,15 +69,40 @@ fn build_simulation_model_from_lookup<F>(
     mut lookup_and_create: F,
 ) -> Result<SimulationModel, MessageCollector>
 where
-    F: FnMut(&FlatComponent) -> Option<Result<SimulationComponent, MessageCollector>>,
+    F: FnMut(
+        &FlatComponent,
+        &ComponentPortBindings,
+    ) -> Option<Result<SimulationComponent, MessageCollector>>,
 {
     let mut diagnostics = MessageCollector::new();
+    let nodes = build_simulation_nodes(model, &mut diagnostics);
+    let mut bindings_by_component = ComponentPortBindings::from_nodes(&nodes);
+    for (path, component) in model.components() {
+        let entry = bindings_by_component.entry(path.clone()).or_default();
+        for port in component.ports() {
+            if port.port_type().is_multi_port()
+                && !entry
+                    .multi_ports()
+                    .iter()
+                    .any(|binding| binding.key() == port.id())
+            {
+                entry.push_multi_port(MultiPortBinding::new(
+                    port.id().clone(),
+                    Vec::new(),
+                    port.port_type(),
+                ));
+            }
+        }
+    }
+    let empty_bindings = ComponentPortBindings::new();
+
     let mut components = BTreeMap::new();
     let mut had_error = false;
 
     for (path, component) in model.components() {
         let diagnostic_path = object_path(path);
-        match lookup_and_create(component) {
+        let ports = bindings_by_component.get(path).unwrap_or(&empty_bindings);
+        match lookup_and_create(component, ports) {
             Some(Ok(sim_component)) => {
                 components.insert(path.clone(), sim_component);
             }
@@ -90,27 +124,143 @@ where
         return Err(diagnostics);
     }
 
-    let nodes = model.nodes().iter().map(convert_node).collect();
     Ok(SimulationModel::new(
         model.display_name().clone(),
         model.global_settings().clone(),
         components,
         nodes,
+        bindings_by_component,
     ))
 }
 
-/// Converts a flattened domain node into a [`SimulationNode`].
-fn convert_node(node: &FlatNode) -> SimulationNode {
-    SimulationNode::new(node.endpoints().iter().map(convert_endpoint).collect())
+/// Converts flattened shared nodes into typed [`SimulationNode`]s and creates private local
+/// nodes for any unconnected single ports so every declared single port has backing storage.
+fn build_simulation_nodes(
+    model: &FlatModel,
+    diagnostics: &mut MessageCollector,
+) -> Vec<SimulationNode> {
+    let mut nodes = Vec::with_capacity(model.nodes().len());
+    let mut bound_single_ports: BTreeSet<(&ComponentPath, &PortKey)> = BTreeSet::new();
+
+    for flat_node in model.nodes() {
+        if let Some(sim_node) = convert_node(model, flat_node, diagnostics) {
+            for endpoint in flat_node.endpoints() {
+                bound_single_ports.insert((endpoint.component(), endpoint.port()));
+            }
+            nodes.push(sim_node);
+        }
+    }
+
+    for (path, component) in model.components() {
+        for port in component.ports() {
+            if port.port_type().is_multi_port() || bound_single_ports.contains(&(path, port.id())) {
+                continue;
+            }
+            if let Some(kind) = NodeKind::from_port_type(port.port_type()) {
+                nodes.push(SimulationNode::new(
+                    kind,
+                    vec![SimulationEndpoint::new(
+                        path.clone(),
+                        port.id().clone(),
+                        None,
+                        port.port_type(),
+                    )],
+                ));
+            } else {
+                diagnostics.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::Component,
+                        "simulation_port_unknown_type",
+                    )
+                    .with_object_path(object_path(path))
+                    .with_param("port", port.id().as_str())
+                    .build(),
+                );
+            }
+        }
+    }
+
+    nodes
 }
 
-/// Converts a flattened domain endpoint into a [`SimulationEndpoint`].
-fn convert_endpoint(endpoint: &FlatEndpoint) -> SimulationEndpoint {
-    SimulationEndpoint::new(
-        endpoint.component().clone(),
-        endpoint.port().clone(),
-        endpoint.subport(),
-    )
+/// Converts a flattened domain node into a typed [`SimulationNode`].
+fn convert_node(
+    model: &FlatModel,
+    node: &FlatNode,
+    diagnostics: &mut MessageCollector,
+) -> Option<SimulationNode> {
+    let mut endpoints = Vec::with_capacity(node.endpoints().len());
+    let mut resolved_kind: Option<NodeKind> = None;
+
+    for endpoint in node.endpoints() {
+        let Some(port_type) = lookup_port_type(model, endpoint) else {
+            diagnostics.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "simulation_node_endpoint_missing",
+                )
+                .with_object_path(object_path(endpoint.component()))
+                .with_param("port", endpoint.port().as_str())
+                .build(),
+            );
+            continue;
+        };
+
+        let Some(kind) = NodeKind::from_port_type(port_type) else {
+            diagnostics.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "simulation_port_unknown_type",
+                )
+                .with_object_path(object_path(endpoint.component()))
+                .with_param("port", endpoint.port().as_str())
+                .build(),
+            );
+            continue;
+        };
+
+        if let Some(existing) = resolved_kind {
+            if existing != kind {
+                diagnostics.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::Component,
+                        "simulation_node_kind_mismatch",
+                    )
+                    .with_object_path(object_path(endpoint.component()))
+                    .with_param("expected", existing.as_str())
+                    .with_param("actual", kind.as_str())
+                    .build(),
+                );
+                continue;
+            }
+        } else {
+            resolved_kind = Some(kind);
+        }
+
+        endpoints.push(SimulationEndpoint::new(
+            endpoint.component().clone(),
+            endpoint.port().clone(),
+            endpoint.subport(),
+            port_type,
+        ));
+    }
+
+    resolved_kind.map(|kind| SimulationNode::new(kind, endpoints))
+}
+
+/// Resolves the [`PortType`] of `endpoint` from its owning component in `model`.
+fn lookup_port_type(model: &FlatModel, endpoint: &FlatEndpoint) -> Option<PortType> {
+    model
+        .components()
+        .get(endpoint.component())?
+        .ports()
+        .iter()
+        .find(|port| port.id() == endpoint.port())
+        .map(crate::model_tree::Port::port_type)
 }
 
 /// Builds a diagnostic object path from a component path.
@@ -137,7 +287,8 @@ mod tests {
     use hrafnix_keys::{BuiltinComponentKey, ComponentKey, PluginKey, PortKey, parameter_key};
     use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
     use hrafnix_simulation_types::{
-        PortData, SignalComponent, SimulationComponentKind, SimulationContext,
+        ComponentPortBindings, NodeKind, PortData, SignalComponent, SimulationComponentKind,
+        SimulationContext,
     };
     use std::sync::{Arc, Mutex};
 
@@ -150,7 +301,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Ok(())
         }
@@ -158,7 +309,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             let mut steps = self.steps.lock().unwrap();
             *steps = steps.saturating_add(1);
@@ -261,7 +412,7 @@ mod tests {
         let (flat, src_path, dst_path) = sample_flat_model(("signal", "gain"), ("signal", "sink"));
         let steps = Arc::new(Mutex::new(0));
 
-        let mut sim_model = build_simulation_model_with(&flat, |_component| {
+        let mut sim_model = build_simulation_model_with(&flat, |_component, _ports| {
             Ok(SimulationComponent::from_signal(CountingSignal {
                 steps: Arc::clone(&steps),
             }))
@@ -281,17 +432,36 @@ mod tests {
         );
 
         assert_eq!(sim_model.nodes().len(), 1);
+        assert_eq!(
+            sim_model.nodes()[0].kind(),
+            NodeKind::Signal(SignalKind::Scalar)
+        );
+        assert!(sim_model.nodes()[0].is_shared());
         let endpoints = sim_model.nodes()[0].endpoints();
         assert_eq!(endpoints.len(), 2);
         assert_eq!(endpoints[0].component(), &src_path);
         assert_eq!(endpoints[0].port().as_str(), "out");
         assert_eq!(endpoints[0].subport(), Some(0));
+        assert_eq!(
+            endpoints[0].port_type(),
+            PortType::Output(SignalKind::Scalar)
+        );
         assert_eq!(endpoints[1].component(), &dst_path);
         assert_eq!(endpoints[1].port().as_str(), "in");
         assert_eq!(endpoints[1].subport(), None);
+        assert_eq!(
+            endpoints[1].port_type(),
+            PortType::Input(SignalKind::Scalar)
+        );
 
         let context = SimulationContext::new(0.0, 0.001, 0.0, 1.0);
-        let mut ports = PortData::new();
+        let bindings = ComponentPortBindings::from_model(&sim_model);
+        let mut runtime_nodes: Vec<_> = sim_model
+            .nodes()
+            .iter()
+            .map(|node| node.kind().default_data())
+            .collect();
+        let mut ports = PortData::new(bindings.get(&src_path).unwrap(), &mut runtime_nodes);
         assert!(
             sim_model
                 .component_mut(&src_path)
@@ -300,6 +470,85 @@ mod tests {
                 .is_ok()
         );
         assert_eq!(*steps.lock().unwrap(), 1);
+    }
+
+    #[test]
+    fn build_simulation_model_creates_local_nodes_for_unconnected_single_ports() {
+        let engine = ExpressionEngine::new();
+        let comp_path = ComponentPath::new(ComponentKey::new("gain".into()).unwrap());
+
+        let mut components = BTreeMap::new();
+        let param_frozen =
+            ParameterObjectFrozen::new(ParameterObjectDefinition::builder().finish());
+        let var_frozen = VariableObjectFrozen::new(VariableObjectDefinition::builder().finish());
+        let (parameters, _) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&param_frozen));
+        let (variables, _) =
+            engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&var_frozen));
+
+        components.insert(
+            comp_path.clone(),
+            FlatComponent::new(
+                comp_path.clone(),
+                BuiltinComponentKey::new(
+                    PluginKey::new("signal".into()).unwrap(),
+                    ComponentKey::new("gain".into()).unwrap(),
+                    1,
+                ),
+                vec![
+                    Port::new(
+                        PortKey::new("output".into()).unwrap(),
+                        PortType::Output(SignalKind::Scalar),
+                        false,
+                    ),
+                    Port::new(
+                        PortKey::new("inputs".into()).unwrap(),
+                        PortType::InputMulti(SignalKind::Scalar),
+                        false,
+                    ),
+                ],
+                parameters,
+                variables,
+            ),
+        );
+
+        let flat = FlatModel::new(
+            "Unconnected".into(),
+            engine.globals().clone(),
+            components,
+            Vec::new(),
+        );
+        let sim_model = build_simulation_model_with(&flat, |_component, ports| {
+            // Factory can resolve both single and unconnected multiport handles ahead of time.
+            let _out = ports.port("output")?;
+            let _inputs = ports.multi_port("inputs")?;
+            Ok(SimulationComponent::from_signal(CountingSignal {
+                steps: Arc::new(Mutex::new(0)),
+            }))
+        })
+        .unwrap();
+
+        assert_eq!(sim_model.nodes().len(), 1);
+        assert!(!sim_model.nodes()[0].is_shared());
+        assert_eq!(
+            sim_model.nodes()[0].kind(),
+            NodeKind::Signal(SignalKind::Scalar)
+        );
+        assert_eq!(
+            sim_model.nodes()[0].endpoints()[0].port().as_str(),
+            "output"
+        );
+
+        let bindings = ComponentPortBindings::from_model(&sim_model);
+        let comp_bindings = bindings.get(&comp_path).unwrap();
+        assert_eq!(comp_bindings.single_ports().len(), 1);
+        assert!(!comp_bindings.single_ports()[0].is_connected());
+        assert_eq!(comp_bindings.multi_ports().len(), 1);
+        assert_eq!(comp_bindings.multi_ports()[0].key().as_str(), "inputs");
+        assert_eq!(comp_bindings.multi_ports()[0].node_ids(), []);
+        let inputs_handle = comp_bindings.multi_port("inputs").unwrap();
+        let port_data = PortData::new(comp_bindings, &mut []);
+        assert_eq!(port_data.multi_port_len(inputs_handle).unwrap(), 0);
     }
 
     #[test]
@@ -338,7 +587,7 @@ mod tests {
     fn build_simulation_model_with_prefixes_nested_factory_error_paths() {
         let (flat, _, _) = sample_flat_model(("signal", "gain"), ("signal", "sink"));
 
-        let errors = build_simulation_model_with(&flat, |component| {
+        let errors = build_simulation_model_with(&flat, |component, _ports| {
             if component.key().component_key().as_str() == "gain" {
                 let mut collector = MessageCollector::new();
                 collector.push(

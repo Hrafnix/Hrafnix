@@ -17,7 +17,7 @@ pub trait QComponent: Debug + Send {
     fn initialize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Advances the component by one simulation time step.
@@ -28,7 +28,7 @@ pub trait QComponent: Debug + Send {
     fn simulate_one_timestep(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Performs optional cleanup after the final simulation time step.
@@ -39,7 +39,7 @@ pub trait QComponent: Debug + Send {
     fn finalize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let _ = (context, ports);
         Ok(())
@@ -59,7 +59,7 @@ pub trait CComponent: Debug + Send {
     fn initialize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Advances the component by one simulation time step.
@@ -70,7 +70,7 @@ pub trait CComponent: Debug + Send {
     fn simulate_one_timestep(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Performs optional cleanup after the final simulation time step.
@@ -81,7 +81,7 @@ pub trait CComponent: Debug + Send {
     fn finalize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let _ = (context, ports);
         Ok(())
@@ -101,7 +101,7 @@ pub trait SignalComponent: Debug + Send {
     fn initialize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Advances the component by one simulation time step.
@@ -112,7 +112,7 @@ pub trait SignalComponent: Debug + Send {
     fn simulate_one_timestep(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Performs optional cleanup after the final simulation time step.
@@ -123,7 +123,7 @@ pub trait SignalComponent: Debug + Send {
     fn finalize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let _ = (context, ports);
         Ok(())
@@ -142,7 +142,7 @@ pub trait PetriNetComponent: Debug + Send {
     fn initialize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Advances the component by one simulation time step.
@@ -153,7 +153,7 @@ pub trait PetriNetComponent: Debug + Send {
     fn simulate_one_timestep(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector>;
 
     /// Performs optional cleanup after the final simulation time step.
@@ -164,7 +164,7 @@ pub trait PetriNetComponent: Debug + Send {
     fn finalize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let _ = (context, ports);
         Ok(())
