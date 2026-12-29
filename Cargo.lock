@@ -528,6 +528,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hrafnix_simulation"
+version = "0.1.0"
+
+[[package]]
 name = "hrafnix_simulation_types"
 version = "0.1.0"
 dependencies = [
