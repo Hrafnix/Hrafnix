@@ -27,6 +27,29 @@ fn load_simulation_model_builds_empty_model_from_path() {
 }
 
 #[test]
+fn load_simulation_model_requires_project_file() {
+    let directory = ProjectDir::new();
+    directory.write("models/empty.hxm", "model", MODEL, json!([]));
+    std::fs::remove_file(directory.0.join("hrafnix.toml")).unwrap();
+    let cache = FileCache::new(SharedStringStore::new());
+
+    let (model, diagnostics) =
+        load_simulation_model(cache, &directory.0, Utf8Path::new("empty.hxm"));
+
+    assert!(model.is_none());
+    assert_eq!(diagnostics.len(), 1);
+    assert_eq!(
+        diagnostics
+            .first()
+            .unwrap()
+            .translate_data()
+            .message_key()
+            .as_str(),
+        "files_io_not_found"
+    );
+}
+
+#[test]
 fn load_simulation_model_reports_missing_model_file() {
     let directory = ProjectDir::new();
     let cache = FileCache::new(SharedStringStore::new());
