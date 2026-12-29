@@ -1,6 +1,7 @@
 //! Executable simulation model containing constructed components and shared simulation nodes.
 
 use crate::component::SimulationComponent;
+use crate::context::ComponentPortBindings;
 use crate::node::SimulationNode;
 use hrafnix_expression_engine::GlobalObjectComputedData;
 use hrafnix_keys::ComponentPath;
@@ -19,22 +20,35 @@ pub struct SimulationModel {
     components: BTreeMap<ComponentPath, SimulationComponent>,
     /// Shared simulation nodes between component port attachments.
     nodes: Vec<SimulationNode>,
+    /// Precomputed per-component port bindings (including empty bindings for unconnected
+    /// declared multiports) matching the handles resolved during component construction.
+    port_bindings: BTreeMap<ComponentPath, ComponentPortBindings>,
 }
 
 impl SimulationModel {
-    /// Creates a simulation model from its metadata, constructed components, and shared nodes.
+    /// Creates a simulation model from its metadata, constructed components, shared nodes, and
+    /// the per-component [`ComponentPortBindings`] that were handed to each component factory.
+    ///
+    /// `port_bindings` must be the same bindings used during component construction so that
+    /// pre-resolved [`crate::context::PortHandle`]s stay valid; components without an entry
+    /// receive empty bindings.
     #[must_use]
-    pub const fn new(
+    pub fn new(
         display_name: ShareableString,
         global_settings: GlobalObjectComputedData,
         components: BTreeMap<ComponentPath, SimulationComponent>,
         nodes: Vec<SimulationNode>,
+        mut port_bindings: BTreeMap<ComponentPath, ComponentPortBindings>,
     ) -> Self {
+        for path in components.keys() {
+            port_bindings.entry(path.clone()).or_default();
+        }
         Self {
             display_name,
             global_settings,
             components,
             nodes,
+            port_bindings,
         }
     }
 
@@ -80,6 +94,12 @@ impl SimulationModel {
         &self.nodes
     }
 
+    /// Returns the precomputed port bindings for every component in this model.
+    #[must_use]
+    pub const fn port_bindings(&self) -> &BTreeMap<ComponentPath, ComponentPortBindings> {
+        &self.port_bindings
+    }
+
     /// Interns nested strings and keys without changing the model's contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         self.display_name = store.launder(&self.display_name);
@@ -94,6 +114,14 @@ impl SimulationModel {
         for node in &mut self.nodes {
             node.launder(store);
         }
+        self.port_bindings = std::mem::take(&mut self.port_bindings)
+            .into_iter()
+            .map(|(mut path, mut bindings)| {
+                path.launder(store);
+                bindings.launder(store);
+                (path, bindings)
+            })
+            .collect();
     }
 }
 
@@ -101,9 +129,11 @@ impl SimulationModel {
 mod tests {
     use super::*;
     use crate::component::SimulationComponentKind;
-    use crate::context::{PortData, SimulationContext};
+    use crate::context::{ComponentPortBindings, PortData, SimulationContext};
     use crate::node::SimulationEndpoint;
+    use crate::node_data::NodeKind;
     use crate::traits::SignalComponent;
+    use hrafnix_domain::port::{PortType, SignalKind};
     use hrafnix_expression_engine::prelude::ExpressionEngine;
     use hrafnix_keys::{ComponentKey, PortKey};
     use hrafnix_message::message_collector::MessageCollector;
@@ -118,7 +148,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Ok(())
         }
@@ -126,7 +156,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             *self.steps.lock().unwrap() += 1;
             Ok(())
@@ -159,16 +189,32 @@ mod tests {
             }),
         );
 
-        let node = SimulationNode::new(vec![
-            SimulationEndpoint::new(src_path.clone(), PortKey::new("out".into()).unwrap(), None),
-            SimulationEndpoint::new(dst_path.clone(), PortKey::new("in".into()).unwrap(), None),
-        ]);
+        let node = SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![
+                SimulationEndpoint::new(
+                    src_path.clone(),
+                    PortKey::new("out".into()).unwrap(),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                ),
+                SimulationEndpoint::new(
+                    dst_path.clone(),
+                    PortKey::new("in".into()).unwrap(),
+                    None,
+                    PortType::Input(SignalKind::Scalar),
+                ),
+            ],
+        );
 
+        let nodes = vec![node.clone()];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
         let mut model = SimulationModel::new(
             "Simulation Test Model".into(),
             engine.globals().clone(),
             components,
-            vec![node.clone()],
+            nodes,
+            port_bindings,
         );
 
         assert_eq!(model.display_name().as_str(), "Simulation Test Model");
@@ -185,7 +231,9 @@ mod tests {
         );
 
         let context = SimulationContext::new(0.0, 0.001, 0.0, 1.0);
-        let mut ports = PortData::new();
+        let bindings = ComponentPortBindings::new();
+        let mut runtime_nodes = Vec::new();
+        let mut ports = PortData::new(&bindings, &mut runtime_nodes);
         assert!(
             model
                 .component_mut(&src_path)

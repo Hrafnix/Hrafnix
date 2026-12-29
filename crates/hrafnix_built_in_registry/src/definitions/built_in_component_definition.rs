@@ -20,23 +20,26 @@ use hrafnix_keys::{ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryK
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_simulation_types::SimulationComponent;
+use hrafnix_simulation_types::{ComponentPortBindings, SimulationComponent};
 use std::borrow::Cow;
 
 /// Function that validates relationships between evaluated parameters and variables.
 pub type ConstraintCheckFn =
     fn(&ParameterObjectComputedData, &VariableObjectComputedData) -> Result<(), MessageCollector>;
 
-/// Function that constructs a [`SimulationComponent`] from evaluated parameters and variables.
+/// Function that constructs a [`SimulationComponent`] from evaluated parameters, variables,
+/// and its pre-resolved [`ComponentPortBindings`].
 pub type CreateComponentFn = fn(
     &ParameterObjectComputedData,
     &VariableObjectComputedData,
+    &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector>;
 
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,
     _variables: &VariableObjectComputedData,
+    _ports: &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector> {
     let mut errors = MessageCollector::new();
     errors.push(
@@ -306,7 +309,7 @@ impl BuiltInComponentDefinition {
     }
 
     /// Creates the runtime [`SimulationComponent`] for this definition from evaluated
-    /// parameters and variables.
+    /// parameters, variables, and pre-resolved port bindings.
     ///
     /// # Errors
     ///
@@ -315,8 +318,9 @@ impl BuiltInComponentDefinition {
         &self,
         parameters: &ParameterObjectComputedData,
         variables: &VariableObjectComputedData,
+        ports: &ComponentPortBindings,
     ) -> Result<SimulationComponent, MessageCollector> {
-        (self.create_component)(parameters, variables)
+        (self.create_component)(parameters, variables, ports)
     }
 }
 
@@ -841,7 +845,7 @@ mod tests {
             fn initialize(
                 &mut self,
                 _context: &SimulationContext,
-                _ports: &mut PortData,
+                _ports: &mut PortData<'_>,
             ) -> Result<(), MessageCollector> {
                 Ok(())
             }
@@ -849,7 +853,7 @@ mod tests {
             fn simulate_one_timestep(
                 &mut self,
                 _context: &SimulationContext,
-                _ports: &mut PortData,
+                _ports: &mut PortData<'_>,
             ) -> Result<(), MessageCollector> {
                 let _ = self.gain;
                 Ok(())
@@ -859,6 +863,7 @@ mod tests {
         fn create_test_gain(
             parameters: &ParameterObjectComputedData,
             _variables: &VariableObjectComputedData,
+            _ports: &ComponentPortBindings,
         ) -> Result<SimulationComponent, MessageCollector> {
             let gain = number(parameters.get("p_gain"));
             Ok(SimulationComponent::from_signal(TestGain { gain }))
@@ -892,13 +897,14 @@ mod tests {
             engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
         assert!(messages.is_empty(), "{messages:?}");
 
+        let ports = ComponentPortBindings::new();
         let component = IMPLEMENTED_DEFINITION
-            .create_component(&parameters, &variables)
+            .create_component(&parameters, &variables, &ports)
             .unwrap();
         assert_eq!(component.kind(), SimulationComponentKind::Signal);
 
         let errors = V1_DEFINITION
-            .create_component(&parameters, &variables)
+            .create_component(&parameters, &variables, &ports)
             .unwrap_err();
         assert_eq!(errors.len(), 1);
         assert_eq!(

@@ -42,7 +42,10 @@ pub mod prelude;
 pub mod traits;
 
 pub use component::{SimulationComponent, SimulationComponentKind};
-pub use context::{PortData, SimulationContext};
+pub use context::{
+    ComponentPortBindings, MultiPortBinding, MultiPortHandle, PortAccessError, PortData,
+    PortHandle, SimulationContext, SinglePortBinding,
+};
 pub use model::SimulationModel;
 pub use node::{SimulationEndpoint, SimulationNode};
 pub use node_data::{

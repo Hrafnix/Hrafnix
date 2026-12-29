@@ -74,7 +74,7 @@ impl SimulationComponent {
     pub fn initialize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         match self {
             Self::Q(component) => component.initialize(context, ports),
@@ -92,7 +92,7 @@ impl SimulationComponent {
     pub fn simulate_one_timestep(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         match self {
             Self::Q(component) => component.simulate_one_timestep(context, ports),
@@ -110,7 +110,7 @@ impl SimulationComponent {
     pub fn finalize(
         &mut self,
         context: &SimulationContext,
-        ports: &mut PortData,
+        ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         match self {
             Self::Q(component) => component.finalize(context, ports),
@@ -124,6 +124,7 @@ impl SimulationComponent {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::context::ComponentPortBindings;
     use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
     use std::sync::{Arc, Mutex};
 
@@ -159,7 +160,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Initialize);
             Ok(())
@@ -168,7 +169,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Step);
             Ok(())
@@ -177,7 +178,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Finalize);
             Ok(())
@@ -188,7 +189,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Initialize);
             Ok(())
@@ -197,7 +198,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Step);
             Ok(())
@@ -206,7 +207,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Finalize);
             Ok(())
@@ -217,7 +218,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Initialize);
             Ok(())
@@ -226,7 +227,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Step);
             Ok(())
@@ -235,7 +236,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Finalize);
             Ok(())
@@ -246,7 +247,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Initialize);
             Ok(())
@@ -255,7 +256,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Step);
             Ok(())
@@ -264,7 +265,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             self.record(LifecycleEvent::Finalize);
             Ok(())
@@ -288,7 +289,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("q_init_error"))
         }
@@ -296,7 +297,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("q_step_error"))
         }
@@ -304,7 +305,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("q_finalize_error"))
         }
@@ -314,7 +315,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("c_init_error"))
         }
@@ -322,7 +323,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("c_step_error"))
         }
@@ -330,7 +331,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("c_finalize_error"))
         }
@@ -340,7 +341,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("signal_init_error"))
         }
@@ -348,7 +349,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("signal_step_error"))
         }
@@ -356,7 +357,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("signal_finalize_error"))
         }
@@ -366,7 +367,7 @@ mod tests {
         fn initialize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("petri_net_init_error"))
         }
@@ -374,7 +375,7 @@ mod tests {
         fn simulate_one_timestep(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("petri_net_step_error"))
         }
@@ -382,7 +383,7 @@ mod tests {
         fn finalize(
             &mut self,
             _context: &SimulationContext,
-            _ports: &mut PortData,
+            _ports: &mut PortData<'_>,
         ) -> Result<(), MessageCollector> {
             Err(Self::error("petri_net_finalize_error"))
         }
@@ -391,7 +392,9 @@ mod tests {
     #[test]
     fn simulation_component_dispatches_lifecycle_and_reports_kind() {
         let context = SimulationContext::new(0.0, 0.001, 0.0, 1.0);
-        let mut ports = PortData::new();
+        let bindings = ComponentPortBindings::new();
+        let mut runtime_nodes = Vec::new();
+        let mut ports = PortData::new(&bindings, &mut runtime_nodes);
 
         let (q_component, q_events) = RecordingComponent::new();
         let (c_component, c_events) = RecordingComponent::new();
@@ -444,7 +447,9 @@ mod tests {
     #[test]
     fn simulation_component_propagates_lifecycle_errors() {
         let context = SimulationContext::new(0.0, 0.001, 0.0, 1.0);
-        let mut ports = PortData::new();
+        let bindings = ComponentPortBindings::new();
+        let mut runtime_nodes = Vec::new();
+        let mut ports = PortData::new(&bindings, &mut runtime_nodes);
 
         let cases = [
             (
