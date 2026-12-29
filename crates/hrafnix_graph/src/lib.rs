@@ -44,7 +44,7 @@ mod simulation_model_builder;
 #[path = "../tests/common/mod.rs"]
 mod test_common;
 
-use model_file_loader::ModelFileLoader;
+use model_file_loader::{ModelFileLoader, ModelFiles};
 
 /// Formats a finite `f64` as a Hrafnix float literal (always including a decimal point or exponent).
 fn format_number_literal(
@@ -439,6 +439,40 @@ pub fn load_simulation_model_with_parameters(
     model_file: &Utf8Path,
     parameter_overrides: &BTreeMap<ParameterKey, ParameterOverrideValue>,
 ) -> (Option<SimulationModel>, MessageCollector) {
+    let (loaded, diagnostics) = load_simulation_model_with_parameters_and_files(
+        file_cache,
+        root_path,
+        model_file,
+        parameter_overrides,
+    );
+    (loaded.map(|(model, _files)| model), diagnostics)
+}
+
+/// Loads a model file and its transitive local component dependencies from `root_path` and
+/// returns both the executable [`SimulationModel`] and the loaded [`ModelFiles`] descriptor.
+#[must_use]
+pub fn load_simulation_model_with_files(
+    file_cache: FileCache,
+    root_path: &Utf8Path,
+    model_file: &Utf8Path,
+) -> (Option<(SimulationModel, ModelFiles)>, MessageCollector) {
+    load_simulation_model_with_parameters_and_files(
+        file_cache,
+        root_path,
+        model_file,
+        &BTreeMap::new(),
+    )
+}
+
+/// Loads a model file with sparse parameter overrides and returns both the executable
+/// [`SimulationModel`] and the loaded [`ModelFiles`] descriptor.
+#[must_use]
+pub fn load_simulation_model_with_parameters_and_files(
+    file_cache: FileCache,
+    root_path: &Utf8Path,
+    model_file: &Utf8Path,
+    parameter_overrides: &BTreeMap<ParameterKey, ParameterOverrideValue>,
+) -> (Option<(SimulationModel, ModelFiles)>, MessageCollector) {
     let mut diagnostics = MessageCollector::new();
     match file_cache.read_project_file(root_path) {
         Ok(project) => {
@@ -501,7 +535,7 @@ pub fn load_simulation_model_with_parameters(
     };
 
     match simulation_model_builder::build_simulation_model(&flattened) {
-        Ok(simulation_model) => (Some(simulation_model), diagnostics),
+        Ok(simulation_model) => (Some((simulation_model, model_files)), diagnostics),
         Err(errors) => {
             diagnostics.extend(errors);
             (None, diagnostics)

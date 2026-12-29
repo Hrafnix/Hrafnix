@@ -74,6 +74,16 @@ def _write_sample_result_store(store_dir: Path) -> None:
         },
     )
     _write_f64_array(store_dir / "time", times)
+    _write_group(
+        store_dir / "snapshot",
+        {
+            "model_path": "models/spring_mass.hxm",
+            "manifest": 'file-version = "1"\n[package]\nname = "spring_mass_py"\n',
+            "files": {
+                "models/spring_mass.hxm": '{"display-name":"Spring-mass oscillator"}',
+            },
+        },
+    )
     _write_group(store_dir / "components", {})
 
     _write_group(store_dir / "components" / "mass", {})
@@ -178,6 +188,16 @@ class ProjectResultsTests(unittest.TestCase):
             self.assertAlmostEqual(result.stop_time, 0.63)
             self.assertAlmostEqual(result.time_step, 0.001)
             self.assertEqual(result.total_samples, 631)
+
+            self.assertEqual(result.snapshot_model_path, "models/spring_mass.hxm")
+            self.assertIsNotNone(result.snapshot_manifest)
+            assert result.snapshot_manifest is not None
+            self.assertIn("spring_mass_py", result.snapshot_manifest)
+            snapshot_files = result.snapshot_files()
+            self.assertIn("models/spring_mass.hxm", snapshot_files)
+            self.assertIn(
+                "Spring-mass oscillator", snapshot_files["models/spring_mass.hxm"]
+            )
 
             times_head = result.time(0, 5)
             self.assertEqual(len(times_head), 5)

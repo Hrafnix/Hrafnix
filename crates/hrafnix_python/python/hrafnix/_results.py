@@ -119,6 +119,20 @@ class SimulationResult(NotCopyable):
         """Return the total number of recorded time samples."""
         return self._inner.total_samples
 
+    @property
+    def snapshot_model_path(self) -> str | None:
+        """Return the project-relative path of the snapshotted model, if stored."""
+        return self._inner.snapshot_model_path
+
+    @property
+    def snapshot_manifest(self) -> str | None:
+        """Return the captured hrafnix.toml contents, if stored."""
+        return self._inner.snapshot_manifest
+
+    def snapshot_files(self, /) -> dict[str, str]:
+        """Return captured model and component files keyed by project-relative path."""
+        return self._inner.snapshot_files()
+
     def time(self, /, start: int | None = None, stop: int | None = None) -> list[float]:
         """Read the /time array (in seconds), optionally sliced to [start:stop]."""
         return self._inner.time(start, stop)
