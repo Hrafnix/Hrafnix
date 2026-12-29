@@ -52,7 +52,6 @@ impl Component {
     }
 
     /// Returns ordered functional ports.
-    #[cfg(test)]
     #[must_use]
     pub(crate) fn ports(&self) -> &[Port] {
         &self.ports

@@ -1,8 +1,68 @@
 use hrafnix_shareable_string::SharedStringTranslationMap;
 use std::collections::HashMap;
 
-/// Adds translations for simulation port access messages.
+/// Adds translations for simulation model construction and port access messages.
 pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringTranslationMap) {
+    translation_map.set_translation_key(
+        "simulation_node_endpoint_missing",
+        HashMap::from([
+            (
+                "en",
+                "Connected port '%{port}' does not exist on the component",
+            ),
+            ("zh", "组件上不存在已连接的端口“%{port}”"),
+            (
+                "de",
+                "Der verbundene Port '%{port}' existiert nicht an der Komponente",
+            ),
+            (
+                "es",
+                "El puerto conectado «%{port}» no existe en el componente",
+            ),
+            (
+                "fr",
+                "Le port connecté « %{port} » n’existe pas sur le composant",
+            ),
+            (
+                "ja",
+                "接続されたポート「%{port}」はコンポーネントに存在しません",
+            ),
+            (
+                "ko",
+                "연결된 포트 '%{port}'가 구성 요소에 존재하지 않습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_port_unknown_type",
+        HashMap::from([
+            (
+                "en",
+                "Port '%{port}' has an unknown type and cannot be simulated",
+            ),
+            ("zh", "端口“%{port}”的类型未知，无法仿真"),
+            (
+                "de",
+                "Port '%{port}' hat einen unbekannten Typ und kann nicht simuliert werden",
+            ),
+            (
+                "es",
+                "El puerto «%{port}» tiene un tipo desconocido y no se puede simular",
+            ),
+            (
+                "fr",
+                "Le port « %{port} » a un type inconnu et ne peut pas être simulé",
+            ),
+            (
+                "ja",
+                "ポート「%{port}」の型が不明なため、シミュレーションできません",
+            ),
+            (
+                "ko",
+                "포트 '%{port}'의 유형을 알 수 없어 시뮬레이션할 수 없습니다",
+            ),
+        ]),
+    );
     translation_map.set_translation_key(
         "simulation_node_kind_mismatch",
         HashMap::from([
