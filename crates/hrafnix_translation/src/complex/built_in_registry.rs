@@ -299,4 +299,64 @@ pub(crate) fn add_built_in_registry_translation_map(
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "built_in_registry_parameter_missing",
+        HashMap::from([
+            ("en", "Required component parameter is missing"),
+            ("zh", "缺少必需的组件参数"),
+            ("de", "Erforderlicher Komponentenparameter fehlt"),
+            ("es", "Falta un parámetro obligatorio del componente"),
+            ("fr", "Un paramètre obligatoire du composant est manquant"),
+            ("ja", "必須のコンポーネントパラメータが不足しています"),
+            ("ko", "필수 구성 요소 매개변수가 누락되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_parameter_invalid_type",
+        HashMap::from([
+            ("en", "Component parameter has an invalid value type"),
+            ("zh", "组件参数的值类型无效"),
+            (
+                "de",
+                "Der Komponentenparameter hat einen ungültigen Werttyp",
+            ),
+            (
+                "es",
+                "El parámetro del componente tiene un tipo de valor no válido",
+            ),
+            (
+                "fr",
+                "Le paramètre du composant a un type de valeur non valide",
+            ),
+            ("ja", "コンポーネントパラメータの値の型が無効です"),
+            ("ko", "구성 요소 매개변수의 값 유형이 잘못되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_simulation_non_finite",
+        HashMap::from([
+            ("en", "Component simulation produced a non-finite value"),
+            ("zh", "组件仿真产生了非有限值"),
+            (
+                "de",
+                "Die Komponentensimulation hat einen nicht endlichen Wert erzeugt",
+            ),
+            (
+                "es",
+                "La simulación del componente produjo un valor no finito",
+            ),
+            (
+                "fr",
+                "La simulation du composant a produit une valeur non finie",
+            ),
+            (
+                "ja",
+                "コンポーネントのシミュレーションで有限でない値が発生しました",
+            ),
+            (
+                "ko",
+                "구성 요소 시뮬레이션에서 유한하지 않은 값이 발생했습니다",
+            ),
+        ]),
+    );
 }

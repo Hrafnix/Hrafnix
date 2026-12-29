@@ -35,6 +35,59 @@ pub type CreateComponentFn = fn(
     &ComponentPortBindings,
 ) -> Result<SimulationComponent, MessageCollector>;
 
+/// Extracts an evaluated numeric parameter from `parameters`.
+///
+/// The expression engine already converts `NumberWithUnits` inputs into the `preferred_units`
+/// declared on the component's definition, so factories read the evaluated `f64` directly.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if `key` is missing or has a non-numeric type.
+pub(crate) fn extract_number(
+    parameters: &ParameterObjectComputedData,
+    key: &str,
+) -> Result<f64, MessageCollector> {
+    use hrafnix_expression_engine::prelude::ComputedItem;
+
+    let Some(item) = parameters.get(key) else {
+        let mut errors = MessageCollector::new();
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_parameter_missing",
+            )
+            .with_object_path(Path::new(key))
+            .build(),
+        );
+        return Err(errors);
+    };
+
+    match item {
+        ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. } => Ok(*value),
+        ComputedItem::Boolean(_)
+        | ComputedItem::Integer(_)
+        | ComputedItem::String(_)
+        | ComputedItem::Identifier(_)
+        | ComputedItem::Path(_)
+        | ComputedItem::Table(_)
+        | ComputedItem::TableWithUnits(_)
+        | ComputedItem::Unit(_) => {
+            let mut errors = MessageCollector::new();
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "built_in_registry_parameter_invalid_type",
+                )
+                .with_object_path(Path::new(key))
+                .build(),
+            );
+            Err(errors)
+        }
+    }
+}
+
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,

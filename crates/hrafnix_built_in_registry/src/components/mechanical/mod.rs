@@ -5,13 +5,15 @@
 //! domain couplings. Their power ports carry translational force and velocity
 //! or rotational torque and angular velocity. Parameters use SI units.
 //! Expression-variable schemas are empty; simulation state and results do not
-//! belong in them. No dynamics, initial-state assignment, or cross-item
-//! constraints are implemented.
+//! belong in them.
 //!
 //! A minimal topology connects `fixed_support.mechanical` to `linear_spring.a`,
 //! then `linear_spring.b` to `mass.a`. The mass's optional `b` attachment is the
 //! free end. Use the mass's initial-position or initial-velocity parameters to
-//! describe an initial disturbance for a future solver.
+//! set an initial disturbance. The spring and mass reject non-finite simulation state.
+
+use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
 
 /// Measures the angle of a rotational mechanical attachment point.
 pub mod angle_sensor_v1;
@@ -81,6 +83,22 @@ pub mod torsional_spring_v1;
 pub mod velocity_source_v1;
 /// Couples two rotational attachment points through a worm gear drive.
 pub mod worm_drive_v1;
+
+/// Rejects non-finite values before publishing mechanical simulation state.
+fn ensure_finite(values: &[f64]) -> Result<(), MessageCollector> {
+    if values.iter().all(|value| value.is_finite()) {
+        Ok(())
+    } else {
+        Err(MessageCollector::from(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_simulation_non_finite",
+            )
+            .build(),
+        ))
+    }
+}
 
 #[cfg(test)]
 mod tests {
