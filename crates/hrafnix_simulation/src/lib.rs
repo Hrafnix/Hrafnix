@@ -26,6 +26,8 @@ pub mod metrics;
 pub mod plan;
 #[cfg(test)]
 mod test_support;
+/// Reusable numerical solvers and filters for TLM and signal components.
+pub mod utilities;
 /// Zarr v3 chunked time-series output sink.
 pub mod zarr_sink;
 /// Read-only and writer utilities for single-file `.hxrc` ZIP-backed Zarr stores.
@@ -40,6 +42,10 @@ pub use metrics::{
     read_zarr_signal, read_zarr_time,
 };
 pub use plan::ExecutionPlan;
+pub use utilities::{
+    DelayLine, FirstOrderTransferFunction, Integrator, SecondOrderTransferFunction,
+    TurbulentFlowFunction,
+};
 pub use zarr_sink::{
     BATCH_RESULTS_DIR, RESULTS_DIR, ResultsCategory, SIMULATION_RESULTS_DIR, TEST_RESULTS_DIR,
     ZarrCompression, ZarrOutputOptions, ZarrOutputSink, decode_zarr_path_segment,
