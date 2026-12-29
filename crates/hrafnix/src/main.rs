@@ -3,6 +3,7 @@
 use clap::{FromArgMatches, error::ErrorKind};
 use hrafnix::{
     Action, Cli, build_command, check::run_check, localized_error, new::run_new, selected_language,
+    simulate::run_simulate,
 };
 use std::io::Write;
 use std::process::ExitCode;
@@ -39,7 +40,8 @@ fn main() -> ExitCode {
     match cli.command {
         Some(Action::New(args)) => return run_new(&args, language),
         Some(Action::Check(args)) => return run_check(&args, language),
-        Some(Action::Format | Action::Simulate) => {}
+        Some(Action::Simulate(args)) => return run_simulate(&args, language),
+        Some(Action::Format) => {}
         None => {
             if command.print_long_help().is_err() || writeln!(std::io::stdout()).is_err() {
                 return ExitCode::FAILURE;

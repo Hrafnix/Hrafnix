@@ -184,6 +184,204 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         ]),
     );
     translation_map.set_translation_key(
+        "hrafnix_simulate_path",
+        HashMap::from([
+            (
+                "en",
+                "Path to the Hrafnix project directory (defaults to the current directory)",
+            ),
+            ("zh", "Hrafnix 项目目录的路径（默认为当前目录）"),
+            (
+                "de",
+                "Pfad zum Hrafnix-Projektverzeichnis (Standard: aktuelles Verzeichnis)",
+            ),
+            (
+                "es",
+                "Ruta al directorio del proyecto de Hrafnix (predeterminado: directorio actual)",
+            ),
+            (
+                "fr",
+                "Chemin vers le répertoire du projet Hrafnix (par défaut : répertoire courant)",
+            ),
+            (
+                "ja",
+                "Hrafnix プロジェクトディレクトリへのパス（既定: 現在のディレクトリ）",
+            ),
+            (
+                "ko",
+                "Hrafnix 프로젝트 디렉터리 경로(기본값: 현재 디렉터리)",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_model",
+        HashMap::from([
+            (
+                "en",
+                "Model filename under models/ to simulate (defaults to all models)",
+            ),
+            ("zh", "要模拟的 models/ 下的模型文件名（默认模拟所有模型）"),
+            (
+                "de",
+                "Modelldateiname unter models/ zur Simulation (Standard: alle Modelle)",
+            ),
+            (
+                "es",
+                "Nombre del archivo de modelo en models/ a simular (predeterminado: todos los modelos)",
+            ),
+            (
+                "fr",
+                "Nom du fichier de modèle sous models/ à simuler (par défaut : tous les modèles)",
+            ),
+            (
+                "ja",
+                "シミュレートする models/ 配下のモデルファイル名（既定: すべてのモデル）",
+            ),
+            (
+                "ko",
+                "시뮬레이션할 models/ 아래의 모델 파일 이름(기본값: 모든 모델)",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_print_result_path",
+        HashMap::from([
+            ("en", "Print only the result path for each successful model"),
+            ("zh", "仅输出每个成功仿真的模型的结果路径"),
+            (
+                "de",
+                "Nur den Ergebnispfad für jedes erfolgreich simulierte Modell ausgeben",
+            ),
+            (
+                "es",
+                "Mostrar solo la ruta del resultado de cada modelo simulado con éxito",
+            ),
+            (
+                "fr",
+                "Afficher uniquement le chemin du résultat de chaque modèle simulé avec succès",
+            ),
+            (
+                "ja",
+                "シミュレーションに成功したモデルごとに結果のパスのみを表示する",
+            ),
+            ("ko", "시뮬레이션에 성공한 각 모델의 결과 경로만 출력"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_interrupt_handler_failed",
+        HashMap::from([
+            ("en", "Could not set up Ctrl+C handling for simulation"),
+            ("zh", "无法为仿真设置 Ctrl+C 处理"),
+            (
+                "de",
+                "Die Verarbeitung von Strg+C konnte für die Simulation nicht eingerichtet werden",
+            ),
+            (
+                "es",
+                "No se pudo configurar el manejo de Ctrl+C para la simulación",
+            ),
+            (
+                "fr",
+                "Impossible de configurer la gestion de Ctrl+C pour la simulation",
+            ),
+            ("ja", "シミュレーションの Ctrl+C 処理を設定できませんでした"),
+            ("ko", "시뮬레이션의 Ctrl+C 처리를 설정하지 못했습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_result_path_line_break",
+        HashMap::from([
+            ("en", "--print-result-path does not support project paths containing line breaks"),
+            ("zh", "--print-result-path 不支持包含换行符的项目路径"),
+            ("de", "--print-result-path unterstützt keine Projektpfade mit Zeilenumbrüchen"),
+            ("es", "--print-result-path no admite rutas de proyecto que contengan saltos de línea"),
+            ("fr", "--print-result-path ne prend pas en charge les chemins de projet contenant des sauts de ligne"),
+            ("ja", "--print-result-path は改行を含むプロジェクトのパスに対応していません"),
+            ("ko", "--print-result-path는 줄 바꿈이 포함된 프로젝트 경로를 지원하지 않습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_single_file",
+        HashMap::from([
+            (
+                "en",
+                "Write results as a single-file .hxrc container instead of a .hxr folder",
+            ),
+            (
+                "zh",
+                "将结果写入单文件 .hxrc 容器，而不是 .hxr 文件夹",
+            ),
+            (
+                "de",
+                "Ergebnisse als einzelnen .hxrc-Container statt eines .hxr-Ordners schreiben",
+            ),
+            (
+                "es",
+                "Escribir los resultados como un contenedor único .hxrc en lugar de una carpeta .hxr",
+            ),
+            (
+                "fr",
+                "Écrire les résultats dans un conteneur unique .hxrc au lieu d'un dossier .hxr",
+            ),
+            (
+                "ja",
+                ".hxr フォルダーではなく単一の .hxrc コンテナーとして結果を書き出す",
+            ),
+            (
+                "ko",
+                ".hxr 폴더 대신 단일 .hxrc 컨테이너 파일로 결과를 저장",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_threads",
+        HashMap::from([
+            (
+                "en",
+                "Worker threads for parallel TLM C/Q phases (0 = auto)",
+            ),
+            ("zh", "用于并行 TLM C/Q 阶段的工作线程数（0 = 自动）"),
+            (
+                "de",
+                "Arbeitsthreads für parallele TLM-C/Q-Phasen (0 = automatisch)",
+            ),
+            (
+                "es",
+                "Hilos de trabajo para fases TLM C/Q paralelas (0 = automático)",
+            ),
+            (
+                "fr",
+                "Fils de travail pour les phases TLM C/Q parallèles (0 = auto)",
+            ),
+            (
+                "ja",
+                "並列 TLM C/Q フェーズ用のワーカースレッド数（0 = 自動）",
+            ),
+            ("ko", "병렬 TLM C/Q 단계를 위한 작업자 스레드 수(0 = 자동)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_simulate_completed",
+        HashMap::from([
+            ("en", "Simulated '%{model}' (%{steps} steps) -> '%{output}'"),
+            ("zh", "已模拟“%{model}”（%{steps} 步）->“%{output}”"),
+            (
+                "de",
+                "„%{model}“ simuliert (%{steps} Schritte) -> „%{output}“",
+            ),
+            ("es", "Se simuló «%{model}» (%{steps} pasos) -> «%{output}»"),
+            ("fr", "« %{model} » simulé (%{steps} pas) -> « %{output} »"),
+            (
+                "ja",
+                "「%{model}」をシミュレートしました（%{steps} ステップ）->「%{output}」",
+            ),
+            (
+                "ko",
+                "'%{model}' 시뮬레이션 완료(%{steps}단계) -> '%{output}'",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "hrafnix_usage",
         HashMap::from([
             ("en", "Usage:"),
