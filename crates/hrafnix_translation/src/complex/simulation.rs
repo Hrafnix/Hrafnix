@@ -222,4 +222,196 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ("ko", "잘못된 시뮬레이션 노드 ID %{node}"),
         ]),
     );
+    translation_map.set_translation_key(
+        "simulation_config_missing_setting",
+        HashMap::from([
+            ("en", "Model global settings are missing required simulation timing setting '%{setting}'"),
+            ("zh", "模型全局设置缺少必需的仿真时间设置“%{setting}”"),
+            ("de", "In den globalen Modelleinstellungen fehlt die erforderliche Simulationszeiteinstellung '%{setting}'"),
+            ("es", "A la configuración global del modelo le falta el ajuste obligatorio de tiempo de simulación «%{setting}»"),
+            ("fr", "Les paramètres globaux du modèle ne contiennent pas le paramètre de temps de simulation requis « %{setting} »"),
+            ("ja", "モデルのグローバル設定に必要なシミュレーション時間設定「%{setting}」がありません"),
+            ("ko", "모델 전역 설정에 필수 시뮬레이션 시간 설정 '%{setting}'이(가) 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_setting",
+        HashMap::from([
+            ("en", "Model global setting '%{setting}' is not a valid simulation time value"),
+            ("zh", "模型全局设置“%{setting}”不是有效的仿真时间值"),
+            ("de", "Die globale Modelleinstellung '%{setting}' ist kein gültiger Simulationszeitwert"),
+            ("es", "La configuración global del modelo «%{setting}» no es un valor de tiempo de simulación válido"),
+            ("fr", "Le paramètre global du modèle « %{setting} » n’est pas une valeur de temps de simulation valide"),
+            ("ja", "モデルのグローバル設定「%{setting}」は有効なシミュレーション時間値ではありません"),
+            ("ko", "모델 전역 설정 '%{setting}'은(는) 유효한 시뮬레이션 시간 값이 아닙니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_start_time",
+        HashMap::from([
+            (
+                "en",
+                "Simulation start time %{start_time} must be greater than or equal to zero",
+            ),
+            ("zh", "仿真开始时间 %{start_time} 必须大于或等于零"),
+            (
+                "de",
+                "Die Simulationsstartzeit %{start_time} muss größer oder gleich null sein",
+            ),
+            (
+                "es",
+                "El tiempo de inicio de simulación %{start_time} debe ser mayor o igual que cero",
+            ),
+            (
+                "fr",
+                "Le temps de début de simulation %{start_time} doit être supérieur ou égal à zéro",
+            ),
+            (
+                "ja",
+                "シミュレーション開始時刻 %{start_time} は 0 以上でなければなりません",
+            ),
+            (
+                "ko",
+                "시뮬레이션 시작 시간 %{start_time}은(는) 0 이상이어야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_non_finite",
+        HashMap::from([
+            ("en", "Simulation start time, stop time, and time step must be finite numbers"),
+            ("zh", "仿真开始时间、停止时间和时间步长必须为有限数值"),
+            ("de", "Startzeit, Stoppzeit und Zeitschritt der Simulation müssen endliche Zahlen sein"),
+            ("es", "El tiempo de inicio, el tiempo de parada y el paso de tiempo de la simulación deben ser números finitos"),
+            ("fr", "Le temps de début, le temps d’arrêt et le pas de temps de la simulation doivent être des nombres finis"),
+            ("ja", "シミュレーションの開始時刻、停止時刻、時間ステップは有限の数値である必要があります"),
+            ("ko", "시뮬레이션 시작 시간, 종료 시간 및 시간 간격은 유한한 숫자여야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_invalid_time_step",
+        HashMap::from([
+            (
+                "en",
+                "Simulation time step %{time_step} must be greater than zero",
+            ),
+            ("zh", "仿真时间步长 %{time_step} 必须大于零"),
+            (
+                "de",
+                "Der Simulationszeitschritt %{time_step} muss größer als null sein",
+            ),
+            (
+                "es",
+                "El paso de tiempo de simulación %{time_step} debe ser mayor que cero",
+            ),
+            (
+                "fr",
+                "Le pas de temps de simulation %{time_step} doit être supérieur à zéro",
+            ),
+            (
+                "ja",
+                "シミュレーション時間ステップ %{time_step} は 0 より大きくなければなりません",
+            ),
+            (
+                "ko",
+                "시뮬레이션 시간 간격 %{time_step}은(는) 0보다 커야 합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_too_many_steps",
+        HashMap::from([
+            ("en", "Simulation requires too many time steps (%{steps}); the maximum is %{max_steps}"),
+            ("zh", "仿真所需的时间步数过多（%{steps}）；最大值为 %{max_steps}"),
+            ("de", "Die Simulation erfordert zu viele Zeitschritte (%{steps}); das Maximum ist %{max_steps}"),
+            ("es", "La simulación requiere demasiados pasos de tiempo (%{steps}); el máximo es %{max_steps}"),
+            ("fr", "La simulation nécessite trop de pas de temps (%{steps}) ; le maximum est %{max_steps}"),
+            ("ja", "シミュレーションに必要な時間ステップ数（%{steps}）が多すぎます。最大値は %{max_steps} です"),
+            ("ko", "시뮬레이션에 필요한 시간 간격 수(%{steps})가 너무 많습니다. 최대값은 %{max_steps}입니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_config_unrepresentable_timestamps",
+        HashMap::from([
+            ("en", "The fixed time step cannot produce finite, strictly increasing simulation times over the requested range"),
+            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且严格递增的仿真时间"),
+            ("de", "Mit dem festen Zeitschritt lassen sich im angeforderten Zeitbereich keine endlichen, streng ansteigenden Simulationszeiten erzeugen"),
+            ("es", "El paso de tiempo fijo no puede generar tiempos de simulación finitos y estrictamente crecientes en el intervalo solicitado"),
+            ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis et strictement croissants sur l’intervalle demandé"),
+            ("ja", "指定された範囲では、固定時間ステップで有限かつ狭義単調増加のシミュレーション時刻を生成できません"),
+            ("ko", "요청된 범위에서는 고정 시간 간격으로 유한하고 엄격히 증가하는 시뮬레이션 시간을 생성할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_node_unknown_component",
+        HashMap::from([
+            ("en", "Simulation node %{node} references port '%{port}' on a component that does not exist"),
+            ("zh", "仿真节点 %{node} 引用了不存在的组件上的端口“%{port}”"),
+            ("de", "Simulationsknoten %{node} verweist auf Port '%{port}' einer nicht vorhandenen Komponente"),
+            ("es", "El nodo de simulación %{node} hace referencia al puerto «%{port}» de un componente que no existe"),
+            ("fr", "Le nœud de simulation %{node} référence le port « %{port} » d’un composant inexistant"),
+            ("ja", "シミュレーションノード %{node} が存在しないコンポーネントのポート「%{port}」を参照しています"),
+            ("ko", "시뮬레이션 노드 %{node}이(가) 존재하지 않는 구성 요소의 포트 '%{port}'를 참조합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_signal_multiple_writers",
+        HashMap::from([
+            ("en", "Output port '%{port}' shares simulation node %{node} with another output"),
+            ("zh", "输出端口“%{port}”与另一个输出共享仿真节点 %{node}"),
+            ("de", "Ausgangsport '%{port}' teilt den Simulationsknoten %{node} mit einem anderen Ausgang"),
+            ("es", "El puerto de salida «%{port}» comparte el nodo de simulación %{node} con otra salida"),
+            ("fr", "Le port de sortie « %{port} » partage le nœud de simulation %{node} avec une autre sortie"),
+            ("ja", "出力ポート「%{port}」がシミュレーションノード %{node} を別の出力と共有しています"),
+            ("ko", "출력 포트 '%{port}'가 시뮬레이션 노드 %{node}을(를) 다른 출력과 공유합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_power_node_invalid_causality",
+        HashMap::from([
+            ("en", "Shared power node %{node} requires a C/Q pair or a single C or Q port with only passive observers (found %{c_count} C, %{q_count} Q)"),
+            ("zh", "共享功率节点 %{node} 必须连接一对 C/Q 端口，或仅连接一个 C 或 Q 端口及被动观测端口（发现 %{c_count} 个 C，%{q_count} 个 Q）"),
+            ("de", "Der gemeinsame Leistungsknoten %{node} benötigt ein C/Q-Paar oder einen einzelnen C- oder Q-Port mit ausschließlich passiven Beobachtern (gefunden: %{c_count} C, %{q_count} Q)"),
+            ("es", "El nodo de potencia compartido %{node} requiere un par C/Q o un solo puerto C o Q con observadores exclusivamente pasivos (encontrados %{c_count} C, %{q_count} Q)"),
+            ("fr", "Le nœud de puissance partagé %{node} nécessite une paire C/Q ou un seul port C ou Q avec uniquement des observateurs passifs (%{c_count} C, %{q_count} Q trouvés)"),
+            ("ja", "共有パワーノード %{node} には、C/Q のペア、または受動オブザーバーのみを接続した単一の C または Q ポートが必要です（C: %{c_count}、Q: %{q_count}）"),
+            ("ko", "공유 파워 노드 %{node}에는 C/Q 쌍 또는 수동 관찰자만 연결된 단일 C 또는 Q 포트가 필요합니다(C %{c_count}개, Q %{q_count}개 발견)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_petri_net_node_invalid_causality",
+        HashMap::from([
+            ("en", "Petri-net node %{node} must connect exactly one C port and one Q port (found %{c_count} C, %{q_count} Q)"),
+            ("zh", "Petri 网节点 %{node} 必须恰好连接一个 C 端口和一个 Q 端口（发现 %{c_count} 个 C，%{q_count} 个 Q）"),
+            ("de", "Petri-Netz-Knoten %{node} muss genau einen C-Port und einen Q-Port verbinden (gefunden: %{c_count} C, %{q_count} Q)"),
+            ("es", "El nodo de red de Petri %{node} debe conectar exactamente un puerto C y un puerto Q (encontrados %{c_count} C, %{q_count} Q)"),
+            ("fr", "Le nœud de réseau de Petri %{node} doit relier exactement un port C et un port Q (trouvé %{c_count} C, %{q_count} Q)"),
+            ("ja", "ペトリネットノード %{node} は C ポートと Q ポートをちょうど 1 つずつ接続する必要があります（C: %{c_count}、Q: %{q_count}）"),
+            ("ko", "페트리 넷 노드 %{node}은(는) C 포트와 Q 포트를 정확히 하나씩 연결해야 합니다(C %{c_count}개, Q %{q_count}개 발견)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_algebraic_loop",
+        HashMap::from([
+            ("en", "Component is part of an algebraic loop; insert a delay to break the loop"),
+            ("zh", "组件属于代数环；请插入延迟以打破该环"),
+            ("de", "Die Komponente ist Teil einer algebraischen Schleife; fügen Sie eine Verzögerung ein, um die Schleife aufzubrechen"),
+            ("es", "El componente forma parte de un bucle algebraico; inserte un retardo para romper el bucle"),
+            ("fr", "Le composant fait partie d’une boucle algébrique ; insérez un retard pour rompre la boucle"),
+            ("ja", "コンポーネントが代数ループの一部です。ループを解消するには遅延を挿入してください"),
+            ("ko", "구성 요소가 대수 루프의 일부입니다. 루프를 끊으려면 지연을 삽입하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_bidirectional_signal_unsupported",
+        HashMap::from([
+            ("en", "Bidirectional signal port '%{port}' is not supported by the simulation engine yet"),
+            ("zh", "仿真引擎尚不支持双向信号端口“%{port}”"),
+            ("de", "Der bidirektionale Signalport '%{port}' wird von der Simulations-Engine noch nicht unterstützt"),
+            ("es", "El motor de simulación aún no admite el puerto de señal bidireccional «%{port}»"),
+            ("fr", "Le port de signal bidirectionnel « %{port} » n’est pas encore pris en charge par le moteur de simulation"),
+            ("ja", "双方向信号ポート「%{port}」はシミュレーションエンジンでまだサポートされていません"),
+            ("ko", "양방향 신호 포트 '%{port}'은(는) 아직 시뮬레이션 엔진에서 지원되지 않습니다"),
+        ]),
+    );
 }

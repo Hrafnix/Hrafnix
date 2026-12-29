@@ -60,4 +60,25 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "model_settings_time_step_not_positive",
+        HashMap::from([
+            ("en", "Simulation time step must be greater than zero"),
+            ("zh", "仿真时间步长必须大于零"),
+            ("de", "Der Simulationszeitschritt muss größer als null sein"),
+            (
+                "es",
+                "El paso de tiempo de la simulación debe ser mayor que cero",
+            ),
+            (
+                "fr",
+                "Le pas de temps de simulation doit être supérieur à zéro",
+            ),
+            (
+                "ja",
+                "シミュレーション時間刻みはゼロより大きくなければなりません",
+            ),
+            ("ko", "시뮬레이션 시간 간격은 0보다 커야 합니다"),
+        ]),
+    );
 }
