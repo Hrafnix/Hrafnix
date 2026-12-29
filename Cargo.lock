@@ -531,6 +531,7 @@ dependencies = [
 name = "hrafnix_simulation_types"
 version = "0.1.0"
 dependencies = [
+ "hrafnix_domain",
  "hrafnix_expression_engine",
  "hrafnix_keys",
  "hrafnix_message",
