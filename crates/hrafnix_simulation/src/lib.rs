@@ -22,6 +22,10 @@
 pub mod engine;
 /// Pre-simulation validation, component partitioning, and topological scheduling.
 pub mod plan;
+#[cfg(test)]
+mod test_support;
+/// Zarr v3 chunked time-series output sink.
+pub mod zarr_sink;
 /// Read-only and writer utilities for single-file `.hxrc` ZIP-backed Zarr stores.
 pub mod zip_store;
 
@@ -29,4 +33,10 @@ pub use engine::{
     NoopOutputSink, SimulationConfig, SimulationEngine, SimulationOutputSink, SimulationSummary,
 };
 pub use plan::ExecutionPlan;
+pub use zarr_sink::{
+    RESULTS_DIR, ZarrOutputOptions, ZarrOutputSink, decode_zarr_path_segment,
+    encode_zarr_path_segment, format_utc_timestamp, timestamped_results_path,
+    timestamped_results_path_at, timestamped_single_file_results_path,
+    timestamped_single_file_results_path_at,
+};
 pub use zip_store::{ZipZarrStore, write_store_to_zip};

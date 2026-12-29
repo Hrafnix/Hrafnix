@@ -864,6 +864,7 @@ dependencies = [
  "hrafnix_model_settings",
  "hrafnix_simulation_types",
  "hrafnix_units",
+ "serde_json",
  "zarrs",
  "zip",
 ]

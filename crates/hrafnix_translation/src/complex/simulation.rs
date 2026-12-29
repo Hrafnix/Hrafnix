@@ -414,4 +414,166 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ("ko", "양방향 신호 포트 '%{port}'은(는) 아직 시뮬레이션 엔진에서 지원되지 않습니다"),
         ]),
     );
+    translation_map.set_translation_key(
+        "simulation_zarr_archive_write",
+        HashMap::from([
+            ("en", "Failed to write simulation result archive '%{path}': %{error}"),
+            ("zh", "无法写入仿真结果归档“%{path}”：%{error}"),
+            ("de", "Das Simulationsergebnis-Archiv '%{path}' konnte nicht geschrieben werden: %{error}"),
+            ("es", "No se pudo escribir el archivo de resultados de simulación «%{path}»: %{error}"),
+            ("fr", "Impossible d’écrire l’archive de résultats de simulation « %{path} » : %{error}"),
+            ("ja", "シミュレーション結果アーカイブ「%{path}」を書き込めませんでした: %{error}"),
+            ("ko", "시뮬레이션 결과 아카이브 '%{path}'를 쓸 수 없습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_array_create",
+        HashMap::from([
+            (
+                "en",
+                "Failed to create simulation result array '%{path}': %{error}",
+            ),
+            ("zh", "无法创建仿真结果数组“%{path}”：%{error}"),
+            (
+                "de",
+                "Das Simulationsergebnis-Array '%{path}' konnte nicht erstellt werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo crear la matriz de resultados de simulación «%{path}»: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de créer le tableau de résultats de simulation « %{path} » : %{error}",
+            ),
+            (
+                "ja",
+                "シミュレーション結果配列「%{path}」を作成できませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "시뮬레이션 결과 배열 '%{path}'를 만들 수 없습니다: %{error}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_chunk_write",
+        HashMap::from([
+            ("en", "Failed to write simulation result data for '%{path}': %{error}"),
+            ("zh", "无法写入“%{path}”的仿真结果数据：%{error}"),
+            ("de", "Simulationsergebnisdaten für '%{path}' konnten nicht geschrieben werden: %{error}"),
+            ("es", "No se pudieron escribir los datos de resultados de simulación de «%{path}»: %{error}"),
+            ("fr", "Impossible d’écrire les données de résultats de simulation pour « %{path} » : %{error}"),
+            ("ja", "「%{path}」のシミュレーション結果データを書き込めませんでした: %{error}"),
+            ("ko", "'%{path}'의 시뮬레이션 결과 데이터를 쓸 수 없습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_group_create",
+        HashMap::from([
+            (
+                "en",
+                "Failed to create simulation result group '%{path}': %{error}",
+            ),
+            ("zh", "无法创建仿真结果组“%{path}”：%{error}"),
+            (
+                "de",
+                "Die Simulationsergebnis-Gruppe '%{path}' konnte nicht erstellt werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo crear el grupo de resultados de simulación «%{path}»: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de créer le groupe de résultats de simulation « %{path} » : %{error}",
+            ),
+            (
+                "ja",
+                "シミュレーション結果グループ「%{path}」を作成できませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "시뮬레이션 결과 그룹 '%{path}'를 만들 수 없습니다: %{error}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_metadata_write",
+        HashMap::from([
+            ("en", "Failed to write simulation result metadata for '%{path}': %{error}"),
+            ("zh", "无法写入“%{path}”的仿真结果元数据：%{error}"),
+            ("de", "Simulationsergebnis-Metadaten für '%{path}' konnten nicht geschrieben werden: %{error}"),
+            ("es", "No se pudieron escribir los metadatos de resultados de simulación de «%{path}»: %{error}"),
+            ("fr", "Impossible d’écrire les métadonnées de résultats de simulation pour « %{path} » : %{error}"),
+            ("ja", "「%{path}」のシミュレーション結果メタデータを書き込めませんでした: %{error}"),
+            ("ko", "'%{path}'의 시뮬레이션 결과 메타데이터를 쓸 수 없습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_resize",
+        HashMap::from([
+            ("en", "Failed to resize simulation result array '%{path}': %{error}"),
+            ("zh", "无法调整仿真结果数组“%{path}”的大小：%{error}"),
+            ("de", "Die Größe des Simulationsergebnis-Arrays '%{path}' konnte nicht geändert werden: %{error}"),
+            ("es", "No se pudo cambiar el tamaño de la matriz de resultados de simulación «%{path}»: %{error}"),
+            ("fr", "Impossible de redimensionner le tableau de résultats de simulation « %{path} » : %{error}"),
+            ("ja", "シミュレーション結果配列「%{path}」のサイズを変更できませんでした: %{error}"),
+            ("ko", "시뮬레이션 결과 배열 '%{path}'의 크기를 변경할 수 없습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_signal_width_changed",
+        HashMap::from([
+            ("en", "Signal width of simulation result port '%{path}' changed from %{expected} to %{actual} values; N-dimensional signal widths must stay fixed after initialization"),
+            ("zh", "仿真结果端口“%{path}”的信号宽度从 %{expected} 个值变为 %{actual} 个值；N 维信号宽度在初始化后必须保持不变"),
+            ("de", "Die Signalbreite des Simulationsergebnis-Ports '%{path}' hat sich von %{expected} auf %{actual} Werte geändert; N-dimensionale Signalbreiten müssen nach der Initialisierung unverändert bleiben"),
+            ("es", "El ancho de señal del puerto de resultados de simulación «%{path}» cambió de %{expected} a %{actual} valores; el ancho de las señales N-dimensionales debe permanecer fijo tras la inicialización"),
+            ("fr", "La largeur du signal du port de résultats de simulation « %{path} » est passée de %{expected} à %{actual} valeurs ; la largeur des signaux N-dimensionnels doit rester fixe après l’initialisation"),
+            ("ja", "シミュレーション結果ポート「%{path}」の信号幅が %{expected} 個から %{actual} 個に変わりました。N 次元信号の幅は初期化後に変更できません"),
+            ("ko", "시뮬레이션 결과 포트 '%{path}'의 신호 폭이 %{expected}개에서 %{actual}개로 변경되었습니다. N차원 신호 폭은 초기화 후 고정되어야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_store_not_empty",
+        HashMap::from([
+            ("en", "Simulation result store '%{path}' already contains data; choose an empty location"),
+            ("zh", "仿真结果存储“%{path}”已包含数据；请选择一个空位置"),
+            ("de", "Der Simulationsergebnis-Speicher '%{path}' enthält bereits Daten; wählen Sie einen leeren Speicherort"),
+            ("es", "El almacén de resultados de simulación «%{path}» ya contiene datos; elija una ubicación vacía"),
+            ("fr", "Le stockage de résultats de simulation « %{path} » contient déjà des données ; choisissez un emplacement vide"),
+            ("ja", "シミュレーション結果ストア「%{path}」には既にデータがあります。空の場所を選択してください"),
+            ("ko", "시뮬레이션 결과 저장소 '%{path}'에 이미 데이터가 있습니다. 빈 위치를 선택하세요"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_store_open",
+        HashMap::from([
+            (
+                "en",
+                "Failed to open simulation result store '%{path}': %{error}",
+            ),
+            ("zh", "无法打开仿真结果存储“%{path}”：%{error}"),
+            (
+                "de",
+                "Der Simulationsergebnis-Speicher '%{path}' konnte nicht geöffnet werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo abrir el almacén de resultados de simulación «%{path}»: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible d’ouvrir le magasin de résultats de simulation « %{path} » : %{error}",
+            ),
+            (
+                "ja",
+                "シミュレーション結果ストア「%{path}」を開けませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "시뮬레이션 결과 저장소 '%{path}'를 열 수 없습니다: %{error}",
+            ),
+        ]),
+    );
 }

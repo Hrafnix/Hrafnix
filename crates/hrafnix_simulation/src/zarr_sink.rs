@@ -1,0 +1,2322 @@
+//! Zarr v3 chunked time-series output sink for simulation runs.
+//!
+//! Writes component port outputs into a hierarchical Zarr v3 store:
+//! - `/` — root group with simulation metadata (`display_name`, `start_time`, `stop_time`,
+//!   `time_step`, `total_samples`).
+//! - `/time` — 1D `float64` array of sample timestamps in seconds.
+//! - `/components/<component_path>/<port>/<var>` (or `/components/<component_path>/<port>/<subport>/<var>`
+//!   for multiports) — 1D chunked `float64` arrays for each node variable.
+
+use crate::engine::{SimulationConfig, SimulationOutputSink};
+use crate::plan::ExecutionPlan;
+use crate::zip_store::write_store_to_zip;
+use hrafnix_domain::port::PortType;
+use hrafnix_keys::ComponentPath;
+use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_simulation_types::{NodeData, NodeId, SimulationModel, SimulationNode};
+use serde_json::{Map, Value, json};
+use std::collections::BTreeSet;
+use std::fmt;
+use std::io;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
+use zarrs::array::codec::GzipCodec;
+use zarrs::array::{Array, ArrayBuilder, FillValue, data_type};
+use zarrs::filesystem::FilesystemStore;
+use zarrs::group::GroupBuilder;
+use zarrs::storage::store::MemoryStore;
+use zarrs::storage::{ReadableWritableListableStorage, StorePrefix};
+
+/// Default number of time samples buffered per Zarr chunk (65,536 `f64`s = 512 KiB uncompressed).
+const DEFAULT_CHUNK_SIZE: usize = 65_536;
+/// Default Gzip compression level (`0..=9`).
+const DEFAULT_GZIP_LEVEL: u32 = 3;
+/// Minimum number of buffered values across all series before chunk work is spread over threads.
+const PARALLEL_MIN_VALUES: usize = 262_144;
+/// Default project subdirectory for simulation result Zarr stores.
+pub const RESULTS_DIR: &str = "results";
+
+/// Formats a Unix timestamp (seconds since `1970-01-01T00:00:00Z`) as compact UTC ISO-8601
+/// (`YYYYMMDDTHHMMSSZ`), safe for filenames on all operating systems and chronologically sortable.
+#[must_use]
+#[allow(clippy::arithmetic_side_effects)]
+pub fn format_utc_timestamp(unix_seconds: u64) -> String {
+    let seconds_per_day: u64 = 86_400;
+    let days = unix_seconds / seconds_per_day;
+    let rem = unix_seconds % seconds_per_day;
+    let hour = rem / 3_600;
+    let minute = (rem % 3_600) / 60;
+    let second = rem % 60;
+
+    // Howard Hinnant's civil-from-days algorithm (proleptic Gregorian calendar).
+    let z = i64::try_from(days).unwrap_or(0) + 719_468;
+    let era = if z >= 0 { z } else { z - 146_096 } / 146_097;
+    let doe = u64::try_from(z - era * 146_097).unwrap_or(0);
+    let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365;
+    let y = i64::try_from(yoe).unwrap_or(0) + era * 400;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
+    let year = if month <= 2 { y + 1 } else { y };
+
+    format!("{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
+}
+
+/// Builds a flat timestamped result folder path under `<project_root>/results/`:
+/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
+#[must_use]
+pub fn timestamped_results_path_at(
+    project_root: impl AsRef<Path>,
+    model_name: &str,
+    unix_seconds: u64,
+) -> PathBuf {
+    let stem = sanitize_model_stem(model_name);
+    let timestamp = format_utc_timestamp(unix_seconds);
+    project_root
+        .as_ref()
+        .join(RESULTS_DIR)
+        .join(format!("{stem}_{timestamp}.hxr"))
+}
+
+/// Builds a flat timestamped result folder path using the current UTC system time:
+/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
+#[must_use]
+pub fn timestamped_results_path(project_root: impl AsRef<Path>, model_name: &str) -> PathBuf {
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs());
+    timestamped_results_path_at(project_root, model_name, now_secs)
+}
+
+/// Builds a flat timestamped single-file result container path under `<project_root>/results/`:
+/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
+#[must_use]
+pub fn timestamped_single_file_results_path_at(
+    project_root: impl AsRef<Path>,
+    model_name: &str,
+    unix_seconds: u64,
+) -> PathBuf {
+    let stem = sanitize_model_stem(model_name);
+    let timestamp = format_utc_timestamp(unix_seconds);
+    project_root
+        .as_ref()
+        .join(RESULTS_DIR)
+        .join(format!("{stem}_{timestamp}.hxrc"))
+}
+
+/// Builds a flat timestamped single-file result container path using the current UTC system time:
+/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
+#[must_use]
+pub fn timestamped_single_file_results_path(
+    project_root: impl AsRef<Path>,
+    model_name: &str,
+) -> PathBuf {
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs());
+    timestamped_single_file_results_path_at(project_root, model_name, now_secs)
+}
+
+/// Maximum number of `_<n>` suffixes tried when a timestamped result path already exists.
+const MAX_UNIQUE_PATH_ATTEMPTS: u32 = 10_000;
+
+/// Returns `base` with `_<index>` inserted before its extension (`index == 0` returns `base`).
+fn suffixed_path(base: &Path, index: u32) -> PathBuf {
+    if index == 0 {
+        return base.to_path_buf();
+    }
+    let stem = base
+        .file_stem()
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let file_name = match base.extension() {
+        Some(ext) => format!("{stem}_{index}.{}", ext.to_string_lossy()),
+        None => format!("{stem}_{index}"),
+    };
+    base.with_file_name(file_name)
+}
+
+/// Resolves `base` to an absolute path, creates its parent directory, and returns the first
+/// `base` / `base_<n>` candidate that `reserve` accepts, skipping candidates that fail with
+/// [`io::ErrorKind::AlreadyExists`].
+fn reserve_unique_path(
+    base: &Path,
+    reserve: impl Fn(&Path) -> io::Result<()>,
+) -> Result<PathBuf, MessageCollector> {
+    let base = std::path::absolute(base).map_err(|err| {
+        zarr_error(
+            "simulation_zarr_store_open",
+            &base.display().to_string(),
+            &err,
+        )
+    })?;
+    if let Some(parent) = base.parent() {
+        std::fs::create_dir_all(parent).map_err(|err| {
+            zarr_error(
+                "simulation_zarr_store_open",
+                &parent.display().to_string(),
+                &err,
+            )
+        })?;
+    }
+    for index in 0..MAX_UNIQUE_PATH_ATTEMPTS {
+        let candidate = suffixed_path(&base, index);
+        match reserve(&candidate) {
+            Ok(()) => return Ok(candidate),
+            Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(err) => {
+                return Err(zarr_error(
+                    "simulation_zarr_store_open",
+                    &candidate.display().to_string(),
+                    &err,
+                ));
+            }
+        }
+    }
+    Err(zarr_error(
+        "simulation_zarr_store_open",
+        &base.display().to_string(),
+        &io::Error::from(io::ErrorKind::AlreadyExists),
+    ))
+}
+
+/// Maximum length of a sanitized model stem, reserving room for `_<timestamp>_<suffix>.hxrc`
+/// within the 255-byte filename limit of common filesystems.
+const MAX_MODEL_STEM_LEN: usize = 200;
+
+/// Strips a `.hxm` extension if present, replaces non-alphanumeric characters with `_`, and
+/// caps the result to [`MAX_MODEL_STEM_LEN`] ASCII bytes.
+fn sanitize_model_stem(model_name: &str) -> String {
+    let base = model_name.strip_suffix(".hxm").unwrap_or(model_name);
+    let mut stem = String::with_capacity(base.len().min(MAX_MODEL_STEM_LEN));
+    for ch in base.chars() {
+        if stem.len() >= MAX_MODEL_STEM_LEN {
+            break;
+        }
+        if ch.is_ascii_alphanumeric() || ch == '_' || ch == '-' {
+            stem.push(ch);
+        } else {
+            stem.push('_');
+        }
+    }
+    let trimmed = stem.trim_matches('_');
+    if trimmed.is_empty() {
+        "model".to_owned()
+    } else {
+        trimmed.to_owned()
+    }
+}
+
+/// Configuration options for [`ZarrOutputSink`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ZarrOutputOptions {
+    /// Number of time samples per chunk along the `time` axis (must be >= 1).
+    chunk_size: usize,
+    /// Optional Gzip compression level (`0..=9`); `None` stores uncompressed chunks.
+    gzip_level: Option<u32>,
+}
+
+impl ZarrOutputOptions {
+    /// Creates Zarr output options with default chunk size (`65_536`) and Gzip level `3`.
+    #[must_use]
+    pub const fn new() -> Self {
+        Self {
+            chunk_size: DEFAULT_CHUNK_SIZE,
+            gzip_level: Some(DEFAULT_GZIP_LEVEL),
+        }
+    }
+
+    /// Sets the number of time samples per chunk (clamped to at least `1`).
+    #[must_use]
+    pub const fn with_chunk_size(mut self, chunk_size: usize) -> Self {
+        self.chunk_size = if chunk_size == 0 { 1 } else { chunk_size };
+        self
+    }
+
+    /// Sets the Gzip compression level (`0..=9`), or `None` to disable compression.
+    #[must_use]
+    pub const fn with_gzip_level(mut self, level: Option<u32>) -> Self {
+        self.gzip_level = match level {
+            Some(value) if value > 9 => Some(9),
+            other => other,
+        };
+        self
+    }
+
+    /// Returns the configured chunk size in samples.
+    #[must_use]
+    pub const fn chunk_size(self) -> usize {
+        self.chunk_size
+    }
+
+    /// Returns the configured Gzip compression level, if enabled.
+    #[must_use]
+    pub const fn gzip_level(self) -> Option<u32> {
+        self.gzip_level
+    }
+}
+
+impl Default for ZarrOutputOptions {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
+/// A single 1D Zarr time-series array with an in-memory chunk write buffer.
+struct ChunkedSeries {
+    /// Backing Zarr v3 array.
+    array: Array<dyn zarrs::storage::ReadableWritableListableStorageTraits>,
+    /// In-memory buffer accumulating up to `chunk_size` samples before flushing.
+    buffer: Vec<f64>,
+    /// Number of full chunks already written.
+    flushed_chunks: u64,
+}
+
+impl fmt::Debug for ChunkedSeries {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ChunkedSeries")
+            .field("path", &self.array.path().as_str())
+            .field("buffered", &self.buffer.len())
+            .field("flushed_chunks", &self.flushed_chunks)
+            .finish()
+    }
+}
+
+impl ChunkedSeries {
+    /// Creates a new 1D `float64` Zarr array at `path` and persists its initial metadata.
+    fn create(
+        store: &ReadableWritableListableStorage,
+        path: &str,
+        initial_len: u64,
+        chunk_size: usize,
+        gzip_level: Option<u32>,
+        attributes: Map<String, Value>,
+    ) -> Result<Self, MessageCollector> {
+        let chunk_len = u64::try_from(chunk_size).unwrap_or(1).max(1);
+        let mut builder = ArrayBuilder::new(
+            vec![initial_len],
+            vec![chunk_len],
+            data_type::float64(),
+            FillValue::from(f64::NAN),
+        );
+        builder
+            .dimension_names(["time"].into())
+            .attributes(attributes);
+        if let Some(level) = gzip_level {
+            let codec = GzipCodec::new(level.min(9))
+                .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
+            builder.bytes_to_bytes_codecs(vec![Arc::new(codec)]);
+        }
+
+        let array = builder
+            .build(Arc::clone(store), path)
+            .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
+        array
+            .store_metadata()
+            .map_err(|err| zarr_error("simulation_zarr_metadata_write", path, &err))?;
+
+        Ok(Self {
+            array,
+            buffer: Vec::with_capacity(chunk_size),
+            flushed_chunks: 0,
+        })
+    }
+
+    /// Appends one sample to the in-memory chunk buffer without flushing.
+    fn push_buffered(&mut self, value: f64) {
+        self.buffer.push(value);
+    }
+
+    /// Writes a full chunk at `self.flushed_chunks` and clears the buffer.
+    fn flush_full_chunk(&mut self) -> Result<(), MessageCollector> {
+        self.array
+            .store_chunk(&[self.flushed_chunks], &self.buffer)
+            .map_err(|err| {
+                zarr_error(
+                    "simulation_zarr_chunk_write",
+                    self.array.path().as_str(),
+                    &err,
+                )
+            })?;
+        self.buffer.clear();
+        self.flushed_chunks = self.flushed_chunks.saturating_add(1);
+        Ok(())
+    }
+
+    /// Flushes any trailing partial chunk via a direct `store_chunk` write (padded to
+    /// `chunk_size` with `f64::NAN` fill values to avoid read-modify-write), and rewrites
+    /// metadata only if `total_samples != initial_len` (for example, on early abort).
+    fn finalize(
+        &mut self,
+        total_samples: u64,
+        initial_len: u64,
+        chunk_size: usize,
+    ) -> Result<(), MessageCollector> {
+        let path = self.array.path().as_str().to_owned();
+        let shape_changed = total_samples != initial_len;
+
+        if shape_changed {
+            self.array
+                .set_shape(vec![total_samples])
+                .map_err(|err| zarr_error("simulation_zarr_resize", &path, &err))?;
+        }
+
+        if !self.buffer.is_empty() {
+            self.buffer.resize(chunk_size, f64::NAN);
+            self.array
+                .store_chunk(&[self.flushed_chunks], &self.buffer)
+                .map_err(|err| zarr_error("simulation_zarr_chunk_write", &path, &err))?;
+            self.flushed_chunks = self.flushed_chunks.saturating_add(1);
+        }
+        self.buffer = Vec::new();
+
+        if shape_changed {
+            self.array
+                .store_metadata()
+                .map_err(|err| zarr_error("simulation_zarr_metadata_write", &path, &err))?;
+        }
+        Ok(())
+    }
+}
+
+/// Specification for creating a [`ChunkedSeries`] array in parallel during initialization.
+struct PendingSeriesSpec {
+    /// Target Zarr array path.
+    path: String,
+    /// Variable attributes stored in `zarr.json`.
+    attributes: Map<String, Value>,
+}
+
+/// Binding between a runtime [`NodeId`] and its Zarr variable arrays under a component port group.
+#[derive(Debug)]
+struct PortOutputRecord {
+    /// Backing runtime node identifier.
+    node_id: NodeId,
+    /// Zarr group path of the port, used in diagnostics.
+    path: String,
+    /// Ordered variable time-series arrays matching [`NodeData::append_field_values`].
+    series: Vec<ChunkedSeries>,
+}
+
+/// Simulation output sink writing chunked Zarr v3 component time-series data.
+pub struct ZarrOutputSink {
+    /// Underlying Zarr v3 storage backend (filesystem or in-memory).
+    store: ReadableWritableListableStorage,
+    /// Chunking and compression options.
+    options: ZarrOutputOptions,
+    /// Optional target `.hxrc` path written when finalizing a single-file archive.
+    zip_output_path: Option<PathBuf>,
+    /// Whether `for_project_single_file_results` created a placeholder file that must be removed
+    /// on drop if the archive is never written.
+    reserved_placeholder: bool,
+    /// Time coordinate array `/time`.
+    time_series: Option<ChunkedSeries>,
+    /// Per-component-port variable arrays.
+    port_records: Vec<PortOutputRecord>,
+    /// Reusable scratch buffer for extracting scalar fields from a [`NodeData`].
+    scratch_values: Vec<f64>,
+    /// Root group metadata updated with final `total_samples` on early abort.
+    root_attributes: Map<String, Value>,
+    /// Pre-declared array length written at initialization time.
+    initial_len: u64,
+    /// Effective chunk size for the current run, capped at the planned sample count.
+    active_chunk_size: usize,
+    /// Samples currently buffered in the active chunk across all series.
+    buffered_in_chunk: usize,
+    /// Total samples recorded (initial sample + completed steps).
+    recorded_samples: u64,
+    /// Whether `on_initialize` completed successfully so `on_finalize` may commit output.
+    initialized: bool,
+    /// Whether this sink has written to `store`, so a later run may erase its own stale keys.
+    wrote_store: bool,
+    /// Store location used in diagnostics.
+    location: String,
+}
+
+impl fmt::Debug for ZarrOutputSink {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.debug_struct("ZarrOutputSink")
+            .field("options", &self.options)
+            .field("recorded_samples", &self.recorded_samples)
+            .field("port_records", &self.port_records.len())
+            .finish_non_exhaustive()
+    }
+}
+
+impl Drop for ZarrOutputSink {
+    fn drop(&mut self) {
+        if self.reserved_placeholder
+            && let Some(ref zip_path) = self.zip_output_path
+        {
+            drop(std::fs::remove_file(zip_path));
+        }
+    }
+}
+
+impl ZarrOutputSink {
+    /// Creates a Zarr output sink backed by any [`ReadableWritableListableStorage`].
+    #[must_use]
+    pub fn new(store: ReadableWritableListableStorage, options: ZarrOutputOptions) -> Self {
+        Self {
+            store,
+            options,
+            zip_output_path: None,
+            reserved_placeholder: false,
+            time_series: None,
+            port_records: Vec::new(),
+            scratch_values: Vec::new(),
+            root_attributes: Map::new(),
+            initial_len: 0,
+            active_chunk_size: options.chunk_size(),
+            buffered_in_chunk: 0,
+            recorded_samples: 0,
+            initialized: false,
+            wrote_store: false,
+            location: "/".to_owned(),
+        }
+    }
+
+    /// Creates a Zarr output sink that buffers into memory and writes a single-file
+    /// `.hxrc` archive at `zip_path` upon finalization.
+    #[must_use]
+    pub fn single_file(zip_path: impl AsRef<Path>, options: ZarrOutputOptions) -> Self {
+        let store: ReadableWritableListableStorage = Arc::new(MemoryStore::new());
+        let mut sink = Self::new(store, options);
+        sink.zip_output_path = Some(zip_path.as_ref().to_path_buf());
+        sink.location = zip_path.as_ref().display().to_string();
+        sink
+    }
+
+    /// Creates a single-file Zarr output sink at
+    /// `<project_root>/results/<model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`, returning the sink
+    /// and the resolved archive path. A numeric `_<n>` suffix is appended when a result with the
+    /// same timestamp already exists.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the `results/` directory cannot be created.
+    pub fn for_project_single_file_results(
+        project_root: impl AsRef<Path>,
+        model_name: &str,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let base_path = timestamped_single_file_results_path(project_root, model_name);
+        let output_path = reserve_unique_path(&base_path, |candidate| {
+            std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(candidate)
+                .map(|_| ())
+        })?;
+        let mut sink = Self::single_file(&output_path, options);
+        sink.reserved_placeholder = true;
+        Ok((sink, output_path))
+    }
+
+    /// Creates a Zarr output sink writing to a directory on the local filesystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the filesystem store cannot be opened or created.
+    pub fn filesystem(
+        root_path: impl AsRef<Path>,
+        options: ZarrOutputOptions,
+    ) -> Result<Self, MessageCollector> {
+        let path_ref = root_path.as_ref();
+        let store = FilesystemStore::new(path_ref).map_err(|err| {
+            zarr_error(
+                "simulation_zarr_store_open",
+                &path_ref.display().to_string(),
+                &err,
+            )
+        })?;
+        let mut sink = Self::new(Arc::new(store), options);
+        sink.location = path_ref.display().to_string();
+        Ok(sink)
+    }
+
+    /// Creates a Zarr output sink at `<project_root>/results/<model_name>_<YYYYMMDDTHHMMSSZ>.hxr`,
+    /// returning the sink and the resolved store path. A numeric `_<n>` suffix is appended when a
+    /// result with the same timestamp already exists, so earlier results are never reused.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the `results/` directory or Zarr store cannot be created.
+    pub fn for_project_results(
+        project_root: impl AsRef<Path>,
+        model_name: &str,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let base_path = timestamped_results_path(project_root, model_name);
+        let output_path =
+            reserve_unique_path(&base_path, |candidate| std::fs::create_dir(candidate))?;
+        let sink = Self::filesystem(&output_path, options)?;
+        Ok((sink, output_path))
+    }
+
+    /// Creates an in-memory Zarr output sink, returning both the sink and a handle to its
+    /// [`MemoryStore`] for reading results directly.
+    #[must_use]
+    pub fn in_memory(options: ZarrOutputOptions) -> (Self, Arc<MemoryStore>) {
+        let store = Arc::new(MemoryStore::new());
+        let storage: ReadableWritableListableStorage = store.clone();
+        (Self::new(storage, options), store)
+    }
+
+    /// Returns a handle to the underlying Zarr storage backend.
+    #[must_use]
+    pub const fn store(&self) -> &ReadableWritableListableStorage {
+        &self.store
+    }
+
+    /// Clears keys left by this sink's previous run, or rejects a store that already holds data
+    /// this sink did not write.
+    fn prepare_store(&mut self) -> Result<(), MessageCollector> {
+        if self.wrote_store {
+            self.store
+                .erase_prefix(&StorePrefix::root())
+                .map_err(|err| zarr_error("simulation_zarr_store_open", &self.location, &err))?;
+        } else {
+            let keys = self
+                .store
+                .list()
+                .map_err(|err| zarr_error("simulation_zarr_store_open", &self.location, &err))?;
+            if !keys.is_empty() {
+                let mut collector = MessageCollector::new();
+                collector.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "simulation_zarr_store_not_empty",
+                    )
+                    .with_param("path", self.location.as_str())
+                    .build(),
+                );
+                return Err(collector);
+            }
+            if let Some(ref mut zip_path) = self.zip_output_path
+                && !self.reserved_placeholder
+            {
+                let resolved = std::path::absolute(&*zip_path).map_err(|err| {
+                    zarr_error(
+                        "simulation_zarr_store_open",
+                        &zip_path.display().to_string(),
+                        &err,
+                    )
+                })?;
+                if let Some(parent) = resolved.parent()
+                    && !parent.as_os_str().is_empty()
+                {
+                    std::fs::create_dir_all(parent).map_err(|err| {
+                        zarr_error(
+                            "simulation_zarr_store_open",
+                            &parent.display().to_string(),
+                            &err,
+                        )
+                    })?;
+                }
+                match std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(&resolved)
+                {
+                    Ok(_) => {
+                        *zip_path = resolved;
+                        self.location = zip_path.display().to_string();
+                        self.reserved_placeholder = true;
+                    }
+                    Err(err) if err.kind() == io::ErrorKind::AlreadyExists => {
+                        let mut collector = MessageCollector::new();
+                        collector.push(
+                            MessageBuilder::new(
+                                MessageLevel::Error,
+                                MessageCategory::File,
+                                "simulation_zarr_store_not_empty",
+                            )
+                            .with_param("path", resolved.display().to_string())
+                            .build(),
+                        );
+                        return Err(collector);
+                    }
+                    Err(err) => {
+                        return Err(zarr_error(
+                            "simulation_zarr_store_open",
+                            &resolved.display().to_string(),
+                            &err,
+                        ));
+                    }
+                }
+            }
+        }
+        self.wrote_store = true;
+        Ok(())
+    }
+
+    /// Records a single time sample across `/time` and all component port arrays, flushing full
+    /// chunks in parallel whenever the active chunk buffer fills.
+    fn record_sample(&mut self, time: f64, nodes: &[NodeData]) -> Result<(), MessageCollector> {
+        // Validate before buffering anything so a mismatch never leaves series misaligned.
+        for record in &self.port_records {
+            let Some(node) = nodes.get(record.node_id.index()) else {
+                continue;
+            };
+            let actual = node.field_count();
+            let expected = record.series.len();
+            if actual != expected {
+                let mut collector = MessageCollector::new();
+                collector.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "simulation_zarr_signal_width_changed",
+                    )
+                    .with_param("path", record.path.as_str())
+                    .with_param("expected", expected.to_string())
+                    .with_param("actual", actual.to_string())
+                    .build(),
+                );
+                return Err(collector);
+            }
+        }
+
+        if let Some(ref mut time_series) = self.time_series {
+            time_series.push_buffered(time);
+        }
+
+        for record in &mut self.port_records {
+            let Some(node) = nodes.get(record.node_id.index()) else {
+                continue;
+            };
+            self.scratch_values.clear();
+            node.append_field_values(&mut self.scratch_values);
+            for (series, &value) in record.series.iter_mut().zip(&self.scratch_values) {
+                series.push_buffered(value);
+            }
+        }
+
+        self.recorded_samples = self.recorded_samples.saturating_add(1);
+        self.buffered_in_chunk = self.buffered_in_chunk.saturating_add(1);
+
+        if self.buffered_in_chunk >= self.active_chunk_size {
+            self.flush_all_chunks_parallel()?;
+            self.buffered_in_chunk = 0;
+        }
+        Ok(())
+    }
+
+    /// Flushes all full series buffers concurrently across available CPU cores.
+    fn flush_all_chunks_parallel(&mut self) -> Result<(), MessageCollector> {
+        let mut all_series: Vec<&mut ChunkedSeries> = Vec::new();
+        if let Some(ref mut ts) = self.time_series {
+            all_series.push(ts);
+        }
+        for record in &mut self.port_records {
+            all_series.extend(record.series.iter_mut());
+        }
+        let parallel = should_parallelize(all_series.len(), self.active_chunk_size);
+        run_parallel_on_series(&mut all_series, parallel, ChunkedSeries::flush_full_chunk)
+    }
+
+    /// Creates a port group and collects its variable array specs for parallel initialization.
+    #[allow(clippy::too_many_arguments)]
+    fn prepare_port_record(
+        store: &ReadableWritableListableStorage,
+        group_path: &str,
+        node_id: NodeId,
+        port_type: PortType,
+        connected: bool,
+        nodes: &[NodeData],
+        created_groups: &mut BTreeSet<String>,
+        pending_ports: &mut Vec<(NodeId, String, Vec<PendingSeriesSpec>)>,
+    ) -> Result<(), MessageCollector> {
+        let Some(node) = nodes.get(node_id.index()) else {
+            return Ok(());
+        };
+
+        ensure_parent_groups(store, group_path, created_groups)?;
+
+        let mut group_attrs = Map::new();
+        group_attrs.insert("node_id".to_owned(), json!(node_id.index()));
+        group_attrs.insert("node_kind".to_owned(), json!(node.kind().as_str()));
+        group_attrs.insert("port_type".to_owned(), json!(port_type.as_str()));
+        group_attrs.insert("connected".to_owned(), json!(connected));
+        create_group(store, group_path, group_attrs)?;
+        created_groups.insert(group_path.to_owned());
+
+        let field_names = variable_names(node);
+        let mut specs = Vec::with_capacity(field_names.len());
+        for field_name in field_names {
+            let array_path = format!("{group_path}/{field_name}");
+            let mut attrs = Map::new();
+            attrs.insert("variable".to_owned(), json!(field_name));
+            attrs.insert("node_kind".to_owned(), json!(node.kind().as_str()));
+            specs.push(PendingSeriesSpec {
+                path: array_path,
+                attributes: attrs,
+            });
+        }
+
+        pending_ports.push((node_id, group_path.to_owned(), specs));
+        Ok(())
+    }
+}
+
+impl SimulationOutputSink for ZarrOutputSink {
+    fn on_initialize(
+        &mut self,
+        model: &SimulationModel,
+        plan: &ExecutionPlan,
+        config: &SimulationConfig,
+        nodes: &[NodeData],
+    ) -> Result<(), MessageCollector> {
+        self.initialized = false;
+        let mut planned_ports: Vec<(String, NodeId, PortType, bool)> = Vec::new();
+        for (component_path, bindings) in plan.port_bindings() {
+            let comp_group = component_group_path(component_path);
+
+            for single in bindings.single_ports() {
+                let port_group = format!(
+                    "{comp_group}/{}",
+                    encode_zarr_path_segment(single.key().as_str())
+                );
+                planned_ports.push((
+                    port_group,
+                    single.node_id(),
+                    single.port_type(),
+                    single.is_connected(),
+                ));
+            }
+
+            for multi in bindings.multi_ports() {
+                let multi_group = format!(
+                    "{comp_group}/{}",
+                    encode_zarr_path_segment(multi.key().as_str())
+                );
+                for (subport_index, &node_id) in multi.node_ids().iter().enumerate() {
+                    let subport_group = format!("{multi_group}/{subport_index}");
+                    let connected = model
+                        .nodes()
+                        .get(node_id.index())
+                        .is_some_and(SimulationNode::is_shared);
+                    planned_ports.push((subport_group, node_id, multi.port_type(), connected));
+                }
+            }
+        }
+        validate_port_group_paths(&planned_ports)?;
+
+        self.prepare_store()?;
+        let initial_len = u64::try_from(config.num_steps())
+            .unwrap_or(0)
+            .saturating_add(1);
+        self.initial_len = initial_len;
+        let effective_chunk_size = usize::try_from(initial_len)
+            .map_or(self.options.chunk_size(), |planned| {
+                self.options.chunk_size().min(planned)
+            })
+            .max(1);
+        self.active_chunk_size = effective_chunk_size;
+
+        let mut root_attrs = Map::new();
+        root_attrs.insert(
+            "display_name".to_owned(),
+            json!(model.display_name().as_str()),
+        );
+        root_attrs.insert("start_time".to_owned(), json!(config.start_time()));
+        root_attrs.insert("stop_time".to_owned(), json!(config.stop_time()));
+        root_attrs.insert("time_step".to_owned(), json!(config.time_step()));
+        root_attrs.insert("total_samples".to_owned(), json!(initial_len));
+        create_group(&self.store, "/", root_attrs.clone())?;
+        self.root_attributes = root_attrs;
+
+        let mut created_groups = BTreeSet::new();
+        created_groups.insert("/".to_owned());
+        create_group(&self.store, "/components", Map::new())?;
+        created_groups.insert("/components".to_owned());
+
+        let mut pending_ports: Vec<(NodeId, String, Vec<PendingSeriesSpec>)> = Vec::new();
+        for (port_group, node_id, port_type, connected) in planned_ports {
+            Self::prepare_port_record(
+                &self.store,
+                &port_group,
+                node_id,
+                port_type,
+                connected,
+                nodes,
+                &mut created_groups,
+                &mut pending_ports,
+            )?;
+        }
+
+        // Flatten `/time` + all port variable array specs and create their Zarr metadata in parallel.
+        let mut time_attrs = Map::new();
+        time_attrs.insert("units".to_owned(), json!("s"));
+        let mut all_specs = Vec::new();
+        all_specs.push(PendingSeriesSpec {
+            path: "/time".to_owned(),
+            attributes: time_attrs,
+        });
+        let mut port_counts = Vec::with_capacity(pending_ports.len());
+        for (node_id, path, specs) in pending_ports {
+            port_counts.push((node_id, path, specs.len()));
+            all_specs.extend(specs);
+        }
+
+        let mut created_series = create_series_parallel(
+            &self.store,
+            all_specs,
+            initial_len,
+            self.active_chunk_size,
+            self.options.gzip_level(),
+        )?;
+
+        let mut iter = created_series.drain(..);
+        self.time_series = iter.next();
+        self.port_records.clear();
+        self.port_records.reserve(port_counts.len());
+        for (node_id, path, count) in port_counts {
+            let series: Vec<ChunkedSeries> = iter.by_ref().take(count).collect();
+            self.port_records.push(PortOutputRecord {
+                node_id,
+                path,
+                series,
+            });
+        }
+
+        self.buffered_in_chunk = 0;
+        self.recorded_samples = 0;
+        self.record_sample(config.start_time(), nodes)?;
+        self.initialized = true;
+        Ok(())
+    }
+
+    fn on_step(
+        &mut self,
+        _step: usize,
+        time: f64,
+        nodes: &[NodeData],
+    ) -> Result<(), MessageCollector> {
+        self.record_sample(time, nodes)
+    }
+
+    fn on_finalize(&mut self, _steps_completed: usize) -> Result<(), MessageCollector> {
+        if !self.initialized {
+            return Ok(());
+        }
+        self.initialized = false;
+        let total_samples = self.recorded_samples;
+        let initial_len = self.initial_len;
+        let chunk_size = self.active_chunk_size;
+
+        let mut all_series: Vec<&mut ChunkedSeries> = Vec::new();
+        if let Some(ref mut ts) = self.time_series {
+            all_series.push(ts);
+        }
+        for record in &mut self.port_records {
+            all_series.extend(record.series.iter_mut());
+        }
+
+        let parallel = should_parallelize(all_series.len(), chunk_size);
+        run_parallel_on_series(&mut all_series, parallel, |series| {
+            series.finalize(total_samples, initial_len, chunk_size)
+        })?;
+        self.buffered_in_chunk = 0;
+
+        if total_samples != initial_len {
+            self.root_attributes
+                .insert("total_samples".to_owned(), json!(total_samples));
+            create_group(&self.store, "/", self.root_attributes.clone())?;
+        }
+
+        if let Some(ref zip_path) = self.zip_output_path {
+            write_store_to_zip(self.store.as_ref(), zip_path).map_err(|err| {
+                zarr_error(
+                    "simulation_zarr_archive_write",
+                    &zip_path.display().to_string(),
+                    &err,
+                )
+            })?;
+            self.reserved_placeholder = false;
+        }
+
+        Ok(())
+    }
+}
+
+/// Returns whether flushing `series_count` series of `chunk_size` values is worth spawning threads.
+const fn should_parallelize(series_count: usize, chunk_size: usize) -> bool {
+    series_count.saturating_mul(chunk_size) >= PARALLEL_MIN_VALUES
+}
+
+/// Runs `op` across all `series`, concurrently via `std::thread::scope` when `parallel` is set.
+fn run_parallel_on_series<F>(
+    series: &mut [&mut ChunkedSeries],
+    parallel: bool,
+    op: F,
+) -> Result<(), MessageCollector>
+where
+    F: Fn(&mut ChunkedSeries) -> Result<(), MessageCollector> + Sync,
+{
+    if series.is_empty() {
+        return Ok(());
+    }
+    let worker_count = if parallel {
+        std::thread::available_parallelism()
+            .map_or(1, std::num::NonZeroUsize::get)
+            .min(series.len())
+            .max(1)
+    } else {
+        1
+    };
+    if worker_count <= 1 {
+        let mut errors = MessageCollector::new();
+        for item in series.iter_mut() {
+            if let Err(err) = op(item) {
+                errors.extend(err);
+            }
+        }
+        return if errors.has_errors() {
+            Err(errors)
+        } else {
+            Ok(())
+        };
+    }
+
+    let base_chunk = series.len().checked_div(worker_count).unwrap_or(1);
+    let has_rem = series.len().checked_rem(worker_count).unwrap_or(0) > 0;
+    let chunk_size = base_chunk.saturating_add(usize::from(has_rem)).max(1);
+
+    let mut worker_errors: Vec<MessageCollector> = Vec::new();
+    let mut panic_payload: Option<Box<dyn std::any::Any + Send>> = None;
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for chunk in series.chunks_mut(chunk_size) {
+            let op_ref = &op;
+            handles.push(scope.spawn(move || {
+                let mut local_errors = MessageCollector::new();
+                for item in chunk {
+                    if let Err(err) = op_ref(item) {
+                        local_errors.extend(err);
+                    }
+                }
+                local_errors
+            }));
+        }
+        for handle in handles {
+            match handle.join() {
+                Ok(local_errors) => worker_errors.push(local_errors),
+                Err(payload) => {
+                    if panic_payload.is_none() {
+                        panic_payload = Some(payload);
+                    }
+                }
+            }
+        }
+    });
+    if let Some(payload) = panic_payload {
+        std::panic::resume_unwind(payload);
+    }
+
+    let mut errors = MessageCollector::new();
+    for local in worker_errors {
+        errors.extend(local);
+    }
+    if errors.has_errors() {
+        Err(errors)
+    } else {
+        Ok(())
+    }
+}
+
+/// Creates Zarr arrays and writes their initial metadata concurrently across available cores.
+fn create_series_parallel(
+    store: &ReadableWritableListableStorage,
+    specs: Vec<PendingSeriesSpec>,
+    initial_len: u64,
+    chunk_size: usize,
+    gzip_level: Option<u32>,
+) -> Result<Vec<ChunkedSeries>, MessageCollector> {
+    if specs.is_empty() {
+        return Ok(Vec::new());
+    }
+    let worker_count = std::thread::available_parallelism()
+        .map_or(1, std::num::NonZeroUsize::get)
+        .min(specs.len())
+        .max(1);
+    if worker_count <= 1 {
+        let mut out = Vec::with_capacity(specs.len());
+        let mut errors = MessageCollector::new();
+        for spec in specs {
+            match ChunkedSeries::create(
+                store,
+                &spec.path,
+                initial_len,
+                chunk_size,
+                gzip_level,
+                spec.attributes,
+            ) {
+                Ok(series) => out.push(series),
+                Err(err) => errors.extend(err),
+            }
+        }
+        return if errors.has_errors() {
+            Err(errors)
+        } else {
+            Ok(out)
+        };
+    }
+
+    let base_chunk = specs.len().checked_div(worker_count).unwrap_or(1);
+    let has_rem = specs.len().checked_rem(worker_count).unwrap_or(0) > 0;
+    let slice_size = base_chunk.saturating_add(usize::from(has_rem)).max(1);
+
+    let mut batches: Vec<Vec<PendingSeriesSpec>> = Vec::with_capacity(worker_count);
+    let mut iter = specs.into_iter();
+    loop {
+        let batch: Vec<PendingSeriesSpec> = iter.by_ref().take(slice_size).collect();
+        if batch.is_empty() {
+            break;
+        }
+        batches.push(batch);
+    }
+
+    let mut created = Vec::new();
+    let mut errors = MessageCollector::new();
+    let mut panic_payload: Option<Box<dyn std::any::Any + Send>> = None;
+    std::thread::scope(|scope| {
+        let mut handles = Vec::new();
+        for batch in batches {
+            let store_clone = Arc::clone(store);
+            handles.push(scope.spawn(move || {
+                let mut local_out = Vec::with_capacity(batch.len());
+                let mut local_err = MessageCollector::new();
+                for spec in batch {
+                    match ChunkedSeries::create(
+                        &store_clone,
+                        &spec.path,
+                        initial_len,
+                        chunk_size,
+                        gzip_level,
+                        spec.attributes,
+                    ) {
+                        Ok(series) => local_out.push(series),
+                        Err(err) => local_err.extend(err),
+                    }
+                }
+                (local_out, local_err)
+            }));
+        }
+        for handle in handles {
+            match handle.join() {
+                Ok((local_out, local_err)) => {
+                    created.extend(local_out);
+                    errors.extend(local_err);
+                }
+                Err(payload) => {
+                    if panic_payload.is_none() {
+                        panic_payload = Some(payload);
+                    }
+                }
+            }
+        }
+    });
+    if let Some(payload) = panic_payload {
+        std::panic::resume_unwind(payload);
+    }
+
+    if errors.has_errors() {
+        Err(errors)
+    } else {
+        Ok(created)
+    }
+}
+
+/// Builds the Zarr group path `/components/<seg0>/<seg1>/...` for `component_path`.
+/// Returns whether `segment` is a Windows reserved device name (`CON`, `PRN`, `AUX`, `NUL`,
+/// `COM1`–`COM9`, `LPT1`–`LPT9`), case-insensitively and ignoring any trailing extension or spaces.
+fn is_windows_reserved_name(segment: &str) -> bool {
+    let stem = segment.split('.').next().unwrap_or(segment).trim_end();
+    matches!(
+        stem.to_ascii_lowercase().as_str(),
+        "con"
+            | "prn"
+            | "aux"
+            | "nul"
+            | "com1"
+            | "com2"
+            | "com3"
+            | "com4"
+            | "com5"
+            | "com6"
+            | "com7"
+            | "com8"
+            | "com9"
+            | "lpt1"
+            | "lpt2"
+            | "lpt3"
+            | "lpt4"
+            | "lpt5"
+            | "lpt6"
+            | "lpt7"
+            | "lpt8"
+            | "lpt9"
+    )
+}
+
+/// Reversibly encodes a component or port name into a platform-safe Zarr path segment.
+///
+/// Windows reserved device names and segments already starting with `_` are prefixed with `_`,
+/// avoiding invalid directory names on Windows while remaining injective and lossless via
+/// [`decode_zarr_path_segment`].
+#[must_use]
+pub fn encode_zarr_path_segment(segment: &str) -> String {
+    if segment.starts_with('_') || is_windows_reserved_name(segment) {
+        format!("_{segment}")
+    } else {
+        segment.to_owned()
+    }
+}
+
+/// Decodes a Zarr path segment produced by [`encode_zarr_path_segment`] back to its logical name.
+#[must_use]
+pub fn decode_zarr_path_segment(segment: &str) -> &str {
+    segment.strip_prefix('_').unwrap_or(segment)
+}
+
+/// Validates that no planned port group path duplicates or nests inside another port group path,
+/// preventing component hierarchies such as `a` (port `out`) + `a/out` (port `value`) from
+/// corrupting the Zarr layout.
+fn validate_port_group_paths(
+    planned: &[(String, NodeId, PortType, bool)],
+) -> Result<(), MessageCollector> {
+    let mut paths = BTreeSet::new();
+    for (group_path, _, _, _) in planned {
+        if !paths.insert(group_path.as_str()) {
+            return Err(zarr_error(
+                "simulation_zarr_group_create",
+                group_path,
+                &"Zarr port group path collides with another port destination",
+            ));
+        }
+    }
+    for group_path in &paths {
+        let mut prefix = *group_path;
+        while let Some((parent, _)) = prefix.rsplit_once('/') {
+            if parent.is_empty() {
+                break;
+            }
+            if paths.contains(parent) {
+                return Err(zarr_error(
+                    "simulation_zarr_group_create",
+                    group_path,
+                    &format!("Zarr port group path collides with ancestor port group '{parent}'"),
+                ));
+            }
+            prefix = parent;
+        }
+    }
+    Ok(())
+}
+
+/// Builds the Zarr group path `/components/<seg1>/<seg2>/...` for `component_path`,
+/// encoding each segment so reserved Windows device names remain safe on filesystem stores.
+fn component_group_path(component_path: &ComponentPath) -> String {
+    let mut path = String::from("/components/");
+    path.push_str(&encode_zarr_path_segment(component_path.root().as_str()));
+    for segment in component_path.segments() {
+        path.push('/');
+        path.push_str(&encode_zarr_path_segment(segment.as_str()));
+    }
+    path
+}
+
+/// Ensures every ancestor Zarr group above `leaf_path` exists in `store`.
+fn ensure_parent_groups(
+    store: &ReadableWritableListableStorage,
+    leaf_path: &str,
+    created: &mut BTreeSet<String>,
+) -> Result<(), MessageCollector> {
+    let mut current = String::new();
+    let trimmed = leaf_path.trim_start_matches('/');
+    let parts: Vec<&str> = trimmed.split('/').collect();
+    if parts.len() <= 1 {
+        return Ok(());
+    }
+    if let Some(ancestors) = parts.get(..parts.len().saturating_sub(1)) {
+        for part in ancestors {
+            current.push('/');
+            current.push_str(part);
+            if created.insert(current.clone()) {
+                create_group(store, &current, Map::new())?;
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Creates or updates a Zarr v3 group at `path` with `attributes`.
+fn create_group(
+    store: &ReadableWritableListableStorage,
+    path: &str,
+    attributes: Map<String, Value>,
+) -> Result<(), MessageCollector> {
+    let mut builder = GroupBuilder::new();
+    builder.attributes(attributes);
+    let group = builder
+        .build(Arc::clone(store), path)
+        .map_err(|err| zarr_error("simulation_zarr_group_create", path, &err))?;
+    group
+        .store_metadata()
+        .map_err(|err| zarr_error("simulation_zarr_metadata_write", path, &err))?;
+    Ok(())
+}
+
+/// Returns ordered variable names for `node` (`static_field_names` or `v0..vN` for `SignalND`).
+fn variable_names(node: &NodeData) -> Vec<String> {
+    if let Some(names) = node.static_field_names() {
+        names.iter().map(|&name| name.to_owned()).collect()
+    } else {
+        (0..node.field_count())
+            .map(|idx| format!("v{idx}"))
+            .collect()
+    }
+}
+
+/// Wraps a Zarr error in a [`MessageCollector`] diagnostic.
+fn zarr_error(key: &'static str, path: &str, err: &dyn fmt::Display) -> MessageCollector {
+    let mut collector = MessageCollector::new();
+    collector.push(
+        MessageBuilder::new(MessageLevel::Error, MessageCategory::File, key)
+            .with_param("path", path)
+            .with_param("error", err.to_string())
+            .build(),
+    );
+    collector
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::engine::SimulationEngine;
+    use crate::test_support::evaluated_globals;
+    use hrafnix_domain::port::{PortCausality, PowerKind, SignalKind};
+    use hrafnix_keys::{ComponentKey, PortKey};
+    use hrafnix_simulation_types::{
+        CComponent, ComponentPortBindings, NodeKind, PortData, PortHandle, QComponent,
+        SignalComponent, SimulationComponent, SimulationContext, SimulationEndpoint,
+        SimulationNode,
+    };
+    use std::collections::BTreeMap;
+    use zarrs::array::ArraySubset;
+    use zarrs::storage::{ListableStorageTraits, StoreKey, WritableStorageTraits};
+
+    #[derive(Debug)]
+    struct RampSource {
+        slope: f64,
+        out_port: Option<PortHandle>,
+    }
+
+    impl SignalComponent for RampSource {
+        fn initialize(
+            &mut self,
+            context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let out = ports.port("out")?;
+            self.out_port = Some(out);
+            ports.set_signal_scalar(out, context.time() * self.slope)?;
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            ports.set_signal_scalar(self.out_port.unwrap(), context.time() * self.slope)?;
+            Ok(())
+        }
+    }
+
+    #[derive(Debug)]
+    struct SimpleVolume {
+        p1: Option<PortHandle>,
+    }
+
+    impl CComponent for SimpleVolume {
+        fn initialize(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let p1 = ports.port("p1")?;
+            self.p1 = Some(p1);
+            let node = ports.hydraulic_mut(p1)?;
+            node.wave_variable = 150_000.0;
+            node.char_impedance = 500.0;
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let node = ports.hydraulic_mut(self.p1.unwrap())?;
+            node.wave_variable = 150_000.0;
+            node.char_impedance = 500.0;
+            Ok(())
+        }
+    }
+
+    #[derive(Debug)]
+    struct SimpleOrifice {
+        p1: Option<PortHandle>,
+    }
+
+    impl QComponent for SimpleOrifice {
+        fn initialize(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            self.p1 = Some(ports.port("p1")?);
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let node = ports.hydraulic_mut(self.p1.unwrap())?;
+            node.flow = node.wave_variable / (4_500.0 + node.char_impedance);
+            node.pressure = node.wave_variable - node.char_impedance * node.flow;
+            Ok(())
+        }
+    }
+
+    fn path(parts: &[&str]) -> ComponentPath {
+        let root = ComponentKey::new(parts[0].into()).unwrap();
+        let rest = parts[1..]
+            .iter()
+            .map(|&s| ComponentKey::new(s.into()).unwrap())
+            .collect();
+        ComponentPath::from_parts(root, rest)
+    }
+
+    fn port(name: &str) -> PortKey {
+        PortKey::new(name.into()).unwrap()
+    }
+
+    #[test]
+    fn zarr_sink_writes_chunked_time_and_component_port_arrays_in_memory() {
+        let ramp_path = path(&["subsystem", "ramp"]);
+        let vol_path = path(&["volume"]);
+        let orifice_path = path(&["orifice"]);
+
+        let mut components = BTreeMap::new();
+        components.insert(
+            ramp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 10.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            vol_path.clone(),
+            SimulationComponent::from_c(SimpleVolume { p1: None }),
+        );
+        components.insert(
+            orifice_path.clone(),
+            SimulationComponent::from_q(SimpleOrifice { p1: None }),
+        );
+
+        let nodes = vec![
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    ramp_path,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            ),
+            SimulationNode::new(
+                NodeKind::Power(PowerKind::Hydraulic),
+                vec![
+                    SimulationEndpoint::new(
+                        vol_path,
+                        port("p1"),
+                        None,
+                        PortType::Power(PowerKind::Hydraulic, PortCausality::C),
+                    ),
+                    SimulationEndpoint::new(
+                        orifice_path,
+                        port("p1"),
+                        None,
+                        PortType::Power(PowerKind::Hydraulic, PortCausality::Q),
+                    ),
+                ],
+            ),
+        ];
+
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        // 5 steps -> 6 total samples; use chunk_size = 4 to exercise both a full chunk and a
+        // trailing partial chunk!
+        let mut model = SimulationModel::new(
+            "Zarr Demo".into(),
+            evaluated_globals("0.0", "0.5", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+        let (mut sink, store) =
+            ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
+
+        let summary = SimulationEngine::run(&mut model, &mut sink).unwrap();
+        assert_eq!(summary.steps_completed(), 5);
+
+        let full_subset = ArraySubset::new_with_start_shape(vec![0], vec![6]).unwrap();
+
+        let time_array = Array::open(store.clone(), "/time").unwrap();
+        assert_eq!(time_array.shape(), &[6]);
+        let times: Vec<f64> = time_array.retrieve_array_subset(&full_subset).unwrap();
+        assert_eq!(times.len(), 6);
+        assert!((times[5] - 0.5).abs() < 1e-12);
+
+        let ramp_array =
+            Array::open(store.clone(), "/components/subsystem/ramp/out/value").unwrap();
+        let ramp_values: Vec<f64> = ramp_array.retrieve_array_subset(&full_subset).unwrap();
+        assert!((ramp_values[0] - 0.0).abs() < 1e-12);
+        assert!((ramp_values[5] - 5.0).abs() < 1e-12);
+
+        let flow_array = Array::open(store.clone(), "/components/orifice/p1/flow").unwrap();
+        let flows: Vec<f64> = flow_array.retrieve_array_subset(&full_subset).unwrap();
+        assert_eq!(flows[0], 0.0);
+        // q = 150_000 / (4_500 + 500) = 30.0
+        for &q in &flows[1..] {
+            assert!((q - 30.0).abs() < 1e-12);
+        }
+
+        let pressure_array = Array::open(store, "/components/volume/p1/pressure").unwrap();
+        let pressures: Vec<f64> = pressure_array.retrieve_array_subset(&full_subset).unwrap();
+        // p = 150_000 - 500 * 30 = 135_000
+        for &p in &pressures[1..] {
+            assert!((p - 135_000.0).abs() < 1e-12);
+        }
+    }
+
+    #[test]
+    fn zarr_sink_writes_to_filesystem_store() {
+        let ramp_path = path(&["ramp"]);
+
+        let mut components = BTreeMap::new();
+        components.insert(
+            ramp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 2.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                ramp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Filesystem Demo".into(),
+            evaluated_globals("0.0", "0.3", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let temp_dir =
+            std::env::temp_dir().join(format!("hrafnix_zarr_test_{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&temp_dir));
+
+        let mut sink = ZarrOutputSink::filesystem(
+            &temp_dir,
+            ZarrOutputOptions::new()
+                .with_chunk_size(2)
+                .with_gzip_level(None),
+        )
+        .unwrap();
+        SimulationEngine::run(&mut model, &mut sink).unwrap();
+
+        let read_store = Arc::new(FilesystemStore::new(&temp_dir).unwrap());
+        let values_array = Array::open(read_store, "/components/ramp/out/value").unwrap();
+        assert_eq!(values_array.shape(), &[4]);
+        let values: Vec<f64> = values_array
+            .retrieve_array_subset(&ArraySubset::new_with_start_shape(vec![0], vec![4]).unwrap())
+            .unwrap();
+        assert!((values[3] - 0.6).abs() < 1e-12);
+
+        drop(std::fs::remove_dir_all(&temp_dir));
+    }
+
+    #[derive(Debug)]
+    struct GrowingVector {
+        out_port: Option<PortHandle>,
+    }
+
+    impl SignalComponent for GrowingVector {
+        fn initialize(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let out = ports.port("out")?;
+            self.out_port = Some(out);
+            ports.signal_nd_mut(out)?.extend_from_slice(&[1.0, 2.0]);
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            ports.signal_nd_mut(self.out_port.unwrap())?.push(3.0);
+            Ok(())
+        }
+    }
+
+    fn ramp_model(component: &str) -> SimulationModel {
+        let ramp_path = path(&[component]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            ramp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                ramp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        SimulationModel::new(
+            "Ramp".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        )
+    }
+
+    fn message_keys(collector: &MessageCollector) -> Vec<String> {
+        collector
+            .iter()
+            .map(|msg| msg.translate_data().message_key().as_str().to_owned())
+            .collect()
+    }
+
+    #[test]
+    fn zarr_sink_rejects_signal_nd_width_change() {
+        let vec_path = path(&["vector"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            vec_path.clone(),
+            SimulationComponent::from_signal(GrowingVector { out_port: None }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::NDimensional),
+            vec![SimulationEndpoint::new(
+                vec_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::NDimensional),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Vector".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+        let (mut sink, _store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+
+        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_signal_width_changed".to_owned()));
+    }
+
+    #[test]
+    fn reused_zarr_sink_erases_previous_run_keys() {
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        SimulationEngine::run(&mut ramp_model("old_ramp"), &mut sink).unwrap();
+        SimulationEngine::run(&mut ramp_model("new_ramp"), &mut sink).unwrap();
+
+        let keys = store.list().unwrap();
+        assert!(
+            keys.iter()
+                .any(|k| k.as_str().starts_with("components/new_ramp/"))
+        );
+        assert!(
+            !keys
+                .iter()
+                .any(|k| k.as_str().starts_with("components/old_ramp"))
+        );
+    }
+
+    #[test]
+    fn zarr_sink_rejects_preexisting_nonempty_store() {
+        let store = Arc::new(MemoryStore::new());
+        store
+            .set(
+                &StoreKey::new("user_file").unwrap(),
+                b"keep".to_vec().into(),
+            )
+            .unwrap();
+        let mut sink = ZarrOutputSink::new(store.clone(), ZarrOutputOptions::new());
+
+        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
+        assert_eq!(store.list().unwrap().len(), 1);
+    }
+
+    #[test]
+    fn formats_utc_timestamps_and_builds_flat_results_paths() {
+        assert_eq!(format_utc_timestamp(0), "19700101T000000Z");
+        // 2024-02-29T23:59:59Z (leap day)
+        assert_eq!(format_utc_timestamp(1_709_251_199), "20240229T235959Z");
+        // 2026-12-28T17:20:21Z
+        assert_eq!(format_utc_timestamp(1_798_478_421), "20261228T172021Z");
+
+        let path = timestamped_results_path_at("/proj", "hydraulic_demo.hxm", 1_798_478_421);
+        assert_eq!(
+            path,
+            PathBuf::from("/proj/results/hydraulic_demo_20261228T172021Z.hxr")
+        );
+
+        let sanitized = timestamped_results_path_at("/proj", "My Model / v1", 0);
+        assert_eq!(
+            sanitized,
+            PathBuf::from("/proj/results/My_Model___v1_19700101T000000Z.hxr")
+        );
+
+        let single =
+            timestamped_single_file_results_path_at("/proj", "hydraulic_demo.hxm", 1_798_478_421);
+        assert_eq!(
+            single,
+            PathBuf::from("/proj/results/hydraulic_demo_20261228T172021Z.hxrc")
+        );
+
+        let long_name = "a".repeat(300);
+        let long_path = timestamped_single_file_results_path_at("/proj", &long_name, 1_798_478_421);
+        let suffixed = suffixed_path(&long_path, MAX_UNIQUE_PATH_ATTEMPTS - 1);
+        assert!(suffixed.file_name().unwrap().len() <= 255);
+    }
+
+    #[test]
+    fn reserve_unique_path_appends_suffix_when_result_exists() {
+        let root = std::env::temp_dir().join(format!("hrafnix_zarr_unique_{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&root));
+        let base = timestamped_results_path_at(&root, "demo.hxm", 0);
+
+        let first = reserve_unique_path(&base, |c| std::fs::create_dir(c)).unwrap();
+        let second = reserve_unique_path(&base, |c| std::fs::create_dir(c)).unwrap();
+        assert_eq!(first, base);
+        assert_eq!(
+            second,
+            root.join(RESULTS_DIR).join("demo_19700101T000000Z_1.hxr")
+        );
+        assert!(second.is_dir());
+
+        drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[test]
+    fn zarr_sink_writes_and_reads_single_file_zip_archive() {
+        let ramp_path = path(&["ramp"]);
+
+        let mut components = BTreeMap::new();
+        components.insert(
+            ramp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 2.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                ramp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Single File Demo".into(),
+            evaluated_globals("0.0", "0.3", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let zip_path =
+            std::env::temp_dir().join(format!("hrafnix_zarr_single_{}.hxrc", std::process::id()));
+        drop(std::fs::remove_file(&zip_path));
+
+        let mut sink =
+            ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new().with_chunk_size(2));
+        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        assert!(zip_path.is_file());
+
+        let zip_store = Arc::new(crate::ZipZarrStore::open(&zip_path).unwrap());
+        let values_array =
+            Array::open(Arc::clone(&zip_store), "/components/ramp/out/value").unwrap();
+        assert_eq!(values_array.shape(), &[4]);
+        let values: Vec<f64> = values_array
+            .retrieve_array_subset(&ArraySubset::new_with_start_shape(vec![0], vec![4]).unwrap())
+            .unwrap();
+        assert!((values[3] - 0.6).abs() < 1e-12);
+
+        drop(std::fs::remove_file(&zip_path));
+    }
+
+    #[test]
+    fn single_file_sink_skips_zip_write_when_not_initialized() {
+        let zip_path =
+            std::env::temp_dir().join(format!("hrafnix_zarr_uninit_{}.hxrc", std::process::id()));
+        drop(std::fs::remove_file(&zip_path));
+
+        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        sink.on_finalize(0).unwrap();
+        assert!(!zip_path.exists());
+    }
+
+    #[test]
+    fn run_parallel_on_series_propagates_worker_panic() {
+        let store: ReadableWritableListableStorage = Arc::new(MemoryStore::new());
+        create_group(&store, "/", Map::new()).unwrap();
+        let mut s1 = ChunkedSeries::create(&store, "/s1", 4, 2, None, Map::new()).unwrap();
+        let mut s2 = ChunkedSeries::create(&store, "/s2", 4, 2, None, Map::new()).unwrap();
+
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            let mut refs = [&mut s1, &mut s2];
+            drop(run_parallel_on_series(&mut refs, true, |_| {
+                panic!("simulated worker panic");
+            }));
+        }));
+        assert!(result.is_err());
+    }
+
+    #[test]
+    fn for_project_single_file_results_reserves_distinct_paths_and_cleans_up_on_drop() {
+        let root = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_single_reserve_{}",
+            std::process::id()
+        ));
+        drop(std::fs::remove_dir_all(&root));
+
+        let (sink_a, path_a) = ZarrOutputSink::for_project_single_file_results(
+            &root,
+            "demo",
+            ZarrOutputOptions::new(),
+        )
+        .unwrap();
+        let (mut sink_b, path_b) = ZarrOutputSink::for_project_single_file_results(
+            &root,
+            "demo",
+            ZarrOutputOptions::new(),
+        )
+        .unwrap();
+
+        assert_ne!(path_a, path_b);
+        assert!(path_a.is_file());
+        assert!(path_b.is_file());
+
+        // Dropping an unused sink removes its empty placeholder file.
+        drop(sink_a);
+        assert!(!path_a.exists());
+
+        // Running the second sink writes a valid archive over its reserved path.
+        let ramp_path = path(&["ramp"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            ramp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                ramp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Reserved Single File".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        SimulationEngine::run(&mut model, &mut sink_b).unwrap();
+        drop(sink_b);
+        assert!(path_b.is_file());
+        let zip_store = Arc::new(crate::ZipZarrStore::open(&path_b).unwrap());
+        let time_array = Array::open(zip_store, "/time").unwrap();
+        assert_eq!(time_array.shape(), &[3]);
+
+        drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[derive(Debug)]
+    struct AbortAtStep {
+        abort_step: usize,
+        steps_seen: usize,
+        out_port: Option<PortHandle>,
+    }
+
+    impl SignalComponent for AbortAtStep {
+        fn initialize(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let handle = ports.port("out")?;
+            ports.set_signal_scalar(handle, 0.0)?;
+            self.out_port = Some(handle);
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            self.steps_seen += 1;
+            if self.steps_seen == self.abort_step {
+                let mut collector = MessageCollector::new();
+                collector.push(
+                    MessageBuilder::new(
+                        MessageLevel::Error,
+                        MessageCategory::File,
+                        "simulation_component_error",
+                    )
+                    .build(),
+                );
+                return Err(collector);
+            }
+            if let Some(handle) = self.out_port {
+                ports.set_signal_scalar(handle, context.time())?;
+            }
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn zarr_sink_resizes_arrays_and_updates_total_samples_on_early_abort() {
+        let comp_path = path(&["aborter"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            comp_path.clone(),
+            SimulationComponent::from_signal(AbortAtStep {
+                abort_step: 3,
+                steps_seen: 0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                comp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Early Abort Demo".into(),
+            evaluated_globals("0.0", "1.0", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let (mut sink, store) =
+            ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
+        let err = SimulationEngine::run(&mut model, &mut sink);
+        assert!(err.is_err());
+
+        // Initial sample + 2 completed steps = 3 samples (aborted on step 3 before recording).
+        let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
+        assert_eq!(time_array.shape(), &[3]);
+        let val_array = Array::open(Arc::clone(&store), "/components/aborter/out/value").unwrap();
+        assert_eq!(val_array.shape(), &[3]);
+        let root_group = zarrs::group::Group::open(store, "/").unwrap();
+        assert_eq!(
+            root_group.attributes().get("total_samples"),
+            Some(&json!(3))
+        );
+    }
+
+    #[derive(Debug)]
+    struct MultiInSink;
+
+    impl SignalComponent for MultiInSink {
+        fn initialize(
+            &mut self,
+            _context: &SimulationContext,
+            ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            let handle = ports.multi_port("in")?;
+            let _ = ports.multi_port_len(handle)?;
+            Ok(())
+        }
+
+        fn simulate_one_timestep(
+            &mut self,
+            _context: &SimulationContext,
+            _ports: &mut PortData<'_>,
+        ) -> Result<(), MessageCollector> {
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn zarr_sink_records_multiport_and_nested_component_paths() {
+        let src0 = path(&["src0"]);
+        let src1 = path(&["src1"]);
+        let comp_path = path(&["sub", "mux"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            src0.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            src1.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 2.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            comp_path.clone(),
+            SimulationComponent::from_signal(MultiInSink),
+        );
+        let nodes = vec![
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![
+                    SimulationEndpoint::new(
+                        src0,
+                        port("out"),
+                        None,
+                        PortType::Output(SignalKind::Scalar),
+                    ),
+                    SimulationEndpoint::new(
+                        comp_path.clone(),
+                        port("in"),
+                        Some(0),
+                        PortType::InputMulti(SignalKind::Scalar),
+                    ),
+                ],
+            ),
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![
+                    SimulationEndpoint::new(
+                        src1,
+                        port("out"),
+                        None,
+                        PortType::Output(SignalKind::Scalar),
+                    ),
+                    SimulationEndpoint::new(
+                        comp_path,
+                        port("in"),
+                        Some(1),
+                        PortType::InputMulti(SignalKind::Scalar),
+                    ),
+                ],
+            ),
+        ];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Multiport Nested".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        SimulationEngine::run(&mut model, &mut sink).unwrap();
+
+        let sub0 = Array::open(Arc::clone(&store), "/components/sub/mux/in/0/value").unwrap();
+        let sub1 = Array::open(Arc::clone(&store), "/components/sub/mux/in/1/value").unwrap();
+        assert_eq!(sub0.shape(), &[3]);
+        assert_eq!(sub1.shape(), &[3]);
+        let v0: Vec<f64> = sub0
+            .retrieve_array_subset(&ArraySubset::new_with_start_shape(vec![0], vec![3]).unwrap())
+            .unwrap();
+        let v1: Vec<f64> = sub1
+            .retrieve_array_subset(&ArraySubset::new_with_start_shape(vec![0], vec![3]).unwrap())
+            .unwrap();
+        assert!((v0[2] - 0.2).abs() < 1e-12);
+        assert!((v1[2] - 0.4).abs() < 1e-12);
+    }
+
+    #[test]
+    fn zarr_sink_reports_single_endpoint_multiport_as_disconnected() {
+        let src = path(&["src"]);
+        let sink_path = path(&["mux"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            src.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            sink_path.clone(),
+            SimulationComponent::from_signal(MultiInSink),
+        );
+        let nodes = vec![
+            // Connected subport 0 (shared with src.out)
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![
+                    SimulationEndpoint::new(
+                        src,
+                        port("out"),
+                        None,
+                        PortType::Output(SignalKind::Scalar),
+                    ),
+                    SimulationEndpoint::new(
+                        sink_path.clone(),
+                        port("in"),
+                        Some(0),
+                        PortType::InputMulti(SignalKind::Scalar),
+                    ),
+                ],
+            ),
+            // Disconnected subport 1 (single-endpoint InputMulti node)
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    sink_path,
+                    port("in"),
+                    Some(1),
+                    PortType::InputMulti(SignalKind::Scalar),
+                )],
+            ),
+        ];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Single-Endpoint Multiport".into(),
+            evaluated_globals("0.0", "0.1", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        SimulationEngine::run(&mut model, &mut sink).unwrap();
+
+        let sub0 = zarrs::group::Group::open(Arc::clone(&store), "/components/mux/in/0").unwrap();
+        let sub1 = zarrs::group::Group::open(store, "/components/mux/in/1").unwrap();
+        assert_eq!(sub0.attributes().get("connected"), Some(&json!(true)));
+        assert_eq!(sub1.attributes().get("connected"), Some(&json!(false)));
+    }
+
+    #[test]
+    fn on_finalize_consumes_initialized_flag_so_reused_sink_does_not_rewrite_archive() {
+        let zip_path = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_finalize_once_{}.hxrc",
+            std::process::id()
+        ));
+        drop(std::fs::remove_file(&zip_path));
+
+        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+        assert!(zip_path.is_file());
+
+        // Remove the written archive and simulate a failed subsequent run that calls on_finalize
+        // without calling on_initialize.
+        std::fs::remove_file(&zip_path).unwrap();
+        sink.on_finalize(0).unwrap();
+        assert!(!zip_path.exists());
+    }
+
+    #[test]
+    fn encodes_and_decodes_windows_reserved_component_and_port_names() {
+        for raw in ["con", "aux", "nul", "prn", "com1", "lpt9", "_con", "mass"] {
+            let encoded = encode_zarr_path_segment(raw);
+            assert_eq!(decode_zarr_path_segment(&encoded), raw);
+        }
+        assert_eq!(encode_zarr_path_segment("con"), "_con");
+        assert_eq!(encode_zarr_path_segment("aux"), "_aux");
+        assert_eq!(encode_zarr_path_segment("com1"), "_com1");
+        assert_eq!(encode_zarr_path_segment("_con"), "__con");
+        assert_eq!(encode_zarr_path_segment("mass"), "mass");
+
+        let comp_path = path(&["con"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            comp_path.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::Scalar),
+            vec![SimulationEndpoint::new(
+                comp_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::Scalar),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Reserved Component".into(),
+            evaluated_globals("0.0", "0.1", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        let arr = Array::open(store, "/components/_con/out/value").unwrap();
+        assert_eq!(arr.shape(), &[2]);
+    }
+
+    #[test]
+    fn zarr_sink_caps_chunk_size_to_planned_sample_count() {
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+
+        let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
+        assert_eq!(time_array.shape(), &[3]);
+        assert_eq!(
+            time_array.chunk_shape(&[0]).unwrap().as_slice(),
+            &[std::num::NonZeroU64::new(3).unwrap()]
+        );
+        assert_eq!(sink.time_series.as_ref().unwrap().buffer.capacity(), 0);
+    }
+
+    #[test]
+    fn zarr_sink_rejects_colliding_component_and_port_paths_before_writing() {
+        let comp_a = path(&["a"]);
+        let comp_a_out = path(&["a", "out"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            comp_a.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 1.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            comp_a_out.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 2.0,
+                out_port: None,
+            }),
+        );
+        let nodes = vec![
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    comp_a,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            ),
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    comp_a_out,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            ),
+        ];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Colliding Paths".into(),
+            evaluated_globals("0.0", "0.1", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_group_create".to_owned()));
+        assert_eq!(store.list().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn single_file_sink_rejects_existing_archive_but_allows_reuse() {
+        let zip_path = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_single_no_overwrite_{}.hxrc",
+            std::process::id()
+        ));
+        drop(std::fs::remove_file(&zip_path));
+        std::fs::write(&zip_path, b"existing-archive").unwrap();
+
+        let mut fresh_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut fresh_sink).unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
+        assert_eq!(std::fs::read(&zip_path).unwrap(), b"existing-archive");
+
+        // Remove the pre-existing file; a sink that owns its destination may overwrite on reuse.
+        std::fs::remove_file(&zip_path).unwrap();
+        let mut owned_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        SimulationEngine::run(&mut ramp_model("first"), &mut owned_sink).unwrap();
+        SimulationEngine::run(&mut ramp_model("second"), &mut owned_sink).unwrap();
+
+        let zip_store = crate::ZipZarrStore::open(&zip_path).unwrap();
+        let keys = zip_store.list().unwrap();
+        assert!(
+            keys.iter()
+                .any(|k| k.as_str().starts_with("components/second/"))
+        );
+        assert!(
+            !keys
+                .iter()
+                .any(|k| k.as_str().starts_with("components/first/"))
+        );
+
+        drop(std::fs::remove_file(&zip_path));
+    }
+}
