@@ -18,7 +18,7 @@
     )
 )]
 
-/// Single-threaded fixed-step TLM simulation engine lifecycle.
+/// Single-threaded and parallel fixed-step TLM simulation engine lifecycle.
 pub mod engine;
 /// Pre-simulation validation, component partitioning, and topological scheduling.
 pub mod plan;
@@ -30,7 +30,8 @@ pub mod zarr_sink;
 pub mod zip_store;
 
 pub use engine::{
-    NoopOutputSink, SimulationConfig, SimulationEngine, SimulationOutputSink, SimulationSummary,
+    NoopOutputSink, SimulationConfig, SimulationEngine, SimulationOptions, SimulationOutputSink,
+    SimulationSummary,
 };
 pub use plan::ExecutionPlan;
 pub use zarr_sink::{

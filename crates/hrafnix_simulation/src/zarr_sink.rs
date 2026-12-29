@@ -1299,7 +1299,7 @@ fn zarr_error(key: &'static str, path: &str, err: &dyn fmt::Display) -> MessageC
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::SimulationEngine;
+    use crate::engine::{SimulationEngine, SimulationOptions};
     use crate::test_support::evaluated_globals;
     use hrafnix_domain::port::{PortCausality, PowerKind, SignalKind};
     use hrafnix_keys::{ComponentKey, PortKey};
@@ -1476,7 +1476,8 @@ mod tests {
         let (mut sink, store) =
             ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
 
-        let summary = SimulationEngine::run(&mut model, &mut sink).unwrap();
+        let summary =
+            SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         assert_eq!(summary.steps_completed(), 5);
 
         let full_subset = ArraySubset::new_with_start_shape(vec![0], vec![6]).unwrap();
@@ -1551,7 +1552,7 @@ mod tests {
                 .with_gzip_level(None),
         )
         .unwrap();
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let read_store = Arc::new(FilesystemStore::new(&temp_dir).unwrap());
         let values_array = Array::open(read_store, "/components/ramp/out/value").unwrap();
@@ -1654,15 +1655,26 @@ mod tests {
         );
         let (mut sink, _store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
 
-        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink)
+            .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_signal_width_changed".to_owned()));
     }
 
     #[test]
     fn reused_zarr_sink_erases_previous_run_keys() {
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("old_ramp"), &mut sink).unwrap();
-        SimulationEngine::run(&mut ramp_model("new_ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("old_ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("new_ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
 
         let keys = store.list().unwrap();
         assert!(
@@ -1687,7 +1699,12 @@ mod tests {
             .unwrap();
         let mut sink = ZarrOutputSink::new(store.clone(), ZarrOutputOptions::new());
 
-        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap_err();
+        let err = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
         assert_eq!(store.list().unwrap().len(), 1);
     }
@@ -1780,7 +1797,7 @@ mod tests {
 
         let mut sink =
             ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new().with_chunk_size(2));
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         assert!(zip_path.is_file());
 
         let zip_store = Arc::new(crate::ZipZarrStore::open(&zip_path).unwrap());
@@ -1879,7 +1896,7 @@ mod tests {
             port_bindings,
         );
 
-        SimulationEngine::run(&mut model, &mut sink_b).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink_b).unwrap();
         drop(sink_b);
         assert!(path_b.is_file());
         let zip_store = Arc::new(crate::ZipZarrStore::open(&path_b).unwrap());
@@ -1965,7 +1982,7 @@ mod tests {
 
         let (mut sink, store) =
             ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
-        let err = SimulationEngine::run(&mut model, &mut sink);
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink);
         assert!(err.is_err());
 
         // Initial sample + 2 completed steps = 3 samples (aborted on step 3 before recording).
@@ -2073,7 +2090,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let sub0 = Array::open(Arc::clone(&store), "/components/sub/mux/in/0/value").unwrap();
         let sub1 = Array::open(Arc::clone(&store), "/components/sub/mux/in/1/value").unwrap();
@@ -2145,7 +2162,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let sub0 = zarrs::group::Group::open(Arc::clone(&store), "/components/mux/in/0").unwrap();
         let sub1 = zarrs::group::Group::open(store, "/components/mux/in/1").unwrap();
@@ -2162,7 +2179,12 @@ mod tests {
         drop(std::fs::remove_file(&zip_path));
 
         let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
         assert!(zip_path.is_file());
 
         // Remove the written archive and simulate a failed subsequent run that calls on_finalize
@@ -2212,7 +2234,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         let arr = Array::open(store, "/components/_con/out/value").unwrap();
         assert_eq!(arr.shape(), &[2]);
     }
@@ -2220,7 +2242,12 @@ mod tests {
     #[test]
     fn zarr_sink_caps_chunk_size_to_planned_sample_count() {
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
 
         let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
         assert_eq!(time_array.shape(), &[3]);
@@ -2280,7 +2307,8 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink)
+            .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_group_create".to_owned()));
         assert_eq!(store.list().unwrap().len(), 0);
     }
@@ -2295,15 +2323,30 @@ mod tests {
         std::fs::write(&zip_path, b"existing-archive").unwrap();
 
         let mut fresh_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut fresh_sink).unwrap_err();
+        let err = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut fresh_sink,
+        )
+        .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
         assert_eq!(std::fs::read(&zip_path).unwrap(), b"existing-archive");
 
         // Remove the pre-existing file; a sink that owns its destination may overwrite on reuse.
         std::fs::remove_file(&zip_path).unwrap();
         let mut owned_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("first"), &mut owned_sink).unwrap();
-        SimulationEngine::run(&mut ramp_model("second"), &mut owned_sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("first"),
+            &SimulationOptions::default(),
+            &mut owned_sink,
+        )
+        .unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("second"),
+            &SimulationOptions::default(),
+            &mut owned_sink,
+        )
+        .unwrap();
 
         let zip_store = crate::ZipZarrStore::open(&zip_path).unwrap();
         let keys = zip_store.list().unwrap();

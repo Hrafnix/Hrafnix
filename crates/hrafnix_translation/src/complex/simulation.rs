@@ -373,6 +373,27 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_worker_spawn_failed",
+        HashMap::from([
+            ("en", "Could not start a simulation worker thread"),
+            ("zh", "无法启动仿真工作线程"),
+            (
+                "de",
+                "Ein Arbeitsthread für die Simulation konnte nicht gestartet werden",
+            ),
+            (
+                "es",
+                "No se pudo iniciar un hilo de trabajo de la simulación",
+            ),
+            ("fr", "Impossible de démarrer un thread de simulation"),
+            (
+                "ja",
+                "シミュレーションのワーカースレッドを起動できませんでした",
+            ),
+            ("ko", "시뮬레이션 작업 스레드를 시작할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_node_unknown_component",
         HashMap::from([
             ("en", "Simulation node %{node} references port '%{port}' on a component that does not exist"),
