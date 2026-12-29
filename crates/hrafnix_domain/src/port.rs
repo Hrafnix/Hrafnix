@@ -1,5 +1,5 @@
 /// TLM causality of a physical power or Petri-net port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PortCausality {
     /// C-type port (computes effort / wave variables from flow).
     C,
@@ -43,7 +43,7 @@ impl PortCausality {
 ///
 /// let _ = PortType::Power(PortType::PetriNet(PortCausality::C), PortCausality::C);
 /// ```
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PortType {
     /// Receives a signal.
     Input(SignalKind),
@@ -119,7 +119,7 @@ impl PortType {
 }
 
 /// A domain that can be carried by a signal port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum SignalKind {
     /// A scalar signal.
     Scalar,
@@ -165,7 +165,7 @@ impl SignalKind {
 }
 
 /// A physical domain that can be carried by a power port.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum PowerKind {
     /// Hydraulic pressure and fluid flow.
     Hydraulic,
