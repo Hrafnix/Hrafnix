@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import NoReturn, final
 
-from . import _component, _internal, _model
+from . import _component, _internal, _model, _results
 from ._builtins import BuiltinComponentInfo
 from ._copying import NotCopyable
 from ._types import ProjectPath
@@ -74,6 +74,11 @@ class Project(NotCopyable):
         return self._inner.dependencies_dir
 
     @property
+    def results_dir(self) -> str:
+        """Return the absolute simulation results directory path."""
+        return self._inner.results_dir
+
+    @property
     def dependencies(self) -> dict[str, str]:
         """Return declared package dependencies keyed by project key."""
         return self._inner.dependencies
@@ -103,6 +108,16 @@ class Project(NotCopyable):
     def list_component_files(self, /) -> list[str]:
         """List saved local component filenames."""
         return self._inner.list_component_files()
+
+    def list_result_files(self, /) -> list[str]:
+        """List saved .hxr result folders and .hxrc result files under results/."""
+        return self._inner.list_result_files()
+
+    def open_result(self, /, file_name: str) -> _results.SimulationResult:
+        """Open a saved .hxr or .hxrc simulation result under results/."""
+        return _results.SimulationResult._from_native(
+            self._inner.open_result(file_name)
+        )
 
     def open_model(self, /, file_name: str) -> _model.Model:
         """Open a local .hxm file, or start a draft if it does not exist."""

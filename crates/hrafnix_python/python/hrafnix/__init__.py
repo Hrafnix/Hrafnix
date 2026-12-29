@@ -11,6 +11,7 @@ from ._instance import ComponentInstance, Connection
 from ._interface import GuiMetadata, InterfaceComponent, Port
 from ._model import Model, ModelSnapshot
 from ._project import Project
+from ._results import ResultPortInfo, SimulationResult, open_result
 from ._translations import Translations
 from ._types import (
     ColumnRequirement,
@@ -52,11 +53,14 @@ __all__ = [
     "PortRole",
     "Project",
     "ProjectPath",
+    "ResultPortInfo",
     "Rotation",
     "Scalar",
+    "SimulationResult",
     "SourceKind",
     "TableValues",
     "Translations",
     "ValidationMode",
     "VariableDefinition",
+    "open_result",
 ]

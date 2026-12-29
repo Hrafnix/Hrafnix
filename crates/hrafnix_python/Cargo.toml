@@ -21,9 +21,12 @@ hrafnix_files.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
+hrafnix_simulation.workspace = true
 hrafnix_translation.workspace = true
 hrafnix_units.workspace = true
 hrafnix_validation.workspace = true
+serde_json.workspace = true
+zarrs.workspace = true
 
 [lints]
 workspace = true
