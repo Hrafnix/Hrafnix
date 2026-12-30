@@ -9,7 +9,7 @@
 
 use crate::engine::{SimulationConfig, SimulationOutputSink};
 use crate::plan::ExecutionPlan;
-use crate::zip_store::write_store_to_zip;
+use crate::zip_store::{check_archive_publication, write_store_to_zip_unless_interrupted};
 use hrafnix_domain::port::PortType;
 use hrafnix_keys::ComponentPath;
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
@@ -21,6 +21,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use zarrs::array::codec::GzipCodec;
 use zarrs::array::{Array, ArrayBuilder, FillValue, data_type};
@@ -137,6 +138,57 @@ fn suffixed_path(base: &Path, index: u32) -> PathBuf {
         None => format!("{stem}_{index}"),
     };
     base.with_file_name(file_name)
+}
+
+/// Returns the reservation shared by both result formats for a given stem.
+fn archive_reservation_path(result: &Path) -> PathBuf {
+    result.with_extension("hxrc-reservation")
+}
+
+/// Returns the staging directory, which is not listed as a saved result.
+fn archive_staging_path(archive: &Path) -> PathBuf {
+    archive.with_extension("hxrc-staging")
+}
+
+/// Exclusively reserves a result stem until its reservation file is removed.
+fn reserve_result_name(reservation: &Path) -> io::Result<()> {
+    std::fs::OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(reservation)
+        .map(drop)
+}
+
+/// Fails if any entry, including a dangling symlink, already occupies the path.
+fn ensure_result_path_available(path: &Path) -> io::Result<()> {
+    match std::fs::symlink_metadata(path) {
+        Err(err) if err.kind() == io::ErrorKind::NotFound => Ok(()),
+        Ok(_) => Err(io::ErrorKind::AlreadyExists.into()),
+        Err(err) => Err(err),
+    }
+}
+
+/// Reserves a project archive, its staging directory, and the name of its potential fallback.
+fn reserve_archive_and_directory(archive: &Path) -> io::Result<()> {
+    let reservation = archive_reservation_path(archive);
+    reserve_result_name(&reservation)?;
+    if let Err(err) = ensure_result_path_available(archive)
+        .and_then(|()| ensure_result_path_available(&archive.with_extension("hxr")))
+        .and_then(|()| std::fs::create_dir(archive_staging_path(archive)))
+    {
+        std::fs::remove_file(reservation)?;
+        return Err(err);
+    }
+    Ok(())
+}
+
+/// Creates a directory result without taking the fallback name of an active archive.
+fn reserve_result_directory(directory: &Path) -> io::Result<()> {
+    let reservation = archive_reservation_path(directory);
+    reserve_result_name(&reservation)?;
+    let result = std::fs::create_dir(directory);
+    std::fs::remove_file(reservation)?;
+    result
 }
 
 /// Resolves `base` to an absolute path, creates its parent directory, and returns the first
@@ -401,6 +453,18 @@ struct PortOutputRecord {
     series: Vec<ChunkedSeries>,
 }
 
+/// Exclusive reservation of a project archive and its source result directory.
+struct ArchiveReservation {
+    /// Companion reservation file removed when the sink drops.
+    path: PathBuf,
+    /// Staging directory written before archiving.
+    directory: PathBuf,
+    /// Whether a finalized store could not be moved to its fallback path and must be kept in place.
+    keep_directory: bool,
+    /// Whether this sink has published the reserved archive and may replace it on reuse.
+    published: bool,
+}
+
 /// Simulation output sink writing chunked Zarr v3 component time-series data.
 pub struct ZarrOutputSink {
     /// Underlying Zarr v3 storage backend (filesystem or in-memory).
@@ -409,9 +473,15 @@ pub struct ZarrOutputSink {
     options: ZarrOutputOptions,
     /// Optional target `.hxrc` path written when finalizing a single-file archive.
     zip_output_path: Option<PathBuf>,
-    /// Whether `for_project_single_file_results` created a placeholder file that must be removed
-    /// on drop if the archive is never written.
+    /// Reservation of a project archive and its source directory, held until drop.
+    zip_reservation: Option<ArchiveReservation>,
+    /// Optional flag for cooperatively interrupting output.
+    interrupt_flag: Option<Arc<AtomicBool>>,
+    /// Whether a direct `single_file` sink reserved its destination with a placeholder.
     reserved_placeholder: bool,
+    /// Optional empty `.hxr` directory created by `for_project_results` that must be removed on
+    /// drop if the sink never writes to the store.
+    reserved_dir_path: Option<PathBuf>,
     /// Time coordinate array `/time`.
     time_series: Option<ChunkedSeries>,
     /// Per-component-port variable arrays.
@@ -453,6 +523,18 @@ impl Drop for ZarrOutputSink {
         {
             drop(std::fs::remove_file(zip_path));
         }
+        if let Some(ref reservation) = self.zip_reservation {
+            if !reservation.keep_directory {
+                drop(std::fs::remove_dir_all(&reservation.directory));
+            }
+            drop(std::fs::remove_file(&reservation.path));
+        }
+        if !self.initialized
+            && !self.wrote_store
+            && let Some(ref dir_path) = self.reserved_dir_path
+        {
+            drop(std::fs::remove_dir(dir_path));
+        }
     }
 }
 
@@ -464,7 +546,10 @@ impl ZarrOutputSink {
             store,
             options,
             zip_output_path: None,
+            zip_reservation: None,
+            interrupt_flag: None,
             reserved_placeholder: false,
+            reserved_dir_path: None,
             time_series: None,
             port_records: Vec::new(),
             scratch_values: Vec::new(),
@@ -495,24 +580,48 @@ impl ZarrOutputSink {
     /// and the resolved archive path. A numeric `_<n>` suffix is appended when a result with the
     /// same timestamp already exists.
     ///
+    /// Writes to a staging directory and streams it into the archive at finalization. The `.hxrc`
+    /// appears only after it is complete. If archive publication fails, the finalized store is
+    /// moved to a matching `.hxr` path when possible. Hard-link support for atomic publication
+    /// without overwrites is checked before simulation starts.
+    ///
     /// # Errors
     ///
-    /// Returns a [`MessageCollector`] if the `results/` directory cannot be created.
+    /// Returns a [`MessageCollector`] if the staging store or archive path cannot be reserved or
+    /// the results filesystem does not support hard links.
     pub fn for_project_single_file_results(
         project_root: impl AsRef<Path>,
         model_name: &str,
         options: ZarrOutputOptions,
     ) -> Result<(Self, PathBuf), MessageCollector> {
         let base_path = timestamped_single_file_results_path(project_root, model_name);
-        let output_path = reserve_unique_path(&base_path, |candidate| {
-            std::fs::OpenOptions::new()
-                .write(true)
-                .create_new(true)
-                .open(candidate)
-                .map(|_| ())
+        let output_path = reserve_unique_path(&base_path, reserve_archive_and_directory)?;
+        let directory = archive_staging_path(&output_path);
+        let reservation_path = archive_reservation_path(&output_path);
+        let mut sink = match Self::filesystem(&directory, options) {
+            Ok(sink) => sink,
+            Err(err) => {
+                drop(std::fs::remove_dir(&directory));
+                drop(std::fs::remove_file(&reservation_path));
+                return Err(err);
+            }
+        };
+        sink.zip_reservation = Some(ArchiveReservation {
+            path: reservation_path,
+            directory: directory.clone(),
+            keep_directory: false,
+            published: false,
+        });
+        check_archive_publication(&directory).map_err(|err| {
+            zarr_error(
+                "simulation_zarr_archive_write",
+                &output_path.display().to_string(),
+                &format_args!("could not create a hard-link probe for archive publication: {err}"),
+            )
         })?;
-        let mut sink = Self::single_file(&output_path, options);
-        sink.reserved_placeholder = true;
+
+        sink.location = output_path.display().to_string();
+        sink.zip_output_path = Some(output_path.clone());
         Ok((sink, output_path))
     }
 
@@ -551,9 +660,15 @@ impl ZarrOutputSink {
         options: ZarrOutputOptions,
     ) -> Result<(Self, PathBuf), MessageCollector> {
         let base_path = timestamped_results_path(project_root, model_name);
-        let output_path =
-            reserve_unique_path(&base_path, |candidate| std::fs::create_dir(candidate))?;
-        let sink = Self::filesystem(&output_path, options)?;
+        let output_path = reserve_unique_path(&base_path, reserve_result_directory)?;
+        let mut sink = match Self::filesystem(&output_path, options) {
+            Ok(sink) => sink,
+            Err(err) => {
+                drop(std::fs::remove_dir(&output_path));
+                return Err(err);
+            }
+        };
+        sink.reserved_dir_path = Some(output_path.clone());
         Ok((sink, output_path))
     }
 
@@ -567,9 +682,37 @@ impl ZarrOutputSink {
     }
 
     /// Returns a handle to the underlying Zarr storage backend.
+    ///
+    /// A project archive sink's source store is normally removed when the sink is dropped.
     #[must_use]
     pub const fn store(&self) -> &ReadableWritableListableStorage {
         &self.store
+    }
+
+    /// Stops output when `flag` is set, without publishing an unfinished archive.
+    #[must_use]
+    pub fn with_interrupt_flag(mut self, flag: Arc<AtomicBool>) -> Self {
+        self.interrupt_flag = Some(flag);
+        self
+    }
+
+    /// Returns whether cancellation has been requested.
+    fn is_interrupted(&self) -> bool {
+        self.interrupt_flag
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+
+    /// Builds the diagnostic for a user interruption.
+    fn interruption() -> MessageCollector {
+        MessageCollector::from(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Project,
+                "simulation_interrupted",
+            )
+            .build(),
+        )
     }
 
     /// Clears keys left by this sink's previous run, or rejects a store that already holds data
@@ -599,6 +742,7 @@ impl ZarrOutputSink {
             }
             if let Some(ref mut zip_path) = self.zip_output_path
                 && !self.reserved_placeholder
+                && self.zip_reservation.is_none()
             {
                 let resolved = std::path::absolute(&*zip_path).map_err(|err| {
                     zarr_error(
@@ -652,6 +796,9 @@ impl ZarrOutputSink {
             }
         }
         self.wrote_store = true;
+        if let Some(ref mut reservation) = self.zip_reservation {
+            reservation.keep_directory = false;
+        }
         Ok(())
     }
 
@@ -773,6 +920,9 @@ impl SimulationOutputSink for ZarrOutputSink {
         nodes: &[NodeData],
     ) -> Result<(), MessageCollector> {
         self.initialized = false;
+        if self.is_interrupted() {
+            return Err(Self::interruption());
+        }
         let mut planned_ports: Vec<(String, NodeId, PortType, bool)> = Vec::new();
         for (component_path, bindings) in plan.port_bindings() {
             let comp_group = component_group_path(component_path);
@@ -898,6 +1048,10 @@ impl SimulationOutputSink for ZarrOutputSink {
         time: f64,
         nodes: &[NodeData],
     ) -> Result<(), MessageCollector> {
+        if self.is_interrupted() {
+            self.initialized = false;
+            return Err(Self::interruption());
+        }
         self.record_sample(time, nodes)
     }
 
@@ -906,6 +1060,9 @@ impl SimulationOutputSink for ZarrOutputSink {
             return Ok(());
         }
         self.initialized = false;
+        if self.is_interrupted() {
+            return Err(Self::interruption());
+        }
         let total_samples = self.recorded_samples;
         let initial_len = self.initial_len;
         let chunk_size = self.active_chunk_size;
@@ -931,14 +1088,51 @@ impl SimulationOutputSink for ZarrOutputSink {
         }
 
         if let Some(ref zip_path) = self.zip_output_path {
-            write_store_to_zip(self.store.as_ref(), zip_path).map_err(|err| {
-                zarr_error(
-                    "simulation_zarr_archive_write",
-                    &zip_path.display().to_string(),
-                    &err,
-                )
-            })?;
+            match write_store_to_zip_unless_interrupted(
+                self.store.as_ref(),
+                zip_path,
+                self.zip_reservation
+                    .as_ref()
+                    .is_none_or(|reservation| reservation.published),
+                || self.is_interrupted(),
+            ) {
+                Ok(true) => {}
+                Ok(false) => return Err(Self::interruption()),
+                Err(mut err) => {
+                    if !self.is_interrupted()
+                        && let Some(ref mut reservation) = self.zip_reservation
+                    {
+                        let fallback = zip_path.with_extension("hxr");
+                        match ensure_result_path_available(&fallback)
+                            .and_then(|()| std::fs::rename(&reservation.directory, &fallback))
+                        {
+                            Ok(()) => {
+                                err = format!(
+                                    "{err}; finalized result saved at '{}'",
+                                    fallback.display()
+                                );
+                            }
+                            Err(fallback_err) => {
+                                reservation.keep_directory = true;
+                                err = format!(
+                                    "{err}; could not move finalized result to '{}': {fallback_err}; retained at '{}'",
+                                    fallback.display(),
+                                    reservation.directory.display()
+                                );
+                            }
+                        }
+                    }
+                    return Err(zarr_error(
+                        "simulation_zarr_archive_write",
+                        &zip_path.display().to_string(),
+                        &err,
+                    ));
+                }
+            }
             self.reserved_placeholder = false;
+            if let Some(ref mut reservation) = self.zip_reservation {
+                reservation.published = true;
+            }
         }
 
         Ok(())
@@ -1299,7 +1493,7 @@ fn zarr_error(key: &'static str, path: &str, err: &dyn fmt::Display) -> MessageC
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::engine::SimulationEngine;
+    use crate::engine::{SimulationEngine, SimulationOptions};
     use crate::test_support::evaluated_globals;
     use hrafnix_domain::port::{PortCausality, PowerKind, SignalKind};
     use hrafnix_keys::{ComponentKey, PortKey};
@@ -1476,7 +1670,8 @@ mod tests {
         let (mut sink, store) =
             ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
 
-        let summary = SimulationEngine::run(&mut model, &mut sink).unwrap();
+        let summary =
+            SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         assert_eq!(summary.steps_completed(), 5);
 
         let full_subset = ArraySubset::new_with_start_shape(vec![0], vec![6]).unwrap();
@@ -1551,7 +1746,7 @@ mod tests {
                 .with_gzip_level(None),
         )
         .unwrap();
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let read_store = Arc::new(FilesystemStore::new(&temp_dir).unwrap());
         let values_array = Array::open(read_store, "/components/ramp/out/value").unwrap();
@@ -1654,15 +1849,26 @@ mod tests {
         );
         let (mut sink, _store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
 
-        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink)
+            .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_signal_width_changed".to_owned()));
     }
 
     #[test]
     fn reused_zarr_sink_erases_previous_run_keys() {
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("old_ramp"), &mut sink).unwrap();
-        SimulationEngine::run(&mut ramp_model("new_ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("old_ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("new_ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
 
         let keys = store.list().unwrap();
         assert!(
@@ -1687,7 +1893,12 @@ mod tests {
             .unwrap();
         let mut sink = ZarrOutputSink::new(store.clone(), ZarrOutputOptions::new());
 
-        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap_err();
+        let err = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
         assert_eq!(store.list().unwrap().len(), 1);
     }
@@ -1780,7 +1991,7 @@ mod tests {
 
         let mut sink =
             ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new().with_chunk_size(2));
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         assert!(zip_path.is_file());
 
         let zip_store = Arc::new(crate::ZipZarrStore::open(&zip_path).unwrap());
@@ -1823,7 +2034,7 @@ mod tests {
     }
 
     #[test]
-    fn for_project_single_file_results_reserves_distinct_paths_and_cleans_up_on_drop() {
+    fn project_single_file_results_archive_the_matching_directory() {
         let root = std::env::temp_dir().join(format!(
             "hrafnix_zarr_single_reserve_{}",
             std::process::id()
@@ -1839,53 +2050,88 @@ mod tests {
         let (mut sink_b, path_b) = ZarrOutputSink::for_project_single_file_results(
             &root,
             "demo",
-            ZarrOutputOptions::new(),
+            ZarrOutputOptions::new().with_chunk_size(2),
         )
         .unwrap();
 
+        let stage_a = archive_staging_path(&path_a);
+        let stage_b = archive_staging_path(&path_b);
         assert_ne!(path_a, path_b);
-        assert!(path_a.is_file());
-        assert!(path_b.is_file());
+        assert!(stage_a.is_dir());
+        assert!(stage_b.is_dir());
+        let fallback = path_b.with_extension("hxr");
+        assert!(!fallback.exists());
+        assert_eq!(
+            reserve_result_directory(&fallback).unwrap_err().kind(),
+            io::ErrorKind::AlreadyExists
+        );
+        assert!(!path_a.exists());
+        assert!(!path_b.exists());
+        assert!(archive_reservation_path(&path_a).is_file());
+        assert!(archive_reservation_path(&path_b).is_file());
 
-        // Dropping an unused sink removes its empty placeholder file.
         drop(sink_a);
         assert!(!path_a.exists());
+        assert!(!stage_a.exists());
+        assert!(!archive_reservation_path(&path_a).exists());
 
-        // Running the second sink writes a valid archive over its reserved path.
-        let ramp_path = path(&["ramp"]);
-        let mut components = BTreeMap::new();
-        components.insert(
-            ramp_path.clone(),
-            SimulationComponent::from_signal(RampSource {
-                slope: 1.0,
-                out_port: None,
-            }),
-        );
-        let nodes = vec![SimulationNode::new(
-            NodeKind::Signal(SignalKind::Scalar),
-            vec![SimulationEndpoint::new(
-                ramp_path,
-                port("out"),
-                None,
-                PortType::Output(SignalKind::Scalar),
-            )],
-        )];
-        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
-        let mut model = SimulationModel::new(
-            "Reserved Single File".into(),
-            evaluated_globals("0.0", "0.2", "0.1"),
-            components,
-            nodes,
-            port_bindings,
-        );
-
-        SimulationEngine::run(&mut model, &mut sink_b).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink_b,
+        )
+        .unwrap();
+        assert!(stage_b.join("time/c/0").is_file());
+        assert!(stage_b.join("time/c/1").is_file());
+        assert!(!fallback.exists());
         drop(sink_b);
+        assert!(!stage_b.exists());
+        assert!(!archive_reservation_path(&path_b).exists());
         assert!(path_b.is_file());
         let zip_store = Arc::new(crate::ZipZarrStore::open(&path_b).unwrap());
         let time_array = Array::open(zip_store, "/time").unwrap();
-        assert_eq!(time_array.shape(), &[3]);
+        let times: Vec<f64> = time_array
+            .retrieve_array_subset(&ArraySubset::new_with_shape(vec![3]))
+            .unwrap();
+        assert_eq!(times, [0.0, 0.1, 0.2]);
 
+        drop(time_array);
+        drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[test]
+    fn project_single_file_results_keep_readable_directory_when_publication_fails() {
+        let root = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_single_publish_failure_{}",
+            std::process::id()
+        ));
+        let (mut sink, archive) = ZarrOutputSink::for_project_single_file_results(
+            &root,
+            "demo",
+            ZarrOutputOptions::new(),
+        )
+        .unwrap();
+        std::fs::write(&archive, b"existing archive").unwrap();
+
+        let errors = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap_err();
+        assert!(message_keys(&errors).contains(&"simulation_zarr_archive_write".to_owned()));
+        assert!(!archive_staging_path(&archive).exists());
+        drop(sink);
+        assert!(!archive_reservation_path(&archive).exists());
+        assert_eq!(std::fs::read(&archive).unwrap(), b"existing archive");
+
+        let store = Arc::new(FilesystemStore::new(archive.with_extension("hxr")).unwrap());
+        let time_array = Array::open(store, "/time").unwrap();
+        let times: Vec<f64> = time_array
+            .retrieve_array_subset(&ArraySubset::new_with_shape(vec![3]))
+            .unwrap();
+        assert_eq!(times, [0.0, 0.1, 0.2]);
+        drop(time_array);
         drop(std::fs::remove_dir_all(&root));
     }
 
@@ -1965,7 +2211,7 @@ mod tests {
 
         let (mut sink, store) =
             ZarrOutputSink::in_memory(ZarrOutputOptions::new().with_chunk_size(4));
-        let err = SimulationEngine::run(&mut model, &mut sink);
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink);
         assert!(err.is_err());
 
         // Initial sample + 2 completed steps = 3 samples (aborted on step 3 before recording).
@@ -2073,7 +2319,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let sub0 = Array::open(Arc::clone(&store), "/components/sub/mux/in/0/value").unwrap();
         let sub1 = Array::open(Arc::clone(&store), "/components/sub/mux/in/1/value").unwrap();
@@ -2145,7 +2391,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
 
         let sub0 = zarrs::group::Group::open(Arc::clone(&store), "/components/mux/in/0").unwrap();
         let sub1 = zarrs::group::Group::open(store, "/components/mux/in/1").unwrap();
@@ -2162,7 +2408,12 @@ mod tests {
         drop(std::fs::remove_file(&zip_path));
 
         let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
         assert!(zip_path.is_file());
 
         // Remove the written archive and simulate a failed subsequent run that calls on_finalize
@@ -2212,7 +2463,7 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut model, &mut sink).unwrap();
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         let arr = Array::open(store, "/components/_con/out/value").unwrap();
         assert_eq!(arr.shape(), &[2]);
     }
@@ -2220,7 +2471,12 @@ mod tests {
     #[test]
     fn zarr_sink_caps_chunk_size_to_planned_sample_count() {
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("ramp"), &mut sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap();
 
         let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
         assert_eq!(time_array.shape(), &[3]);
@@ -2280,7 +2536,8 @@ mod tests {
         );
 
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
-        let err = SimulationEngine::run(&mut model, &mut sink).unwrap_err();
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink)
+            .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_group_create".to_owned()));
         assert_eq!(store.list().unwrap().len(), 0);
     }
@@ -2295,15 +2552,30 @@ mod tests {
         std::fs::write(&zip_path, b"existing-archive").unwrap();
 
         let mut fresh_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        let err = SimulationEngine::run(&mut ramp_model("ramp"), &mut fresh_sink).unwrap_err();
+        let err = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut fresh_sink,
+        )
+        .unwrap_err();
         assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
         assert_eq!(std::fs::read(&zip_path).unwrap(), b"existing-archive");
 
         // Remove the pre-existing file; a sink that owns its destination may overwrite on reuse.
         std::fs::remove_file(&zip_path).unwrap();
         let mut owned_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
-        SimulationEngine::run(&mut ramp_model("first"), &mut owned_sink).unwrap();
-        SimulationEngine::run(&mut ramp_model("second"), &mut owned_sink).unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("first"),
+            &SimulationOptions::default(),
+            &mut owned_sink,
+        )
+        .unwrap();
+        SimulationEngine::run(
+            &mut ramp_model("second"),
+            &SimulationOptions::default(),
+            &mut owned_sink,
+        )
+        .unwrap();
 
         let zip_store = crate::ZipZarrStore::open(&zip_path).unwrap();
         let keys = zip_store.list().unwrap();

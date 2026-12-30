@@ -106,6 +106,36 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_port_read_only",
+        HashMap::from([
+            (
+                "en",
+                "Simulation port '%{port}' is read-only in this TLM phase",
+            ),
+            ("zh", "仿真端口“%{port}”在当前 TLM 阶段为只读"),
+            (
+                "de",
+                "Simulationsport '%{port}' ist in dieser TLM-Phase schreibgeschützt",
+            ),
+            (
+                "es",
+                "El puerto de simulación «%{port}» es de solo lectura en esta fase de TLM",
+            ),
+            (
+                "fr",
+                "Le port de simulation « %{port} » est en lecture seule pendant cette phase TLM",
+            ),
+            (
+                "ja",
+                "シミュレーションポート「%{port}」はこの TLM フェーズでは読み取り専用です",
+            ),
+            (
+                "ko",
+                "시뮬레이션 포트 '%{port}'는 이 TLM 단계에서 읽기 전용입니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_port_not_single",
         HashMap::from([
             (
@@ -340,6 +370,39 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis et strictement croissants sur l’intervalle demandé"),
             ("ja", "指定された範囲では、固定時間ステップで有限かつ狭義単調増加のシミュレーション時刻を生成できません"),
             ("ko", "요청된 범위에서는 고정 시간 간격으로 유한하고 엄격히 증가하는 시뮬레이션 시간을 생성할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_interrupted",
+        HashMap::from([
+            ("en", "Simulation interrupted"),
+            ("zh", "仿真已中断"),
+            ("de", "Simulation unterbrochen"),
+            ("es", "Simulación interrumpida"),
+            ("fr", "Simulation interrompue"),
+            ("ja", "シミュレーションが中断されました"),
+            ("ko", "시뮬레이션이 중단되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_worker_spawn_failed",
+        HashMap::from([
+            ("en", "Could not start a simulation worker thread"),
+            ("zh", "无法启动仿真工作线程"),
+            (
+                "de",
+                "Ein Arbeitsthread für die Simulation konnte nicht gestartet werden",
+            ),
+            (
+                "es",
+                "No se pudo iniciar un hilo de trabajo de la simulación",
+            ),
+            ("fr", "Impossible de démarrer un thread de simulation"),
+            (
+                "ja",
+                "シミュレーションのワーカースレッドを起動できませんでした",
+            ),
+            ("ko", "시뮬레이션 작업 스레드를 시작할 수 없습니다"),
         ]),
     );
     translation_map.set_translation_key(

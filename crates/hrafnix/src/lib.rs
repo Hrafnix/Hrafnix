@@ -8,9 +8,12 @@ pub mod diagnostics;
 pub mod new;
 /// Shared project path resolution helpers.
 pub mod project;
+/// Project simulation subcommand.
+pub mod simulate;
 
 use crate::check::CheckArgs;
 use crate::new::NewArgs;
+use crate::simulate::SimulateArgs;
 use clap::{
     Arg, ArgAction, Command, CommandFactory, Parser, Subcommand,
     error::{ContextKind, ContextValue, ErrorKind},
@@ -72,7 +75,7 @@ pub enum Action {
     /// Formats a Hrafnix project.
     Format,
     /// Simulates a Hrafnix project.
-    Simulate,
+    Simulate(SimulateArgs),
 }
 
 /// Determines the help language from the process locale.

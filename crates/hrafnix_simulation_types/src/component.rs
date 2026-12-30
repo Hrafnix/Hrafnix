@@ -2,6 +2,7 @@
 
 use crate::context::{PortData, SimulationContext};
 use crate::traits::{CComponent, PetriNetComponent, QComponent, SignalComponent};
+use hrafnix_domain::port::PortCausality;
 use hrafnix_message::message_collector::MessageCollector;
 
 /// Lightweight classification of a [`SimulationComponent`].
@@ -93,7 +94,27 @@ impl SimulationComponent {
         }
     }
 
+    /// Runs optional second-pass TLM initialization for `C` and `Q` components after all
+    /// components have completed [`Self::initialize`]. No-op for signal and Petri-net components.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if post-initialization fails.
+    pub fn post_initialize(
+        &mut self,
+        context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        match self {
+            Self::Q(component) => component.post_initialize(context, ports),
+            Self::C(component) => component.post_initialize(context, ports),
+            Self::Signal(_) | Self::PetriNet(_) => Ok(()),
+        }
+    }
+
     /// Advances the wrapped component by one simulation time step.
+    ///
+    /// C and Q components may write signal outputs and causal ports matching their phase.
     ///
     /// # Errors
     ///
@@ -104,8 +125,12 @@ impl SimulationComponent {
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         match self {
-            Self::Q(component) => component.simulate_one_timestep(context, ports),
-            Self::C(component) => component.simulate_one_timestep(context, ports),
+            Self::Q(component) => {
+                component.simulate_one_timestep(context, &mut ports.for_tlm_step(PortCausality::Q))
+            }
+            Self::C(component) => {
+                component.simulate_one_timestep(context, &mut ports.for_tlm_step(PortCausality::C))
+            }
             Self::Signal(component) => component.simulate_one_timestep(context, ports),
             Self::PetriNet(component) => component.simulate_one_timestep(context, ports),
         }

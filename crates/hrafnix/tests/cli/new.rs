@@ -1,6 +1,6 @@
 //! Integration tests for the `hrafnix new` subcommand.
 
-use super::common::TempProject;
+use crate::common::TempProject;
 use std::fs;
 use std::process::Command;
 

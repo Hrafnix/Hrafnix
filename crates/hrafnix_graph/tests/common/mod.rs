@@ -32,6 +32,11 @@ impl ProjectDir {
         fs::create_dir(&directory.0).unwrap();
         fs::create_dir(directory.0.join("models")).unwrap();
         fs::create_dir(directory.0.join("components")).unwrap();
+        fs::write(
+            directory.0.join("hrafnix.toml"),
+            "file-version = \"1\"\n\n[package]\nname = \"graph_test\"\nversion = \"0.1.0\"\n",
+        )
+        .unwrap();
         directory
     }
 

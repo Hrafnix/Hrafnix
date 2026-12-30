@@ -55,6 +55,19 @@ pub fn load_simulation_model(
     model_file: &Utf8Path,
 ) -> (Option<SimulationModel>, MessageCollector) {
     let mut diagnostics = MessageCollector::new();
+    match file_cache.read_project_file(root_path) {
+        Ok(project) => {
+            if let Err(errors) = project.file().validate() {
+                diagnostics.extend(errors);
+                return (None, diagnostics);
+            }
+        }
+        Err(error) => {
+            diagnostics.push(error);
+            return (None, diagnostics);
+        }
+    }
+
     let loader = ModelFileLoader::new(file_cache);
     let model_files = match loader.load_model(root_path, model_file) {
         Ok(files) => files,

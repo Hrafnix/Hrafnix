@@ -6,7 +6,8 @@ use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
 use hrafnix_simulation_types::{
-    ComponentPortBindings, NodeKind, SimulationComponentKind, SimulationModel, SimulationNode,
+    ComponentPortBindings, NodeId, NodeKind, SimulationComponentKind, SimulationModel,
+    SimulationNode,
 };
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -19,10 +20,14 @@ pub struct ExecutionPlan {
     /// Loop-breaking signal components (a path-ordered prefix of `signal_components`) whose
     /// state is updated after every component completes a step.
     loop_breaking_components: Vec<ComponentPath>,
-    /// Ordered TLM C-type components.
+    /// TLM C-type components in lifecycle order.
     c_components: Vec<ComponentPath>,
-    /// Ordered TLM Q-type components.
+    /// Dependency-free topological wavefront levels for C-type timesteps.
+    c_levels: Vec<Vec<ComponentPath>>,
+    /// TLM Q-type components in lifecycle order.
     q_components: Vec<ComponentPath>,
+    /// Dependency-free topological wavefront levels for Q-type timesteps.
+    q_levels: Vec<Vec<ComponentPath>>,
     /// Ordered discrete Petri-net components.
     petri_net_components: Vec<ComponentPath>,
     /// Precomputed O(1) port-to-node bindings for each component.
@@ -58,8 +63,10 @@ impl ExecutionPlan {
 
         let (signal_components, loop_breaking_components) =
             sort_bucket(model, &signal_bucket, &mut diagnostics);
-        let (c_components, _) = sort_bucket(model, &c_bucket, &mut diagnostics);
-        let (q_components, _) = sort_bucket(model, &q_bucket, &mut diagnostics);
+        let (c_components, c_levels) =
+            sort_direct_components(model, &c_bucket, Some(PortCausality::C), &mut diagnostics);
+        let (q_components, q_levels) =
+            sort_direct_components(model, &q_bucket, Some(PortCausality::Q), &mut diagnostics);
         let (petri_net_components, _) = sort_bucket(model, &petri_net_bucket, &mut diagnostics);
 
         if diagnostics.has_errors() {
@@ -76,7 +83,9 @@ impl ExecutionPlan {
             signal_components,
             loop_breaking_components,
             c_components,
+            c_levels,
             q_components,
+            q_levels,
             petri_net_components,
             port_bindings,
         })
@@ -95,16 +104,36 @@ impl ExecutionPlan {
         &self.loop_breaking_components
     }
 
-    /// Returns the ordered TLM C-type components.
+    /// Returns TLM C-type components in signal-dependency order for lifecycle hooks.
     #[must_use]
     pub fn c_components(&self) -> &[ComponentPath] {
         &self.c_components
     }
 
-    /// Returns the ordered TLM Q-type components.
+    /// Returns dependency-free topological wavefront levels for TLM C-type components.
+    ///
+    /// Components within the same level can run in parallel with write-back between levels.
+    /// Members of an inferred shared-node cycle run in signal-dependency order, at most one
+    /// member per level.
+    #[must_use]
+    pub fn c_levels(&self) -> &[Vec<ComponentPath>] {
+        &self.c_levels
+    }
+
+    /// Returns TLM Q-type components in signal-dependency order for lifecycle hooks.
     #[must_use]
     pub fn q_components(&self) -> &[ComponentPath] {
         &self.q_components
+    }
+
+    /// Returns dependency-free topological wavefront levels for TLM Q-type components.
+    ///
+    /// Components within the same level can run in parallel with write-back between levels.
+    /// Members of an inferred shared-node cycle run in signal-dependency order, at most one
+    /// member per level.
+    #[must_use]
+    pub fn q_levels(&self) -> &[Vec<ComponentPath>] {
+        &self.q_levels
     }
 
     /// Returns the ordered discrete Petri-net components.
@@ -271,97 +300,65 @@ fn sort_bucket(
 
     let mut sorted = Vec::with_capacity(bucket.len());
     sorted.extend(loop_breakers.iter().cloned());
-    sorted.extend(sort_direct_components(
-        model,
-        &direct_components,
-        diagnostics,
-    ));
+    sorted.extend(sort_direct_components(model, &direct_components, None, diagnostics).0);
     (sorted, loop_breakers)
 }
 
-/// Deterministically topologically sorts direct (non-loop-breaking) components by directional
-/// signal dependencies, reporting any algebraic loops.
+/// Orders direct components by signal dependencies, choosing the first ready path at each step.
+/// For TLM phases, also tries to honor conservative shared-node dependencies and group ready
+/// components into parallel levels.
 fn sort_direct_components(
     model: &SimulationModel,
     direct_components: &[ComponentPath],
+    tlm_phase: Option<PortCausality>,
     diagnostics: &mut MessageCollector,
-) -> Vec<ComponentPath> {
+) -> (Vec<ComponentPath>, Vec<Vec<ComponentPath>>) {
     if direct_components.is_empty() {
-        return Vec::new();
+        return (Vec::new(), Vec::new());
     }
 
-    let members: BTreeSet<&ComponentPath> = direct_components.iter().collect();
     let mut in_degree: BTreeMap<&ComponentPath, usize> =
         direct_components.iter().map(|path| (path, 0)).collect();
     let mut dependents: BTreeMap<&ComponentPath, BTreeSet<&ComponentPath>> = direct_components
         .iter()
         .map(|path| (path, BTreeSet::new()))
         .collect();
-
-    for node in model.nodes() {
-        if !matches!(node.kind(), NodeKind::Signal(_)) || !node.is_shared() {
-            continue;
-        }
-
-        let Some(writer_endpoint) = node
-            .endpoints()
-            .iter()
-            .find(|endpoint| matches!(endpoint.port_type(), PortType::Output(_)))
-        else {
-            continue;
-        };
-
-        let writer = writer_endpoint.component();
-        if !members.contains(writer) {
-            continue;
-        }
-
-        for endpoint in node.endpoints() {
-            if !matches!(
-                endpoint.port_type(),
-                PortType::Input(_) | PortType::InputMulti(_)
-            ) {
+    let mut inferred_edges = BTreeSet::new();
+    for access in bucket_node_accesses(model, direct_components, tlm_phase).values() {
+        for (&writer, writes) in access {
+            if !writes.signal_output && !writes.tlm_write {
                 continue;
             }
-            let reader = endpoint.component();
-            if !members.contains(reader) {
-                continue;
-            }
-            if let Some(writer_dependents) = dependents.get_mut(writer)
-                && writer_dependents.insert(reader)
-                && let Some(degree) = in_degree.get_mut(reader)
-            {
-                *degree = degree.saturating_add(1);
-            }
-        }
-    }
-
-    let mut ready: BTreeSet<&ComponentPath> = in_degree
-        .iter()
-        .filter_map(|(&path, &degree)| (degree == 0).then_some(path))
-        .collect();
-    let mut sorted = Vec::with_capacity(direct_components.len());
-
-    while let Some(current) = ready.pop_first() {
-        sorted.push(current.clone());
-        if let Some(children) = dependents.get(current) {
-            for &child in children {
-                if let Some(degree) = in_degree.get_mut(child) {
-                    *degree = degree.saturating_sub(1);
-                    if *degree == 0 {
-                        ready.insert(child);
+            for (&reader, reads) in access {
+                if writes.signal_output && reads.signal_input {
+                    if let Some(degree) = in_degree.get_mut(reader)
+                        && let Some(children) = dependents.get_mut(writer)
+                        && children.insert(reader)
+                    {
+                        *degree = degree.saturating_add(1);
                     }
+                } else if writes.tlm_write && reader != writer {
+                    inferred_edges.insert((writer, reader));
                 }
             }
         }
     }
 
-    if sorted.len() < direct_components.len() {
+    // Lifecycle hooks can write through ports that are read-only during a TLM timestep.
+    let timestep_in_degree = tlm_phase.map(|_| in_degree.clone());
+    let mut ready = ready_components(&in_degree);
+    let mut lifecycle_order = Vec::with_capacity(direct_components.len());
+    while let Some(current) = ready.pop_first() {
+        lifecycle_order.push(current.clone());
+        release_dependents(current, &dependents, &mut in_degree, &mut ready);
+    }
+
+    if lifecycle_order.len() < direct_components.len() {
         let remaining: Vec<&ComponentPath> = in_degree
             .iter()
             .filter_map(|(&path, &degree)| (degree > 0).then_some(path))
             .collect();
-        for path in cyclic_components(&remaining, &dependents) {
+        for path in cyclic_components(&remaining, &dependents).into_keys() {
             diagnostics.push(
                 MessageBuilder::new(
                     MessageLevel::Error,
@@ -372,19 +369,176 @@ fn sort_direct_components(
                 .build(),
             );
         }
+        return (lifecycle_order, Vec::new());
     }
 
-    sorted
+    let Some(mut in_degree) = timestep_in_degree else {
+        return (lifecycle_order, Vec::new());
+    };
+
+    // An edge also required by a signal dependency must never be removed.
+    inferred_edges.retain(|&(writer, reader)| {
+        if let Some(children) = dependents.get_mut(writer)
+            && children.insert(reader)
+            && let Some(degree) = in_degree.get_mut(reader)
+        {
+            *degree = degree.saturating_add(1);
+            true
+        } else {
+            false
+        }
+    });
+
+    let mut levels = Vec::new();
+    append_ready_levels(&dependents, &mut in_degree, &mut levels);
+    if !in_degree.is_empty() {
+        // Bindings do not identify which fields are read. Use the signal-only serial
+        // order inside each inferred cycle, preserving dependencies between groups.
+        let remaining: Vec<_> = in_degree.keys().copied().collect();
+        let groups = cyclic_components(&remaining, &dependents);
+        for (writer, reader) in inferred_edges {
+            if groups
+                .get(writer)
+                .is_some_and(|id| groups.get(reader) == Some(id))
+                && let Some(children) = dependents.get_mut(writer)
+                && children.remove(reader)
+                && let Some(degree) = in_degree.get_mut(reader)
+            {
+                *degree = degree.saturating_sub(1);
+            }
+        }
+        let mut last_in_group = BTreeMap::new();
+        for path in &lifecycle_order {
+            let Some((&path, &group)) = groups.get_key_value(path) else {
+                continue;
+            };
+            if let Some(previous) = last_in_group.insert(group, path)
+                && let Some(children) = dependents.get_mut(previous)
+                && children.insert(path)
+                && let Some(degree) = in_degree.get_mut(path)
+            {
+                *degree = degree.saturating_add(1);
+            }
+        }
+        append_ready_levels(&dependents, &mut in_degree, &mut levels);
+    }
+
+    debug_assert!(in_degree.is_empty());
+    (lifecycle_order, levels)
 }
 
-/// Returns the path-ordered components of `remaining` that lie on a dependency cycle, using a
+/// A component's bound roles on one node.
+#[derive(Default)]
+struct NodeAccess {
+    /// Whether it reads a directional signal input.
+    signal_input: bool,
+    /// Whether it writes a directional signal output.
+    signal_output: bool,
+    /// Whether it can write the node during the current TLM phase.
+    tlm_write: bool,
+}
+
+/// Access to each node, grouped by component.
+type BucketNodeAccesses<'a> = BTreeMap<NodeId, BTreeMap<&'a ComponentPath, NodeAccess>>;
+
+/// Indexes the runtime bindings used by both lifecycle calls and timestep workspaces.
+fn bucket_node_accesses<'a>(
+    model: &SimulationModel,
+    components: &'a [ComponentPath],
+    tlm_phase: Option<PortCausality>,
+) -> BucketNodeAccesses<'a> {
+    let mut accesses = BucketNodeAccesses::new();
+    for path in components {
+        let Some(bindings) = model.port_bindings().get(path) else {
+            continue;
+        };
+        let mut record_access = |node_id: NodeId, port_type: PortType| {
+            let Some(node) = model.nodes().get(node_id.index()) else {
+                return;
+            };
+            let is_signal = matches!(node.kind(), NodeKind::Signal(_));
+            if !is_signal && tlm_phase.is_none() {
+                return;
+            }
+            let access = accesses
+                .entry(node_id)
+                .or_default()
+                .entry(path)
+                .or_default();
+            access.signal_input |=
+                is_signal && matches!(port_type, PortType::Input(_) | PortType::InputMulti(_));
+            access.signal_output |= is_signal && matches!(port_type, PortType::Output(_));
+            access.tlm_write |=
+                tlm_phase.is_some_and(|phase| port_type.is_writable_in_tlm_phase(phase));
+        };
+        for binding in bindings.single_ports() {
+            record_access(binding.node_id(), binding.port_type());
+        }
+        for binding in bindings.multi_ports() {
+            for &node_id in binding.node_ids() {
+                record_access(node_id, binding.port_type());
+            }
+        }
+    }
+
+    accesses
+}
+
+/// Returns the components whose dependencies have all been satisfied.
+fn ready_components<'a>(
+    in_degree: &BTreeMap<&'a ComponentPath, usize>,
+) -> BTreeSet<&'a ComponentPath> {
+    in_degree
+        .iter()
+        .filter_map(|(&path, &degree)| (degree == 0).then_some(path))
+        .collect()
+}
+
+/// Appends wavefront levels, leaving only blocked components in `in_degree`.
+fn append_ready_levels<'a>(
+    dependents: &BTreeMap<&'a ComponentPath, BTreeSet<&'a ComponentPath>>,
+    in_degree: &mut BTreeMap<&'a ComponentPath, usize>,
+    levels: &mut Vec<Vec<ComponentPath>>,
+) {
+    let mut ready = ready_components(in_degree);
+    while !ready.is_empty() {
+        let mut level = Vec::with_capacity(ready.len());
+        for current in std::mem::take(&mut ready) {
+            level.push(current.clone());
+            release_dependents(current, dependents, in_degree, &mut ready);
+            in_degree.remove(current);
+        }
+        levels.push(level);
+    }
+}
+
+/// Marks the current dependency as satisfied and queues newly ready components.
+fn release_dependents<'a>(
+    current: &'a ComponentPath,
+    dependents: &BTreeMap<&'a ComponentPath, BTreeSet<&'a ComponentPath>>,
+    in_degree: &mut BTreeMap<&'a ComponentPath, usize>,
+    ready: &mut BTreeSet<&'a ComponentPath>,
+) {
+    if let Some(children) = dependents.get(current) {
+        for &child in children {
+            if let Some(degree) = in_degree.get_mut(child) {
+                *degree = degree.saturating_sub(1);
+                if *degree == 0 {
+                    ready.insert(child);
+                }
+            }
+        }
+    }
+}
+
+/// Groups the path-ordered components of `remaining` that lie on a dependency cycle, using a
 /// single linear-time strongly connected component pass (iterative Tarjan) over edges restricted
 /// to `remaining`. Components merely downstream of an algebraic loop are excluded: only members
 /// of multi-component SCCs and single components with a self-loop are reported.
 fn cyclic_components<'a>(
     remaining: &[&'a ComponentPath],
     dependents: &BTreeMap<&'a ComponentPath, BTreeSet<&'a ComponentPath>>,
-) -> Vec<&'a ComponentPath> {
+) -> BTreeMap<&'a ComponentPath, usize> {
     let index_of: BTreeMap<&ComponentPath, usize> = remaining
         .iter()
         .enumerate()
@@ -474,7 +628,7 @@ fn cyclic_components<'a>(
             if members.len() > 1 || vertex_edges.contains(&vertex) {
                 for member in members {
                     if let Some(state) = states.get_mut(member) {
-                        state.cyclic = true;
+                        state.cycle_group = Some(vertex);
                     }
                 }
             }
@@ -484,7 +638,7 @@ fn cyclic_components<'a>(
     remaining
         .iter()
         .zip(states)
-        .filter_map(|(&path, state)| state.cyclic.then_some(path))
+        .filter_map(|(&path, state)| state.cycle_group.map(|group| (path, group)))
         .collect()
 }
 
@@ -497,8 +651,8 @@ struct TarjanState {
     low_link: usize,
     /// Whether the vertex is on the SCC stack.
     on_stack: bool,
-    /// Whether the vertex belongs to a dependency cycle.
-    cyclic: bool,
+    /// Root vertex of this component's dependency cycle, if any.
+    cycle_group: Option<usize>,
 }
 
 /// Marks `vertex` discovered and pushes it onto the SCC and DFS stacks.
@@ -536,6 +690,7 @@ mod tests {
     use hrafnix_simulation_types::{
         CComponent, ComponentPortBindings, PetriNetComponent, PortData, QComponent,
         SignalComponent, SimulationComponent, SimulationContext, SimulationEndpoint,
+        SinglePortBinding,
     };
 
     #[derive(Debug)]
@@ -1080,5 +1235,286 @@ mod tests {
                 "simulation_bidirectional_signal_unsupported",
             ]
         );
+    }
+
+    #[test]
+    fn petri_net_order_prioritizes_newly_ready_paths() {
+        let a = path("alpha");
+        let b = path("beta");
+        let c = path("gamma");
+        let model = build_model(
+            vec![
+                (a.clone(), SimulationComponent::from_petri_net(DummyPetri)),
+                (b.clone(), SimulationComponent::from_petri_net(DummyPetri)),
+                (c.clone(), SimulationComponent::from_petri_net(DummyPetri)),
+            ],
+            vec![
+                signal_node(&a, &b),
+                SimulationNode::new(
+                    NodeKind::PetriNet,
+                    vec![
+                        SimulationEndpoint::new(
+                            b.clone(),
+                            port("pn"),
+                            None,
+                            PortType::PetriNet(PortCausality::C),
+                        ),
+                        SimulationEndpoint::new(
+                            c.clone(),
+                            port("pn"),
+                            None,
+                            PortType::PetriNet(PortCausality::Q),
+                        ),
+                    ],
+                ),
+            ],
+        );
+
+        let plan = ExecutionPlan::build(&model).unwrap();
+        assert_eq!(plan.petri_net_components(), &[a, b, c]);
+    }
+
+    #[test]
+    fn tlm_power_read_cycle_preserves_dependencies_outside_the_cycle() {
+        let reader = path("reader");
+        let writer = path("writer");
+        let volume = path("volume");
+        let independent = path("independent");
+        let observer = path("early_observer");
+        let other_observer = path("other_observer");
+        let kind = PowerKind::Hydraulic;
+        let model = build_model(
+            vec![
+                (reader.clone(), SimulationComponent::from_q(DummyQ)),
+                (writer.clone(), SimulationComponent::from_q(DummyQ)),
+                (volume.clone(), SimulationComponent::from_c(DummyC)),
+                (independent.clone(), SimulationComponent::from_q(DummyQ)),
+                (observer.clone(), SimulationComponent::from_q(DummyQ)),
+                (other_observer.clone(), SimulationComponent::from_q(DummyQ)),
+            ],
+            vec![
+                signal_node(&reader, &writer),
+                SimulationNode::new(
+                    NodeKind::Power(kind),
+                    vec![
+                        SimulationEndpoint::new(
+                            volume,
+                            port("p"),
+                            None,
+                            PortType::Power(kind, PortCausality::C),
+                        ),
+                        SimulationEndpoint::new(
+                            writer.clone(),
+                            port("p"),
+                            None,
+                            PortType::Power(kind, PortCausality::Q),
+                        ),
+                        SimulationEndpoint::new(
+                            reader.clone(),
+                            port("obs"),
+                            None,
+                            PortType::PowerRead(kind),
+                        ),
+                        SimulationEndpoint::new(
+                            observer.clone(),
+                            port("obs"),
+                            None,
+                            PortType::PowerRead(kind),
+                        ),
+                        SimulationEndpoint::new(
+                            other_observer.clone(),
+                            port("obs"),
+                            None,
+                            PortType::PowerRead(kind),
+                        ),
+                    ],
+                ),
+            ],
+        );
+
+        let plan = ExecutionPlan::build(&model).unwrap();
+        assert_eq!(
+            plan.q_levels(),
+            &[
+                vec![independent],
+                vec![reader],
+                vec![writer],
+                vec![observer, other_observer],
+            ]
+        );
+    }
+
+    #[test]
+    fn tlm_inferred_cycle_preserves_writer_before_signal_gated_reader() {
+        let reader = path("alpha_reader");
+        let writer = path("beta_writer");
+        let gate = path("zeta_gate");
+        let kind = PowerKind::Hydraulic;
+        let power_node = |source: &ComponentPath, observer: &ComponentPath| {
+            SimulationNode::new(
+                NodeKind::Power(kind),
+                vec![
+                    SimulationEndpoint::new(
+                        source.clone(),
+                        port("power"),
+                        None,
+                        PortType::Power(kind, PortCausality::Q),
+                    ),
+                    SimulationEndpoint::new(
+                        observer.clone(),
+                        port("obs"),
+                        None,
+                        PortType::PowerRead(kind),
+                    ),
+                ],
+            )
+        };
+        let model = build_model(
+            vec![
+                (reader.clone(), SimulationComponent::from_q(DummyQ)),
+                (writer.clone(), SimulationComponent::from_q(DummyQ)),
+                (gate.clone(), SimulationComponent::from_q(DummyQ)),
+            ],
+            vec![
+                signal_node(&gate, &reader),
+                power_node(&writer, &reader),
+                power_node(&reader, &writer),
+            ],
+        );
+
+        let plan = ExecutionPlan::build(&model).unwrap();
+        assert_eq!(plan.q_levels(), &[vec![gate], vec![writer], vec![reader]]);
+    }
+
+    #[test]
+    fn tlm_cycle_preserves_signal_dependency_present_only_in_runtime_bindings() {
+        let reader = path("alpha_reader");
+        let writer = path("zeta_writer");
+        let signal = SignalKind::Scalar;
+        let power = PowerKind::Hydraulic;
+        let nodes = vec![
+            SimulationNode::new(
+                NodeKind::Signal(signal),
+                vec![SimulationEndpoint::new(
+                    writer.clone(),
+                    port("out"),
+                    None,
+                    PortType::Output(signal),
+                )],
+            ),
+            SimulationNode::new(
+                NodeKind::Power(power),
+                vec![
+                    SimulationEndpoint::new(
+                        reader.clone(),
+                        port("power"),
+                        None,
+                        PortType::Power(power, PortCausality::Q),
+                    ),
+                    SimulationEndpoint::new(
+                        writer.clone(),
+                        port("obs"),
+                        None,
+                        PortType::PowerRead(power),
+                    ),
+                ],
+            ),
+        ];
+        let mut bindings = ComponentPortBindings::from_nodes(&nodes);
+        bindings
+            .get_mut(&reader)
+            .unwrap()
+            .push_single_port(SinglePortBinding::new(
+                port("in"),
+                NodeId::new(0),
+                PortType::Input(signal),
+                true,
+            ));
+        let model = SimulationModel::new(
+            "Runtime signal dependency".into(),
+            ExpressionEngine::new().globals().clone(),
+            BTreeMap::from([
+                (reader.clone(), SimulationComponent::from_q(DummyQ)),
+                (writer.clone(), SimulationComponent::from_q(DummyQ)),
+            ]),
+            nodes,
+            bindings,
+        );
+
+        let plan = ExecutionPlan::build(&model).unwrap();
+        assert_eq!(plan.q_components(), &[writer.clone(), reader.clone()]);
+        assert_eq!(plan.q_levels(), &[vec![writer], vec![reader]]);
+    }
+
+    #[test]
+    fn tlm_levels_order_same_phase_node_reads_after_writes() {
+        let q_observer = path("observer_q");
+        let q_writer = path("writer_q");
+        let c_observer = path("observer_c");
+        let c_writer = path("writer_c");
+
+        let model = build_model(
+            vec![
+                (q_observer.clone(), SimulationComponent::from_q(DummyQ)),
+                (q_writer.clone(), SimulationComponent::from_q(DummyQ)),
+                (c_observer.clone(), SimulationComponent::from_c(DummyC)),
+                (c_writer.clone(), SimulationComponent::from_c(DummyC)),
+            ],
+            vec![
+                SimulationNode::new(
+                    NodeKind::Power(PowerKind::Hydraulic),
+                    vec![
+                        SimulationEndpoint::new(
+                            q_writer.clone(),
+                            port("p"),
+                            None,
+                            PortType::Power(PowerKind::Hydraulic, PortCausality::Q),
+                        ),
+                        // Self-observation on the same node must not create a cycle.
+                        SimulationEndpoint::new(
+                            q_writer.clone(),
+                            port("self_obs"),
+                            None,
+                            PortType::PowerRead(PowerKind::Hydraulic),
+                        ),
+                        SimulationEndpoint::new(
+                            q_observer.clone(),
+                            port("obs"),
+                            None,
+                            PortType::PowerRead(PowerKind::Hydraulic),
+                        ),
+                    ],
+                ),
+                SimulationNode::new(
+                    NodeKind::PetriNet,
+                    vec![
+                        SimulationEndpoint::new(
+                            c_writer.clone(),
+                            port("p"),
+                            None,
+                            PortType::PetriNet(PortCausality::C),
+                        ),
+                        SimulationEndpoint::new(
+                            c_observer.clone(),
+                            port("obs"),
+                            None,
+                            PortType::PetriNet(PortCausality::Q),
+                        ),
+                    ],
+                ),
+            ],
+        );
+
+        let plan = ExecutionPlan::build(&model).unwrap();
+        assert_eq!(
+            plan.q_levels(),
+            &[vec![q_writer.clone()], vec![q_observer.clone()]]
+        );
+        assert_eq!(plan.q_components(), &[q_observer, q_writer]);
+        assert_eq!(
+            plan.c_levels(),
+            &[vec![c_writer.clone()], vec![c_observer.clone()]]
+        );
+        assert_eq!(plan.c_components(), &[c_observer, c_writer]);
     }
 }

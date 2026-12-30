@@ -1,6 +1,7 @@
 //! Typed runtime storage for shared simulation nodes across signal, power (TLM), and Petri-net domains.
 
 use hrafnix_domain::port::{PortType, PowerKind, SignalKind};
+use std::sync::Arc;
 
 /// Dense identifier referencing a runtime [`NodeData`] slot in a simulation's node store.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
@@ -62,7 +63,7 @@ impl NodeKind {
 
     /// Constructs default-initialized [`NodeData`] for this node kind.
     #[must_use]
-    pub const fn default_data(self) -> NodeData {
+    pub fn default_data(self) -> NodeData {
         NodeData::from_kind(self)
     }
 }
@@ -496,8 +497,8 @@ pub enum NodeData {
     Signal2D([f64; 2]),
     /// A fixed 3D floating-point signal.
     Signal3D([f64; 3]),
-    /// A dynamically sized N-dimensional floating-point signal.
-    SignalND(Vec<f64>),
+    /// A dynamically sized N-dimensional floating-point signal with copy-on-write storage.
+    SignalND(Arc<Vec<f64>>),
     /// A hydraulic TLM power node.
     Hydraulic(HydraulicNodeData),
     /// A temperature-aware hydraulic TLM power node.
@@ -519,12 +520,12 @@ pub enum NodeData {
 impl NodeData {
     /// Creates default-initialized runtime storage for `kind`.
     #[must_use]
-    pub const fn from_kind(kind: NodeKind) -> Self {
+    pub fn from_kind(kind: NodeKind) -> Self {
         match kind {
             NodeKind::Signal(SignalKind::Scalar) => Self::SignalScalar(0.0),
             NodeKind::Signal(SignalKind::TwoDimensional) => Self::Signal2D([0.0; 2]),
             NodeKind::Signal(SignalKind::ThreeDimensional) => Self::Signal3D([0.0; 3]),
-            NodeKind::Signal(SignalKind::NDimensional) => Self::SignalND(Vec::new()),
+            NodeKind::Signal(SignalKind::NDimensional) => Self::SignalND(Arc::default()),
             NodeKind::Power(PowerKind::Hydraulic) => Self::Hydraulic(HydraulicNodeData::new()),
             NodeKind::Power(PowerKind::HydraulicTemperature) => {
                 Self::HydraulicTemperature(HydraulicTemperatureNodeData::new())
@@ -585,7 +586,7 @@ impl NodeData {
 
     /// Returns the number of scalar `f64` values emitted by [`Self::append_field_values`].
     #[must_use]
-    pub const fn field_count(&self) -> usize {
+    pub fn field_count(&self) -> usize {
         match self {
             Self::SignalScalar(_) => SIGNAL_SCALAR_FIELDS.len(),
             Self::Signal2D(_) => SIGNAL_2D_FIELDS.len(),
@@ -744,7 +745,7 @@ mod tests {
             let mut data = kind.default_data();
             assert_eq!(data.kind(), kind);
             if let NodeData::SignalND(ref mut values) = data {
-                values.extend_from_slice(&[1.0, 2.0, 3.0, 4.0]);
+                Arc::make_mut(values).extend_from_slice(&[1.0, 2.0, 3.0, 4.0]);
             }
 
             let mut out = Vec::new();

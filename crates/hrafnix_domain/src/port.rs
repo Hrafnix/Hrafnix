@@ -94,6 +94,17 @@ impl PortType {
         }
     }
 
+    /// Returns whether a component can write through this port during its TLM phase.
+    #[must_use]
+    pub const fn is_writable_in_tlm_phase(self, phase: PortCausality) -> bool {
+        matches!(self, Self::Output(_) | Self::BidirectionalSignal(_))
+            || matches!(
+                (self.causality(), phase),
+                (Some(PortCausality::C), PortCausality::C)
+                    | (Some(PortCausality::Q), PortCausality::Q)
+            )
+    }
+
     /// Returns the stable string representation of this connection's role.
     ///
     /// `unknown` is reserved for the temporary placeholder, not saved files.

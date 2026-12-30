@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 356] = [
+const TRANSLATION_KEYS: [&str; 370] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -57,6 +57,9 @@ const TRANSLATION_KEYS: [&str; 356] = [
     "built_in_registry_lookup_table_2d_invalid_grid",
     "built_in_registry_lookup_table_3d_invalid_grid",
     "built_in_registry_simulation_not_implemented",
+    "built_in_registry_parameter_missing",
+    "built_in_registry_parameter_invalid_type",
+    "built_in_registry_simulation_non_finite",
     "datastore_index_not_found",
     "datastore_key_conflict",
     "datastore_key_not_found",
@@ -318,6 +321,14 @@ const TRANSLATION_KEYS: [&str; 356] = [
     "hrafnix_new_path",
     "hrafnix_options",
     "hrafnix_simulate",
+    "hrafnix_simulate_completed",
+    "hrafnix_simulate_model",
+    "hrafnix_simulate_path",
+    "hrafnix_simulate_print_result_path",
+    "hrafnix_simulate_interrupt_handler_failed",
+    "hrafnix_simulate_result_path_line_break",
+    "hrafnix_simulate_single_file",
+    "hrafnix_simulate_threads",
     "hrafnix_supported_languages",
     "hrafnix_tip",
     "hrafnix_usage",
@@ -350,10 +361,13 @@ const TRANSLATION_KEYS: [&str; 356] = [
     "simulation_port_invalid_subport",
     "simulation_port_not_multi",
     "simulation_port_not_single",
+    "simulation_port_read_only",
     "simulation_port_unknown",
     "simulation_port_unknown_type",
     "simulation_power_node_invalid_causality",
     "simulation_signal_multiple_writers",
+    "simulation_interrupted",
+    "simulation_worker_spawn_failed",
     "simulation_zarr_archive_write",
     "simulation_zarr_array_create",
     "simulation_zarr_chunk_write",

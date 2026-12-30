@@ -9,13 +9,19 @@ publish.workspace = true
 [dependencies]
 camino.workspace = true
 clap.workspace = true
+ctrlc = { workspace = true, features = ["termination"] }
 hrafnix_common.workspace = true
 hrafnix_files.workspace = true
 hrafnix_graph.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
+hrafnix_simulation.workspace = true
 hrafnix_translation.workspace = true
+
+[dev-dependencies]
+libm.workspace = true
+zarrs.workspace = true
 
 [lints]
 workspace = true
