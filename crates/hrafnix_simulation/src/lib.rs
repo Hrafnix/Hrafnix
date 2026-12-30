@@ -49,4 +49,4 @@ pub use zarr_sink::{
 };
 pub use zarrs::filesystem::FilesystemStore;
 pub use zarrs::storage::store::MemoryStore;
-pub use zip_store::{ZipZarrStore, write_store_to_zip};
+pub use zip_store::{ZipZarrStore, replace_file, write_store_to_zip};

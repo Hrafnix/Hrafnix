@@ -102,9 +102,46 @@ pub fn write_store_to_zip<S: ReadableStorageTraits + ListableStorageTraits + ?Si
     write_store_to_zip_unless_interrupted(store, zip_path, true, || false).map(|_| ())
 }
 
+/// Atomically replaces `destination` with `source`, preserving `destination` on failure.
+///
+/// Uses `rename(2)` on Unix and [`std::fs::rename`] on Windows (never deleting `destination`
+/// before the rename succeeds). On Windows, if `destination` has the read-only attribute set,
+/// clears read-only to allow replacement and restores it if the retry still fails.
+///
+/// # Errors
+///
+/// Returns an [`io::Error`] if the file cannot be moved into place.
+pub fn replace_file(source: &Path, destination: &Path) -> io::Result<()> {
+    match std::fs::rename(source, destination) {
+        Ok(()) => Ok(()),
+        #[cfg(windows)]
+        Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
+            if let Ok(meta) = std::fs::metadata(destination)
+                && meta.permissions().readonly()
+            {
+                let mut writable = meta.permissions();
+                writable.set_readonly(false);
+                if std::fs::set_permissions(destination, writable).is_ok() {
+                    return match std::fs::rename(source, destination) {
+                        Ok(()) => Ok(()),
+                        Err(retry_err) => {
+                            let mut readonly = meta.permissions();
+                            readonly.set_readonly(true);
+                            drop(std::fs::set_permissions(destination, readonly));
+                            Err(retry_err)
+                        }
+                    };
+                }
+            }
+            Err(err)
+        }
+        Err(err) => Err(err),
+    }
+}
+
 /// Returns `false` if interrupted before publishing the archive.
 ///
-/// First publication uses an atomic hard link. Intentional replacement uses rename.
+/// First publication uses an atomic hard link. Intentional replacement uses [`replace_file`].
 pub(crate) fn write_store_to_zip_unless_interrupted<
     S: ReadableStorageTraits + ListableStorageTraits + ?Sized,
 >(
@@ -138,7 +175,7 @@ pub(crate) fn write_store_to_zip_unless_interrupted<
     }
 
     let result = if replace_existing {
-        std::fs::rename(&temp_path, zip_path)
+        replace_file(&temp_path, zip_path)
     } else {
         std::fs::hard_link(&temp_path, zip_path)
     };

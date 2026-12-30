@@ -10,10 +10,13 @@ pub mod new;
 pub mod project;
 /// Project simulation subcommand.
 pub mod simulate;
+/// Project baseline testing subcommand.
+pub mod test;
 
 use crate::check::CheckArgs;
 use crate::new::NewArgs;
 use crate::simulate::SimulateArgs;
+use crate::test::TestArgs;
 use clap::{
     Arg, ArgAction, Command, CommandFactory, Parser, Subcommand,
     error::{ContextKind, ContextValue, ErrorKind},
@@ -76,6 +79,8 @@ pub enum Action {
     Format,
     /// Simulates a Hrafnix project.
     Simulate(SimulateArgs),
+    /// Runs project tests against saved baselines.
+    Test(TestArgs),
 }
 
 /// Determines the help language from the process locale.

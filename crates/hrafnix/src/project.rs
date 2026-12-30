@@ -1,7 +1,7 @@
 //! Shared project path resolution and discovery helpers for CLI subcommands.
 
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_common::paths::get_models_dir;
+use hrafnix_common::paths::{get_models_dir, get_tests_dir};
 use hrafnix_message::{
     message::{Message, MessageBuilder, MessageCategory, MessageLevel},
     message_collector::MessageCollector,
@@ -59,6 +59,55 @@ pub fn discover_model_files(
         };
         let path = entry.path();
         if path.extension().is_none_or(|ext| ext != "hxm") {
+            continue;
+        }
+        match fs::metadata(&path) {
+            Ok(metadata) if !metadata.is_file() => continue,
+            Ok(_) => {}
+            Err(error) => {
+                diagnostics.push(io_error(&path.to_string_lossy(), &error));
+                continue;
+            }
+        }
+        match Utf8PathBuf::from_path_buf(path) {
+            Ok(utf8_path) => files.push(utf8_path),
+            Err(non_utf8) => diagnostics.push(invalid_utf8_path_error(&non_utf8)),
+        }
+    }
+
+    files.sort();
+    files
+}
+
+/// Discovers `.toml` test specification files directly under `<root>/tests`, sorted by path.
+///
+/// A missing `tests/` directory is treated as having no tests. Directory or entry
+/// I/O errors and non-UTF-8 `.toml` paths are recorded in `diagnostics`.
+pub fn discover_test_files(
+    root: &Utf8Path,
+    diagnostics: &mut MessageCollector,
+) -> Vec<Utf8PathBuf> {
+    let tests_dir = get_tests_dir(root);
+    let entries = match fs::read_dir(&tests_dir) {
+        Ok(entries) => entries,
+        Err(error) if error.kind() == ErrorKind::NotFound => return Vec::new(),
+        Err(error) => {
+            diagnostics.push(io_error(tests_dir.as_str(), &error));
+            return Vec::new();
+        }
+    };
+
+    let mut files = Vec::new();
+    for entry in entries {
+        let entry = match entry {
+            Ok(entry) => entry,
+            Err(error) => {
+                diagnostics.push(io_error(tests_dir.as_str(), &error));
+                continue;
+            }
+        };
+        let path = entry.path();
+        if path.extension().is_none_or(|ext| ext != "toml") {
             continue;
         }
         match fs::metadata(&path) {
