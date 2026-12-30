@@ -28,10 +28,37 @@ pub fn verify_model_document_expressions(
     ParameterObjectComputedData,
     VariableObjectComputedData,
 )> {
+    let default_parameters = ParameterObjectFrozen::new(parameter_definition.clone());
+    verify_model_document_expressions_with_parameters(
+        &default_parameters,
+        variable_definition,
+        constraint_definition,
+        global_settings,
+        diagnostics,
+    )
+}
+
+/// Evaluates explicit model parameter values, variables, global settings, and declarative
+/// constraints in dependency order.
+///
+/// Returns `None` if parameter, variable, or global-setting evaluation produces errors;
+/// constraint diagnostics are appended to `diagnostics` without suppressing the returned state.
+#[must_use]
+pub fn verify_model_document_expressions_with_parameters(
+    parameters: &ParameterObjectFrozen,
+    variable_definition: &VariableObjectDefinition,
+    constraint_definition: &ConstraintObjectDefinition,
+    global_settings: &GlobalObjectFrozen,
+    diagnostics: &mut MessageCollector,
+) -> Option<(
+    ExpressionEngine,
+    ParameterObjectComputedData,
+    VariableObjectComputedData,
+)> {
     let mut engine = ExpressionEngine::new();
-    let (parameters, variables) = evaluate_document_parameters_and_variables(
+    let (parameters, variables) = evaluate_document_parameters_and_variables_frozen(
         &engine,
-        parameter_definition,
+        parameters,
         variable_definition,
         diagnostics,
     )?;
@@ -105,8 +132,24 @@ fn evaluate_document_parameters_and_variables(
     variable_definition: &VariableObjectDefinition,
     diagnostics: &mut MessageCollector,
 ) -> Option<(ParameterObjectComputedData, VariableObjectComputedData)> {
-    let parameters =
-        ParameterObjectInputData::new(&ParameterObjectFrozen::new(parameter_definition.clone()));
+    let frozen = ParameterObjectFrozen::new(parameter_definition.clone());
+    evaluate_document_parameters_and_variables_frozen(
+        engine,
+        &frozen,
+        variable_definition,
+        diagnostics,
+    )
+}
+
+/// Evaluates an explicit frozen parameter object and variable definition in dependency order.
+#[must_use]
+fn evaluate_document_parameters_and_variables_frozen(
+    engine: &ExpressionEngine,
+    parameters_frozen: &ParameterObjectFrozen,
+    variable_definition: &VariableObjectDefinition,
+    diagnostics: &mut MessageCollector,
+) -> Option<(ParameterObjectComputedData, VariableObjectComputedData)> {
+    let parameters = ParameterObjectInputData::new(parameters_frozen);
     let (parameters, messages) = engine.evaluate_parameters(&parameters);
     if extend_messages(diagnostics, messages) {
         return None;

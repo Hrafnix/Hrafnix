@@ -1662,4 +1662,67 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("ko", "테이블 단위 수 %{units}이(가) 열 수 %{columns}와(과) 일치하지 않습니다"),
         ]),
     );
+    translation_map.set_translation_key(
+        "files_parameter_override_invalid_value",
+        HashMap::from([
+            ("en", "Invalid override value for parameter '%{key}'"),
+            ("zh", "参数“%{key}”的覆盖值无效"),
+            (
+                "de",
+                "Ungültiger Überschreibungswert für Parameter '%{key}'",
+            ),
+            (
+                "es",
+                "Valor de anulación no válido para el parámetro '%{key}'",
+            ),
+            (
+                "fr",
+                "Valeur de remplacement non valide pour le paramètre '%{key}'",
+            ),
+            ("ja", "パラメーター '%{key}' の上書き値が無効です"),
+            ("ko", "매개변수 '%{key}'의 재정의 값이 잘못되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_parameter_override_unknown",
+        HashMap::from([
+            (
+                "en",
+                "Unknown model parameter '%{key}' in parameter override",
+            ),
+            ("zh", "参数覆盖中存在未知模型参数“%{key}”"),
+            (
+                "de",
+                "Unbekannter Modellparameter '%{key}' in Parameterüberschreibung",
+            ),
+            (
+                "es",
+                "Parámetro de modelo desconocido '%{key}' en la anulación de parámetro",
+            ),
+            (
+                "fr",
+                "Paramètre de modèle inconnu '%{key}' dans le remplacement de paramètre",
+            ),
+            (
+                "ja",
+                "パラメーター上書きに不明なモデルパラメーター '%{key}' があります",
+            ),
+            (
+                "ko",
+                "매개변수 재정의에 알 수 없는 모델 매개변수 '%{key}'이(가) 있습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_parameter_override_type_mismatch",
+        HashMap::from([
+            ("en", "Override value for parameter '%{key}' does not match the model parameter type"),
+            ("zh", "参数“%{key}”的覆盖值与模型参数类型不匹配"),
+            ("de", "Der Überschreibungswert für Parameter '%{key}' entspricht nicht dem Modellparametertyp"),
+            ("es", "El valor de anulación del parámetro '%{key}' no coincide con el tipo de parámetro del modelo"),
+            ("fr", "La valeur de remplacement du paramètre '%{key}' ne correspond pas au type du paramètre du modèle"),
+            ("ja", "パラメーター '%{key}' の上書き値がモデルパラメーターの型と一致しません"),
+            ("ko", "매개변수 '%{key}'의 재정의 값이 모델 매개변수 유형과 일치하지 않습니다"),
+        ]),
+    );
 }

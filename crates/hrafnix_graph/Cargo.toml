@@ -23,6 +23,7 @@ hrafnix_simulation_types.workspace = true
 hrafnix_validation.workspace = true
 
 [dev-dependencies]
+hrafnix_units.workspace = true
 serde_json.workspace = true
 
 [lints]

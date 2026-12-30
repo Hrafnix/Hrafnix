@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 370] = [
+const TRANSLATION_KEYS: [&str; 373] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -289,6 +289,9 @@ const TRANSLATION_KEYS: [&str; 370] = [
     "files_requires_newer_hrafnix",
     "files_table_default_row_width",
     "files_table_unit_count_mismatch",
+    "files_parameter_override_invalid_value",
+    "files_parameter_override_type_mismatch",
+    "files_parameter_override_unknown",
     "files_toml_parse",
     "files_toml_serialization",
     "files_unknown_port_type",
