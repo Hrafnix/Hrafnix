@@ -51,6 +51,8 @@ pub const SIMULATION_RESULTS_DIR: &str = "simulation";
 pub const BATCH_RESULTS_DIR: &str = "batch";
 /// Subdirectory under `results/` for `hrafnix test` runs (`results/test/`).
 pub const TEST_RESULTS_DIR: &str = "test";
+/// Subdirectory under `results/` for `hrafnix monte-carlo` runs (`results/monte_carlo/`).
+pub const MONTE_CARLO_RESULTS_DIR: &str = "monte_carlo";
 
 /// Category subdirectory under a project's `results/` directory.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -61,6 +63,8 @@ pub enum ResultsCategory {
     Batch,
     /// `hrafnix test` runs (`results/test/`).
     Test,
+    /// `hrafnix monte-carlo` runs (`results/monte_carlo/`).
+    MonteCarlo,
 }
 
 impl ResultsCategory {
@@ -71,6 +75,7 @@ impl ResultsCategory {
             Self::Simulation => SIMULATION_RESULTS_DIR,
             Self::Batch => BATCH_RESULTS_DIR,
             Self::Test => TEST_RESULTS_DIR,
+            Self::MonteCarlo => MONTE_CARLO_RESULTS_DIR,
         }
     }
 }

@@ -16,6 +16,8 @@ const MODELS_DIR: &str = "models";
 const TESTS_DIR: &str = "tests";
 /// Subdirectory under `tests/` holding baseline `.hxrc` archives (`<project>/tests/baselines`).
 const TEST_BASELINES_DIR: &str = "baselines";
+/// Directory name holding Monte Carlo `.toml` files (`<project>/monte_carlo`).
+const MONTE_CARLO_DIR: &str = "monte_carlo";
 /// File name holding project configuration (`<project>/hrafnix.toml`).
 const MANIFEST_FILE: &str = "hrafnix.toml";
 
@@ -162,6 +164,35 @@ pub fn get_test_baseline_path(
     }
 }
 
+/// Returns the project Monte Carlo specifications directory (`<project>/monte_carlo`).
+#[must_use]
+pub fn get_monte_carlo_dir(project_path: &Utf8Path) -> Utf8PathBuf {
+    project_path.join(MONTE_CARLO_DIR)
+}
+
+/// Returns the project-relative path for a Monte Carlo file (`monte_carlo/<file_name>`).
+#[must_use]
+pub fn get_monte_carlo_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{MONTE_CARLO_DIR}/{file_name}"))
+}
+
+/// Returns Monte Carlo `.toml` files directly in `<project>/monte_carlo`, sorted by path.
+#[must_use]
+pub fn get_monte_carlo_files(project_path: &Utf8Path) -> Vec<Utf8PathBuf> {
+    let dir = get_monte_carlo_dir(project_path);
+    let Ok(entries) = dir.read_dir() else {
+        return Vec::new();
+    };
+
+    let mut files: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "toml"))
+        .filter_map(|path| Utf8PathBuf::from_path_buf(path).ok())
+        .collect();
+    files.sort();
+    files
+}
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
