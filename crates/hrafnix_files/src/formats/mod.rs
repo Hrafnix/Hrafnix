@@ -321,6 +321,8 @@
 pub mod component;
 /// Model file reading and writing.
 pub mod model;
+/// Project Monte Carlo specification reading and writing.
+pub mod monte_carlo;
 /// Project TOML manifest reading and writing.
 pub mod project;
 /// Project test specification reading and writing.

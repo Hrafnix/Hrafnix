@@ -101,6 +101,8 @@ pub mod interface_component;
 pub mod metadata_general;
 /// Simulation model definitions and their data hashes.
 pub mod model;
+/// Project Monte Carlo specifications.
+pub mod monte_carlo;
 /// Sparse model-parameter override values shared across TOML project specs.
 pub mod parameter_override;
 /// Functional component ports and their per-port drawing metadata.

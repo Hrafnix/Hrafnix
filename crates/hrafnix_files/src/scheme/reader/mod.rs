@@ -7,6 +7,8 @@ pub mod v1;
 pub(crate) mod component;
 /// Model file version dispatch.
 pub(crate) mod model;
+/// Monte Carlo specification version dispatch.
+pub(crate) mod monte_carlo;
 /// Project manifest version dispatch.
 pub(crate) mod project;
 /// Project test specification version dispatch.

@@ -43,6 +43,8 @@ pub(crate) mod metadata_general;
 pub(crate) mod metadata_gui;
 /// Model file envelope and contents.
 pub(crate) mod model;
+/// Monte Carlo specification TOML envelope and contents.
+pub(crate) mod monte_carlo;
 /// Project TOML envelope and package contents.
 pub(crate) mod package;
 /// Functional component ports and their drawing metadata.
