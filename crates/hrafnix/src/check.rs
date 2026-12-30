@@ -2,14 +2,20 @@
 
 use crate::Language;
 use crate::diagnostics::write_diagnostics;
-use crate::project::{discover_model_files, discover_test_files, io_error, resolve_project_root};
+use crate::monte_carlo::generate_sample_parameters;
+use crate::project::{
+    discover_model_files, discover_monte_carlo_files, discover_test_files, io_error,
+    resolve_project_root,
+};
 use crate::test::STAGED_UPDATE_DIR_PREFIX;
 use camino::{Utf8Path, Utf8PathBuf};
 use clap::Args;
 use hrafnix_common::paths::{
-    get_test_baseline_path, get_test_baselines_dir, get_test_relative_path,
+    get_monte_carlo_relative_path, get_test_baseline_path, get_test_baselines_dir,
+    get_test_relative_path,
 };
 use hrafnix_files::cache::FileCache;
+use hrafnix_files::formats::monte_carlo::read_monte_carlo_file;
 use hrafnix_files::formats::test::read_test_file;
 use hrafnix_graph::load_simulation_model_with_parameters;
 use hrafnix_graph::model_file_loader::ModelFileLoader;
@@ -360,6 +366,35 @@ pub fn check_project(root: &Utf8Path) -> MessageCollector {
         &mut diagnostics,
     );
 
+    for mc_path in discover_monte_carlo_files(root, &mut diagnostics) {
+        let Some(file_name) = mc_path.file_name() else {
+            continue;
+        };
+        let mc_rel = get_monte_carlo_relative_path(Utf8Path::new(file_name));
+        let mc_diag_path = DiagnosticPath::new(mc_rel.as_str());
+
+        let mc_file = match read_monte_carlo_file(root, Utf8Path::new(file_name)) {
+            Ok(f) => f,
+            Err(error) => {
+                diagnostics.extend_with_file_path(&mc_diag_path, MessageCollector::from(error));
+                continue;
+            }
+        };
+        if let Err(errors) = mc_file.validate() {
+            diagnostics.extend_with_file_path(&mc_diag_path, errors);
+            continue;
+        }
+
+        if let Some(first_sample) = generate_sample_parameters(&mc_file).first() {
+            let (_, load_diags) = load_simulation_model_with_parameters(
+                file_cache.clone(),
+                root,
+                Utf8Path::new(mc_file.model()),
+                first_sample,
+            );
+            diagnostics.extend_with_file_path(&mc_diag_path, load_diags);
+        }
+    }
     diagnostics
 }
 

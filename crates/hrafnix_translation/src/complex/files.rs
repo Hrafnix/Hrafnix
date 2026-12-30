@@ -1953,4 +1953,141 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("ko", "신호 '%{signal}'이(가) %{metric}에 실패했습니다: 실제 %{actual}(임계값 %{threshold})"),
         ]),
     );
+    add_monte_carlo_files_translation_map(translation_map);
+}
+
+/// Registers Monte Carlo file-validation and summary-output translations.
+fn add_monte_carlo_files_translation_map(translation_map: &mut SharedStringTranslationMap) {
+    translation_map.set_translation_key(
+        "files_mc_invalid_samples",
+        HashMap::from([
+            (
+                "en",
+                "Monte Carlo sample count must be at least 1, got %{samples}",
+            ),
+            ("zh", "蒙特卡洛样本数必须至少为 1，实际为 %{samples}"),
+            (
+                "de",
+                "Die Monte-Carlo-Stichprobenanzahl muss mindestens 1 sein, erhalten: %{samples}",
+            ),
+            (
+                "es",
+                "El número de muestras de Monte Carlo debe ser al menos 1; se obtuvo %{samples}",
+            ),
+            (
+                "fr",
+                "Le nombre d’échantillons Monte Carlo doit être au moins 1, reçu %{samples}",
+            ),
+            (
+                "ja",
+                "モンテカルロのサンプル数は 1 以上である必要があります（指定値: %{samples}）",
+            ),
+            (
+                "ko",
+                "몬테카를로 샘플 수는 1 이상이어야 합니다(입력값: %{samples})",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_empty_distributions",
+        HashMap::from([
+            ("en", "Monte Carlo specification must define at least one parameter distribution"),
+            ("zh", "蒙特卡洛规范必须至少定义一个参数分布"),
+            ("de", "Die Monte-Carlo-Spezifikation muss mindestens eine Parameterverteilung definieren"),
+            ("es", "La especificación de Monte Carlo debe definir al menos una distribución de parámetro"),
+            ("fr", "La spécification Monte Carlo doit définir au moins une distribution de paramètre"),
+            ("ja", "モンテカルロ仕様には少なくとも 1 つのパラメーター分布を定義する必要があります"),
+            ("ko", "몬테카를로 사양에는 하나 이상의 매개변수 분포를 정의해야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_parameter_conflict",
+        HashMap::from([
+            ("en", "Parameter '%{key}' cannot appear in both [parameters] and [distributions]"),
+            ("zh", "参数“%{key}”不能同时出现在 [parameters] 和 [distributions] 中"),
+            ("de", "Parameter '%{key}' darf nicht sowohl in [parameters] als auch in [distributions] vorkommen"),
+            ("es", "El parámetro '%{key}' no puede aparecer en [parameters] y [distributions] a la vez"),
+            ("fr", "Le paramètre '%{key}' ne peut pas figurer à la fois dans [parameters] et [distributions]"),
+            ("ja", "パラメーター '%{key}' は [parameters] と [distributions] の両方に指定できません"),
+            ("ko", "매개변수 '%{key}'은(는) [parameters]와 [distributions]에 동시에 지정할 수 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_invalid_distribution",
+        HashMap::from([
+            (
+                "en",
+                "Invalid Monte Carlo distribution parameters for '%{key}'",
+            ),
+            ("zh", "“%{key}”的蒙特卡洛分布参数无效"),
+            (
+                "de",
+                "Ungültige Monte-Carlo-Verteilungsparameter für '%{key}'",
+            ),
+            (
+                "es",
+                "Parámetros de distribución de Monte Carlo no válidos para '%{key}'",
+            ),
+            (
+                "fr",
+                "Paramètres de distribution Monte Carlo non valides pour '%{key}'",
+            ),
+            ("ja", "'%{key}' のモンテカルロ分布パラメーターが無効です"),
+            ("ko", "'%{key}'의 몬테카를로 분포 매개변수가 잘못되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_invalid_signal",
+        HashMap::from([
+            ("en", "Invalid Monte Carlo signal name '%{signal}'"),
+            ("zh", "无效的蒙特卡洛信号名称“%{signal}”"),
+            ("de", "Ungültiger Monte-Carlo-Signalname '%{signal}'"),
+            ("es", "Nombre de señal de Monte Carlo no válido '%{signal}'"),
+            ("fr", "Nom de signal Monte Carlo non valide '%{signal}'"),
+            ("ja", "無効なモンテカルロ信号名 '%{signal}'"),
+            ("ko", "잘못된 몬테카를로 신호 이름 '%{signal}'"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_duplicate_signal",
+        HashMap::from([
+            ("en", "Duplicate Monte Carlo signal '%{signal}'"),
+            ("zh", "蒙特卡洛信号“%{signal}”重复"),
+            ("de", "Doppeltes Monte-Carlo-Signal '%{signal}'"),
+            ("es", "Señal de Monte Carlo duplicada '%{signal}'"),
+            ("fr", "Signal Monte Carlo en double '%{signal}'"),
+            ("ja", "モンテカルロ信号 '%{signal}' が重複しています"),
+            ("ko", "몬테카를로 신호 '%{signal}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_mc_summary_write_error",
+        HashMap::from([
+            (
+                "en",
+                "Failed to write Monte Carlo summary '%{path}': %{error}",
+            ),
+            ("zh", "写入蒙特卡洛摘要“%{path}”失败：%{error}"),
+            (
+                "de",
+                "Monte-Carlo-Zusammenfassung '%{path}' konnte nicht geschrieben werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo escribir el resumen de Monte Carlo '%{path}': %{error}",
+            ),
+            (
+                "fr",
+                "Échec de l’écriture du résumé Monte Carlo '%{path}' : %{error}",
+            ),
+            (
+                "ja",
+                "モンテカルロサマリー '%{path}' の書き込みに失敗しました: %{error}",
+            ),
+            (
+                "ko",
+                "몬테카를로 요약 '%{path}'을(를) 쓰지 못했습니다: %{error}",
+            ),
+        ]),
+    );
 }

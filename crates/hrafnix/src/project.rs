@@ -1,7 +1,7 @@
 //! Shared project path resolution and discovery helpers for CLI subcommands.
 
 use camino::{Utf8Path, Utf8PathBuf};
-use hrafnix_common::paths::{get_models_dir, get_tests_dir};
+use hrafnix_common::paths::{get_models_dir, get_monte_carlo_dir, get_tests_dir};
 use hrafnix_message::{
     message::{Message, MessageBuilder, MessageCategory, MessageLevel},
     message_collector::MessageCollector,
@@ -79,20 +79,13 @@ pub fn discover_model_files(
     files
 }
 
-/// Discovers `.toml` test specification files directly under `<root>/tests`, sorted by path.
-///
-/// A missing `tests/` directory is treated as having no tests. Directory or entry
-/// I/O errors and non-UTF-8 `.toml` paths are recorded in `diagnostics`.
-pub fn discover_test_files(
-    root: &Utf8Path,
-    diagnostics: &mut MessageCollector,
-) -> Vec<Utf8PathBuf> {
-    let tests_dir = get_tests_dir(root);
-    let entries = match fs::read_dir(&tests_dir) {
+/// Discovers `.toml` files directly under `dir`, sorted by path.
+fn discover_toml_files(dir: &Utf8Path, diagnostics: &mut MessageCollector) -> Vec<Utf8PathBuf> {
+    let entries = match fs::read_dir(dir) {
         Ok(entries) => entries,
         Err(error) if error.kind() == ErrorKind::NotFound => return Vec::new(),
         Err(error) => {
-            diagnostics.push(io_error(tests_dir.as_str(), &error));
+            diagnostics.push(io_error(dir.as_str(), &error));
             return Vec::new();
         }
     };
@@ -102,7 +95,7 @@ pub fn discover_test_files(
         let entry = match entry {
             Ok(entry) => entry,
             Err(error) => {
-                diagnostics.push(io_error(tests_dir.as_str(), &error));
+                diagnostics.push(io_error(dir.as_str(), &error));
                 continue;
             }
         };
@@ -126,6 +119,25 @@ pub fn discover_test_files(
 
     files.sort();
     files
+}
+
+/// Discovers `.toml` test specification files directly under `<root>/tests`, sorted by path.
+///
+/// A missing `tests/` directory is treated as having no tests. Directory or entry
+/// I/O errors and non-UTF-8 `.toml` paths are recorded in `diagnostics`.
+pub fn discover_test_files(
+    root: &Utf8Path,
+    diagnostics: &mut MessageCollector,
+) -> Vec<Utf8PathBuf> {
+    discover_toml_files(&get_tests_dir(root), diagnostics)
+}
+
+/// Discovers `.toml` Monte Carlo specification files directly under `<root>/monte_carlo`.
+pub fn discover_monte_carlo_files(
+    root: &Utf8Path,
+    diagnostics: &mut MessageCollector,
+) -> Vec<Utf8PathBuf> {
+    discover_toml_files(&get_monte_carlo_dir(root), diagnostics)
 }
 
 /// Builds a diagnostic for a path that cannot be represented as UTF-8.

@@ -711,6 +711,7 @@ dependencies = [
  "hrafnix_simulation",
  "hrafnix_translation",
  "libm",
+ "serde_json",
  "zarrs",
 ]
 

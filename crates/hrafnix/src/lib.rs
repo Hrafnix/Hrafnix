@@ -4,6 +4,8 @@
 pub mod check;
 /// Shared diagnostic formatting and output helpers.
 pub mod diagnostics;
+/// Project Monte Carlo simulation subcommand.
+pub mod monte_carlo;
 /// Project creation subcommand.
 pub mod new;
 /// Shared project path resolution helpers.
@@ -14,6 +16,7 @@ pub mod simulate;
 pub mod test;
 
 use crate::check::CheckArgs;
+use crate::monte_carlo::MonteCarloArgs;
 use crate::new::NewArgs;
 use crate::simulate::SimulateArgs;
 use crate::test::TestArgs;
@@ -81,6 +84,8 @@ pub enum Action {
     Simulate(SimulateArgs),
     /// Runs project tests against saved baselines.
     Test(TestArgs),
+    /// Runs Monte Carlo simulations and computes statistical envelopes.
+    MonteCarlo(MonteCarloArgs),
 }
 
 /// Determines the help language from the process locale.
@@ -305,7 +310,7 @@ fn localize_subcommands(
         .collect();
 
     for name in names {
-        let command_key = format!("{parent_key}_{name}");
+        let command_key = format!("{parent_key}_{}", name.replace('-', "_"));
         command = command.mut_subcommand(name, |subcommand| {
             let subcommand = subcommand.about(translation(translations, language, &command_key));
             let subcommand = localize_arguments(subcommand, translations, language, &command_key);

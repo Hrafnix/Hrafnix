@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 407] = [
+const TRANSLATION_KEYS: [&str; 420] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -291,6 +291,13 @@ const TRANSLATION_KEYS: [&str; 407] = [
     "files_requires_newer_hrafnix",
     "files_table_default_row_width",
     "files_table_unit_count_mismatch",
+    "files_mc_duplicate_signal",
+    "files_mc_empty_distributions",
+    "files_mc_invalid_distribution",
+    "files_mc_invalid_samples",
+    "files_mc_invalid_signal",
+    "files_mc_parameter_conflict",
+    "files_mc_summary_write_error",
     "files_parameter_override_invalid_value",
     "files_parameter_override_type_mismatch",
     "files_parameter_override_unknown",
@@ -339,6 +346,12 @@ const TRANSLATION_KEYS: [&str; 407] = [
     "hrafnix_new_name",
     "hrafnix_new_path",
     "hrafnix_options",
+    "hrafnix_monte_carlo",
+    "hrafnix_monte_carlo_config",
+    "hrafnix_monte_carlo_keep_samples",
+    "hrafnix_monte_carlo_path",
+    "hrafnix_monte_carlo_single_file",
+    "hrafnix_monte_carlo_threads",
     "hrafnix_simulate",
     "hrafnix_simulate_completed",
     "hrafnix_simulate_model",

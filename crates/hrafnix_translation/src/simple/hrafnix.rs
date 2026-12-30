@@ -879,4 +879,127 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo",
+        HashMap::from([
+            (
+                "en",
+                "Runs Monte Carlo simulations and computes statistical envelopes",
+            ),
+            ("zh", "运行蒙特卡洛模拟并计算统计包络"),
+            (
+                "de",
+                "Führt Monte-Carlo-Simulationen aus und berechnet statistische Hüllkurven",
+            ),
+            (
+                "es",
+                "Ejecuta simulaciones de Monte Carlo y calcula envolventes estadísticas",
+            ),
+            (
+                "fr",
+                "Exécute des simulations Monte Carlo et calcule les enveloppes statistiques",
+            ),
+            (
+                "ja",
+                "モンテカルロシミュレーションを実行し統計エンベロープを計算します",
+            ),
+            (
+                "ko",
+                "몬테카를로 시뮬레이션을 실행하고 통계 포락선을 계산합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo_path",
+        HashMap::from([
+            ("en", "Path to the Hrafnix project directory"),
+            ("zh", "Hrafnix 项目目录的路径"),
+            ("de", "Pfad zum Hrafnix-Projektverzeichnis"),
+            ("es", "Ruta al directorio del proyecto de Hrafnix"),
+            ("fr", "Chemin vers le répertoire du projet Hrafnix"),
+            ("ja", "Hrafnix プロジェクトディレクトリへのパス"),
+            ("ko", "Hrafnix 프로젝트 디렉터리 경로"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo_config",
+        HashMap::from([
+            ("en", "Monte Carlo filename under monte_carlo/ to run"),
+            ("zh", "要运行的 monte_carlo/ 下的蒙特卡洛文件名"),
+            (
+                "de",
+                "Auszuführender Monte-Carlo-Dateiname unter monte_carlo/",
+            ),
+            ("es", "Nombre del archivo en monte_carlo/ que se ejecutará"),
+            (
+                "fr",
+                "Nom du fichier Monte Carlo sous monte_carlo/ à exécuter",
+            ),
+            ("ja", "実行する monte_carlo/ 配下のモンテカルロファイル名"),
+            ("ko", "실행할 monte_carlo/ 아래의 몬테카를로 파일 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo_threads",
+        HashMap::from([
+            ("en", "Number of worker threads for simulation (0 = auto)"),
+            ("zh", "用于模拟的工作线程数（0 = 自动）"),
+            (
+                "de",
+                "Anzahl der Worker-Threads für die Simulation (0 = automatisch)",
+            ),
+            (
+                "es",
+                "Número de hilos de trabajo para la simulación (0 = automático)",
+            ),
+            (
+                "fr",
+                "Nombre de threads de travail pour la simulation (0 = auto)",
+            ),
+            ("ja", "シミュレーション用のワーカースレッド数（0 = 自動）"),
+            ("ko", "시뮬레이션용 작업자 스레드 수(0 = 자동)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo_single_file",
+        HashMap::from([
+            (
+                "en",
+                "Write the summary as a single-file summary.hxrc archive instead of summary.hxr",
+            ),
+            ("zh", "将摘要写入单个 summary.hxrc 归档而不是 summary.hxr"),
+            (
+                "de",
+                "Zusammenfassung als einzelne summary.hxrc-Datei statt summary.hxr schreiben",
+            ),
+            (
+                "es",
+                "Escribir el resumen como un archivo único summary.hxrc en lugar de summary.hxr",
+            ),
+            (
+                "fr",
+                "Écrire le résumé dans une archive unique summary.hxrc au lieu de summary.hxr",
+            ),
+            (
+                "ja",
+                "サマリーを summary.hxr ではなく単一ファイルの summary.hxrc として書き出します",
+            ),
+            (
+                "ko",
+                "요약을 summary.hxr 대신 단일 파일 summary.hxrc로 작성합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_monte_carlo_keep_samples",
+        HashMap::from([
+            ("en", "Keep individual per-sample Zarr stores alongside summary and manifest"),
+            ("zh", "在摘要和清单旁保留单个样本的 Zarr 存储"),
+            ("de", "Einzelne Stichproben-Zarr-Stores neben Zusammenfassung und Manifest behalten"),
+            ("es", "Conservar los almacenes Zarr individuales de cada muestra junto al resumen y manifiesto"),
+            ("fr", "Conserver les dépôts Zarr individuels par échantillon avec le résumé et le manifeste"),
+            ("ja", "サマリーとマニフェストに加えて各サンプルの Zarr ストアを保持します"),
+            ("ko", "요약 및 매니페스트와 함께 개별 샘플 Zarr 저장소를 유지합니다"),
+        ]),
+    );
 }

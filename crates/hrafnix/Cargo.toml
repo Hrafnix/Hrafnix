@@ -18,6 +18,8 @@ hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
 hrafnix_simulation.workspace = true
 hrafnix_translation.workspace = true
+libm.workspace = true
+serde_json.workspace = true
 
 [dev-dependencies]
 libm.workspace = true
