@@ -11,6 +11,8 @@ const _: () = assert!(
     "this build must be able to read the format it writes"
 );
 
+/// Batch specification TOML envelope and contents.
+pub(crate) mod batch;
 /// Component file envelope and contents.
 pub(crate) mod component;
 /// Saved component instances.

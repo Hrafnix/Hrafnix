@@ -3,6 +3,8 @@
 /// Version 1 JSON and TOML file and nested-value deserialization.
 pub mod v1;
 
+/// Batch specification version dispatch.
+pub(crate) mod batch;
 /// Component file version dispatch.
 pub(crate) mod component;
 /// Model file version dispatch.

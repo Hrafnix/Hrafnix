@@ -317,6 +317,8 @@
 //! in canvas iteration order as translation parameters. Counting indexes both
 //! drawing axes without enumerating every overlapping pair.
 
+/// Project batch specification reading and writing.
+pub mod batch;
 /// Component file reading and writing.
 pub mod component;
 /// Model file reading and writing.

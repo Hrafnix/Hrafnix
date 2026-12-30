@@ -63,6 +63,9 @@ pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
 /// Required extension for project test specification file names.
 pub(crate) const TEST_EXTENSION: &str = "toml";
 
+/// Required extension for project batch specification file names.
+pub(crate) const BATCH_EXTENSION: &str = "toml";
+
 /// Allowed extensions for icon file names.
 pub(crate) const ICON_EXTENSIONS: [&str; 2] = ["svg", "png"];
 

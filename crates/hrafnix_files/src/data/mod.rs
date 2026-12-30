@@ -87,6 +87,8 @@
 //! excludes it so matching instance snapshots share the same interface hash.
 //! Hashes are read-time snapshots and are not serialized.
 
+/// Project batch specifications.
+pub mod batch;
 /// Component definitions and their data hashes.
 pub mod component;
 /// Saved component instances and their unresolved source references.
