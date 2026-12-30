@@ -2,14 +2,17 @@
 
 use crate::Language;
 use crate::diagnostics::write_diagnostics;
-use crate::project::{discover_model_files, discover_test_files, io_error, resolve_project_root};
+use crate::project::{
+    discover_batch_files, discover_model_files, discover_test_files, io_error, resolve_project_root,
+};
 use crate::test::STAGED_UPDATE_DIR_PREFIX;
 use camino::{Utf8Path, Utf8PathBuf};
 use clap::Args;
 use hrafnix_common::paths::{
-    get_test_baseline_path, get_test_baselines_dir, get_test_relative_path,
+    get_batch_relative_path, get_test_baseline_path, get_test_baselines_dir, get_test_relative_path,
 };
 use hrafnix_files::cache::FileCache;
+use hrafnix_files::formats::batch::read_batch_file;
 use hrafnix_files::formats::test::read_test_file;
 use hrafnix_graph::load_simulation_model_with_parameters;
 use hrafnix_graph::model_file_loader::ModelFileLoader;
@@ -360,6 +363,42 @@ pub fn check_project(root: &Utf8Path) -> MessageCollector {
         &mut diagnostics,
     );
 
+    for batch_path in discover_batch_files(root, &mut diagnostics) {
+        let Some(file_name) = batch_path.file_name() else {
+            continue;
+        };
+        let batch_rel = get_batch_relative_path(Utf8Path::new(file_name));
+        let batch_diag_path = DiagnosticPath::new(batch_rel.as_str());
+
+        let batch_file = match read_batch_file(root, Utf8Path::new(file_name)) {
+            Ok(bf) => bf,
+            Err(error) => {
+                diagnostics.extend_with_file_path(&batch_diag_path, MessageCollector::from(error));
+                continue;
+            }
+        };
+        if let Err(errors) = batch_file.validate() {
+            diagnostics.extend_with_file_path(&batch_diag_path, errors);
+            continue;
+        }
+
+        let cases: Vec<Option<&hrafnix_files::data::batch::BatchCase>> =
+            if batch_file.cases().is_empty() {
+                vec![None]
+            } else {
+                batch_file.cases().iter().map(Some).collect()
+            };
+        for case in cases {
+            let params = batch_file.resolved_parameters(case);
+            let (_, load_diags) = load_simulation_model_with_parameters(
+                file_cache.clone(),
+                root,
+                Utf8Path::new(batch_file.model()),
+                &params,
+            );
+            diagnostics.extend_with_file_path(&batch_diag_path, load_diags);
+        }
+    }
     diagnostics
 }
 

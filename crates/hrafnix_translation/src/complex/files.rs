@@ -1953,4 +1953,37 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("ko", "신호 '%{signal}'이(가) %{metric}에 실패했습니다: 실제 %{actual}(임계값 %{threshold})"),
         ]),
     );
+    translation_map.set_translation_key(
+        "files_batch_duplicate_case",
+        HashMap::from([
+            ("en", "Duplicate batch case name '%{case}'"),
+            ("zh", "批处理用例名称“%{case}”重复"),
+            ("de", "Doppelter Batch-Fallname '%{case}'"),
+            ("es", "Nombre de caso de lote duplicado '%{case}'"),
+            ("fr", "Nom de cas de lot en double '%{case}'"),
+            ("ja", "バッチケース名 '%{case}' が重複しています"),
+            ("ko", "배치 케이스 이름 '%{case}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_batch_unknown_case",
+        HashMap::from([
+            ("en", "Batch case '%{case}' not found in '%{batch}'"),
+            ("zh", "在“%{batch}”中未找到批处理用例“%{case}”"),
+            ("de", "Batch-Fall '%{case}' in '%{batch}' nicht gefunden"),
+            (
+                "es",
+                "No se encontró el caso de lote '%{case}' en '%{batch}'",
+            ),
+            ("fr", "Cas de lot '%{case}' introuvable dans '%{batch}'"),
+            (
+                "ja",
+                "バッチケース '%{case}' が '%{batch}' に見つかりません",
+            ),
+            (
+                "ko",
+                "'%{batch}'에서 배치 케이스 '%{case}'을(를) 찾을 수 없습니다",
+            ),
+        ]),
+    );
 }

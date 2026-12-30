@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 407] = [
+const TRANSLATION_KEYS: [&str; 416] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -203,6 +203,8 @@ const TRANSLATION_KEYS: [&str; 407] = [
     "expression_engine_translator_unary_missing_operand",
     "expression_engine_translator_unary_plus_missing_operand",
     "expression_engine_translator_unsupported_operator",
+    "files_batch_duplicate_case",
+    "files_batch_unknown_case",
     "files_canvas_overlap",
     "files_component_builtin_icon",
     "files_component_dimensions_too_small",
@@ -348,6 +350,13 @@ const TRANSLATION_KEYS: [&str; 407] = [
     "hrafnix_simulate_result_path_line_break",
     "hrafnix_simulate_single_file",
     "hrafnix_simulate_threads",
+    "hrafnix_batch",
+    "hrafnix_batch_batch",
+    "hrafnix_batch_case",
+    "hrafnix_batch_path",
+    "hrafnix_batch_print_result_path",
+    "hrafnix_batch_single_file",
+    "hrafnix_batch_threads",
     "hrafnix_test",
     "hrafnix_test_case",
     "hrafnix_test_keep_results",

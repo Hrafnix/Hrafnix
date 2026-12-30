@@ -1,5 +1,7 @@
 //! Command-line interface definitions for Hrafnix.
 
+/// Project batch simulation subcommand.
+pub mod batch;
 /// Project validation subcommand.
 pub mod check;
 /// Shared diagnostic formatting and output helpers.
@@ -13,6 +15,7 @@ pub mod simulate;
 /// Project baseline testing subcommand.
 pub mod test;
 
+use crate::batch::BatchArgs;
 use crate::check::CheckArgs;
 use crate::new::NewArgs;
 use crate::simulate::SimulateArgs;
@@ -81,6 +84,8 @@ pub enum Action {
     Simulate(SimulateArgs),
     /// Runs project tests against saved baselines.
     Test(TestArgs),
+    /// Runs project batch simulations with parameter overrides.
+    Batch(BatchArgs),
 }
 
 /// Determines the help language from the process locale.

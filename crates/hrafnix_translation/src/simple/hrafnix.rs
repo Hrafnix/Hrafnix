@@ -879,4 +879,136 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "hrafnix_batch",
+        HashMap::from([
+            (
+                "en",
+                "Runs project batch simulations with parameter overrides",
+            ),
+            ("zh", "使用参数覆盖运行项目批处理模拟"),
+            (
+                "de",
+                "Führt Projekt-Batch-Simulationen mit Parameterüberschreibungen aus",
+            ),
+            (
+                "es",
+                "Ejecuta simulaciones por lotes del proyecto con anulaciones de parámetros",
+            ),
+            (
+                "fr",
+                "Exécute les simulations par lots du projet avec des remplacements de paramètres",
+            ),
+            (
+                "ja",
+                "パラメーター上書きを使用してプロジェクトのバッチシミュレーションを実行します",
+            ),
+            (
+                "ko",
+                "매개변수 재정의로 프로젝트 배치 시뮬레이션을 실행합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_path",
+        HashMap::from([
+            ("en", "Path to the Hrafnix project directory"),
+            ("zh", "Hrafnix 项目目录的路径"),
+            ("de", "Pfad zum Hrafnix-Projektverzeichnis"),
+            ("es", "Ruta al directorio del proyecto de Hrafnix"),
+            ("fr", "Chemin vers le répertoire du projet Hrafnix"),
+            ("ja", "Hrafnix プロジェクトディレクトリへのパス"),
+            ("ko", "Hrafnix 프로젝트 디렉터리 경로"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_batch",
+        HashMap::from([
+            ("en", "Batch filename under batch/ to run"),
+            ("zh", "要运行的 batch/ 下的批处理文件名"),
+            ("de", "Auszuführender Batch-Dateiname unter batch/"),
+            (
+                "es",
+                "Nombre del archivo de lote en batch/ que se ejecutará",
+            ),
+            ("fr", "Nom du fichier de lot sous batch/ à exécuter"),
+            ("ja", "実行する batch/ 配下のバッチファイル名"),
+            ("ko", "실행할 batch/ 아래의 배치 파일 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_case",
+        HashMap::from([
+            ("en", "Specific batch case name to run"),
+            ("zh", "要运行的特定批处理用例名称"),
+            ("de", "Name eines bestimmten auszuführenden Batch-Falls"),
+            ("es", "Nombre del caso de lote específico que se ejecutará"),
+            ("fr", "Nom du cas de lot spécifique à exécuter"),
+            ("ja", "実行する特定のバッチケース名"),
+            ("ko", "실행할 특정 배치 케이스 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_threads",
+        HashMap::from([
+            ("en", "Number of worker threads for simulation (0 = auto)"),
+            ("zh", "用于模拟的工作线程数（0 = 自动）"),
+            (
+                "de",
+                "Anzahl der Worker-Threads für die Simulation (0 = automatisch)",
+            ),
+            (
+                "es",
+                "Número de hilos de trabajo para la simulación (0 = automático)",
+            ),
+            (
+                "fr",
+                "Nombre de threads de travail pour la simulation (0 = auto)",
+            ),
+            ("ja", "シミュレーション用のワーカースレッド数（0 = 自動）"),
+            ("ko", "시뮬레이션용 작업자 스레드 수(0 = 자동)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_single_file",
+        HashMap::from([
+            (
+                "en",
+                "Write each result as a single-file .hxrc archive instead of a .hxr folder",
+            ),
+            ("zh", "将每个结果写入单个 .hxrc 归档文件而不是 .hxr 文件夹"),
+            (
+                "de",
+                "Jedes Ergebnis als einzelne .hxrc-Archivdatei statt als .hxr-Ordner schreiben",
+            ),
+            (
+                "es",
+                "Escribir cada resultado como un archivo .hxrc único en lugar de una carpeta .hxr",
+            ),
+            (
+                "fr",
+                "Écrire chaque résultat dans une archive .hxrc unique au lieu d’un dossier .hxr",
+            ),
+            (
+                "ja",
+                "各結果を .hxr フォルダーではなく単一ファイルの .hxrc アーカイブとして書き出します",
+            ),
+            (
+                "ko",
+                "각 결과를 .hxr 폴더 대신 단일 파일 .hxrc 아카이브로 작성합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_batch_print_result_path",
+        HashMap::from([
+            ("en", "Print one result path per line"),
+            ("zh", "每行打印一个结果路径"),
+            ("de", "Einen Ergebnispfad pro Zeile ausgeben"),
+            ("es", "Imprimir una ruta de resultado por línea"),
+            ("fr", "Afficher un chemin de résultat par ligne"),
+            ("ja", "結果パスを 1 行に 1 つ出力します"),
+            ("ko", "한 줄에 하나의 결과 경로를 출력합니다"),
+        ]),
+    );
 }
