@@ -22,6 +22,8 @@
 pub mod engine;
 /// Waveform comparison metrics (`evs`, `r2`, `smape`) and Zarr v3 time-series readers.
 pub mod metrics;
+/// Deterministic Monte Carlo sampling and statistical waveform envelopes.
+pub mod monte_carlo;
 /// Pre-simulation validation, component partitioning, and topological scheduling.
 pub mod plan;
 #[cfg(test)]
@@ -41,6 +43,11 @@ pub use metrics::{
     ModelSignalIndex, SignalMetrics, check_time_grid, compute_signal_metrics, list_zarr_signals,
     read_zarr_signal, read_zarr_time,
 };
+pub use monte_carlo::{
+    DeterministicRng, SignalEnvelope, compute_signal_envelope, inverse_normal_cdf,
+    inverse_triangular_cdf, sample_unit_hypercube, select_weighted_index,
+    write_monte_carlo_summary_zarr,
+};
 pub use plan::ExecutionPlan;
 pub use utilities::{
     DelayLine, FirstOrderTransferFunction, Integrator, SecondOrderTransferFunction,
@@ -49,10 +56,9 @@ pub use utilities::{
 pub use zarr_sink::{
     BATCH_RESULTS_DIR, MONTE_CARLO_RESULTS_DIR, RESULTS_DIR, ResultsCategory,
     SIMULATION_RESULTS_DIR, TEST_RESULTS_DIR, ZarrCompression, ZarrOutputOptions, ZarrOutputSink,
-    decode_zarr_path_segment,
-    encode_zarr_path_segment, format_utc_timestamp, reserve_timestamped_run_dir,
-    timestamped_results_path, timestamped_results_path_at, timestamped_single_file_results_path,
-    timestamped_single_file_results_path_at,
+    decode_zarr_path_segment, encode_zarr_path_segment, format_utc_timestamp,
+    reserve_timestamped_run_dir, timestamped_results_path, timestamped_results_path_at,
+    timestamped_single_file_results_path, timestamped_single_file_results_path_at,
 };
 pub use zarrs::filesystem::FilesystemStore;
 pub use zarrs::storage::store::MemoryStore;
