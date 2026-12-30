@@ -2056,6 +2056,123 @@ mod tests {
     }
 
     #[test]
+    fn reserve_timestamped_run_dir_creates_batch_and_test_directories() {
+        let root =
+            std::env::temp_dir().join(format!("hrafnix_zarr_run_dir_{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&root));
+
+        let batch_first = reserve_timestamped_run_dir(&root, ResultsCategory::Batch, "sweep.hxb")
+            .expect("first batch run dir");
+        let batch_second = reserve_timestamped_run_dir(&root, ResultsCategory::Batch, "sweep.hxb")
+            .expect("second batch run dir");
+        let test_dir = reserve_timestamped_run_dir(&root, ResultsCategory::Test, "stiff_suite.hxt")
+            .expect("test run dir");
+
+        assert_eq!(
+            batch_first.parent(),
+            Some(root.join(RESULTS_DIR).join(BATCH_RESULTS_DIR).as_path())
+        );
+        assert!(
+            batch_first
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("sweep_") && !n.contains("_hxb_"))
+        );
+        assert!(batch_first.is_dir());
+        assert!(batch_second.is_dir());
+        assert_ne!(batch_first, batch_second);
+
+        assert_eq!(
+            test_dir.parent(),
+            Some(root.join(RESULTS_DIR).join(TEST_RESULTS_DIR).as_path())
+        );
+        assert!(
+            test_dir
+                .file_name()
+                .and_then(|n| n.to_str())
+                .is_some_and(|n| n.starts_with("stiff_suite_") && !n.contains("_hxt_"))
+        );
+        assert!(test_dir.is_dir());
+
+        drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[test]
+    fn for_run_case_writes_hxr_and_hxrc_inside_run_dir() {
+        let make_model = || {
+            let ramp_path = path(&["ramp"]);
+            let mut components = BTreeMap::new();
+            components.insert(
+                ramp_path.clone(),
+                SimulationComponent::from_signal(RampSource {
+                    slope: 2.0,
+                    out_port: None,
+                }),
+            );
+            let nodes = vec![SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    ramp_path,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            )];
+            let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+            SimulationModel::new(
+                "Batch Case".into(),
+                evaluated_globals("0.0", "0.2", "0.1"),
+                components,
+                nodes,
+                port_bindings,
+            )
+        };
+
+        let root =
+            std::env::temp_dir().join(format!("hrafnix_zarr_run_case_{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&root));
+        let run_dir = reserve_timestamped_run_dir(&root, ResultsCategory::Batch, "sweep")
+            .expect("batch run dir");
+
+        let (mut nominal_sink, nominal_path) =
+            ZarrOutputSink::for_run_case(&run_dir, "nominal", false, ZarrOutputOptions::new())
+                .expect("nominal sink");
+        assert_eq!(nominal_path, run_dir.join("nominal.hxr"));
+        SimulationEngine::run(
+            &mut make_model(),
+            &SimulationOptions::default(),
+            &mut nominal_sink,
+        )
+        .unwrap();
+        assert!(nominal_path.is_dir());
+
+        let (mut stiff_sink, stiff_path) =
+            ZarrOutputSink::for_run_case(&run_dir, "stiff", true, ZarrOutputOptions::new())
+                .expect("stiff sink");
+        assert_eq!(stiff_path, run_dir.join("stiff.hxrc"));
+        SimulationEngine::run(
+            &mut make_model(),
+            &SimulationOptions::default(),
+            &mut stiff_sink,
+        )
+        .unwrap();
+        assert!(stiff_path.is_file());
+        let zip_store = Arc::new(crate::ZipZarrStore::open(&stiff_path).unwrap());
+        let values_array =
+            Array::open(Arc::clone(&zip_store), "/components/ramp/out/value").unwrap();
+        assert_eq!(values_array.shape(), &[3]);
+
+        // Duplicate case names in the same run directory receive a unique suffix.
+        let (_dup_sink, dup_path) =
+            ZarrOutputSink::for_run_case(&run_dir, "nominal", false, ZarrOutputOptions::new())
+                .expect("duplicate nominal sink");
+        assert_eq!(dup_path, run_dir.join("nominal_1.hxr"));
+        assert!(dup_path.is_dir());
+
+        drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[test]
     fn zarr_sink_writes_and_reads_single_file_zip_archive() {
         let ramp_path = path(&["ramp"]);
 
