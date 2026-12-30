@@ -60,11 +60,14 @@ pub(crate) const MODEL_EXTENSION: &str = "hxm";
 /// Required extension for component file names.
 pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
 
+/// Required extension for project test specification file names.
+pub(crate) const TEST_EXTENSION: &str = "toml";
+
 /// Allowed extensions for icon file names.
 pub(crate) const ICON_EXTENSIONS: [&str; 2] = ["svg", "png"];
 
 /// Requires a portable [`hrafnix_keys::FileNameKey`] stem with the given `extension`,
-/// directly within a project's `models/` or `components/` directory.
+/// directly within a project's `models/`, `components/`, or `tests/` directory.
 ///
 /// The stem must be 1-64 characters, start with `a-z`, and continue with `a-z`,
 /// `0-9`, `_`, or `-`. Lowercase-only names prevent case-insensitive file systems

@@ -2,6 +2,7 @@
 
 use hrafnix_keys::ParameterKey;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
+use hrafnix_message::message_collector::MessageCollector;
 use serde::ser::SerializeMap;
 use serde::{Serialize, Serializer};
 use std::collections::BTreeMap;
@@ -278,6 +279,72 @@ fn parse_numeric_row(key: &str, row: toml::Value) -> Result<Vec<f64>, Message> {
         parsed.push(toml_to_finite_f64(key, &item)?);
     }
     Ok(parsed)
+}
+
+/// Validates every parameter override in `parameters` so serialized TOML files remain readable
+/// by [`parse_parameter_override_map`] (finite floats, non-empty units, and no nested maps).
+pub(crate) fn validate_parameter_overrides(
+    parameters: &BTreeMap<ParameterKey, ParameterOverrideValue>,
+    diagnostics: &mut MessageCollector,
+) {
+    for (key, value) in parameters {
+        if let Err(err) = validate_parameter_override_value(key.as_str(), value) {
+            diagnostics.push(err);
+        }
+    }
+}
+
+/// Validates a single [`ParameterOverrideValue`] against the invariants enforced on read.
+fn validate_parameter_override_value(
+    key: &str,
+    value: &ParameterOverrideValue,
+) -> Result<(), Message> {
+    match value {
+        ParameterOverrideValue::Boolean(_)
+        | ParameterOverrideValue::Integer(_)
+        | ParameterOverrideValue::String(_) => Ok(()),
+        ParameterOverrideValue::Number(f) => {
+            if f.is_finite() {
+                Ok(())
+            } else {
+                Err(invalid_parameter_value_error(key))
+            }
+        }
+        ParameterOverrideValue::NumberWithUnits { value, unit } => {
+            if value.is_finite() && !unit.trim().is_empty() {
+                Ok(())
+            } else {
+                Err(invalid_parameter_value_error(key))
+            }
+        }
+        ParameterOverrideValue::Table(rows) => {
+            if rows.iter().flatten().all(|v| v.is_finite()) {
+                Ok(())
+            } else {
+                Err(invalid_parameter_value_error(key))
+            }
+        }
+        ParameterOverrideValue::TableWithUnits { values, units } => {
+            if values.iter().flatten().all(|v| v.is_finite())
+                && units.iter().all(|u| !u.trim().is_empty())
+            {
+                Ok(())
+            } else {
+                Err(invalid_parameter_value_error(key))
+            }
+        }
+        ParameterOverrideValue::Map(entries) => {
+            for fields in entries.values() {
+                for (field_key, field_val) in fields {
+                    if matches!(field_val, ParameterOverrideValue::Map(_)) {
+                        return Err(invalid_parameter_value_error(key));
+                    }
+                    validate_parameter_override_value(field_key, field_val)?;
+                }
+            }
+            Ok(())
+        }
+    }
 }
 
 /// Builds a localized error for an unsupported or malformed parameter override value.

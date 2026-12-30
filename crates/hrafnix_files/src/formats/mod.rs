@@ -323,6 +323,8 @@ pub mod component;
 pub mod model;
 /// Project TOML manifest reading and writing.
 pub mod project;
+/// Project test specification reading and writing.
+pub mod test;
 
 #[cfg(test)]
 mod tests {

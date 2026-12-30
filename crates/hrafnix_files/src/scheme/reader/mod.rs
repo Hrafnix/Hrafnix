@@ -9,3 +9,5 @@ pub(crate) mod component;
 pub(crate) mod model;
 /// Project manifest version dispatch.
 pub(crate) mod project;
+/// Project test specification version dispatch.
+pub(crate) mod test;
