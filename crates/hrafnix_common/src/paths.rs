@@ -16,6 +16,8 @@ const MODELS_DIR: &str = "models";
 const TESTS_DIR: &str = "tests";
 /// Subdirectory under `tests/` holding baseline `.hxrc` archives (`<project>/tests/baselines`).
 const TEST_BASELINES_DIR: &str = "baselines";
+/// Directory name holding project batch `.toml` files (`<project>/batch`).
+const BATCH_DIR: &str = "batch";
 /// File name holding project configuration (`<project>/hrafnix.toml`).
 const MANIFEST_FILE: &str = "hrafnix.toml";
 
@@ -162,6 +164,35 @@ pub fn get_test_baseline_path(
     }
 }
 
+/// Returns the project batch specifications directory (`<project>/batch`).
+#[must_use]
+pub fn get_batch_dir(project_path: &Utf8Path) -> Utf8PathBuf {
+    project_path.join(BATCH_DIR)
+}
+
+/// Returns the project-relative path for a batch file (`batch/<file_name>`).
+#[must_use]
+pub fn get_batch_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{BATCH_DIR}/{file_name}"))
+}
+
+/// Returns batch `.toml` files directly in the project's batch directory, sorted by path.
+#[must_use]
+pub fn get_batch_files(project_path: &Utf8Path) -> Vec<Utf8PathBuf> {
+    let batch_dir = get_batch_dir(project_path);
+    let Ok(entries) = batch_dir.read_dir() else {
+        return Vec::new();
+    };
+
+    let mut files: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "toml"))
+        .filter_map(|path| Utf8PathBuf::from_path_buf(path).ok())
+        .collect();
+    files.sort();
+    files
+}
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {

@@ -39,6 +39,8 @@
     )
 )]
 
+/// Keys for project batch cases.
+pub mod batch_case_key;
 /// Composite keys for built-in components.
 pub mod builtin_component_key;
 /// Common utilities for keys.
@@ -70,6 +72,7 @@ pub mod unit_key;
 /// Keys for variables.
 pub mod variable_key;
 
+pub use batch_case_key::*;
 pub use builtin_component_key::*;
 pub use component_key::*;
 pub use component_path::*;
