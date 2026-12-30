@@ -371,14 +371,18 @@ mod tests {
 
         let out_text = String::from_utf8(stdout).unwrap();
         assert!(out_text.contains("Simulated 'demo.hxm' (5 steps)"));
-        let expected_prefix = format!("results{}demo_", std::path::MAIN_SEPARATOR);
+        let expected_prefix = format!(
+            "results{}simulation{}demo_",
+            std::path::MAIN_SEPARATOR,
+            std::path::MAIN_SEPARATOR
+        );
         assert!(
             out_text.contains(&expected_prefix),
             "stdout was:\n{out_text}"
         );
         assert!(out_text.contains(".hxr"));
 
-        let results_dir = root.as_std_path().join("results");
+        let results_dir = root.as_std_path().join("results").join("simulation");
         let entries: Vec<_> = fs::read_dir(&results_dir)
             .unwrap()
             .filter_map(Result::ok)

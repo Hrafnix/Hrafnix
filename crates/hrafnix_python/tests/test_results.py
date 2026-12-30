@@ -133,7 +133,7 @@ class ProjectResultsTests(unittest.TestCase):
             project = Project.create(root, "spring_mass_py")
             project.save()
 
-            results_dir = Path(project.results_dir)
+            results_dir = Path(project.results_dir) / "simulation"
             results_dir.mkdir(parents=True, exist_ok=True)
 
             hxr_path = results_dir / "spring_mass_2026-12-29_12-00-00.hxr"

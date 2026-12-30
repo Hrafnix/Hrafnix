@@ -1,7 +1,8 @@
 //! Project-level Zarr v3 simulation result reader bindings.
 
 use hrafnix_simulation::{
-    RESULTS_DIR, ZipZarrStore, decode_zarr_path_segment, encode_zarr_path_segment,
+    RESULTS_DIR, SIMULATION_RESULTS_DIR, ZipZarrStore, decode_zarr_path_segment,
+    encode_zarr_path_segment,
 };
 use pyo3::exceptions::{PyFileNotFoundError, PyOSError, PyValueError};
 use pyo3::prelude::*;
@@ -126,10 +127,13 @@ impl std::fmt::Debug for PySimulationResult {
 }
 
 impl PySimulationResult {
-    /// Opens a Zarr result store directly under `<project_root>/results/<file_name>`.
+    /// Opens a Zarr result store directly under `<project_root>/results/simulation/<file_name>`.
     pub(super) fn open_in_project(project_root: &Path, file_name: &str) -> PyResult<Self> {
         validate_result_file_name(file_name)?;
-        let zarr_path = project_root.join(RESULTS_DIR).join(file_name);
+        let zarr_path = project_root
+            .join(RESULTS_DIR)
+            .join(SIMULATION_RESULTS_DIR)
+            .join(file_name);
         Self::open_path(zarr_path)
     }
 
@@ -404,9 +408,9 @@ pub(super) fn open_result(py: Python<'_>, path: &str) -> PyResult<PySimulationRe
 }
 
 /// Lists `.hxr` result folders and `.hxrc` single-file result containers directly under
-/// `<project_root>/results/` in sorted order.
+/// `<project_root>/results/simulation/` in sorted order.
 pub(super) fn list_result_files(project_root: &Path) -> PyResult<Vec<String>> {
-    let results_dir = project_root.join(RESULTS_DIR);
+    let results_dir = project_root.join(RESULTS_DIR).join(SIMULATION_RESULTS_DIR);
     if !results_dir.exists() {
         return Ok(Vec::new());
     }
@@ -447,7 +451,7 @@ fn has_result_extension(path: &Path) -> bool {
         .is_some_and(|ext| ext.eq_ignore_ascii_case("hxr") || ext.eq_ignore_ascii_case("hxrc"))
 }
 
-/// Ensures `file_name` is a single `.hxr` / `.hxrc` name directly under `results/`.
+/// Ensures `file_name` is a single `.hxr` / `.hxrc` name directly under `results/simulation/`.
 fn validate_result_file_name(file_name: &str) -> PyResult<()> {
     if !has_result_extension(Path::new(file_name)) {
         return Err(PyValueError::new_err(format!(
@@ -456,14 +460,14 @@ fn validate_result_file_name(file_name: &str) -> PyResult<()> {
     }
     if file_name.is_empty() || file_name.contains('/') || file_name.contains('\\') {
         return Err(PyValueError::new_err(format!(
-            "result file name must be a single name under results/, got '{file_name}'"
+            "result file name must be a single name under results/simulation/, got '{file_name}'"
         )));
     }
     let mut components = Path::new(file_name).components();
     match (components.next(), components.next()) {
         (Some(Component::Normal(_)), None) => Ok(()),
         _ => Err(PyValueError::new_err(format!(
-            "result file name must be a single name under results/, got '{file_name}'"
+            "result file name must be a single name under results/simulation/, got '{file_name}'"
         ))),
     }
 }

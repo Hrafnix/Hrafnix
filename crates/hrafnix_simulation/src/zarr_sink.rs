@@ -38,6 +38,35 @@ const DEFAULT_GZIP_LEVEL: u32 = 3;
 const PARALLEL_MIN_VALUES: usize = 262_144;
 /// Default project subdirectory for simulation result Zarr stores.
 pub const RESULTS_DIR: &str = "results";
+/// Subdirectory under `results/` for ad-hoc `hrafnix simulate` runs (`results/simulation/`).
+pub const SIMULATION_RESULTS_DIR: &str = "simulation";
+/// Subdirectory under `results/` for `hrafnix batch` runs (`results/batch/`).
+pub const BATCH_RESULTS_DIR: &str = "batch";
+/// Subdirectory under `results/` for `hrafnix test` runs (`results/test/`).
+pub const TEST_RESULTS_DIR: &str = "test";
+
+/// Category subdirectory under a project's `results/` directory.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum ResultsCategory {
+    /// Ad-hoc `hrafnix simulate` runs (`results/simulation/`).
+    Simulation,
+    /// `hrafnix batch` runs (`results/batch/`).
+    Batch,
+    /// `hrafnix test` runs (`results/test/`).
+    Test,
+}
+
+impl ResultsCategory {
+    /// Returns the subdirectory name under `results/`.
+    #[must_use]
+    pub const fn dir_name(self) -> &'static str {
+        match self {
+            Self::Simulation => SIMULATION_RESULTS_DIR,
+            Self::Batch => BATCH_RESULTS_DIR,
+            Self::Test => TEST_RESULTS_DIR,
+        }
+    }
+}
 
 /// Formats a Unix timestamp (seconds since `1970-01-01T00:00:00Z`) as compact UTC ISO-8601
 /// (`YYYYMMDDTHHMMSSZ`), safe for filenames on all operating systems and chronologically sortable.
@@ -66,8 +95,8 @@ pub fn format_utc_timestamp(unix_seconds: u64) -> String {
     format!("{year:04}{month:02}{day:02}T{hour:02}{minute:02}{second:02}Z")
 }
 
-/// Builds a flat timestamped result folder path under `<project_root>/results/`:
-/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
+/// Builds a timestamped result folder path under `<project_root>/results/simulation/`:
+/// `<project_root>/results/simulation/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
 #[must_use]
 pub fn timestamped_results_path_at(
     project_root: impl AsRef<Path>,
@@ -79,11 +108,12 @@ pub fn timestamped_results_path_at(
     project_root
         .as_ref()
         .join(RESULTS_DIR)
+        .join(SIMULATION_RESULTS_DIR)
         .join(format!("{stem}_{timestamp}.hxr"))
 }
 
-/// Builds a flat timestamped result folder path using the current UTC system time:
-/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
+/// Builds a timestamped result folder path using the current UTC system time:
+/// `<project_root>/results/simulation/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxr`.
 #[must_use]
 pub fn timestamped_results_path(project_root: impl AsRef<Path>, model_name: &str) -> PathBuf {
     let now_secs = SystemTime::now()
@@ -92,8 +122,8 @@ pub fn timestamped_results_path(project_root: impl AsRef<Path>, model_name: &str
     timestamped_results_path_at(project_root, model_name, now_secs)
 }
 
-/// Builds a flat timestamped single-file result container path under `<project_root>/results/`:
-/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
+/// Builds a timestamped single-file result container path under `<project_root>/results/simulation/`:
+/// `<project_root>/results/simulation/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
 #[must_use]
 pub fn timestamped_single_file_results_path_at(
     project_root: impl AsRef<Path>,
@@ -105,11 +135,12 @@ pub fn timestamped_single_file_results_path_at(
     project_root
         .as_ref()
         .join(RESULTS_DIR)
+        .join(SIMULATION_RESULTS_DIR)
         .join(format!("{stem}_{timestamp}.hxrc"))
 }
 
-/// Builds a flat timestamped single-file result container path using the current UTC system time:
-/// `<project_root>/results/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
+/// Builds a timestamped single-file result container path using the current UTC system time:
+/// `<project_root>/results/simulation/<sanitized_model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`.
 #[must_use]
 pub fn timestamped_single_file_results_path(
     project_root: impl AsRef<Path>,
@@ -119,6 +150,31 @@ pub fn timestamped_single_file_results_path(
         .duration_since(UNIX_EPOCH)
         .map_or(0, |duration| duration.as_secs());
     timestamped_single_file_results_path_at(project_root, model_name, now_secs)
+}
+
+/// Exclusively reserves a timestamped run directory under `<project_root>/results/<category>/`:
+/// `<project_root>/results/<category>/<sanitized_name>_<YYYYMMDDTHHMMSSZ>` (appending `_<n>`
+/// if a directory with that timestamp already exists).
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if the directory cannot be created.
+pub fn reserve_timestamped_run_dir(
+    project_root: impl AsRef<Path>,
+    category: ResultsCategory,
+    run_name: &str,
+) -> Result<PathBuf, MessageCollector> {
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |duration| duration.as_secs());
+    let stem = sanitize_model_stem(run_name);
+    let timestamp = format_utc_timestamp(now_secs);
+    let base_dir = project_root
+        .as_ref()
+        .join(RESULTS_DIR)
+        .join(category.dir_name())
+        .join(format!("{stem}_{timestamp}"));
+    reserve_unique_path(&base_dir, |path| std::fs::create_dir(path))
 }
 
 /// Maximum number of `_<n>` suffixes tried when a timestamped result path already exists.
@@ -239,10 +295,14 @@ fn reserve_unique_path(
 /// within the 255-byte filename limit of common filesystems.
 const MAX_MODEL_STEM_LEN: usize = 200;
 
-/// Strips a `.hxm` extension if present, replaces non-alphanumeric characters with `_`, and
-/// caps the result to [`MAX_MODEL_STEM_LEN`] ASCII bytes.
+/// Strips a `.hxm`, `.hxb`, or `.hxt` extension if present, replaces non-alphanumeric characters
+/// with `_`, and caps the result to [`MAX_MODEL_STEM_LEN`] ASCII bytes.
 fn sanitize_model_stem(model_name: &str) -> String {
-    let base = model_name.strip_suffix(".hxm").unwrap_or(model_name);
+    let base = model_name
+        .strip_suffix(".hxm")
+        .or_else(|| model_name.strip_suffix(".hxb"))
+        .or_else(|| model_name.strip_suffix(".hxt"))
+        .unwrap_or(model_name);
     let mut stem = String::with_capacity(base.len().min(MAX_MODEL_STEM_LEN));
     for ch in base.chars() {
         if stem.len() >= MAX_MODEL_STEM_LEN {
@@ -576,7 +636,7 @@ impl ZarrOutputSink {
     }
 
     /// Creates a single-file Zarr output sink at
-    /// `<project_root>/results/<model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`, returning the sink
+    /// `<project_root>/results/simulation/<model_name>_<YYYYMMDDTHHMMSSZ>.hxrc`, returning the sink
     /// and the resolved archive path. A numeric `_<n>` suffix is appended when a result with the
     /// same timestamp already exists.
     ///
@@ -595,7 +655,93 @@ impl ZarrOutputSink {
         options: ZarrOutputOptions,
     ) -> Result<(Self, PathBuf), MessageCollector> {
         let base_path = timestamped_single_file_results_path(project_root, model_name);
-        let output_path = reserve_unique_path(&base_path, reserve_archive_and_directory)?;
+        Self::for_reserved_single_file(&base_path, options)
+    }
+
+    /// Creates a Zarr output sink writing to a directory on the local filesystem.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the filesystem store cannot be opened or created.
+    pub fn filesystem(
+        root_path: impl AsRef<Path>,
+        options: ZarrOutputOptions,
+    ) -> Result<Self, MessageCollector> {
+        let path_ref = root_path.as_ref();
+        let store = FilesystemStore::new(path_ref).map_err(|err| {
+            zarr_error(
+                "simulation_zarr_store_open",
+                &path_ref.display().to_string(),
+                &err,
+            )
+        })?;
+        let mut sink = Self::new(Arc::new(store), options);
+        sink.location = path_ref.display().to_string();
+        Ok(sink)
+    }
+
+    /// Creates a Zarr output sink at
+    /// `<project_root>/results/simulation/<model_name>_<YYYYMMDDTHHMMSSZ>.hxr`, returning the sink
+    /// and the resolved store path. A numeric `_<n>` suffix is appended when a result with the
+    /// same timestamp already exists, so earlier results are never reused.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the `results/` directory or Zarr store cannot be created.
+    pub fn for_project_results(
+        project_root: impl AsRef<Path>,
+        model_name: &str,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let base_path = timestamped_results_path(project_root, model_name);
+        Self::for_reserved_directory(&base_path, options)
+    }
+
+    /// Creates a disk-backed Zarr output sink inside `run_dir` for one named case:
+    /// `<run_dir>/<sanitized_case_name>.hxr` (or `.hxrc` when `single_file` is true).
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the result directory or archive staging store cannot be reserved.
+    pub fn for_run_case(
+        run_dir: impl AsRef<Path>,
+        case_name: &str,
+        single_file: bool,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let stem = sanitize_model_stem(case_name);
+        if single_file {
+            let base_path = run_dir.as_ref().join(format!("{stem}.hxrc"));
+            Self::for_reserved_single_file(&base_path, options)
+        } else {
+            let base_path = run_dir.as_ref().join(format!("{stem}.hxr"));
+            Self::for_reserved_directory(&base_path, options)
+        }
+    }
+
+    /// Reserves a unique `.hxr` directory from `base_path` and opens a filesystem sink on it.
+    fn for_reserved_directory(
+        base_path: &Path,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let output_path = reserve_unique_path(base_path, reserve_result_directory)?;
+        let mut sink = match Self::filesystem(&output_path, options) {
+            Ok(sink) => sink,
+            Err(err) => {
+                drop(std::fs::remove_dir(&output_path));
+                return Err(err);
+            }
+        };
+        sink.reserved_dir_path = Some(output_path.clone());
+        Ok((sink, output_path))
+    }
+
+    /// Reserves a unique `.hxrc` archive path and disk-backed staging directory from `base_path`.
+    fn for_reserved_single_file(
+        base_path: &Path,
+        options: ZarrOutputOptions,
+    ) -> Result<(Self, PathBuf), MessageCollector> {
+        let output_path = reserve_unique_path(base_path, reserve_archive_and_directory)?;
         let directory = archive_staging_path(&output_path);
         let reservation_path = archive_reservation_path(&output_path);
         let mut sink = match Self::filesystem(&directory, options) {
@@ -622,53 +768,6 @@ impl ZarrOutputSink {
 
         sink.location = output_path.display().to_string();
         sink.zip_output_path = Some(output_path.clone());
-        Ok((sink, output_path))
-    }
-
-    /// Creates a Zarr output sink writing to a directory on the local filesystem.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`MessageCollector`] if the filesystem store cannot be opened or created.
-    pub fn filesystem(
-        root_path: impl AsRef<Path>,
-        options: ZarrOutputOptions,
-    ) -> Result<Self, MessageCollector> {
-        let path_ref = root_path.as_ref();
-        let store = FilesystemStore::new(path_ref).map_err(|err| {
-            zarr_error(
-                "simulation_zarr_store_open",
-                &path_ref.display().to_string(),
-                &err,
-            )
-        })?;
-        let mut sink = Self::new(Arc::new(store), options);
-        sink.location = path_ref.display().to_string();
-        Ok(sink)
-    }
-
-    /// Creates a Zarr output sink at `<project_root>/results/<model_name>_<YYYYMMDDTHHMMSSZ>.hxr`,
-    /// returning the sink and the resolved store path. A numeric `_<n>` suffix is appended when a
-    /// result with the same timestamp already exists, so earlier results are never reused.
-    ///
-    /// # Errors
-    ///
-    /// Returns a [`MessageCollector`] if the `results/` directory or Zarr store cannot be created.
-    pub fn for_project_results(
-        project_root: impl AsRef<Path>,
-        model_name: &str,
-        options: ZarrOutputOptions,
-    ) -> Result<(Self, PathBuf), MessageCollector> {
-        let base_path = timestamped_results_path(project_root, model_name);
-        let output_path = reserve_unique_path(&base_path, reserve_result_directory)?;
-        let mut sink = match Self::filesystem(&output_path, options) {
-            Ok(sink) => sink,
-            Err(err) => {
-                drop(std::fs::remove_dir(&output_path));
-                return Err(err);
-            }
-        };
-        sink.reserved_dir_path = Some(output_path.clone());
         Ok((sink, output_path))
     }
 
@@ -1914,20 +2013,20 @@ mod tests {
         let path = timestamped_results_path_at("/proj", "hydraulic_demo.hxm", 1_798_478_421);
         assert_eq!(
             path,
-            PathBuf::from("/proj/results/hydraulic_demo_20261228T172021Z.hxr")
+            PathBuf::from("/proj/results/simulation/hydraulic_demo_20261228T172021Z.hxr")
         );
 
         let sanitized = timestamped_results_path_at("/proj", "My Model / v1", 0);
         assert_eq!(
             sanitized,
-            PathBuf::from("/proj/results/My_Model___v1_19700101T000000Z.hxr")
+            PathBuf::from("/proj/results/simulation/My_Model___v1_19700101T000000Z.hxr")
         );
 
         let single =
             timestamped_single_file_results_path_at("/proj", "hydraulic_demo.hxm", 1_798_478_421);
         assert_eq!(
             single,
-            PathBuf::from("/proj/results/hydraulic_demo_20261228T172021Z.hxrc")
+            PathBuf::from("/proj/results/simulation/hydraulic_demo_20261228T172021Z.hxrc")
         );
 
         let long_name = "a".repeat(300);
@@ -1947,7 +2046,9 @@ mod tests {
         assert_eq!(first, base);
         assert_eq!(
             second,
-            root.join(RESULTS_DIR).join("demo_19700101T000000Z_1.hxr")
+            root.join(RESULTS_DIR)
+                .join(SIMULATION_RESULTS_DIR)
+                .join("demo_19700101T000000Z_1.hxr")
         );
         assert!(second.is_dir());
 

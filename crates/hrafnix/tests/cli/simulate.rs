@@ -38,7 +38,7 @@ fn simulate_prints_only_the_result_path() {
         "`hrafnix simulate` failed: {}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let result = fs::read_dir(project.root.join("results"))
+    let result = fs::read_dir(project.root.join("results").join("simulation"))
         .expect("results directory")
         .next()
         .expect("one result")
@@ -86,7 +86,7 @@ fn assert_signal_discards_in_progress_archive(signal: &str) {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    let results = project.root.join("results");
+    let results = project.root.join("results").join("simulation");
     let started = Instant::now();
     let staged_chunk = loop {
         if fs::read_dir(&results).is_ok_and(|mut entries| {
