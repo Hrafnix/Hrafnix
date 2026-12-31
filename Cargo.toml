@@ -25,7 +25,7 @@ serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1.0.157"
 toml = "1.2.3"
 unicode-normalization = "0.1.26"
-zarrs = { version = "0.23.15", default-features = false, features = ["filesystem", "gzip"] }
+zarrs = { version = "0.23.15", default-features = false, features = ["filesystem", "gzip", "pcodec"] }
 zip = { version = "9.10.1", default-features = false }
 
 # Optional dependencies

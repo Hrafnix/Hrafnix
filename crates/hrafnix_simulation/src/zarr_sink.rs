@@ -24,6 +24,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use zarrs::array::codec::GzipCodec;
+use zarrs::array::codec::array_to_bytes::pcodec::{
+    PcodecCodec, PcodecCodecConfiguration, PcodecCodecConfigurationV1, PcodecCompressionLevel,
+};
 use zarrs::array::{Array, ArrayBuilder, FillValue, data_type};
 use zarrs::filesystem::FilesystemStore;
 use zarrs::group::GroupBuilder;
@@ -32,8 +35,12 @@ use zarrs::storage::{ReadableWritableListableStorage, StorePrefix};
 
 /// Default number of time samples buffered per Zarr chunk (65,536 `f64`s = 512 KiB uncompressed).
 const DEFAULT_CHUNK_SIZE: usize = 65_536;
-/// Default Gzip compression level (`0..=9`).
-const DEFAULT_GZIP_LEVEL: u32 = 3;
+/// Default lossless `pcodec` compression level (`0..=12`).
+const DEFAULT_PCODEC_LEVEL: u8 = 5;
+/// Maximum `pcodec` compression level.
+const MAX_PCODEC_LEVEL: u8 = 12;
+/// Maximum Gzip compression level.
+const MAX_GZIP_LEVEL: u32 = 9;
 /// Minimum number of buffered values across all series before chunk work is spread over threads.
 const PARALLEL_MIN_VALUES: usize = 262_144;
 /// Default project subdirectory for simulation result Zarr stores.
@@ -294,22 +301,35 @@ fn reserve_unique_path(
     ))
 }
 
+/// Compression codec used for Zarr v3 time-series chunks.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ZarrCompression {
+    /// Store uncompressed `float64` chunks.
+    None,
+    /// Gzip byte-stream compression (`level` clamped to `0..=9`).
+    Gzip(u32),
+    /// Lossless numerical `pcodec` compression (`level` clamped to `0..=12`),
+    /// purpose-built for smooth floating-point time series.
+    Pcodec(u8),
+}
+
 /// Configuration options for [`ZarrOutputSink`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct ZarrOutputOptions {
     /// Number of time samples per chunk along the `time` axis (must be >= 1).
     chunk_size: usize,
-    /// Optional Gzip compression level (`0..=9`); `None` stores uncompressed chunks.
-    gzip_level: Option<u32>,
+    /// Chunk compression codec.
+    compression: ZarrCompression,
 }
 
 impl ZarrOutputOptions {
-    /// Creates Zarr output options with default chunk size (`65_536`) and Gzip level `3`.
+    /// Creates Zarr output options with default chunk size (`65_536`) and lossless `pcodec`
+    /// compression at level `5`.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             chunk_size: DEFAULT_CHUNK_SIZE,
-            gzip_level: Some(DEFAULT_GZIP_LEVEL),
+            compression: ZarrCompression::Pcodec(DEFAULT_PCODEC_LEVEL),
         }
     }
 
@@ -320,26 +340,51 @@ impl ZarrOutputOptions {
         self
     }
 
-    /// Sets the Gzip compression level (`0..=9`), or `None` to disable compression.
+    /// Sets the chunk compression codec (clamping codec levels to their valid ranges).
     #[must_use]
-    pub const fn with_gzip_level(mut self, level: Option<u32>) -> Self {
-        self.gzip_level = match level {
-            Some(value) if value > 9 => Some(9),
-            other => other,
+    pub const fn with_compression(mut self, compression: ZarrCompression) -> Self {
+        self.compression = match compression {
+            ZarrCompression::None => ZarrCompression::None,
+            ZarrCompression::Gzip(level) if level > MAX_GZIP_LEVEL => {
+                ZarrCompression::Gzip(MAX_GZIP_LEVEL)
+            }
+            ZarrCompression::Gzip(level) => ZarrCompression::Gzip(level),
+            ZarrCompression::Pcodec(level) if level > MAX_PCODEC_LEVEL => {
+                ZarrCompression::Pcodec(MAX_PCODEC_LEVEL)
+            }
+            ZarrCompression::Pcodec(level) => ZarrCompression::Pcodec(level),
         };
         self
     }
 
+    /// Sets the Gzip compression level (`0..=9`), or `None` to disable compression.
+    #[must_use]
+    pub const fn with_gzip_level(self, level: Option<u32>) -> Self {
+        match level {
+            Some(value) => self.with_compression(ZarrCompression::Gzip(value)),
+            None => self.with_compression(ZarrCompression::None),
+        }
+    }
+
     /// Returns the configured chunk size in samples.
     #[must_use]
-    pub const fn chunk_size(self) -> usize {
+    pub const fn chunk_size(&self) -> usize {
         self.chunk_size
     }
 
-    /// Returns the configured Gzip compression level, if enabled.
+    /// Returns the configured chunk compression codec.
     #[must_use]
-    pub const fn gzip_level(self) -> Option<u32> {
-        self.gzip_level
+    pub const fn compression(&self) -> ZarrCompression {
+        self.compression
+    }
+
+    /// Returns the configured Gzip compression level, if Gzip compression is selected.
+    #[must_use]
+    pub const fn gzip_level(&self) -> Option<u32> {
+        match self.compression {
+            ZarrCompression::Gzip(level) => Some(level),
+            ZarrCompression::None | ZarrCompression::Pcodec(_) => None,
+        }
     }
 }
 
@@ -376,7 +421,7 @@ impl ChunkedSeries {
         path: &str,
         initial_len: u64,
         chunk_size: usize,
-        gzip_level: Option<u32>,
+        compression: ZarrCompression,
         attributes: Map<String, Value>,
     ) -> Result<Self, MessageCollector> {
         let chunk_len = u64::try_from(chunk_size).unwrap_or(1).max(1);
@@ -389,10 +434,24 @@ impl ChunkedSeries {
         builder
             .dimension_names(["time"].into())
             .attributes(attributes);
-        if let Some(level) = gzip_level {
-            let codec = GzipCodec::new(level.min(9))
-                .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
-            builder.bytes_to_bytes_codecs(vec![Arc::new(codec)]);
+        match compression {
+            ZarrCompression::None => {}
+            ZarrCompression::Gzip(level) => {
+                let codec = GzipCodec::new(level.min(MAX_GZIP_LEVEL))
+                    .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
+                builder.bytes_to_bytes_codecs(vec![Arc::new(codec)]);
+            }
+            ZarrCompression::Pcodec(level) => {
+                let pcodec_level = PcodecCompressionLevel::try_from(level.min(MAX_PCODEC_LEVEL))
+                    .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
+                let config = PcodecCodecConfiguration::V1(PcodecCodecConfigurationV1 {
+                    level: pcodec_level,
+                    ..PcodecCodecConfigurationV1::default()
+                });
+                let codec = PcodecCodec::new_with_configuration(&config)
+                    .map_err(|err| zarr_error("simulation_zarr_array_create", path, &err))?;
+                builder.array_to_bytes_codec(Arc::new(codec));
+            }
         }
 
         let array = builder
@@ -1090,7 +1149,7 @@ impl SimulationOutputSink for ZarrOutputSink {
             all_specs,
             initial_len,
             self.active_chunk_size,
-            self.options.gzip_level(),
+            self.options.compression(),
         )?;
 
         let mut iter = created_series.drain(..);
@@ -1301,7 +1360,7 @@ fn create_series_parallel(
     specs: Vec<PendingSeriesSpec>,
     initial_len: u64,
     chunk_size: usize,
-    gzip_level: Option<u32>,
+    compression: ZarrCompression,
 ) -> Result<Vec<ChunkedSeries>, MessageCollector> {
     if specs.is_empty() {
         return Ok(Vec::new());
@@ -1319,7 +1378,7 @@ fn create_series_parallel(
                 &spec.path,
                 initial_len,
                 chunk_size,
-                gzip_level,
+                compression,
                 spec.attributes,
             ) {
                 Ok(series) => out.push(series),
@@ -1363,7 +1422,7 @@ fn create_series_parallel(
                         &spec.path,
                         initial_len,
                         chunk_size,
-                        gzip_level,
+                        compression,
                         spec.attributes,
                     ) {
                         Ok(series) => local_out.push(series),
@@ -2218,8 +2277,10 @@ mod tests {
     fn run_parallel_on_series_propagates_worker_panic() {
         let store: ReadableWritableListableStorage = Arc::new(MemoryStore::new());
         create_group(&store, "/", Map::new()).unwrap();
-        let mut s1 = ChunkedSeries::create(&store, "/s1", 4, 2, None, Map::new()).unwrap();
-        let mut s2 = ChunkedSeries::create(&store, "/s2", 4, 2, None, Map::new()).unwrap();
+        let mut s1 =
+            ChunkedSeries::create(&store, "/s1", 4, 2, ZarrCompression::None, Map::new()).unwrap();
+        let mut s2 =
+            ChunkedSeries::create(&store, "/s2", 4, 2, ZarrCompression::None, Map::new()).unwrap();
 
         let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
             let mut refs = [&mut s1, &mut s2];
@@ -2678,6 +2739,43 @@ mod tests {
             &[std::num::NonZeroU64::new(3).unwrap()]
         );
         assert_eq!(sink.time_series.as_ref().unwrap().buffer.capacity(), 0);
+    }
+
+    #[test]
+    fn zarr_sink_round_trips_all_compression_modes_with_partial_chunks() {
+        for (compression, expected_codecs) in [
+            (ZarrCompression::None, vec!["bytes"]),
+            (ZarrCompression::Gzip(3), vec!["bytes", "gzip"]),
+            (ZarrCompression::Pcodec(5), vec!["numcodecs.pcodec"]),
+        ] {
+            let options = ZarrOutputOptions::new()
+                .with_chunk_size(2)
+                .with_compression(compression);
+            let (mut sink, store) = ZarrOutputSink::in_memory(options);
+            SimulationEngine::run(
+                &mut ramp_model("ramp"),
+                &SimulationOptions::default(),
+                &mut sink,
+            )
+            .unwrap();
+
+            let subset = ArraySubset::new_with_shape(vec![3]);
+            let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
+            let times: Vec<f64> = time_array.retrieve_array_subset(&subset).unwrap();
+            assert_eq!(times, vec![0.0, 0.1, 0.2]);
+            let val_array = Array::open(store, "/components/ramp/out/value").unwrap();
+            let metadata = serde_json::to_value(val_array.metadata()).unwrap();
+            let codec_names: Vec<&str> = metadata["codecs"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|codec| codec["name"].as_str().unwrap())
+                .collect();
+            assert_eq!(codec_names, expected_codecs);
+            let vals: Vec<f64> = val_array.retrieve_array_subset(&subset).unwrap();
+            assert_eq!(vals.len(), 3);
+            assert!((vals[2] - 0.2).abs() < 1e-12);
+        }
     }
 
     #[test]
