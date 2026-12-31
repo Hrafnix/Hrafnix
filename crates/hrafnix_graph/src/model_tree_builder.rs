@@ -191,6 +191,7 @@ fn visit_reference(
     let ComponentSource::File { path } = instance.source() else {
         return Ok(());
     };
+    let path = Utf8Path::new(path.as_str());
     let relative_path = get_component_relative_path(path);
     let Some(file) = model.component_files().get(&relative_path) else {
         return Err(missing_component_file_error(
@@ -249,7 +250,7 @@ fn expanded_size(instances: &[ComponentInstance], sizes: &BTreeMap<&Utf8Path, us
     instances.iter().fold(0_usize, |total, instance| {
         let nested = match instance.source() {
             ComponentSource::File { path } => sizes
-                .get(get_component_relative_path(path).as_path())
+                .get(get_component_relative_path(Utf8Path::new(path.as_str())).as_path())
                 .copied()
                 .unwrap_or(0),
             ComponentSource::Builtin { .. } | ComponentSource::ExternalFile { .. } => 0,
@@ -296,6 +297,7 @@ fn resolve_instance(
             )))
         }
         ComponentSource::File { path } => {
+            let path = Utf8Path::new(path.as_str());
             let relative_path = get_component_relative_path(path);
             let Some(entry) = resolved_files.get_mut(relative_path.as_path()) else {
                 return Err(missing_component_file_error(
@@ -339,7 +341,7 @@ fn resolve_instance(
         }
         ComponentSource::ExternalFile { package, path } => Err(external_source_unresolved_error(
             package,
-            path,
+            Utf8Path::new(path.as_str()),
             &Path::new(parent_path.as_str()),
             Some(instance.id().as_str()),
         )),

@@ -8,12 +8,14 @@
 //! lowercase ASCII letters, digits, underscores, and hyphens. Windows reserved
 //! device names are rejected on every platform. Unlike store keys, they allow
 //! all prefixes and the words `true` and `false`.
+//! File name keys follow the same single-segment rules as project keys for
+//! portable filesystem names.
 //! Plugin keys are standalone types with the same validation rules as component keys.
 //! Built-in component keys combine a plugin key, a component key, and an
 //! unsigned 32-bit version.
 //! Palette category keys combine a plugin key and a category identifier, without a version.
 //! Component paths combine one or more validated component keys joined with `/`.
-//! Use `plugin_key!`, `builtin_component_key!`, `palette_category_key!`, and `component_path!` for compile-time identifiers.
+//! Use `file_name_key!`, `plugin_key!`, `builtin_component_key!`, `palette_category_key!`, and `component_path!` for compile-time identifiers.
 
 // Test code favors clarity and brevity over the strictness we require of library code:
 // panicking helpers (`unwrap`/`expect`/indexing/`panic!`) and approximate float comparisons
@@ -45,6 +47,8 @@ pub(crate) mod common;
 pub mod component_key;
 /// Hierarchical paths of component keys.
 pub mod component_path;
+/// Keys for portable file names.
+pub mod file_name_key;
 /// Keys for global objects.
 pub mod global_key;
 /// Composite keys for palette categories.
@@ -67,6 +71,7 @@ pub mod variable_key;
 pub use builtin_component_key::*;
 pub use component_key::*;
 pub use component_path::*;
+pub use file_name_key::*;
 pub use global_key::*;
 pub use palette_category_key::*;
 pub use parameter_key::*;
@@ -102,6 +107,7 @@ mod tests {
             }};
         }
         check!(ComponentKey, "component");
+        check!(FileNameKey, "nominal-case");
         check!(GlobalKey, "g_setting");
         check!(ParameterKey, "p_parameter");
         check!(PluginKey, "builtin");

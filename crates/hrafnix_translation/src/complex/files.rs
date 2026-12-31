@@ -413,31 +413,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "File name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.%{extension}', and must not be a reserved device name",
+                "File name '%{path}' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.%{extension}', and must not be a reserved device name",
             ),
             (
                 "zh",
-                "文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.%{extension}”，且不能是保留设备名",
+                "文件名“%{path}”必须由 1-64 个小写字母、数字、下划线或连字符组成并以字母开头，后接“.%{extension}”，且不能是保留设备名",
             ),
             (
                 "de",
-                "Dateiname '%{path}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.%{extension}' enden und darf kein reservierter Gerätename sein",
+                "Dateiname '%{path}' muss aus 1-64 Kleinbuchstaben, Ziffern, Unterstrichen oder Bindestrichen bestehen, mit einem Buchstaben beginnen, auf '.%{extension}' enden und darf kein reservierter Gerätename sein",
             ),
             (
                 "es",
-                "El nombre de archivo '%{path}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.%{extension}' y no ser un nombre de dispositivo reservado",
+                "El nombre de archivo '%{path}' debe tener de 1 a 64 letras minúsculas, dígitos, guiones bajos o guiones, empezar por una letra, terminar en '.%{extension}' y no ser un nombre de dispositivo reservado",
             ),
             (
                 "fr",
-                "Le nom de fichier '%{path}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.%{extension}' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier '%{path}' doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.%{extension}' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
-                "ファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.%{extension}' を付けた形式で、予約済みデバイス名であってはなりません",
+                "ファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコア・ハイフンに '.%{extension}' を付けた形式で、予約済みデバイス名であってはなりません",
             ),
             (
                 "ko",
-                "파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.%{extension}'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.%{extension}'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -446,31 +446,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "Component '%{component}' source file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.hxc', and must not be a reserved device name",
+                "Component '%{component}' source file name '%{path}' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.hxc', and must not be a reserved device name",
             ),
             (
                 "zh",
-                "组件“%{component}”的源文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.hxc”，且不能是保留设备名",
+                "组件“%{component}”的源文件名“%{path}”必须由 1-64 个小写字母、数字、下划线或连字符组成并以字母开头，后接“.hxc”，且不能是保留设备名",
             ),
             (
                 "de",
-                "Der Quelldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.hxc' enden und darf kein reservierter Gerätename sein",
+                "Der Quelldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern, Unterstrichen oder Bindestrichen bestehen, mit einem Buchstaben beginnen, auf '.hxc' enden und darf kein reservierter Gerätename sein",
             ),
             (
                 "es",
-                "El nombre de archivo de origen '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.hxc' y no ser un nombre de dispositivo reservado",
+                "El nombre de archivo de origen '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos, guiones bajos o guiones, empezar por una letra, terminar en '.hxc' y no ser un nombre de dispositivo reservado",
             ),
             (
                 "fr",
-                "Le nom de fichier source '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.hxc' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier source '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.hxc' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
-                "コンポーネント '%{component}' のソースファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.hxc' を付けた形式で、予約済みデバイス名であってはなりません",
+                "コンポーネント '%{component}' のソースファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコア・ハイフンに '.hxc' を付けた形式で、予約済みデバイス名であってはなりません",
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -479,31 +479,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "Component icon file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+                "Component icon file name '%{path}' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
             ),
             (
                 "zh",
-                "组件图标文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
+                "组件图标文件名“%{path}”必须由 1-64 个小写字母、数字、下划线或连字符组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
             ),
             (
                 "de",
-                "Der Symboldateiname '%{path}' der Komponente muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
+                "Der Symboldateiname '%{path}' der Komponente muss aus 1-64 Kleinbuchstaben, Ziffern, Unterstrichen oder Bindestrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
             ),
             (
                 "es",
-                "El nombre de archivo de icono '%{path}' del componente debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
+                "El nombre de archivo de icono '%{path}' del componente debe tener de 1 a 64 letras minúsculas, dígitos, guiones bajos o guiones, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
             ),
             (
                 "fr",
-                "Le nom de fichier d'icône '%{path}' du composant doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier d'icône '%{path}' du composant doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
-                "コンポーネントのアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
+                "コンポーネントのアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコア・ハイフンに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
             ),
             (
                 "ko",
-                "컴포넌트 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "컴포넌트 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -512,31 +512,31 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             (
                 "en",
-                "Component '%{component}' icon file name '%{path}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+                "Component '%{component}' icon file name '%{path}' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
             ),
             (
                 "zh",
-                "组件“%{component}”的图标文件名“%{path}”必须由 1-64 个小写字母、数字或下划线组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
+                "组件“%{component}”的图标文件名“%{path}”必须由 1-64 个小写字母、数字、下划线或连字符组成并以字母开头，后接“.svg”或“.png”，且不能是保留设备名",
             ),
             (
                 "de",
-                "Der Symboldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern oder Unterstrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
+                "Der Symboldateiname '%{path}' der Komponente '%{component}' muss aus 1-64 Kleinbuchstaben, Ziffern, Unterstrichen oder Bindestrichen bestehen, mit einem Buchstaben beginnen, auf '.svg' oder '.png' enden und darf kein reservierter Gerätename sein",
             ),
             (
                 "es",
-                "El nombre de archivo de icono '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos o guiones bajos, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
+                "El nombre de archivo de icono '%{path}' del componente '%{component}' debe tener de 1 a 64 letras minúsculas, dígitos, guiones bajos o guiones, empezar por una letra, terminar en '.svg' o '.png' y no ser un nombre de dispositivo reservado",
             ),
             (
                 "fr",
-                "Le nom de fichier d'icône '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres ou traits de soulignement, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier d'icône '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
-                "コンポーネント '%{component}' のアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコアに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
+                "コンポーネント '%{component}' のアイコンファイル名 '%{path}' は英小文字で始まる 1-64 文字の英小文字・数字・アンダースコア・ハイフンに '.svg' または '.png' を付けた形式で、予約済みデバイス名であってはなりません",
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자 또는 밑줄 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "컴포넌트 '%{component}'의 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );

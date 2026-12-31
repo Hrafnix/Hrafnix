@@ -1,5 +1,6 @@
 use crate::common::error::file_io_error;
 use camino::{Utf8Path, Utf8PathBuf};
+use hrafnix_keys::is_valid_file_name_with_extension;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use std::collections::HashMap;
 use std::fs::{File, OpenOptions, metadata};
@@ -62,45 +63,16 @@ pub(crate) const COMPONENT_EXTENSION: &str = "hxc";
 /// Allowed extensions for icon file names.
 pub(crate) const ICON_EXTENSIONS: [&str; 2] = ["svg", "png"];
 
-/// Maximum length of a model, component, or icon file stem, in bytes.
-const MAX_FILE_STEM_LENGTH: usize = 64;
-
-/// Returns whether a lowercase `stem` is a Windows reserved device name.
-fn is_windows_reserved_stem(stem: &str) -> bool {
-    matches!(stem, "con" | "prn" | "aux" | "nul")
-        || stem
-            .strip_prefix("com")
-            .or_else(|| stem.strip_prefix("lpt"))
-            .is_some_and(|digit| matches!(digit.as_bytes(), [b'1'..=b'9']))
-}
-
-/// Returns whether `stem` is 1-64 characters, starts with `a-z`, continues with
-/// `a-z`, `0-9`, or `_`, and is not a Windows reserved device name.
-fn is_valid_file_stem(stem: &str) -> bool {
-    let bytes = stem.as_bytes();
-    bytes.len() <= MAX_FILE_STEM_LENGTH
-        && bytes.first().is_some_and(u8::is_ascii_lowercase)
-        && bytes
-            .iter()
-            .all(|&byte| byte.is_ascii_lowercase() || byte.is_ascii_digit() || byte == b'_')
-        && !is_windows_reserved_stem(stem)
-}
-
-/// Requires a `snake_case` file name with the given `extension`, directly within a
-/// project's `models/` or `components/` directory.
+/// Requires a portable [`hrafnix_keys::FileNameKey`] stem with the given `extension`,
+/// directly within a project's `models/` or `components/` directory.
 ///
 /// The stem must be 1-64 characters, start with `a-z`, and continue with `a-z`,
-/// `0-9`, or `_`, using the same character set as component keys (without their
-/// reserved word and `a_`-style prefix restrictions). Lowercase-only names prevent
-/// case-insensitive file systems from aliasing distinct names. Windows reserved
-/// device names (`con`, `prn`, `aux`, `nul`, `com1`-`com9`, `lpt1`-`lpt9`) are
-/// rejected on every platform.
+/// `0-9`, `_`, or `-`. Lowercase-only names prevent case-insensitive file systems
+/// from aliasing distinct names. Windows reserved device names (`con`, `prn`, `aux`,
+/// `nul`, `com1`-`com9`, `lpt1`-`lpt9`) are rejected on every platform.
 pub(crate) fn ensure_file_name(file_name: &Utf8Path, extension: &str) -> Result<(), Message> {
     let raw = file_name.as_str();
-    let valid = raw
-        .strip_suffix(extension)
-        .and_then(|name| name.strip_suffix('.'))
-        .is_some_and(is_valid_file_stem);
+    let valid = is_valid_file_name_with_extension(raw, extension);
     if !valid {
         return Err(MessageBuilder::new(
             MessageLevel::Error,
@@ -629,9 +601,9 @@ mod tests {
     use camino::Utf8PathBuf;
 
     #[test]
-    fn file_names_must_be_snake_case_with_the_required_extension() {
-        let max_stem = "a".repeat(MAX_FILE_STEM_LENGTH);
-        let too_long = format!("{}.hxm", "a".repeat(MAX_FILE_STEM_LENGTH + 1));
+    fn file_names_must_use_file_name_key_with_the_required_extension() {
+        let max_stem = "a".repeat(64);
+        let too_long = format!("{}.hxm", "a".repeat(65));
         let max_length = format!("{max_stem}.hxm");
         for name in [
             "con.hxm",
@@ -650,8 +622,8 @@ mod tests {
             "model.hxm ",
             ".hxm",
             "_model.hxm",
+            "-model.hxm",
             "1model.hxm",
-            "my-model.hxm",
             "my model.hxm",
             "my.model.hxm",
             "mod\u{e9}l.hxm",
@@ -681,6 +653,7 @@ mod tests {
             "model.hxm",
             "a.hxm",
             "my_model_2.hxm",
+            "my-model.hxm",
             "console.hxm",
             "com0.hxm",
             "com10.hxm",

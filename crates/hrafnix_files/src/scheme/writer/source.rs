@@ -45,11 +45,9 @@ impl From<&ComponentSource> for ComponentSourceWriter {
         match source {
             ComponentSource::ExternalFile { package, path } => Self::ExternalFile {
                 package: package.into(),
-                path: path.as_str().into(),
+                path: path.clone(),
             },
-            ComponentSource::File { path } => Self::File {
-                path: path.as_str().into(),
-            },
+            ComponentSource::File { path } => Self::File { path: path.clone() },
             ComponentSource::Builtin { key } => Self::Builtin {
                 plugin: key.plugin().clone(),
                 component_key: key.component_key().clone(),
@@ -109,13 +107,13 @@ mod tests {
     use serde_json::json;
 
     #[test]
-    fn writes_loose_files_without_a_package_or_standalone_version() {
+    fn writes_local_files_without_a_package_or_standalone_version() {
         let source = ComponentSource::File {
-            path: "../missing.hxc".into(),
+            path: "sensor-a.hxc".into(),
         };
         assert_eq!(
             serde_json::to_value(ComponentSourceWriter::from(&source)).unwrap(),
-            json!({"type": "file", "path": "../missing.hxc"}),
+            json!({"type": "file", "path": "sensor-a.hxc"}),
         );
     }
 
@@ -126,12 +124,12 @@ mod tests {
                 project_key!("@example/package").into(),
                 PackageVersion::from_parts(1, 2, u16::MAX),
             ),
-            path: "components/example.hxc".into(),
+            path: "example.hxc".into(),
         };
         assert_eq!(
             serde_json::to_value(ComponentSourceWriter::from(&source)).unwrap(),
             json!({
-                "type": "external_file", "path": "components/example.hxc",
+                "type": "external_file", "path": "example.hxc",
                 "package": {"name": "@example/package", "version": {"major": 1, "minor": 2, "patch": 65535}},
             }),
         );

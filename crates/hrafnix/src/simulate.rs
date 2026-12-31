@@ -8,6 +8,7 @@ use clap::Args;
 use hrafnix_common::paths::get_model_relative_path;
 use hrafnix_files::cache::FileCache;
 use hrafnix_graph::load_simulation_model;
+use hrafnix_keys::FileNameKey;
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path as DiagnosticPath;
@@ -126,10 +127,18 @@ fn simulate_project_with_interrupt(
             continue;
         };
 
+        let model_key = match FileNameKey::from_file_name(&file_name, "hxm") {
+            Ok(key) => key,
+            Err(error) => {
+                diagnostics.extend_with_file_path(&model_file_path, MessageCollector::from(error));
+                continue;
+            }
+        };
+
         let sink_result = if args.single_file {
-            ZarrOutputSink::for_project_single_file_results(root.as_std_path(), &file_name, options)
+            ZarrOutputSink::for_project_single_file_results(root.as_std_path(), &model_key, options)
         } else {
-            ZarrOutputSink::for_project_results(root.as_std_path(), &file_name, options)
+            ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options)
         };
         let (mut sink, output_path) = match sink_result {
             Ok(pair) => pair,
