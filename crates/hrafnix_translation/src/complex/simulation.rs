@@ -639,4 +639,184 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "simulation_metrics_empty_series",
+        HashMap::from([
+            ("en", "Time series is empty"),
+            ("zh", "时间序列为空"),
+            ("de", "Zeitreihe ist leer"),
+            ("es", "La serie temporal está vacía"),
+            ("fr", "La série temporelle est vide"),
+            ("ja", "時系列が空です"),
+            ("ko", "시계열이 비어 있습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_metrics_length_mismatch",
+        HashMap::from([
+            (
+                "en",
+                "Time series sample count mismatch (baseline: %{baseline_len}, actual: %{actual_len})",
+            ),
+            (
+                "zh",
+                "时间序列采样数量不匹配（基线：%{baseline_len}，实际：%{actual_len}）",
+            ),
+            (
+                "de",
+                "Abweichung der Abtastanzahl der Zeitreihe (Basis: %{baseline_len}, tatsächlich: %{actual_len})",
+            ),
+            (
+                "es",
+                "Desajuste en el número de muestras de la serie temporal (referencia: %{baseline_len}, real: %{actual_len})",
+            ),
+            (
+                "fr",
+                "Nombre d’échantillons de la série temporelle différent (référence : %{baseline_len}, réel : %{actual_len})",
+            ),
+            (
+                "ja",
+                "時系列のサンプル数が一致しません（ベースライン: %{baseline_len}、実測: %{actual_len}）",
+            ),
+            (
+                "ko",
+                "시계열 샘플 수가 일치하지 않습니다(기준선: %{baseline_len}, 실제: %{actual_len})",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_metrics_non_finite",
+        HashMap::from([
+            ("en", "Time series contains NaN or infinite values"),
+            ("zh", "时间序列包含 NaN 或无穷大值"),
+            ("de", "Zeitreihe enthält NaN- oder unendliche Werte"),
+            ("es", "La serie temporal contiene valores NaN o infinitos"),
+            (
+                "fr",
+                "La série temporelle contient des valeurs NaN ou infinies",
+            ),
+            ("ja", "時系列に NaN または無限大の値が含まれています"),
+            ("ko", "시계열에 NaN 또는 무한대 값이 포함되어 있습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_metrics_time_grid_mismatch",
+        HashMap::from([
+            (
+                "en",
+                "Time grid mismatch at sample %{index} (baseline: %{baseline} s, actual: %{actual} s)",
+            ),
+            (
+                "zh",
+                "第 %{index} 个采样点的时间网格不匹配（基线：%{baseline} s，实际：%{actual} s）",
+            ),
+            (
+                "de",
+                "Zeitgitter-Abweichung bei Abtastpunkt %{index} (Basis: %{baseline} s, tatsächlich: %{actual} s)",
+            ),
+            (
+                "es",
+                "Desajuste en la malla temporal en la muestra %{index} (referencia: %{baseline} s, real: %{actual} s)",
+            ),
+            (
+                "fr",
+                "Décalage de la grille temporelle à l’échantillon %{index} (référence : %{baseline} s, réel : %{actual} s)",
+            ),
+            (
+                "ja",
+                "サンプル %{index} で時間グリッドが一致しません（ベースライン: %{baseline} s、実測: %{actual} s）",
+            ),
+            (
+                "ko",
+                "샘플 %{index}에서 시간 그리드가 일치하지 않습니다(기준선: %{baseline} s, 실제: %{actual} s)",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_array_not_found",
+        HashMap::from([
+            ("en", "Simulation result array '%{path}' was not found"),
+            ("zh", "未找到仿真结果数组“%{path}”"),
+            (
+                "de",
+                "Simulationsergebnis-Array '%{path}' wurde nicht gefunden",
+            ),
+            (
+                "es",
+                "No se encontró la matriz de resultados de simulación «%{path}»",
+            ),
+            (
+                "fr",
+                "Le tableau de résultats de simulation « %{path} » est introuvable",
+            ),
+            ("ja", "シミュレーション結果配列「%{path}」が見つかりません"),
+            (
+                "ko",
+                "시뮬레이션 결과 배열 '%{path}'을(를) 찾을 수 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_array_read",
+        HashMap::from([
+            (
+                "en",
+                "Failed to read simulation result array '%{path}': %{error}",
+            ),
+            ("zh", "无法读取仿真结果数组“%{path}”：%{error}"),
+            (
+                "de",
+                "Simulationsergebnis-Array '%{path}' konnte nicht gelesen werden: %{error}",
+            ),
+            (
+                "es",
+                "No se pudo leer la matriz de resultados de simulación «%{path}»: %{error}",
+            ),
+            (
+                "fr",
+                "Impossible de lire le tableau de résultats de simulation « %{path} » : %{error}",
+            ),
+            (
+                "ja",
+                "シミュレーション結果配列「%{path}」を読み込めませんでした: %{error}",
+            ),
+            (
+                "ko",
+                "시뮬레이션 결과 배열 '%{path}'을(를) 읽지 못했습니다: %{error}",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_zarr_array_unexpected_shape",
+        HashMap::from([
+            (
+                "en",
+                "Expected 1D simulation result array at '%{path}', got shape %{shape}",
+            ),
+            (
+                "zh",
+                "预期在“%{path}”处为一维仿真结果数组，但实际形状为 %{shape}",
+            ),
+            (
+                "de",
+                "1D-Simulationsergebnis-Array unter '%{path}' erwartet, Form %{shape} erhalten",
+            ),
+            (
+                "es",
+                "Se esperaba una matriz de resultados de simulación 1D en «%{path}», se obtuvo la forma %{shape}",
+            ),
+            (
+                "fr",
+                "Un tableau de résultats de simulation 1D était attendu à « %{path} », forme obtenue : %{shape}",
+            ),
+            (
+                "ja",
+                "「%{path}」には 1 次元のシミュレーション結果配列が必要ですが、形状 %{shape} が見つかりました",
+            ),
+            (
+                "ko",
+                "'%{path}'에 1차원 시뮬레이션 결과 배열이 필요하지만 %{shape} 형태를 받았습니다",
+            ),
+        ]),
+    );
 }

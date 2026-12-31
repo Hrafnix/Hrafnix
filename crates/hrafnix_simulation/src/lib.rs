@@ -20,6 +20,8 @@
 
 /// Single-threaded and parallel fixed-step TLM simulation engine lifecycle.
 pub mod engine;
+/// Waveform comparison metrics (`evs`, `r2`, `smape`) and Zarr v3 time-series readers.
+pub mod metrics;
 /// Pre-simulation validation, component partitioning, and topological scheduling.
 pub mod plan;
 #[cfg(test)]
@@ -33,6 +35,10 @@ pub use engine::{
     NoopOutputSink, SimulationConfig, SimulationEngine, SimulationOptions, SimulationOutputSink,
     SimulationSummary,
 };
+pub use metrics::{
+    ModelSignalIndex, SignalMetrics, check_time_grid, compute_signal_metrics, list_zarr_signals,
+    read_zarr_signal, read_zarr_time,
+};
 pub use plan::ExecutionPlan;
 pub use zarr_sink::{
     BATCH_RESULTS_DIR, RESULTS_DIR, ResultsCategory, SIMULATION_RESULTS_DIR, TEST_RESULTS_DIR,
@@ -41,4 +47,6 @@ pub use zarr_sink::{
     timestamped_results_path, timestamped_results_path_at, timestamped_single_file_results_path,
     timestamped_single_file_results_path_at,
 };
+pub use zarrs::filesystem::FilesystemStore;
+pub use zarrs::storage::store::MemoryStore;
 pub use zip_store::{ZipZarrStore, write_store_to_zip};
