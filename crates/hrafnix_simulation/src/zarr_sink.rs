@@ -357,15 +357,6 @@ impl ZarrOutputOptions {
         self
     }
 
-    /// Sets the Gzip compression level (`0..=9`), or `None` to disable compression.
-    #[must_use]
-    pub const fn with_gzip_level(self, level: Option<u32>) -> Self {
-        match level {
-            Some(value) => self.with_compression(ZarrCompression::Gzip(value)),
-            None => self.with_compression(ZarrCompression::None),
-        }
-    }
-
     /// Returns the configured chunk size in samples.
     #[must_use]
     pub const fn chunk_size(&self) -> usize {
@@ -376,15 +367,6 @@ impl ZarrOutputOptions {
     #[must_use]
     pub const fn compression(&self) -> ZarrCompression {
         self.compression
-    }
-
-    /// Returns the configured Gzip compression level, if Gzip compression is selected.
-    #[must_use]
-    pub const fn gzip_level(&self) -> Option<u32> {
-        match self.compression {
-            ZarrCompression::Gzip(level) => Some(level),
-            ZarrCompression::None | ZarrCompression::Pcodec(_) => None,
-        }
     }
 }
 
@@ -1873,7 +1855,7 @@ mod tests {
             &temp_dir,
             ZarrOutputOptions::new()
                 .with_chunk_size(2)
-                .with_gzip_level(None),
+                .with_compression(ZarrCompression::None),
         )
         .unwrap();
         SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
