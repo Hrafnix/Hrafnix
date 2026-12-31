@@ -1725,4 +1725,238 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("ko", "매개변수 '%{key}'의 재정의 값이 모델 매개변수 유형과 일치하지 않습니다"),
         ]),
     );
+    translation_map.set_translation_key(
+        "files_test_invalid_metric_threshold",
+        HashMap::from([
+            ("en", "Invalid metric threshold '%{metric}' = '%{value}'"),
+            ("zh", "指标阈值“%{metric}” = “%{value}”无效"),
+            (
+                "de",
+                "Ungültiger Metrik-Schwellenwert '%{metric}' = '%{value}'",
+            ),
+            ("es", "Umbral de métrica no válido '%{metric}' = '%{value}'"),
+            (
+                "fr",
+                "Seuil de métrique non valide '%{metric}' = '%{value}'",
+            ),
+            ("ja", "無効なメトリクスしきい値 '%{metric}' = '%{value}'"),
+            ("ko", "잘못된 메트릭 임계값 '%{metric}' = '%{value}'"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_duplicate_case",
+        HashMap::from([
+            ("en", "Duplicate test case name '%{case}'"),
+            ("zh", "测试用例名称“%{case}”重复"),
+            ("de", "Doppelter Testfallname '%{case}'"),
+            ("es", "Nombre de caso de prueba duplicado '%{case}'"),
+            ("fr", "Nom de cas de test en double '%{case}'"),
+            ("ja", "テストケース名 '%{case}' が重複しています"),
+            ("ko", "테스트 케이스 이름 '%{case}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_no_active_metrics",
+        HashMap::from([
+            ("en", "Test case '%{case}' has no active metric thresholds for signal '%{signal}'"),
+            ("zh", "测试用例“%{case}”对信号“%{signal}”没有活动的指标阈值"),
+            ("de", "Testfall '%{case}' hat keine aktiven Metrik-Schwellenwerte für Signal '%{signal}'"),
+            ("es", "El caso de prueba '%{case}' no tiene umbrales de métrica activos para la señal '%{signal}'"),
+            ("fr", "Le cas de test '%{case}' n’a aucun seuil de métrique actif pour le signal '%{signal}'"),
+            ("ja", "テストケース '%{case}' には信号 '%{signal}' の有効なメトリクスしきい値がありません"),
+            ("ko", "테스트 케이스 '%{case}'에 신호 '%{signal}'에 대한 활성 메트릭 임계값이 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_invalid_signal",
+        HashMap::from([
+            ("en", "Invalid test signal name '%{signal}'"),
+            ("zh", "无效的测试信号名称“%{signal}”"),
+            ("de", "Ungültiger Testsignalname '%{signal}'"),
+            ("es", "Nombre de señal de prueba no válido '%{signal}'"),
+            ("fr", "Nom de signal de test non valide '%{signal}'"),
+            ("ja", "無効なテスト信号名 '%{signal}'"),
+            ("ko", "잘못된 테스트 신호 이름 '%{signal}'"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_duplicate_signal",
+        HashMap::from([
+            ("en", "Duplicate test signal '%{signal}'"),
+            ("zh", "测试信号“%{signal}”重复"),
+            ("de", "Doppeltes Testsignal '%{signal}'"),
+            ("es", "Señal de prueba duplicada '%{signal}'"),
+            ("fr", "Signal de test en double '%{signal}'"),
+            ("ja", "テスト信号 '%{signal}' が重複しています"),
+            ("ko", "테스트 신호 '%{signal}'이(가) 중복되었습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_missing_baseline",
+        HashMap::from([
+            ("en", "Missing baseline archive '%{path}' (run 'hrafnix test --update' to generate)"),
+            ("zh", "缺少基线归档“%{path}”（请运行“hrafnix test --update”生成）"),
+            ("de", "Fehlendes Basisarchiv '%{path}' (führen Sie 'hrafnix test --update' zum Erzeugen aus)"),
+            ("es", "Falta el archivo de referencia '%{path}' (ejecute 'hrafnix test --update' para generarlo)"),
+            ("fr", "Archive de référence manquante '%{path}' (exécutez 'hrafnix test --update' pour la générer)"),
+            ("ja", "ベースラインアーカイブ '%{path}' が見つかりません（'hrafnix test --update' で生成してください）"),
+            ("ko", "기준선 아카이브 '%{path}'이(가) 없습니다('hrafnix test --update'를 실행하여 생성하세요)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_unexpected_baseline",
+        HashMap::from([
+            ("en", "Unexpected baseline archive '%{path}' does not match any configured test case"),
+            ("zh", "意外的基线归档“%{path}”不匹配任何已配置的测试用例"),
+            ("de", "Unerwartetes Basisarchiv '%{path}' entspricht keinem konfigurierten Testfall"),
+            ("es", "El archivo de referencia inesperado '%{path}' no coincide con ningún caso de prueba configurado"),
+            ("fr", "L'archive de référence inattendue '%{path}' ne correspond à aucun cas de test configuré"),
+            ("ja", "予期しないベースラインアーカイブ '%{path}' はどの設定済みテストケースにも一致しません"),
+            ("ko", "예상치 못한 기준선 아카이브 '%{path}'이(가) 설정된 테스트 케이스와 일치하지 않습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_unknown_case",
+        HashMap::from([
+            ("en", "Test case '%{case}' not found in '%{test}'"),
+            ("zh", "在“%{test}”中未找到测试用例“%{case}”"),
+            ("de", "Testfall '%{case}' in '%{test}' nicht gefunden"),
+            (
+                "es",
+                "No se encontró el caso de prueba '%{case}' en '%{test}'",
+            ),
+            ("fr", "Cas de test '%{case}' introuvable dans '%{test}'"),
+            ("ja", "テストケース '%{case}' が '%{test}' に見つかりません"),
+            (
+                "ko",
+                "'%{test}'에서 테스트 케이스 '%{case}'을(를) 찾을 수 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_baseline_read_error",
+        HashMap::from([
+            ("en", "Failed to read baseline '%{path}': %{error}"),
+            ("zh", "读取基线“%{path}”失败：%{error}"),
+            (
+                "de",
+                "Basis '%{path}' konnte nicht gelesen werden: %{error}",
+            ),
+            ("es", "No se pudo leer la referencia '%{path}': %{error}"),
+            (
+                "fr",
+                "Échec de la lecture de la référence '%{path}' : %{error}",
+            ),
+            (
+                "ja",
+                "ベースライン '%{path}' の読み込みに失敗しました: %{error}",
+            ),
+            ("ko", "기준선 '%{path}'을(를) 읽지 못했습니다: %{error}"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_baseline_empty_time",
+        HashMap::from([
+            ("en", "Baseline '%{path}' has an empty /time array"),
+            ("zh", "基线“%{path}”的 /time 数组为空"),
+            ("de", "Basis '%{path}' enthält ein leeres /time-Array"),
+            ("es", "La referencia '%{path}' tiene una matriz /time vacía"),
+            (
+                "fr",
+                "La référence '%{path}' contient un tableau /time vide",
+            ),
+            ("ja", "ベースライン '%{path}' の /time 配列が空です"),
+            ("ko", "기준선 '%{path}'의 /time 배열이 비어 있습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_baseline_no_signals",
+        HashMap::from([
+            ("en", "Baseline '%{path}' contains no recorded signals"),
+            ("zh", "基线“%{path}”不包含任何已记录的信号"),
+            (
+                "de",
+                "Basis '%{path}' enthält keine aufgezeichneten Signale",
+            ),
+            (
+                "es",
+                "La referencia '%{path}' no contiene señales registradas",
+            ),
+            (
+                "fr",
+                "La référence '%{path}' ne contient aucun signal enregistré",
+            ),
+            ("ja", "ベースライン '%{path}' に記録された信号がありません"),
+            ("ko", "기준선 '%{path}'에 기록된 신호가 없습니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_time_grid_mismatch",
+        HashMap::from([
+            ("en", "Baseline time grid mismatch for '%{case}' (run 'hrafnix test --update' to refresh)"),
+            ("zh", "“%{case}”的基线时间网格不匹配（请运行“hrafnix test --update”刷新）"),
+            ("de", "Zeitgitter-Abweichung der Basis für '%{case}' (führen Sie 'hrafnix test --update' aus)"),
+            ("es", "Desajuste en la malla temporal de referencia para '%{case}' (ejecute 'hrafnix test --update')"),
+            ("fr", "Décalage de la grille temporelle de référence pour '%{case}' (exécutez 'hrafnix test --update')"),
+            ("ja", "'%{case}' のベースライン時間グリッドが一致しません（'hrafnix test --update' で更新してください）"),
+            ("ko", "'%{case}'의 기준선 시간 그리드가 일치하지 않습니다('hrafnix test --update'로 갱신하세요)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_signal_missing",
+        HashMap::from([
+            ("en", "Signal '%{signal}' was not found in %{source}"),
+            ("zh", "在 %{source} 中未找到信号“%{signal}”"),
+            ("de", "Signal '%{signal}' wurde in %{source} nicht gefunden"),
+            ("es", "No se encontró la señal '%{signal}' en %{source}"),
+            ("fr", "Le signal '%{signal}' est introuvable dans %{source}"),
+            ("ja", "信号 '%{signal}' が %{source} に見つかりません"),
+            (
+                "ko",
+                "%{source}에서 신호 '%{signal}'을(를) 찾을 수 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_signal_missing_in_simulation",
+        HashMap::from([
+            (
+                "en",
+                "Signal '%{signal}' was not found in simulation output",
+            ),
+            ("zh", "在仿真输出中未找到信号“%{signal}”"),
+            (
+                "de",
+                "Signal '%{signal}' wurde in der Simulationsausgabe nicht gefunden",
+            ),
+            (
+                "es",
+                "No se encontró la señal '%{signal}' en la salida de la simulación",
+            ),
+            (
+                "fr",
+                "Le signal '%{signal}' est introuvable dans la sortie de simulation",
+            ),
+            (
+                "ja",
+                "信号 '%{signal}' がシミュレーション出力に見つかりません",
+            ),
+            (
+                "ko",
+                "시뮬레이션 출력에서 신호 '%{signal}'을(를) 찾을 수 없습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "files_test_metric_failed",
+        HashMap::from([
+            ("en", "Signal '%{signal}' failed %{metric}: actual %{actual} (threshold %{threshold})"),
+            ("zh", "信号“%{signal}”未通过 %{metric}：实际 %{actual}（阈值 %{threshold}）"),
+            ("de", "Signal '%{signal}' hat %{metric} nicht bestanden: tatsächlich %{actual} (Schwellenwert %{threshold})"),
+            ("es", "La señal '%{signal}' falló %{metric}: real %{actual} (umbral %{threshold})"),
+            ("fr", "Le signal '%{signal}' a échoué à %{metric} : réel %{actual} (seuil %{threshold})"),
+            ("ja", "信号 '%{signal}' が %{metric} に不合格でした: 実測 %{actual}（しきい値 %{threshold}）"),
+            ("ko", "신호 '%{signal}'이(가) %{metric}에 실패했습니다: 실제 %{actual}(임계값 %{threshold})"),
+        ]),
+    );
 }

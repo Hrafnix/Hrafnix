@@ -107,5 +107,7 @@ pub mod parameter_override;
 pub mod port;
 /// Project manifest information.
 pub mod project;
+/// Project test specifications.
+pub mod test;
 /// Source languages and translated text shared by model and component files.
 pub mod translations;

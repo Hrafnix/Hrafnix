@@ -582,6 +582,9 @@ pub struct ZarrOutputSink {
     zip_output_path: Option<PathBuf>,
     /// Reservation of a project archive and its source directory, held until drop.
     zip_reservation: Option<ArchiveReservation>,
+    /// Temporary disk staging directory used by [`ZarrOutputSink::single_file`],
+    /// always removed on drop.
+    staging_dir: Option<PathBuf>,
     /// Optional flag for cooperatively interrupting output.
     interrupt_flag: Option<Arc<AtomicBool>>,
     /// Whether a direct `single_file` sink reserved its destination with a placeholder.
@@ -636,6 +639,9 @@ impl Drop for ZarrOutputSink {
             }
             drop(std::fs::remove_file(&reservation.path));
         }
+        if let Some(ref staging_dir) = self.staging_dir {
+            drop(std::fs::remove_dir_all(staging_dir));
+        }
         if !self.initialized
             && !self.wrote_store
             && let Some(ref dir_path) = self.reserved_dir_path
@@ -655,6 +661,7 @@ impl ZarrOutputSink {
             options,
             zip_output_path: None,
             zip_reservation: None,
+            staging_dir: None,
             interrupt_flag: None,
             reserved_placeholder: false,
             reserved_dir_path: None,
@@ -672,15 +679,57 @@ impl ZarrOutputSink {
         }
     }
 
-    /// Creates a Zarr output sink that buffers into memory and writes a single-file
-    /// `.hxrc` archive at `zip_path` upon finalization.
-    #[must_use]
-    pub fn single_file(zip_path: impl AsRef<Path>, options: ZarrOutputOptions) -> Self {
-        let store: ReadableWritableListableStorage = Arc::new(MemoryStore::new());
-        let mut sink = Self::new(store, options);
-        sink.zip_output_path = Some(zip_path.as_ref().to_path_buf());
-        sink.location = zip_path.as_ref().display().to_string();
-        sink
+    /// Creates a disk-backed Zarr output sink that stages chunks in a temporary sibling
+    /// directory and writes a single-file `.hxrc` archive at `zip_path` upon finalization.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] if the staging directory cannot be created or opened.
+    pub fn single_file(
+        zip_path: impl AsRef<Path>,
+        options: ZarrOutputOptions,
+    ) -> Result<Self, MessageCollector> {
+        let zip_path = std::path::absolute(zip_path.as_ref()).map_err(|err| {
+            zarr_error(
+                "simulation_zarr_store_open",
+                &zip_path.as_ref().display().to_string(),
+                &err,
+            )
+        })?;
+        if zip_path.file_name().is_none() {
+            return Err(zarr_error(
+                "simulation_zarr_store_open",
+                &zip_path.display().to_string(),
+                &"path has no file name",
+            ));
+        }
+        if let Some(parent) = zip_path.parent()
+            && !parent.as_os_str().is_empty()
+        {
+            std::fs::create_dir_all(parent).map_err(|err| {
+                zarr_error(
+                    "simulation_zarr_store_open",
+                    &parent.display().to_string(),
+                    &err,
+                )
+            })?;
+        }
+        let staging_base = zip_path.with_file_name(format!(
+            ".hrafnix.stage.{}.hxrc-staging",
+            std::process::id()
+        ));
+        let staging_dir = reserve_unique_path(&staging_base, |path| std::fs::create_dir(path))?;
+        let mut sink = match Self::filesystem(&staging_dir, options) {
+            Ok(sink) => sink,
+            Err(err) => {
+                drop(std::fs::remove_dir(&staging_dir));
+                return Err(err);
+            }
+        };
+        sink.staging_dir = Some(staging_dir);
+        sink.location = zip_path.display().to_string();
+        sink.zip_output_path = Some(zip_path);
+        Ok(sink)
     }
 
     /// Creates a single-file Zarr output sink at
@@ -2363,7 +2412,8 @@ mod tests {
         drop(std::fs::remove_file(&zip_path));
 
         let mut sink =
-            ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new().with_chunk_size(2));
+            ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new().with_chunk_size(2))
+                .unwrap();
         SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
         assert!(zip_path.is_file());
 
@@ -2385,7 +2435,7 @@ mod tests {
             std::env::temp_dir().join(format!("hrafnix_zarr_uninit_{}.hxrc", std::process::id()));
         drop(std::fs::remove_file(&zip_path));
 
-        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new()).unwrap();
         sink.on_finalize(0).unwrap();
         assert!(!zip_path.exists());
     }
@@ -2778,7 +2828,7 @@ mod tests {
         ));
         drop(std::fs::remove_file(&zip_path));
 
-        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new()).unwrap();
         SimulationEngine::run(
             &mut ramp_model("ramp"),
             &SimulationOptions::default(),
@@ -3073,7 +3123,8 @@ mod tests {
         drop(std::fs::remove_file(&zip_path));
         std::fs::write(&zip_path, b"existing-archive").unwrap();
 
-        let mut fresh_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        let mut fresh_sink =
+            ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new()).unwrap();
         let err = SimulationEngine::run(
             &mut ramp_model("ramp"),
             &SimulationOptions::default(),
@@ -3085,7 +3136,8 @@ mod tests {
 
         // Remove the pre-existing file; a sink that owns its destination may overwrite on reuse.
         std::fs::remove_file(&zip_path).unwrap();
-        let mut owned_sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new());
+        let mut owned_sink =
+            ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new()).unwrap();
         SimulationEngine::run(
             &mut ramp_model("first"),
             &SimulationOptions::default(),

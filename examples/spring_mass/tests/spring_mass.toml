@@ -1,0 +1,27 @@
+file-version = "1"
+model = "spring_mass.hxm"
+signals = [
+    "mass/b/position",
+    "mass/b/velocity",
+    "spring/b/force",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 1.0
+
+[signal-metrics."spring/b/force"]
+max-smape = 2.0
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "stiff_spring"
+
+[case.metrics]
+min-r2 = 0.995
+
+[case.parameters]
+p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }

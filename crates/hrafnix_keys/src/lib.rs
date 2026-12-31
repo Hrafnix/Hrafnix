@@ -63,6 +63,8 @@ pub mod port_key;
 pub mod project_key;
 /// Keys for store objects.
 pub mod store_key;
+/// Keys for project test cases.
+pub mod test_case_key;
 /// Keys for units.
 pub mod unit_key;
 /// Keys for variables.
@@ -79,6 +81,7 @@ pub use plugin_key::*;
 pub use port_key::*;
 pub use project_key::*;
 pub use store_key::*;
+pub use test_case_key::*;
 pub use unit_key::*;
 pub use variable_key::*;
 

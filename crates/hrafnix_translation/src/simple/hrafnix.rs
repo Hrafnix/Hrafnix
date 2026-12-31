@@ -759,4 +759,151 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("ko", "자세한 내용은 다음을 시도하세요"),
         ]),
     );
+    translation_map.set_translation_key(
+        "hrafnix_test",
+        HashMap::from([
+            ("en", "Runs project tests against saved baselines"),
+            ("zh", "针对已保存的基线运行项目测试"),
+            ("de", "Führt Projekttests gegen gespeicherte Basisdaten aus"),
+            (
+                "es",
+                "Ejecuta las pruebas del proyecto frente a las referencias guardadas",
+            ),
+            (
+                "fr",
+                "Exécute les tests du projet par rapport aux références enregistrées",
+            ),
+            (
+                "ja",
+                "保存されたベースラインに対してプロジェクトテストを実行します",
+            ),
+            (
+                "ko",
+                "저장된 기준선과 비교하여 프로젝트 테스트를 실행합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_path",
+        HashMap::from([
+            ("en", "Path to the Hrafnix project directory"),
+            ("zh", "Hrafnix 项目目录的路径"),
+            ("de", "Pfad zum Hrafnix-Projektverzeichnis"),
+            ("es", "Ruta al directorio del proyecto de Hrafnix"),
+            ("fr", "Chemin vers le répertoire du projet Hrafnix"),
+            ("ja", "Hrafnix プロジェクトディレクトリへのパス"),
+            ("ko", "Hrafnix 프로젝트 디렉터리 경로"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_test",
+        HashMap::from([
+            ("en", "Test filename under tests/ to run"),
+            ("zh", "要运行的 tests/ 下的测试文件名"),
+            ("de", "Auszuführender Testdateiname unter tests/"),
+            (
+                "es",
+                "Nombre del archivo de prueba en tests/ que se ejecutará",
+            ),
+            ("fr", "Nom du fichier de test sous tests/ à exécuter"),
+            ("ja", "実行する tests/ 配下のテストファイル名"),
+            ("ko", "실행할 tests/ 아래의 테스트 파일 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_case",
+        HashMap::from([
+            ("en", "Specific test case name to run"),
+            ("zh", "要运行的特定测试用例名称"),
+            ("de", "Name eines bestimmten auszuführenden Testfalls"),
+            (
+                "es",
+                "Nombre del caso de prueba específico que se ejecutará",
+            ),
+            ("fr", "Nom du cas de test spécifique à exécuter"),
+            ("ja", "実行する特定のテストケース名"),
+            ("ko", "실행할 특정 테스트 케이스 이름"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_threads",
+        HashMap::from([
+            ("en", "Number of worker threads for simulation (0 = auto)"),
+            ("zh", "用于模拟的工作线程数（0 = 自动）"),
+            (
+                "de",
+                "Anzahl der Worker-Threads für die Simulation (0 = automatisch)",
+            ),
+            (
+                "es",
+                "Número de hilos de trabajo para la simulación (0 = automático)",
+            ),
+            (
+                "fr",
+                "Nombre de threads de travail pour la simulation (0 = auto)",
+            ),
+            ("ja", "シミュレーション用のワーカースレッド数（0 = 自動）"),
+            ("ko", "시뮬레이션용 작업자 스레드 수(0 = 자동)"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_update",
+        HashMap::from([
+            (
+                "en",
+                "Write or refresh baseline .hxrc archives instead of comparing",
+            ),
+            ("zh", "写入或刷新基线 .hxrc 归档而不是进行比较"),
+            (
+                "de",
+                "Basis-.hxrc-Archive schreiben oder aktualisieren statt zu vergleichen",
+            ),
+            (
+                "es",
+                "Escribir o actualizar los archivos de referencia .hxrc en lugar de comparar",
+            ),
+            (
+                "fr",
+                "Écrire ou actualiser les archives de référence .hxrc au lieu de comparer",
+            ),
+            (
+                "ja",
+                "比較の代わりにベースライン .hxrc アーカイブを作成または更新します",
+            ),
+            (
+                "ko",
+                "비교하는 대신 기준선 .hxrc 아카이브를 작성하거나 갱신합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "hrafnix_test_keep_results",
+        HashMap::from([
+            (
+                "en",
+                "Keep simulated test results under results/test/ even when tests pass",
+            ),
+            ("zh", "即使测试通过也在 results/test/ 下保留模拟测试结果"),
+            (
+                "de",
+                "Simulierte Testergebnisse unter results/test/ auch bei bestandenen Tests behalten",
+            ),
+            (
+                "es",
+                "Conservar los resultados simulados en results/test/ incluso si las pruebas pasan",
+            ),
+            (
+                "fr",
+                "Conserver les résultats simulés dans results/test/ même si les tests réussissent",
+            ),
+            (
+                "ja",
+                "テストに合格した場合でもシミュレーション結果を results/test/ に残します",
+            ),
+            (
+                "ko",
+                "테스트가 통과하더라도 results/test/ 아래에 시뮬레이션 결과를 유지합니다",
+            ),
+        ]),
+    );
 }

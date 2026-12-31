@@ -12,6 +12,10 @@ const ICON_DIR: &str = "icons";
 const COMPONENTS_DIR: &str = "components";
 /// Directory name holding model `.hxm` files (`<project>/models`).
 const MODELS_DIR: &str = "models";
+/// Directory name holding project test `.toml` files (`<project>/tests`).
+const TESTS_DIR: &str = "tests";
+/// Subdirectory under `tests/` holding baseline `.hxrc` archives (`<project>/tests/baselines`).
+const TEST_BASELINES_DIR: &str = "baselines";
 /// File name holding project configuration (`<project>/hrafnix.toml`).
 const MANIFEST_FILE: &str = "hrafnix.toml";
 
@@ -105,13 +109,67 @@ pub fn get_manifest_file(project_path: &Utf8Path) -> Utf8PathBuf {
     project_path.join(MANIFEST_FILE)
 }
 
+/// Returns the project tests directory (`<project>/tests`).
+#[must_use]
+pub fn get_tests_dir(project_path: &Utf8Path) -> Utf8PathBuf {
+    project_path.join(TESTS_DIR)
+}
+
+/// Returns the project-relative path for a test file (`tests/<file_name>`).
+#[must_use]
+pub fn get_test_relative_path(file_name: &Utf8Path) -> Utf8PathBuf {
+    Utf8PathBuf::from(format!("{TESTS_DIR}/{file_name}"))
+}
+
+/// Returns test `.toml` files directly in the project's tests directory, sorted by path.
+#[must_use]
+pub fn get_test_files(project_path: &Utf8Path) -> Vec<Utf8PathBuf> {
+    let tests_dir = get_tests_dir(project_path);
+    let Ok(entries) = tests_dir.read_dir() else {
+        return Vec::new();
+    };
+
+    let mut files: Vec<_> = entries
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| path.is_file() && path.extension().is_some_and(|ext| ext == "toml"))
+        .filter_map(|path| Utf8PathBuf::from_path_buf(path).ok())
+        .collect();
+    files.sort();
+    files
+}
+
+/// Returns the project test baselines directory (`<project>/tests/baselines`).
+#[must_use]
+pub fn get_test_baselines_dir(project_path: &Utf8Path) -> Utf8PathBuf {
+    get_tests_dir(project_path).join(TEST_BASELINES_DIR)
+}
+
+/// Returns the baseline `.hxrc` archive path for a test file and optional case name.
+///
+/// With a case name: `<project>/tests/baselines/<test_stem>/<case_name>.hxrc`.
+/// Without a case name (implicit single case): `<project>/tests/baselines/<test_stem>.hxrc`.
+#[must_use]
+pub fn get_test_baseline_path(
+    project_path: &Utf8Path,
+    test_stem: &str,
+    case_name: Option<&str>,
+) -> Utf8PathBuf {
+    let baselines = get_test_baselines_dir(project_path);
+    match case_name {
+        Some(case) => baselines.join(test_stem).join(format!("{case}.hxrc")),
+        None => baselines.join(format!("{test_stem}.hxrc")),
+    }
+}
+
 #[cfg(test)]
 #[allow(clippy::unwrap_used)]
 mod tests {
     use super::{
         get_component_files, get_component_relative_path, get_components_dir, get_data_dir,
         get_dependencies_dir, get_hrafnix_dir, get_icons_dir, get_manifest_file, get_model_files,
-        get_model_relative_path, get_models_dir,
+        get_model_relative_path, get_models_dir, get_test_baseline_path, get_test_baselines_dir,
+        get_test_files, get_test_relative_path, get_tests_dir,
     };
     use camino::{Utf8Path, Utf8PathBuf};
     use std::fs;
@@ -166,6 +224,28 @@ mod tests {
             Utf8Path::new("models/main.hxm")
         );
         assert_eq!(get_manifest_file(root), root.join("hrafnix.toml"));
+        assert_eq!(get_tests_dir(root), root.join("tests"));
+        assert_eq!(
+            get_test_relative_path(Utf8Path::new("spring_mass.toml")),
+            Utf8Path::new("tests/spring_mass.toml")
+        );
+        assert_eq!(
+            get_test_baselines_dir(root),
+            root.join("tests").join("baselines")
+        );
+        assert_eq!(
+            get_test_baseline_path(root, "spring_mass", None),
+            root.join("tests")
+                .join("baselines")
+                .join("spring_mass.hxrc")
+        );
+        assert_eq!(
+            get_test_baseline_path(root, "spring_mass", Some("nominal")),
+            root.join("tests")
+                .join("baselines")
+                .join("spring_mass")
+                .join("nominal.hxrc")
+        );
     }
 
     #[test]
@@ -175,6 +255,7 @@ mod tests {
         for (path, extension, files) in [
             (get_components_dir(&directory.path), "hxc", component_files),
             (get_models_dir(&directory.path), "hxm", get_model_files),
+            (get_tests_dir(&directory.path), "toml", get_test_files),
         ] {
             fs::create_dir(&path).unwrap();
             assert_eq!(files(&directory.path), Vec::<Utf8PathBuf>::new());
@@ -186,6 +267,7 @@ mod tests {
                 "no_extension",
                 "wrong.HXC",
                 "wrong.HXM",
+                "wrong.TOML",
                 if extension == "hxc" {
                     "other.hxm"
                 } else {
@@ -213,13 +295,16 @@ mod tests {
             Vec::<Utf8PathBuf>::new()
         );
         assert_eq!(get_model_files(&directory.path), Vec::<Utf8PathBuf>::new());
+        assert_eq!(get_test_files(&directory.path), Vec::<Utf8PathBuf>::new());
 
         fs::write(get_components_dir(&directory.path), "").unwrap();
         fs::write(get_models_dir(&directory.path), "").unwrap();
+        fs::write(get_tests_dir(&directory.path), "").unwrap();
         assert_eq!(
             get_component_files(&directory.path),
             Vec::<Utf8PathBuf>::new()
         );
         assert_eq!(get_model_files(&directory.path), Vec::<Utf8PathBuf>::new());
+        assert_eq!(get_test_files(&directory.path), Vec::<Utf8PathBuf>::new());
     }
 }

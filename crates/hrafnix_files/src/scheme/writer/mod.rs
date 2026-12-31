@@ -49,5 +49,7 @@ pub(crate) mod package;
 pub(crate) mod port;
 /// Component source references.
 pub(crate) mod source;
+/// Project test specification TOML envelope and contents.
+pub(crate) mod test;
 /// Source languages and translated text.
 pub(crate) mod translations;
