@@ -314,22 +314,27 @@ pub enum ZarrCompression {
 }
 
 /// Configuration options for [`ZarrOutputSink`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZarrOutputOptions {
     /// Number of time samples per chunk along the `time` axis (must be >= 1).
     chunk_size: usize,
     /// Chunk compression codec.
     compression: ZarrCompression,
+    /// Optional set of component signal paths (relative to `/components/`) to record.
+    ///
+    /// When `None`, every port variable in the model is recorded. `/time` is always recorded.
+    recorded_signals: Option<BTreeSet<String>>,
 }
 
 impl ZarrOutputOptions {
     /// Creates Zarr output options with default chunk size (`65_536`) and lossless `pcodec`
-    /// compression at level `5`.
+    /// compression at level `5`, recording all model signals.
     #[must_use]
     pub const fn new() -> Self {
         Self {
             chunk_size: DEFAULT_CHUNK_SIZE,
             compression: ZarrCompression::Pcodec(DEFAULT_PCODEC_LEVEL),
+            recorded_signals: None,
         }
     }
 
@@ -342,18 +347,24 @@ impl ZarrOutputOptions {
 
     /// Sets the chunk compression codec (clamping codec levels to their valid ranges).
     #[must_use]
-    pub const fn with_compression(mut self, compression: ZarrCompression) -> Self {
+    pub fn with_compression(mut self, compression: ZarrCompression) -> Self {
         self.compression = match compression {
             ZarrCompression::None => ZarrCompression::None,
-            ZarrCompression::Gzip(level) if level > MAX_GZIP_LEVEL => {
-                ZarrCompression::Gzip(MAX_GZIP_LEVEL)
-            }
-            ZarrCompression::Gzip(level) => ZarrCompression::Gzip(level),
-            ZarrCompression::Pcodec(level) if level > MAX_PCODEC_LEVEL => {
-                ZarrCompression::Pcodec(MAX_PCODEC_LEVEL)
-            }
-            ZarrCompression::Pcodec(level) => ZarrCompression::Pcodec(level),
+            ZarrCompression::Gzip(level) => ZarrCompression::Gzip(level.min(MAX_GZIP_LEVEL)),
+            ZarrCompression::Pcodec(level) => ZarrCompression::Pcodec(level.min(MAX_PCODEC_LEVEL)),
         };
+        self
+    }
+
+    /// Restricts recorded component signals to `signals` (decoded paths relative to
+    /// `/components/`, e.g. `"mass/b/position"`). `/time` is always recorded.
+    #[must_use]
+    pub fn with_recorded_signals<I, S>(mut self, signals: I) -> Self
+    where
+        I: IntoIterator<Item = S>,
+        S: Into<String>,
+    {
+        self.recorded_signals = Some(signals.into_iter().map(Into::into).collect());
         self
     }
 
@@ -367,6 +378,12 @@ impl ZarrOutputOptions {
     #[must_use]
     pub const fn compression(&self) -> ZarrCompression {
         self.compression
+    }
+
+    /// Returns the optional signal filter (paths relative to `/components/`).
+    #[must_use]
+    pub const fn recorded_signals(&self) -> Option<&BTreeSet<String>> {
+        self.recorded_signals.as_ref()
     }
 }
 
@@ -515,15 +532,32 @@ struct PendingSeriesSpec {
     attributes: Map<String, Value>,
 }
 
-/// Binding between a runtime [`NodeId`] and its Zarr variable arrays under a component port group.
+/// Pending port metadata collected before creating Zarr arrays in parallel.
+struct PendingPortRecord {
+    /// Backing runtime node identifier.
+    node_id: NodeId,
+    /// Zarr group path of the port.
+    path: String,
+    /// Expected total field count returned by [`NodeData::field_count`].
+    expected_field_count: usize,
+    /// Indices into [`NodeData::append_field_values`] corresponding to `specs`.
+    field_indices: Vec<usize>,
+    /// Array creation specs for the selected variables on this port.
+    specs: Vec<PendingSeriesSpec>,
+}
+
+/// Binding between a runtime [`NodeId`] and its recorded Zarr variable arrays under a component
+/// port group.
 #[derive(Debug)]
 struct PortOutputRecord {
     /// Backing runtime node identifier.
     node_id: NodeId,
     /// Zarr group path of the port, used in diagnostics.
     path: String,
-    /// Ordered variable time-series arrays matching [`NodeData::append_field_values`].
-    series: Vec<ChunkedSeries>,
+    /// Expected total field count returned by [`NodeData::field_count`] for this port.
+    expected_field_count: usize,
+    /// Pairs of `(field_index, array)` for each recorded variable on this port.
+    series: Vec<(usize, ChunkedSeries)>,
 }
 
 /// Exclusive reservation of a project archive and its source result directory.
@@ -615,6 +649,7 @@ impl ZarrOutputSink {
     /// Creates a Zarr output sink backed by any [`ReadableWritableListableStorage`].
     #[must_use]
     pub fn new(store: ReadableWritableListableStorage, options: ZarrOutputOptions) -> Self {
+        let active_chunk_size = options.chunk_size();
         Self {
             store,
             options,
@@ -628,7 +663,7 @@ impl ZarrOutputSink {
             scratch_values: Vec::new(),
             root_attributes: Map::new(),
             initial_len: 0,
-            active_chunk_size: options.chunk_size(),
+            active_chunk_size,
             buffered_in_chunk: 0,
             recorded_samples: 0,
             initialized: false,
@@ -923,7 +958,7 @@ impl ZarrOutputSink {
                 continue;
             };
             let actual = node.field_count();
-            let expected = record.series.len();
+            let expected = record.expected_field_count;
             if actual != expected {
                 let mut collector = MessageCollector::new();
                 collector.push(
@@ -951,8 +986,10 @@ impl ZarrOutputSink {
             };
             self.scratch_values.clear();
             node.append_field_values(&mut self.scratch_values);
-            for (series, &value) in record.series.iter_mut().zip(&self.scratch_values) {
-                series.push_buffered(value);
+            for (field_index, series) in &mut record.series {
+                if let Some(&value) = self.scratch_values.get(*field_index) {
+                    series.push_buffered(value);
+                }
             }
         }
 
@@ -973,13 +1010,14 @@ impl ZarrOutputSink {
             all_series.push(ts);
         }
         for record in &mut self.port_records {
-            all_series.extend(record.series.iter_mut());
+            all_series.extend(record.series.iter_mut().map(|(_, series)| series));
         }
         let parallel = should_parallelize(all_series.len(), self.active_chunk_size);
         run_parallel_on_series(&mut all_series, parallel, ChunkedSeries::flush_full_chunk)
     }
 
-    /// Creates a port group and collects its variable array specs for parallel initialization.
+    /// Creates a port group and collects its selected variable array specs for parallel
+    /// initialization. Skips the port entirely if `encoded_filter` excludes all of its variables.
     #[allow(clippy::too_many_arguments)]
     fn prepare_port_record(
         store: &ReadableWritableListableStorage,
@@ -988,12 +1026,36 @@ impl ZarrOutputSink {
         port_type: PortType,
         connected: bool,
         nodes: &[NodeData],
+        encoded_filter: Option<&BTreeSet<String>>,
         created_groups: &mut BTreeSet<String>,
-        pending_ports: &mut Vec<(NodeId, String, Vec<PendingSeriesSpec>)>,
+        pending_ports: &mut Vec<PendingPortRecord>,
     ) -> Result<(), MessageCollector> {
         let Some(node) = nodes.get(node_id.index()) else {
             return Ok(());
         };
+
+        let field_names = variable_names(node);
+        let expected_field_count = field_names.len();
+        let mut field_indices = Vec::with_capacity(expected_field_count);
+        let mut specs = Vec::with_capacity(expected_field_count);
+        for (field_index, field_name) in field_names.iter().enumerate() {
+            let array_path = format!("{group_path}/{field_name}");
+            if encoded_filter.is_some_and(|filter| !filter.contains(&array_path)) {
+                continue;
+            }
+            let mut attrs = Map::new();
+            attrs.insert("variable".to_owned(), json!(field_name));
+            attrs.insert("node_kind".to_owned(), json!(node.kind().as_str()));
+            field_indices.push(field_index);
+            specs.push(PendingSeriesSpec {
+                path: array_path,
+                attributes: attrs,
+            });
+        }
+
+        if encoded_filter.is_some() && specs.is_empty() {
+            return Ok(());
+        }
 
         ensure_parent_groups(store, group_path, created_groups)?;
 
@@ -1005,20 +1067,13 @@ impl ZarrOutputSink {
         create_group(store, group_path, group_attrs)?;
         created_groups.insert(group_path.to_owned());
 
-        let field_names = variable_names(node);
-        let mut specs = Vec::with_capacity(field_names.len());
-        for field_name in field_names {
-            let array_path = format!("{group_path}/{field_name}");
-            let mut attrs = Map::new();
-            attrs.insert("variable".to_owned(), json!(field_name));
-            attrs.insert("node_kind".to_owned(), json!(node.kind().as_str()));
-            specs.push(PendingSeriesSpec {
-                path: array_path,
-                attributes: attrs,
-            });
-        }
-
-        pending_ports.push((node_id, group_path.to_owned(), specs));
+        pending_ports.push(PendingPortRecord {
+            node_id,
+            path: group_path.to_owned(),
+            expected_field_count,
+            field_indices,
+            specs,
+        });
         Ok(())
     }
 }
@@ -1098,7 +1153,22 @@ impl SimulationOutputSink for ZarrOutputSink {
         create_group(&self.store, "/components", Map::new())?;
         created_groups.insert("/components".to_owned());
 
-        let mut pending_ports: Vec<(NodeId, String, Vec<PendingSeriesSpec>)> = Vec::new();
+        let encoded_filter: Option<BTreeSet<String>> =
+            self.options.recorded_signals().map(|signals| {
+                signals
+                    .iter()
+                    .map(|signal| {
+                        let encoded = signal
+                            .split('/')
+                            .map(encode_zarr_path_segment)
+                            .collect::<Vec<_>>()
+                            .join("/");
+                        format!("/components/{encoded}")
+                    })
+                    .collect()
+            });
+
+        let mut pending_ports: Vec<PendingPortRecord> = Vec::new();
         for (port_group, node_id, port_type, connected) in planned_ports {
             Self::prepare_port_record(
                 &self.store,
@@ -1107,6 +1177,7 @@ impl SimulationOutputSink for ZarrOutputSink {
                 port_type,
                 connected,
                 nodes,
+                encoded_filter.as_ref(),
                 &mut created_groups,
                 &mut pending_ports,
             )?;
@@ -1120,10 +1191,15 @@ impl SimulationOutputSink for ZarrOutputSink {
             path: "/time".to_owned(),
             attributes: time_attrs,
         });
-        let mut port_counts = Vec::with_capacity(pending_ports.len());
-        for (node_id, path, specs) in pending_ports {
-            port_counts.push((node_id, path, specs.len()));
-            all_specs.extend(specs);
+        let mut port_plans = Vec::with_capacity(pending_ports.len());
+        for pending in pending_ports {
+            all_specs.extend(pending.specs);
+            port_plans.push((
+                pending.node_id,
+                pending.path,
+                pending.expected_field_count,
+                pending.field_indices,
+            ));
         }
 
         let mut created_series = create_series_parallel(
@@ -1137,12 +1213,14 @@ impl SimulationOutputSink for ZarrOutputSink {
         let mut iter = created_series.drain(..);
         self.time_series = iter.next();
         self.port_records.clear();
-        self.port_records.reserve(port_counts.len());
-        for (node_id, path, count) in port_counts {
-            let series: Vec<ChunkedSeries> = iter.by_ref().take(count).collect();
+        self.port_records.reserve(port_plans.len());
+        for (node_id, path, expected_field_count, field_indices) in port_plans {
+            let series: Vec<(usize, ChunkedSeries)> =
+                field_indices.into_iter().zip(iter.by_ref()).collect();
             self.port_records.push(PortOutputRecord {
                 node_id,
                 path,
+                expected_field_count,
                 series,
             });
         }
@@ -1184,7 +1262,7 @@ impl SimulationOutputSink for ZarrOutputSink {
             all_series.push(ts);
         }
         for record in &mut self.port_records {
-            all_series.extend(record.series.iter_mut());
+            all_series.extend(record.series.iter_mut().map(|(_, series)| series));
         }
 
         let parallel = should_parallelize(all_series.len(), chunk_size);
@@ -1967,6 +2045,63 @@ mod tests {
     }
 
     #[test]
+    fn zarr_sink_rejects_signal_nd_growth_from_empty() {
+        #[derive(Debug)]
+        struct EmptyThenPopulatedVector {
+            out_port: Option<PortHandle>,
+        }
+
+        impl SignalComponent for EmptyThenPopulatedVector {
+            fn initialize(
+                &mut self,
+                _context: &SimulationContext,
+                ports: &mut PortData<'_>,
+            ) -> Result<(), MessageCollector> {
+                self.out_port = Some(ports.port("out")?);
+                Ok(())
+            }
+
+            fn simulate_one_timestep(
+                &mut self,
+                _context: &SimulationContext,
+                ports: &mut PortData<'_>,
+            ) -> Result<(), MessageCollector> {
+                ports.signal_nd_mut(self.out_port.unwrap())?.push(1.0);
+                Ok(())
+            }
+        }
+
+        let vec_path = path(&["vector"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            vec_path.clone(),
+            SimulationComponent::from_signal(EmptyThenPopulatedVector { out_port: None }),
+        );
+        let nodes = vec![SimulationNode::new(
+            NodeKind::Signal(SignalKind::NDimensional),
+            vec![SimulationEndpoint::new(
+                vec_path,
+                port("out"),
+                None,
+                PortType::Output(SignalKind::NDimensional),
+            )],
+        )];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "EmptyVector".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+        let (mut sink, _store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+
+        let err = SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink)
+            .unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_signal_width_changed".to_owned()));
+    }
+
+    #[test]
     fn reused_zarr_sink_erases_previous_run_keys() {
         let (mut sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
         SimulationEngine::run(
@@ -2721,6 +2856,120 @@ mod tests {
             &[std::num::NonZeroU64::new(3).unwrap()]
         );
         assert_eq!(sink.time_series.as_ref().unwrap().buffer.capacity(), 0);
+    }
+
+    #[test]
+    fn zarr_sink_filters_recorded_signals_and_preserves_field_indices() {
+        #[derive(Debug)]
+        struct Vec3RampSource {
+            out_port: Option<PortHandle>,
+        }
+
+        impl SignalComponent for Vec3RampSource {
+            fn initialize(
+                &mut self,
+                context: &SimulationContext,
+                ports: &mut PortData<'_>,
+            ) -> Result<(), MessageCollector> {
+                let out = ports.port("out")?;
+                self.out_port = Some(out);
+                let t = context.time();
+                ports.set_signal_3d(out, [t, t * 10.0, t * 100.0])?;
+                Ok(())
+            }
+
+            fn simulate_one_timestep(
+                &mut self,
+                context: &SimulationContext,
+                ports: &mut PortData<'_>,
+            ) -> Result<(), MessageCollector> {
+                let t = context.time();
+                ports.set_signal_3d(self.out_port.unwrap(), [t, t * 10.0, t * 100.0])?;
+                Ok(())
+            }
+        }
+
+        let comp_a = path(&["a"]);
+        let comp_b = path(&["con"]);
+        let comp_vec = path(&["vec"]);
+        let mut components = BTreeMap::new();
+        components.insert(
+            comp_a.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 2.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            comp_b.clone(),
+            SimulationComponent::from_signal(RampSource {
+                slope: 5.0,
+                out_port: None,
+            }),
+        );
+        components.insert(
+            comp_vec.clone(),
+            SimulationComponent::from_signal(Vec3RampSource { out_port: None }),
+        );
+        let nodes = vec![
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    comp_a,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            ),
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::Scalar),
+                vec![SimulationEndpoint::new(
+                    comp_b,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::Scalar),
+                )],
+            ),
+            SimulationNode::new(
+                NodeKind::Signal(SignalKind::ThreeDimensional),
+                vec![SimulationEndpoint::new(
+                    comp_vec,
+                    port("out"),
+                    None,
+                    PortType::Output(SignalKind::ThreeDimensional),
+                )],
+            ),
+        ];
+        let port_bindings = ComponentPortBindings::from_nodes(&nodes);
+        let mut model = SimulationModel::new(
+            "Filtered".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            components,
+            nodes,
+            port_bindings,
+        );
+
+        let options = ZarrOutputOptions::new()
+            .with_chunk_size(2)
+            .with_recorded_signals(["con/out/value", "vec/out/v2"]);
+        let (mut sink, store) = ZarrOutputSink::in_memory(options);
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
+
+        assert!(zarrs::group::Group::open(Arc::clone(&store), "/components/a").is_err());
+        assert!(Array::open(Arc::clone(&store), "/components/a/out/value").is_err());
+        assert!(Array::open(Arc::clone(&store), "/components/vec/out/v0").is_err());
+        assert!(Array::open(Arc::clone(&store), "/components/vec/out/v1").is_err());
+        let subset = ArraySubset::new_with_shape(vec![3]);
+        let time_array = Array::open(Arc::clone(&store), "/time").unwrap();
+        let times: Vec<f64> = time_array.retrieve_array_subset(&subset).unwrap();
+        assert_eq!(times, vec![0.0, 0.1, 0.2]);
+        let val_array = Array::open(Arc::clone(&store), "/components/_con/out/value").unwrap();
+        let vals: Vec<f64> = val_array.retrieve_array_subset(&subset).unwrap();
+        assert!((vals[2] - 1.0).abs() < 1e-12);
+        let v2_array = Array::open(store, "/components/vec/out/v2").unwrap();
+        let v2_vals: Vec<f64> = v2_array.retrieve_array_subset(&subset).unwrap();
+        assert!((v2_vals[1] - 10.0).abs() < 1e-12);
+        assert!((v2_vals[2] - 20.0).abs() < 1e-12);
     }
 
     #[test]
