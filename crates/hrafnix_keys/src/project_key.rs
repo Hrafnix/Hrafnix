@@ -1,4 +1,4 @@
-use crate::common::is_valid_key_characters;
+use crate::common::is_valid_file_name_segment;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use std::fmt::Display;
@@ -23,7 +23,7 @@ macro_rules! const_assert {
 pub const fn is_valid_project_key(s: &str) -> bool {
     let bytes = s.as_bytes();
     let Some((b'@', scoped)) = bytes.split_first() else {
-        return is_valid_project_segment(bytes);
+        return is_valid_file_name_segment(bytes);
     };
 
     let mut i = 0;
@@ -31,26 +31,11 @@ pub const fn is_valid_project_key(s: &str) -> bool {
         if scoped[i] == b'/' {
             let (scope, remainder) = scoped.split_at(i);
             let (_, name) = remainder.split_at(1);
-            return is_valid_project_segment(scope) && is_valid_project_segment(name);
+            return is_valid_file_name_segment(scope) && is_valid_file_name_segment(name);
         }
         i = i.saturating_add(1);
     }
     false
-}
-
-/// Validates a project name or scope segment for portable filesystem use.
-const fn is_valid_project_segment(bytes: &[u8]) -> bool {
-    bytes.len() <= 64
-        && is_valid_key_characters(bytes, true)
-        && !matches!(
-            bytes,
-            b"con"
-                | b"prn"
-                | b"aux"
-                | b"nul"
-                | [b'c', b'o', b'm', b'1'..=b'9']
-                | [b'l', b'p', b't', b'1'..=b'9']
-        )
 }
 
 /// Validates a portable project key.

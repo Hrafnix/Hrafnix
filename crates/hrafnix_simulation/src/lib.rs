@@ -35,8 +35,9 @@ pub use engine::{
 };
 pub use plan::ExecutionPlan;
 pub use zarr_sink::{
-    RESULTS_DIR, ZarrOutputOptions, ZarrOutputSink, decode_zarr_path_segment,
-    encode_zarr_path_segment, format_utc_timestamp, timestamped_results_path,
+    BATCH_RESULTS_DIR, RESULTS_DIR, ResultsCategory, SIMULATION_RESULTS_DIR, TEST_RESULTS_DIR,
+    ZarrOutputOptions, ZarrOutputSink, decode_zarr_path_segment, encode_zarr_path_segment,
+    format_utc_timestamp, reserve_timestamped_run_dir, timestamped_results_path,
     timestamped_results_path_at, timestamped_single_file_results_path,
     timestamped_single_file_results_path_at,
 };

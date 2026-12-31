@@ -106,7 +106,7 @@ impl PyProject {
         self.inner.dependencies_dir().into_string()
     }
 
-    /// Absolute path of the project's simulation results directory.
+    /// Absolute path of the project's results directory.
     #[getter]
     fn results_dir(&self) -> String {
         self.inner
@@ -169,12 +169,12 @@ impl PyProject {
             .map_err(|error| message_error(&error, self.inner.translation_map()))
     }
 
-    /// Lists saved `.hxr` result folders and `.hxrc` result files under `results/`.
+    /// Lists saved `.hxr` result folders and `.hxrc` result files under `results/simulation/`.
     fn list_result_files(&self) -> PyResult<Vec<String>> {
         results::list_result_files(self.inner.working_directory().as_std_path())
     }
 
-    /// Opens a saved `.hxr` or `.hxrc` simulation result under `results/`.
+    /// Opens a saved `.hxr` or `.hxrc` simulation result under `results/simulation/`.
     fn open_result(&self, py: Python<'_>, file_name: &str) -> PyResult<PySimulationResult> {
         let project_root = self.inner.working_directory().as_std_path().to_path_buf();
         py.detach(|| PySimulationResult::open_in_project(&project_root, file_name))

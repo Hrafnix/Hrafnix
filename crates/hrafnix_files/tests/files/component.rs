@@ -99,7 +99,7 @@ fn package_information_is_preserved_in_component_source() {
         component.source(),
         &ComponentSource::ExternalFile {
             package,
-            path: Utf8PathBuf::from("minimal.hxc"),
+            path: "minimal.hxc".into(),
         }
     );
 }
@@ -571,7 +571,7 @@ fn component_file_icon_paths_must_be_direct_icon_files() {
                 .as_ref()
                 .map(ShareableString::as_str),
             Some(format!(
-                "Component icon file name '{invalid}' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name"
+                "Component icon file name '{invalid}' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name"
             ).as_str())
         );
         assert_eq!(

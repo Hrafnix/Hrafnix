@@ -1,4 +1,4 @@
-use crate::common::file::{COMPONENT_EXTENSION, ensure_file_name, is_valid_icon_file_name};
+use crate::common::file::{COMPONENT_EXTENSION, is_valid_icon_file_name};
 use crate::data::component::ComponentFile;
 use crate::data::component_instance::ComponentInstance;
 use crate::data::connection::Connection;
@@ -416,7 +416,7 @@ fn collect_component_source_path_errors(
             ComponentSource::File { path } | ComponentSource::ExternalFile { path, .. } => path,
             ComponentSource::Builtin { .. } => continue,
         };
-        if ensure_file_name(path, COMPONENT_EXTENSION).is_err() {
+        if !hrafnix_keys::is_valid_file_name_with_extension(path.as_str(), COMPONENT_EXTENSION) {
             errors.push(
                 MessageBuilder::new(
                     MessageLevel::Error,
@@ -425,7 +425,7 @@ fn collect_component_source_path_errors(
                 )
                 .with_params(HashMap::from([
                     ("component".into(), component.id().as_str().into()),
-                    ("path".into(), path.as_str().into()),
+                    ("path".into(), path.clone()),
                 ]))
                 .with_object_path(Path::new(component.id().as_str()))
                 .build(),
@@ -1264,7 +1264,7 @@ mod tests {
             )
             .with_param("path", "../pump.svg")
             .build(),
-            "Component icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+            "Component icon file name '../pump.svg' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
         );
         assert_translates_everywhere(
             &MessageBuilder::new(
@@ -1277,13 +1277,13 @@ mod tests {
                 ("path".into(), "../pump.svg".into()),
             ]))
             .build(),
-            "Component 'pump' icon file name '../pump.svg' must be 1-64 lowercase letters, digits, or underscores starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
+            "Component 'pump' icon file name '../pump.svg' must be 1-64 lowercase letters, digits, underscores, or hyphens starting with a letter, followed by '.svg' or '.png', and must not be a reserved device name",
         );
     }
 
     #[test]
     fn icon_file_names_must_be_plain_names_in_the_icons_directory() {
-        for valid in ["pump.svg", "pump_2.png", "a.svg"] {
+        for valid in ["pump.svg", "pump_2.png", "pump-icon.svg", "a.svg"] {
             assert!(is_valid_icon_file_name(valid.into()), "{valid}");
         }
         for invalid in [
@@ -1293,7 +1293,7 @@ mod tests {
             "pump.jpg",
             "Pump.svg",
             "pump.SVG",
-            "pump-icon.svg",
+            "-pump.svg",
             "pump icon.svg",
             "../pump.svg",
             "./pump.svg",

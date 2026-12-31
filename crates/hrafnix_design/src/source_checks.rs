@@ -1,4 +1,4 @@
-use camino::{Utf8Path, Utf8PathBuf};
+use camino::Utf8Path;
 use hrafnix_domain::constant::ComponentInstance;
 use hrafnix_domain::source::ComponentSource;
 use hrafnix_files::data::component_instance::ComponentInstance as FileInstance;
@@ -6,6 +6,7 @@ use hrafnix_files::formats::component::read_component_file;
 use hrafnix_message::message::{Message, MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
+use hrafnix_shareable_string::ShareableString;
 use std::collections::BTreeMap;
 
 /// Checks direct instance sources against their stored interfaces without using the project cache.
@@ -13,13 +14,14 @@ pub(crate) fn check_component_sources(
     root: &Utf8Path,
     instances: &[ComponentInstance],
 ) -> Result<(), MessageCollector> {
-    let mut local = BTreeMap::<Utf8PathBuf, Result<[u8; 32], Message>>::new();
+    let mut local = BTreeMap::<ShareableString, Result<[u8; 32], Message>>::new();
     let mut diagnostics = MessageCollector::default();
     for instance in instances {
         let issue = match instance.source() {
             ComponentSource::File { path } => {
                 match local.entry(path.clone()).or_insert_with(|| {
-                    read_component_file(root, path, None).map(|file| file.interface_hash())
+                    read_component_file(root, Utf8Path::new(path.as_str()), None)
+                        .map(|file| file.interface_hash())
                 }) {
                     Ok(hash) if *hash == FileInstance::from(instance).interface_hash() => None,
                     Ok(_) => Some(

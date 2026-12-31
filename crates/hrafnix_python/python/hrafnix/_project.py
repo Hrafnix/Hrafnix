@@ -75,7 +75,7 @@ class Project(NotCopyable):
 
     @property
     def results_dir(self) -> str:
-        """Return the absolute simulation results directory path."""
+        """Return the absolute results directory path."""
         return self._inner.results_dir
 
     @property
@@ -110,11 +110,11 @@ class Project(NotCopyable):
         return self._inner.list_component_files()
 
     def list_result_files(self, /) -> list[str]:
-        """List saved .hxr result folders and .hxrc result files under results/."""
+        """List saved .hxr result folders and .hxrc result files under results/simulation/."""
         return self._inner.list_result_files()
 
     def open_result(self, /, file_name: str) -> _results.SimulationResult:
-        """Open a saved .hxr or .hxrc simulation result under results/."""
+        """Open a saved .hxr or .hxrc simulation result under results/simulation/."""
         return _results.SimulationResult._from_native(
             self._inner.open_result(file_name)
         )

@@ -402,7 +402,7 @@ mod tests {
         /// Returns a local source matching this directory's component destination.
         fn component_source(&self) -> ComponentSource {
             ComponentSource::File {
-                path: self.file_name("components"),
+                path: self.file_name("components").as_str().into(),
             }
         }
     }
@@ -819,7 +819,7 @@ mod tests {
             project_key!("@example/components").into(),
             PackageVersion::from_parts(1, 2, 3),
         );
-        let other_path = Utf8PathBuf::from("other.hxc");
+        let other_path = hrafnix_shareable_string::ShareableString::from("other.hxc");
         let sources = [
             ComponentSource::Builtin {
                 key: hrafnix_keys::builtin_component_key!("builtin", "example", 1).into(),
@@ -828,7 +828,7 @@ mod tests {
                 path: other_path.clone(),
             },
             ComponentSource::File {
-                path: Utf8PathBuf::from("components/saved.hxc"),
+                path: "components/saved.hxc".into(),
             },
             ComponentSource::ExternalFile {
                 package: package.clone(),
@@ -836,7 +836,7 @@ mod tests {
             },
             ComponentSource::ExternalFile {
                 package,
-                path: Utf8PathBuf::from("saved.hxc"),
+                path: "saved.hxc".into(),
             },
         ];
         for source in sources {

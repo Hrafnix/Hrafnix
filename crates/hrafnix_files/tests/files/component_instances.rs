@@ -3122,7 +3122,7 @@ fn component_source_paths_must_be_direct_component_files() {
         "component.hxm",
         "sensor.json",
         "Component.hxc",
-        "my-component.hxc",
+        "-component.hxc",
         "component.hxc.hxc",
     ];
 
@@ -3160,7 +3160,7 @@ fn component_source_paths_must_be_direct_component_files() {
             }
         }
 
-        for good_path in ["component.hxc", "sensor_2.hxc"] {
+        for good_path in ["component.hxc", "sensor_2.hxc", "my-component.hxc"] {
             let mut document = document(root, instances_json());
             document[root]["components"][0]["source"] = json!({
                 "type": "external_file",

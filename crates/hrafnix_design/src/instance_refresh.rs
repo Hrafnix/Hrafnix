@@ -180,7 +180,7 @@ pub(crate) fn refreshed_instance(
 ) -> Result<ComponentInstance, Message> {
     match original.source() {
         ComponentSource::File { path } => {
-            let definition = read_component_file(root, path, None)?;
+            let definition = read_component_file(root, Utf8Path::new(path.as_str()), None)?;
             let mut file_instance = FileInstance::from(original);
             file_instance.merge_from_component_file(&definition);
             Ok(ComponentInstance::from(&file_instance))

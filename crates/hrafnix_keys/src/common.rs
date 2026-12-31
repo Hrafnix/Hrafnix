@@ -27,6 +27,57 @@ pub(crate) const fn is_valid_key_characters(bytes: &[u8], allow_hyphens: bool) -
     true
 }
 
+/// Validates a portable filesystem name segment: 1-64 characters, starting with
+/// lowercase ASCII `a-z`, containing only `a-z`, `0-9`, `_`, and `-`, and not a
+/// Windows reserved device name.
+pub(crate) const fn is_valid_file_name_segment(bytes: &[u8]) -> bool {
+    bytes.len() <= 64
+        && is_valid_key_characters(bytes, true)
+        && !matches!(
+            bytes,
+            b"con"
+                | b"prn"
+                | b"aux"
+                | b"nul"
+                | [b'c', b'o', b'm', b'1'..=b'9']
+                | [b'l', b'p', b't', b'1'..=b'9']
+        )
+}
+
+/// Validates a portable file name of the form `<stem>.<extension>`, where `<stem>`
+/// satisfies [`is_valid_file_name_segment`].
+#[allow(
+    clippy::indexing_slicing,
+    reason = "All indexed access is guarded by explicit length and loop-bound checks."
+)]
+pub(crate) const fn is_valid_file_name_with_extension(s: &str, extension: &str) -> bool {
+    let s_bytes = s.as_bytes();
+    let ext_bytes = extension.as_bytes();
+    if ext_bytes.is_empty() {
+        return false;
+    }
+    let suffix_len = ext_bytes.len().saturating_add(1);
+    if s_bytes.len() <= suffix_len {
+        return false;
+    }
+
+    let stem_len = s_bytes.len().saturating_sub(suffix_len);
+    let (stem, dot_and_ext) = s_bytes.split_at(stem_len);
+    let Some((&b'.', actual_ext)) = dot_and_ext.split_first() else {
+        return false;
+    };
+
+    let mut i = 0;
+    while i < ext_bytes.len() {
+        if actual_ext[i] != ext_bytes[i] {
+            return false;
+        }
+        i = i.saturating_add(1);
+    }
+
+    is_valid_file_name_segment(stem)
+}
+
 /// Returns `true` if `s` is a non-empty key that starts with `prefix` and whose
 /// remaining characters satisfy the standard key rules (first char `a-z`, rest
 /// `a-z | 0-9 | _`). When `prefix` is empty, the key must also not match any

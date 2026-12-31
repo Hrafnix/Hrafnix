@@ -167,7 +167,7 @@ fn component_reads_and_writes_require_direct_file_names() {
         r"C:\minimal.hxc",
         "C:minimal.hxc",
         "Minimal.hxc",
-        "my-component.hxc",
+        "-component.hxc",
         "minimal.hxm",
         "minimal.HXC",
         "minimal",
@@ -291,7 +291,7 @@ fn model_reads_and_writes_require_direct_file_names() {
         r"C:\minimal.hxm",
         "C:minimal.hxm",
         "Minimal.hxm",
-        "my-model.hxm",
+        "-model.hxm",
         "minimal.hxc",
         "minimal.HXM",
         "minimal",
@@ -593,7 +593,7 @@ fn component_provenance_mismatch_replaces_cached_snapshot() {
     let root = &directory.path;
     let path = copy_fixture(&directory, "components", "minimal.hxc");
     let file_name = Utf8Path::new("minimal.hxc");
-    let source_path = Utf8PathBuf::from("minimal.hxc");
+    let source_path = hrafnix_shareable_string::ShareableString::from("minimal.hxc");
     let cache = FileCache::new(SharedStringStore::new());
     let shared = cache.clone();
     let local = cache.read_component_file(root, file_name, None).unwrap();

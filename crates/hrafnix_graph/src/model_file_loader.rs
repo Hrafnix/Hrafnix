@@ -129,6 +129,7 @@ impl ModelFiles {
                 let ComponentSource::File { path } = instance.source() else {
                     continue;
                 };
+                let path = Utf8Path::new(path.as_str());
                 let Some((child, file)) = self
                     .component_files
                     .get_key_value(&get_component_relative_path(path))
@@ -163,6 +164,7 @@ impl ModelFiles {
         for instance in instances {
             match instance.source() {
                 ComponentSource::File { path } => {
+                    let path = Utf8Path::new(path.as_str());
                     if self
                         .component_files
                         .get(&get_component_relative_path(path))
@@ -291,6 +293,7 @@ impl ModelFileLoader {
         for source in references {
             match source {
                 ComponentSource::File { path } => {
+                    let path = Utf8Path::new(path.as_str());
                     component::validate_file_name(path)
                         .map_err(|error| attach_file_path_if_missing(error, parent_path))?;
                     let relative_path = get_component_relative_path(path);
@@ -306,7 +309,7 @@ impl ModelFileLoader {
                 ComponentSource::ExternalFile { package, path } => {
                     return Err(external_source_unresolved_error(
                         package,
-                        path,
+                        Utf8Path::new(path.as_str()),
                         &Path::new(parent_path.as_str()),
                         None,
                     ));

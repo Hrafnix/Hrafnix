@@ -825,6 +825,7 @@ dependencies = [
  "hrafnix_model_settings",
  "hrafnix_shareable_string",
  "hrafnix_simulation_types",
+ "hrafnix_units",
  "hrafnix_validation",
  "serde_json",
 ]

@@ -36,16 +36,36 @@ use std::collections::{BTreeMap, BTreeSet};
 /// do not replace file structure validation (for example, checks for unwired ports or canvas issues).
 ///
 /// Returns no model on expression, constraint, registry, or wiring errors.
+#[cfg(test)]
 #[must_use]
 pub(crate) fn flatten_model_tree(model: &Model) -> (Option<FlatModel>, MessageCollector) {
+    flatten_model_tree_with_parameters(model, None)
+}
+
+/// Flattens `model` using optional overridden model parameter values instead of defaults.
+#[must_use]
+pub(crate) fn flatten_model_tree_with_parameters(
+    model: &Model,
+    model_parameters: Option<&ParameterObjectFrozen>,
+) -> (Option<FlatModel>, MessageCollector) {
     let mut diagnostics = MessageCollector::new();
-    let Some((engine, parameters, variables)) = verify_model_document_expressions(
-        model.parameter_definition(),
-        model.variable_definition(),
-        model.constraint_definition(),
-        model.global_settings(),
-        &mut diagnostics,
-    ) else {
+    let Some((engine, parameters, variables)) = (if let Some(params) = model_parameters {
+        hrafnix_validation::expression_validation::verify_model_document_expressions_with_parameters(
+            params,
+            model.variable_definition(),
+            model.constraint_definition(),
+            model.global_settings(),
+            &mut diagnostics,
+        )
+    } else {
+        verify_model_document_expressions(
+            model.parameter_definition(),
+            model.variable_definition(),
+            model.constraint_definition(),
+            model.global_settings(),
+            &mut diagnostics,
+        )
+    }) else {
         return (None, diagnostics);
     };
 

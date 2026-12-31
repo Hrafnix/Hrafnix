@@ -103,10 +103,10 @@ pub fn read_component_file(
     let source = match package_information {
         Some(package) => ComponentSource::ExternalFile {
             package: package.clone(),
-            path: file_name.to_owned(),
+            path: file_name.as_str().into(),
         },
         None => ComponentSource::File {
-            path: file_name.to_owned(),
+            path: file_name.as_str().into(),
         },
     };
     let component = component_deserialized

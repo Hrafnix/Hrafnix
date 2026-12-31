@@ -127,13 +127,42 @@ class ProjectResultsTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     project.open_result(bad_name)
 
+    def test_project_results_ignores_batch_test_and_root_entries(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            project = Project.create(root, "results_layout")
+            project.save()
+
+            results_root = Path(project.results_dir)
+            sim_path = results_root / "simulation" / "spring_mass_20261230T120000Z.hxr"
+            stray_path = results_root / "stray_20261230T120000Z.hxr"
+            batch_run = results_root / "batch" / "sweep_20261230T120000Z"
+            batch_nominal = batch_run / "nominal.hxr"
+            batch_stiff_hxrc = batch_run / "stiff.hxrc"
+            test_stiff = results_root / "test" / "suite_20261230T120000Z" / "stiff.hxr"
+
+            _write_sample_result_store(sim_path)
+            _write_sample_result_store(stray_path)
+            _write_sample_result_store(batch_nominal)
+            _pack_hxrc(batch_nominal, batch_stiff_hxrc)
+            _write_sample_result_store(test_stiff)
+
+            self.assertEqual(project.list_result_files(), [sim_path.name])
+            with self.assertRaises(FileNotFoundError):
+                project.open_result(stray_path.name)
+
+            for case_path in (batch_nominal, batch_stiff_hxrc, test_stiff):
+                case_result = open_result(case_path)
+                self.assertEqual(case_result.display_name, "Spring-mass oscillator")
+                self.assertEqual(case_result.total_samples, 631)
+
     def test_reads_zarr_results_from_project_and_hxrc(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             project = Project.create(root, "spring_mass_py")
             project.save()
 
-            results_dir = Path(project.results_dir)
+            results_dir = Path(project.results_dir) / "simulation"
             results_dir.mkdir(parents=True, exist_ok=True)
 
             hxr_path = results_dir / "spring_mass_2026-12-29_12-00-00.hxr"

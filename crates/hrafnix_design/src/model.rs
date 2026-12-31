@@ -2347,7 +2347,7 @@ mod tests {
             component_key!("external").into(),
             ComponentSource::ExternalFile {
                 package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
-                path: Utf8PathBuf::from("ext.hxc"),
+                path: "ext.hxc".into(),
             },
         );
 
@@ -4892,7 +4892,7 @@ mod tests {
             component_key!("external").into(),
             ComponentSource::ExternalFile {
                 package: ProjectPackage::new(project_key!("dep").into(), PackageVersion::new()),
-                path: Utf8PathBuf::from("ext.hxc"),
+                path: "ext.hxc".into(),
             },
         );
         let broken_wire = Connection::from_endpoints(

@@ -253,7 +253,7 @@ fn simulate_rejects_non_finite_mechanical_state_before_recording_it() {
             "{stderr}"
         );
 
-        let results: Vec<_> = fs::read_dir(project.root.join("results"))
+        let results: Vec<_> = fs::read_dir(project.root.join("results").join("simulation"))
             .unwrap()
             .map(|entry| entry.unwrap().path())
             .collect();
@@ -297,7 +297,7 @@ fn simulate_spring_mass_matches_analytical_harmonic_oscillator() {
     let stdout = String::from_utf8_lossy(&output.stdout);
     assert!(stdout.contains("Simulated 'spring_mass.hxm' (10000 steps)"));
 
-    let results_dir = project.root.join("results");
+    let results_dir = project.root.join("results").join("simulation");
     let stores: Vec<_> = fs::read_dir(&results_dir)
         .unwrap()
         .filter_map(Result::ok)

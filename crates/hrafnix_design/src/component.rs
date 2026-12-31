@@ -102,7 +102,7 @@ impl ComponentData {
             MinimumVersion::CURRENT,
         );
         let source = ComponentSource::File {
-            path: file_name.to_owned(),
+            path: file_name.as_str().into(),
         };
         let gui_metadata = GuiMetadata::new(
             constant::Dimension::new(MINIMUM_COMPONENT_SIZE, MINIMUM_COMPONENT_SIZE),
@@ -209,13 +209,15 @@ impl ComponentData {
                 key.launder(store);
             }
         }
+        let mut source = ComponentSource::File {
+            path: file_name.as_str().into(),
+        };
+        source.launder(store);
         Ok(Self {
             edits: Arc::new(Mutex::new(())),
             file_name: Arc::new(file_name.to_owned()),
             file_path: Arc::new(project_data.components_dir().join(file_name)),
-            source: Arc::new(ComponentSource::File {
-                path: file_name.to_owned(),
-            }),
+            source: Arc::new(source),
             source_hash: Arc::new(RwLock::new(source_hash)),
             saved_snapshot: Arc::new(RwLock::new(None)),
             source_interface_hash: Arc::new(RwLock::new(source_interface_hash)),
@@ -1251,9 +1253,10 @@ impl ComponentData {
     fn save_as(&mut self, file_name: &Utf8Path) -> Result<(), MessageCollector> {
         hrafnix_files::formats::component::validate_file_name(file_name)?;
         let mut fork = self.fork();
-        let source = ComponentSource::File {
-            path: file_name.to_owned(),
+        let mut source = ComponentSource::File {
+            path: file_name.as_str().into(),
         };
+        source.launder(fork.project_data.shared_string_store());
         fork.write_to(file_name, source.clone())?;
         fork.file_path = Arc::new(fork.project_data.components_dir().join(file_name));
         fork.file_name = Arc::new(file_name.to_owned());
@@ -4247,7 +4250,7 @@ mod tests {
         assert_eq!(
             component.source(),
             &ComponentSource::File {
-                path: name.to_owned()
+                path: name.as_str().into(),
             }
         );
         assert_eq!(
@@ -4376,7 +4379,7 @@ mod tests {
         assert_eq!(
             instance.source(),
             &ComponentSource::File {
-                path: destination.to_owned(),
+                path: destination.as_str().into(),
             }
         );
         assert_ne!(instance.source(), source.source());
@@ -4550,7 +4553,7 @@ mod tests {
         assert_eq!(
             saved.source(),
             &ComponentSource::File {
-                path: name.to_owned()
+                path: name.as_str().into(),
             }
         );
         assert_eq!(fork.source(), saved.source());
@@ -4623,7 +4626,7 @@ mod tests {
         assert_eq!(
             original.source(),
             &ComponentSource::File {
-                path: original_name.to_owned(),
+                path: original_name.as_str().into(),
             }
         );
 

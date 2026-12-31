@@ -1,7 +1,6 @@
 use crate::project::ProjectPackage;
-use camino::Utf8PathBuf;
 use hrafnix_keys::BuiltinComponentKey;
-use hrafnix_shareable_string::SharedStringStore;
+use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 
 /// Provenance of a component instance, stored without resolving its source.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -11,12 +10,12 @@ pub enum ComponentSource {
         /// Package and version containing the component file.
         package: ProjectPackage,
         /// Component file name within the package's `components/` directory, stored unchanged.
-        path: Utf8PathBuf,
+        path: ShareableString,
     },
     /// A component definition stored in a file.
     File {
         /// Component file name within the project's `components/` directory, stored unchanged.
-        path: Utf8PathBuf,
+        path: ShareableString,
     },
     /// A component definition supplied by the application.
     Builtin {
@@ -29,10 +28,11 @@ impl ComponentSource {
     /// Interns this value's strings in `store` in place, preserving its contents.
     pub fn launder(&mut self, store: &SharedStringStore) {
         match self {
-            Self::ExternalFile { package, .. } => {
+            Self::ExternalFile { package, path } => {
                 package.launder(store);
+                *path = store.launder(&*path);
             }
-            Self::File { .. } => {}
+            Self::File { path } => *path = store.launder(&*path),
             Self::Builtin { key } => key.launder(store),
         }
     }
