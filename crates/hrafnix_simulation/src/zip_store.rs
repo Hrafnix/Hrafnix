@@ -1,7 +1,7 @@
 //! Single-file `.hxrc` result container (ZIP `Stored` method 0) writer and Zarr v3
 //! [`ReadableStorageTraits`] / [`ListableStorageTraits`] reader backed by the [`zip`] crate.
 //!
-//! Because Zarr v3 chunks are already compressed by the array's bytes-to-bytes codec (Gzip),
+//! Because Zarr v3 chunks are already compressed by the array's codec (e.g. `pcodec` or Gzip),
 //! entries are stored uncompressed (`CompressionMethod::Stored`), matching Zarr's `ZipStore`
 //! recommendation and avoiding double compression while allowing partial byte-range reads
 //! directly from the archive. ZIP64 records are emitted automatically for large archives.

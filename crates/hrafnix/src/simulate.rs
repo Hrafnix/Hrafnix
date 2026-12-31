@@ -136,9 +136,13 @@ fn simulate_project_with_interrupt(
         };
 
         let sink_result = if args.single_file {
-            ZarrOutputSink::for_project_single_file_results(root.as_std_path(), &model_key, options)
+            ZarrOutputSink::for_project_single_file_results(
+                root.as_std_path(),
+                &model_key,
+                options.clone(),
+            )
         } else {
-            ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options)
+            ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options.clone())
         };
         let (mut sink, output_path) = match sink_result {
             Ok(pair) => pair,
