@@ -8,7 +8,20 @@
       "minimum-version-major": 0,
       "minimum-version-minor": 1
     },
-    "parameter_definition": [],
+    "parameter_definition": [
+      {
+        "key": "p_stiffness",
+        "type": "number_with_units",
+        "description": "Spring stiffness",
+        "default": "100.0",
+        "constraint": {
+          "type": "min",
+          "min": 0.0,
+          "inclusive": true
+        },
+        "preferred_unit": "linear_stiffness_newton_per_meter"
+      }
+    ],
     "variable_definition": [],
     "constraint_definition": [],
     "foreground_decorations": [],
@@ -167,7 +180,7 @@
               },
               "preferred_unit": "linear_stiffness_newton_per_meter"
             },
-            "value": "100.0",
+            "value": "p_stiffness",
             "units": "u_linear_stiffness_newton_per_meter"
           },
           {
