@@ -20,7 +20,7 @@ jobs:
       - name: Update Rust
         run: rustup update stable
       - name: Install cargo-llvm-cov
-        uses: taiki-e/install-action@v2.91.5
+        uses: taiki-e/install-action@v2.91.11
         with:
           tool: cargo-llvm-cov
       - name: Set up uv
