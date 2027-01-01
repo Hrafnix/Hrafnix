@@ -19,6 +19,7 @@ hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
 hrafnix_simulation_types.workspace = true
 hrafnix_units.workspace = true
+libm.workspace = true
 unicode-normalization.workspace = true
 
 [build-dependencies]

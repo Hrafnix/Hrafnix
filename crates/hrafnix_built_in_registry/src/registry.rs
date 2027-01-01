@@ -1009,12 +1009,30 @@ mod tests {
             engine.evaluate_variables(&parameters, &VariableObjectInputData::new(&variables));
         assert!(messages.is_empty(), "{messages:?}");
 
-        let ports = hrafnix_simulation_types::ComponentPortBindings::new();
+        let mut ports = hrafnix_simulation_types::ComponentPortBindings::new();
+        for (idx, port_def) in definition.ports().iter().enumerate() {
+            ports.push_single_port(hrafnix_simulation_types::SinglePortBinding::new(
+                port_def.id().into(),
+                hrafnix_simulation_types::NodeId::new(idx),
+                port_def.port_type(),
+                false,
+            ));
+        }
         let unknown_key: BuiltinComponentKey =
             builtin_component_key!("signal", "missing", 1).into();
         assert!(create_component(&unknown_key, &parameters, &variables, &ports).is_none());
 
-        let errors = create_component(&gain_key, &parameters, &variables, &ports)
+        let component = create_component(&gain_key, &parameters, &variables, &ports)
+            .unwrap()
+            .unwrap();
+        assert_eq!(
+            component.kind(),
+            hrafnix_simulation_types::SimulationComponentKind::Signal
+        );
+
+        let unimplemented_key: BuiltinComponentKey =
+            builtin_component_key!("signal", "pulse", 1).into();
+        let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();
         assert_eq!(errors.len(), 1);
