@@ -2,7 +2,7 @@
 
 use crate::Language;
 use crate::diagnostics::write_diagnostics;
-use crate::project::{discover_model_files, resolve_project_root};
+use crate::project::resolve_project_root;
 use camino::Utf8Path;
 use clap::Args;
 use hrafnix_common::paths::get_model_relative_path;
@@ -28,16 +28,16 @@ use std::sync::atomic::{AtomicBool, Ordering};
 pub struct SimulateArgs {
     /// Optional path to the Hrafnix project directory.
     pub path: Option<PathBuf>,
-    /// Optional model filename under `models/` to simulate (defaults to all models).
+    /// Model filename under `models/` to simulate.
     #[arg(long)]
-    pub model: Option<String>,
+    pub model: String,
     /// Number of worker threads for parallel TLM C/Q phases (`0` = auto).
     #[arg(long, default_value_t = 0)]
     pub threads: usize,
     /// Write results as a single-file `.hxrc` result container instead of a `.hxr` folder.
     #[arg(long)]
     pub single_file: bool,
-    /// Print one result path per line. Project paths containing line breaks are rejected.
+    /// Print only the result path. Project paths containing line breaks are rejected.
     #[arg(long)]
     pub print_result_path: bool,
 }
@@ -53,22 +53,22 @@ pub struct SimulatedModelRun {
     pub summary: SimulationSummary,
 }
 
-/// Loads and simulates the selected model(s) in `root`, writing Zarr v3 outputs and returning
-/// completed runs alongside any collected diagnostics.
+/// Loads and simulates the selected model in `root`, writing Zarr v3 output and returning
+/// the completed run alongside any collected diagnostics.
 #[must_use]
 pub fn simulate_project(
     root: &Utf8Path,
     args: &SimulateArgs,
-) -> (Vec<SimulatedModelRun>, MessageCollector) {
+) -> (Option<SimulatedModelRun>, MessageCollector) {
     simulate_project_with_interrupt(root, args, None)
 }
 
-/// Runs the selected models until they finish or an archive run is interrupted.
+/// Runs the selected model until it finishes or an archive run is interrupted.
 fn simulate_project_with_interrupt(
     root: &Utf8Path,
     args: &SimulateArgs,
     interrupt_flag: Option<&Arc<AtomicBool>>,
-) -> (Vec<SimulatedModelRun>, MessageCollector) {
+) -> (Option<SimulatedModelRun>, MessageCollector) {
     let mut diagnostics = MessageCollector::new();
     if args.print_result_path && root.as_str().contains(['\n', '\r']) {
         diagnostics.push(
@@ -79,7 +79,7 @@ fn simulate_project_with_interrupt(
             )
             .build(),
         );
-        return (Vec::new(), diagnostics);
+        return (None, diagnostics);
     }
     let store = SharedStringStore::new();
     let file_cache = FileCache::new(store);
@@ -88,84 +88,72 @@ fn simulate_project_with_interrupt(
         Ok(project) => {
             if let Err(errors) = project.file().validate() {
                 diagnostics.extend(errors);
-                return (Vec::new(), diagnostics);
+                return (None, diagnostics);
             }
         }
         Err(error) => {
             diagnostics.push(error);
-            return (Vec::new(), diagnostics);
+            return (None, diagnostics);
         }
     }
 
-    let model_files: Vec<String> = if let Some(ref model) = args.model {
-        vec![model.clone()]
-    } else {
-        discover_model_files(root, &mut diagnostics)
-            .into_iter()
-            .filter_map(|path| path.file_name().map(ToOwned::to_owned))
-            .collect()
-    };
+    if is_interrupted(interrupt_flag) {
+        return (None, diagnostics);
+    }
 
-    let mut runs = Vec::new();
+    let file_name = args.model.clone();
     let options = ZarrOutputOptions::new();
     let run_options = SimulationOptions::new().with_num_threads(args.threads);
+    let model_rel_path = get_model_relative_path(Utf8Path::new(&file_name));
+    let model_file_path = DiagnosticPath::new(model_rel_path.as_str());
 
-    for file_name in model_files {
-        if is_interrupted(interrupt_flag) {
-            break;
+    let (loaded, load_diagnostics) =
+        load_simulation_model(file_cache, root, Utf8Path::new(&file_name));
+    diagnostics.extend_with_file_path(&model_file_path, load_diagnostics);
+    if is_interrupted(interrupt_flag) {
+        return (None, diagnostics);
+    }
+    let Some(mut sim_model) = loaded else {
+        return (None, diagnostics);
+    };
+
+    let model_key = match FileNameKey::from_file_name(&file_name, "hxm") {
+        Ok(key) => key,
+        Err(error) => {
+            diagnostics.extend_with_file_path(&model_file_path, MessageCollector::from(error));
+            return (None, diagnostics);
         }
-        let model_rel_path = get_model_relative_path(Utf8Path::new(&file_name));
-        let model_file_path = DiagnosticPath::new(model_rel_path.as_str());
+    };
 
-        let (loaded, load_diagnostics) =
-            load_simulation_model(file_cache.clone(), root, Utf8Path::new(&file_name));
-        diagnostics.extend_with_file_path(&model_file_path, load_diagnostics);
-        if is_interrupted(interrupt_flag) {
-            break;
+    let sink_result = if args.single_file {
+        ZarrOutputSink::for_project_single_file_results(root.as_std_path(), &model_key, options)
+    } else {
+        ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options)
+    };
+    let (mut sink, output_path) = match sink_result {
+        Ok(pair) => pair,
+        Err(errors) => {
+            diagnostics.extend_with_file_path(&model_file_path, errors);
+            return (None, diagnostics);
         }
-        let Some(mut sim_model) = loaded else {
-            continue;
-        };
-
-        let model_key = match FileNameKey::from_file_name(&file_name, "hxm") {
-            Ok(key) => key,
-            Err(error) => {
-                diagnostics.extend_with_file_path(&model_file_path, MessageCollector::from(error));
-                continue;
-            }
-        };
-
-        let sink_result = if args.single_file {
-            ZarrOutputSink::for_project_single_file_results(
-                root.as_std_path(),
-                &model_key,
-                options.clone(),
-            )
-        } else {
-            ZarrOutputSink::for_project_results(root.as_std_path(), &model_key, options.clone())
-        };
-        let (mut sink, output_path) = match sink_result {
-            Ok(pair) => pair,
-            Err(errors) => {
-                diagnostics.extend_with_file_path(&model_file_path, errors);
-                continue;
-            }
-        };
-        if let Some(flag) = interrupt_flag {
-            sink = sink.with_interrupt_flag(Arc::clone(flag));
-        }
-
-        match SimulationEngine::run(&mut sim_model, &run_options, &mut sink) {
-            Ok(summary) => runs.push(SimulatedModelRun {
-                model_file: file_name,
-                output_path,
-                summary,
-            }),
-            Err(errors) => diagnostics.extend_with_file_path(&model_file_path, errors),
-        }
+    };
+    if let Some(flag) = interrupt_flag {
+        sink = sink.with_interrupt_flag(Arc::clone(flag));
     }
 
-    (runs, diagnostics)
+    let run = match SimulationEngine::run(&mut sim_model, &run_options, &mut sink) {
+        Ok(summary) => Some(SimulatedModelRun {
+            model_file: file_name,
+            output_path,
+            summary,
+        }),
+        Err(errors) => {
+            diagnostics.extend_with_file_path(&model_file_path, errors);
+            None
+        }
+    };
+
+    (run, diagnostics)
 }
 
 /// Runs the `simulate` subcommand, writing completion notices to stdout and diagnostics to stderr.
@@ -212,28 +200,26 @@ fn run_simulate_with_interrupt(
     stderr: &mut impl Write,
     interrupt_flag: Option<&Arc<AtomicBool>>,
 ) -> ExitCode {
-    let (runs, diagnostics) = match resolve_project_root(args.path.as_deref()) {
+    let (run, diagnostics) = match resolve_project_root(args.path.as_deref()) {
         Ok(root) => simulate_project_with_interrupt(&root, args, interrupt_flag),
-        Err(error) => (Vec::new(), MessageCollector::from(error)),
+        Err(error) => (None, MessageCollector::from(error)),
     };
 
-    if args.print_result_path {
-        for run in &runs {
+    if let Some(ref run) = run {
+        if args.print_result_path {
             if writeln!(stdout, "{}", run.output_path.display()).is_err() {
                 return ExitCode::FAILURE;
             }
-        }
-    } else if !runs.is_empty() {
-        let store = SharedStringStore::new();
-        let translations = generate_translation_map(&store);
-        let template = translations
-            .get_translation("hrafnix_simulate_completed", language.code(), None)
-            .map_or_else(
-                || "Simulated '%{model}' (%{steps} steps) -> '%{output}'".to_owned(),
-                |s| s.as_str().to_owned(),
-            );
+        } else {
+            let store = SharedStringStore::new();
+            let translations = generate_translation_map(&store);
+            let template = translations
+                .get_translation("hrafnix_simulate_completed", language.code(), None)
+                .map_or_else(
+                    || "Simulated '%{model}' (%{steps} steps) -> '%{output}'".to_owned(),
+                    |s| s.as_str().to_owned(),
+                );
 
-        for run in &runs {
             let line = template
                 .replace("%{model}", &run.model_file)
                 .replace("%{steps}", &run.summary.steps_completed().to_string())
@@ -355,6 +341,19 @@ mod tests {
     }
 
     #[test]
+    fn simulate_requires_model_flag() {
+        let command = build_command(Language::En);
+        let error = command
+            .try_get_matches_from(["hrafnix", "simulate"])
+            .unwrap_err();
+        assert_eq!(
+            error.kind(),
+            clap::error::ErrorKind::MissingRequiredArgument
+        );
+        assert!(error.to_string().contains("--model"));
+    }
+
+    #[test]
     fn simulate_runs_empty_model_and_writes_timestamped_zarr_under_results() {
         let root = temp_project_dir("empty_model");
         create_project(&root, Some("sim_demo")).unwrap();
@@ -366,7 +365,7 @@ mod tests {
 
         let args = SimulateArgs {
             path: Some(root.as_std_path().to_path_buf()),
-            model: Some("demo.hxm".to_owned()),
+            model: "demo.hxm".to_owned(),
             threads: 1,
             single_file: false,
             print_result_path: false,
@@ -420,7 +419,7 @@ mod tests {
 
         let args = SimulateArgs {
             path: Some(root.as_std_path().to_path_buf()),
-            model: Some("demo.hxm".to_owned()),
+            model: "demo.hxm".to_owned(),
             threads: 1,
             single_file: false,
             print_result_path: false,
@@ -443,7 +442,7 @@ mod tests {
 
         let args = SimulateArgs {
             path: Some(root.as_std_path().to_path_buf()),
-            model: Some("does_not_exist.hxm".to_owned()),
+            model: "does_not_exist.hxm".to_owned(),
             threads: 1,
             single_file: false,
             print_result_path: false,
@@ -462,22 +461,17 @@ mod tests {
     fn simulate_attributes_engine_diagnostics_to_model_file_path() {
         let root = temp_project_dir("engine_error_attribution");
         create_project(&root, Some("sim_engine_err")).unwrap();
-        // Trigger `simulation_config_too_many_steps` (> MAX_STEPS) in two models.
+        // Trigger `simulation_config_too_many_steps` (> MAX_STEPS) in a model.
         let bad_model = EMPTY_MODEL_HXM.replace("\"value\": \"0.005\"", "\"value\": \"1.0e20\"");
         fs::write(
             root.as_std_path().join("models").join("alpha.hxm"),
             &bad_model,
         )
         .unwrap();
-        fs::write(
-            root.as_std_path().join("models").join("beta.hxm"),
-            &bad_model,
-        )
-        .unwrap();
 
         let args = SimulateArgs {
             path: Some(root.as_std_path().to_path_buf()),
-            model: None,
+            model: "alpha.hxm".to_owned(),
             threads: 1,
             single_file: false,
             print_result_path: false,
@@ -490,14 +484,9 @@ mod tests {
 
         let err_text = String::from_utf8(stderr).unwrap();
         let alpha_path = get_model_relative_path(Utf8Path::new("alpha.hxm"));
-        let beta_path = get_model_relative_path(Utf8Path::new("beta.hxm"));
         assert!(
             err_text.contains(alpha_path.as_str()),
             "stderr missing alpha model path:\n{err_text}"
-        );
-        assert!(
-            err_text.contains(beta_path.as_str()),
-            "stderr missing beta model path:\n{err_text}"
         );
 
         drop(fs::remove_dir_all(&root));

@@ -1,8 +1,8 @@
 # Spring-Mass Oscillator Example
 
 End-to-end example demonstrating:
-1. Running `hrafnix simulate` on a Hrafnix project (`models/spring_mass.hxm`)
-2. Opening the exact Zarr v3 store reported by `hrafnix simulate --print-result-path` via `Project.open_result()`
+1. Running `hrafnix simulate --model spring_mass.hxm` on a Hrafnix project (`models/spring_mass.hxm`)
+2. Opening the exact Zarr v3 store reported by `hrafnix simulate --model spring_mass.hxm --print-result-path` via `Project.open_result()`
 3. Plotting the TLM response against the analytical solution $x(t) = 0.1\cos(10t)$ with `matplotlib`
 4. Running baseline regression tests with `hrafnix test` (`tests/spring_mass.toml`)
 
@@ -14,7 +14,7 @@ uv run --with matplotlib python examples/spring_mass/run_and_plot.py
 
 Pass `--show` to open an interactive window. The script always runs a new simulation and plots the result reported by that run.
 
-The CLI prints one result path per line in `--print-result-path` mode, so the project path cannot contain line breaks.
+The CLI prints the result path on a single line in `--print-result-path` mode, so the project path cannot contain line breaks.
 
 When running `hrafnix simulate` directly, use `--single-file` to produce an `.hxrc` archive. Hrafnix writes to a temporary staging directory under `results/` that does not appear in saved-result listings. If the archive cannot be published, Hrafnix moves the finalized store to a matching `.hxr` directory when possible.
 

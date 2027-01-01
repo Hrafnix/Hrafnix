@@ -79,7 +79,12 @@ fn assert_signal_discards_in_progress_archive(signal: &str) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
         .arg("simulate")
         .arg(&project.root)
-        .args(["--single-file", "--print-result-path"])
+        .args([
+            "--model",
+            "spring_mass.hxm",
+            "--single-file",
+            "--print-result-path",
+        ])
         .env("LC_ALL", "en")
         .env_remove("LANGUAGE")
         .stdout(Stdio::piped())
@@ -155,7 +160,7 @@ fn simulate_rejects_line_breaks_in_result_paths_before_writing() {
         let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg("simulate")
             .arg(&root)
-            .arg("--print-result-path")
+            .args(["--model", "spring_mass.hxm", "--print-result-path"])
             .env("LC_ALL", "en")
             .env_remove("LANGUAGE")
             .output()
@@ -166,4 +171,24 @@ fn simulate_rejects_line_breaks_in_result_paths_before_writing() {
         assert!(String::from_utf8_lossy(&output.stderr).contains("containing line breaks"));
         assert!(!root.join("results").exists());
     }
+}
+
+#[test]
+fn simulate_requires_model_flag() {
+    let project = TempProject::new();
+    project.write_file("hrafnix.toml", VALID_MANIFEST);
+    project.write_file("models/spring_mass.hxm", SPRING_MASS_MODEL);
+
+    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        .arg("simulate")
+        .arg(&project.root)
+        .env("LC_ALL", "en")
+        .env_remove("LANGUAGE")
+        .env_remove("LANG")
+        .output()
+        .expect("failed to run `hrafnix simulate` without `--model`");
+
+    assert_eq!(output.status.code(), Some(2));
+    assert_eq!(output.stdout, Vec::<u8>::new());
+    assert!(String::from_utf8_lossy(&output.stderr).contains("--model"));
 }

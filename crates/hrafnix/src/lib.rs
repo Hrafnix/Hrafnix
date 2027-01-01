@@ -77,7 +77,7 @@ pub enum Action {
     Check(CheckArgs),
     /// Formats a Hrafnix project.
     Format,
-    /// Simulates a Hrafnix project.
+    /// Simulates a model in a Hrafnix project.
     Simulate(SimulateArgs),
     /// Runs project tests against saved baselines.
     Test(TestArgs),
