@@ -2,7 +2,7 @@
 
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
@@ -1058,43 +1058,93 @@ const TRANSLATION_TEXTS: [&str; 642] = [
 #[test]
 fn generated_map_contains_every_translation_key() {
     let map = generate_translation_map(&SharedStringStore::new());
-    assert_eq!(map.len(), TRANSLATION_KEYS.len() + TRANSLATION_TEXTS.len());
+    let all_keys: BTreeSet<&str> = TRANSLATION_KEYS
+        .into_iter()
+        .chain(TRANSLATION_TEXTS)
+        .collect();
+    assert_eq!(
+        all_keys.len(),
+        TRANSLATION_KEYS.len() + TRANSLATION_TEXTS.len(),
+        "duplicate key in TRANSLATION_KEYS or TRANSLATION_TEXTS"
+    );
+    assert_eq!(map.len(), all_keys.len());
 
-    for key in TRANSLATION_KEYS.into_iter().chain(TRANSLATION_TEXTS) {
+    let expected_languages: BTreeSet<&str> = LANGUAGES.into_iter().collect();
+
+    for key in all_keys {
         assert!(map.contains_key(key), "missing translation key {key}");
+
+        let languages = map
+            .languages_for_key(key)
+            .unwrap_or_else(|| panic!("missing translation key {key}"));
+        let actual_languages: BTreeSet<&str> = languages.iter().map(AsRef::as_ref).collect();
+        assert_eq!(
+            actual_languages, expected_languages,
+            "unexpected locale set for {key}"
+        );
 
         for language in LANGUAGES {
             assert!(
-                map.languages_for_key(key)
-                    .is_some_and(|languages| { languages.iter().any(|value| value == language) }),
-                "missing {language} translation for {key}"
-            );
-            assert!(
                 map.get_translation(key, language, None)
-                    .is_some_and(|value| !value.as_str().is_empty()),
-                "empty {language} translation for {key}"
+                    .is_some_and(|value| !value.as_str().trim().is_empty()),
+                "empty or whitespace-only {language} translation for {key}"
             );
         }
     }
 }
 
-/// Extracts placeholder names, rejecting malformed catalog templates.
+#[test]
+fn generated_map_matches_english_text_for_every_direct_translation_text() {
+    let map = generate_translation_map(&SharedStringStore::new());
+
+    for text in TRANSLATION_TEXTS {
+        assert_eq!(
+            map.get_translation(text, "en", None)
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(text),
+            "English translation for direct label {text:?} must match its key"
+        );
+    }
+}
+
+/// Extracts placeholder occurrence counts, rejecting malformed catalog templates.
 #[expect(
     clippy::panic,
     reason = "clippy does not treat integration-test helpers as tests; a malformed template must fail the test"
 )]
-fn placeholders(template: &str) -> BTreeSet<&str> {
-    template
-        .split("%{")
-        .skip(1)
-        .map(|part| {
-            let (name, _) = part
+fn placeholders(template: &str) -> BTreeMap<&str, usize> {
+    let mut counts = BTreeMap::new();
+    let mut rest = template;
+
+    while let Some(index) = rest.find(['%', '{']) {
+        let Some(tail) = rest.get(index..) else {
+            break;
+        };
+        if let Some(after_open) = tail.strip_prefix("%{") {
+            let (name, after_close) = after_open
                 .split_once('}')
                 .unwrap_or_else(|| panic!("unterminated placeholder in {template:?}"));
             assert!(!name.is_empty(), "empty placeholder in {template:?}");
-            name
-        })
-        .collect()
+            assert!(
+                !name.contains('{') && !name.chars().any(char::is_whitespace),
+                "malformed placeholder {name:?} in {template:?}"
+            );
+            let count = counts.entry(name).or_insert(0_usize);
+            *count = count.saturating_add(1);
+            rest = after_close;
+        } else if tail.starts_with('{') {
+            panic!("unescaped '{{' in {template:?}");
+        } else if tail.starts_with("%s") || tail.starts_with("%d") {
+            panic!("printf-style placeholder in {template:?}");
+        } else if let Some(after_percent) = tail.strip_prefix('%') {
+            rest = after_percent;
+        } else {
+            break;
+        }
+    }
+
+    counts
 }
 
 #[test]
