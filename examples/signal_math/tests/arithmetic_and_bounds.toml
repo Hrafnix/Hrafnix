@@ -1,0 +1,34 @@
+file-version = "1"
+model = "arithmetic_and_bounds.hxm"
+signals = [
+    "ramp/output/value",
+    "signed_wave/output/value",
+    "shifted_sum/output/value",
+    "multi_sum/output/value",
+    "product/output/value",
+    "quotient/output/value",
+    "squared/output/value",
+    "root/output/value",
+    "powered/output/value",
+    "abs_val/output/value",
+    "sign_val/output/value",
+    "floored/output/value",
+    "ceiled/output/value",
+    "rounded/output/value",
+    "min_val/output/value",
+    "max_val/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "faster_ramp"
+
+[case.parameters]
+p_scale = 0.5
