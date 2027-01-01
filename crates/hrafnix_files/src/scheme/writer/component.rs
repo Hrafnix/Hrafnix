@@ -38,15 +38,15 @@ struct ComponentDataWriter {
     variable_definition: VariableDefinitionWriter,
     /// Declarative constraint definitions in declaration order.
     constraint_definition: ConstraintDefinitionWriter,
-    /// Decorations drawn in front of component contents.
+    /// Foreground decorations sorted by identifier.
     foreground_decorations: Vec<ForegroundDecorationWriter>,
-    /// Decorations drawn behind component contents.
+    /// Background decorations sorted by identifier.
     background_decorations: Vec<BackgroundDecorationWriter>,
-    /// Ordered saved nested instances with unique identifiers.
+    /// Saved nested instances sorted by identifier.
     components: Vec<ComponentInstanceWriter>,
-    /// Internal connection points for ports exposed by this component.
+    /// Internal connection points for exposed ports sorted by identifier.
     interface_components: Vec<InterfaceComponentWriter>,
-    /// Connections between component ports within the component.
+    /// Connections between component ports sorted by endpoints.
     connections: Vec<ConnectionWriter>,
     /// Source language and translated text used by the component.
     translations: TranslationsWriter,

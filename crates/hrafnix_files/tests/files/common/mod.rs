@@ -187,6 +187,45 @@ pub(super) fn instances_json() -> Value {
     ])
 }
 
+/// Sorts canonically ordered arrays (`foreground_decorations`, `background_decorations`,
+/// `components`, `interface_components`, and `connections`) in a JSON model or component document.
+pub(super) fn canonical_document(root: &str, mut value: Value) -> Value {
+    if let Some(obj) = value.get_mut(root).and_then(Value::as_object_mut) {
+        for key in [
+            "foreground_decorations",
+            "background_decorations",
+            "components",
+            "interface_components",
+        ] {
+            if let Some(arr) = obj.get_mut(key).and_then(Value::as_array_mut) {
+                arr.sort_by(|a, b| {
+                    let a_id = a.get("id").and_then(Value::as_str).unwrap_or("");
+                    let b_id = b.get("id").and_then(Value::as_str).unwrap_or("");
+                    a_id.cmp(b_id)
+                });
+            }
+        }
+        if let Some(arr) = obj.get_mut("connections").and_then(Value::as_array_mut) {
+            fn connection_key(v: &Value) -> (&str, &str, &str, &str) {
+                (
+                    v.get("source_component")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                    v.get("source_port").and_then(Value::as_str).unwrap_or(""),
+                    v.get("destination_component")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                    v.get("destination_port")
+                        .and_then(Value::as_str)
+                        .unwrap_or(""),
+                )
+            }
+            arr.sort_by(|a, b| connection_key(a).cmp(&connection_key(b)));
+        }
+    }
+    value
+}
+
 /// Returns the expected JSON representation of the example connections.
 pub(super) fn connections_json() -> Value {
     json!([

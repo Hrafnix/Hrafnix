@@ -565,9 +565,22 @@ fn file_hashes_cover_data_beyond_the_interface() {
             assert_ne!(actual.0, expected.0, "{root}{pointer}");
             assert_eq!(actual.1, expected.1, "{root}{pointer}");
         }
+        for pointer in ["/foreground_decorations", "/components"] {
+            let mut changed = original.clone();
+            changed[root]
+                .pointer_mut(pointer)
+                .unwrap()
+                .as_array_mut()
+                .unwrap()
+                .reverse();
+            fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
+            assert_eq!(
+                read_hashes(root, &directory.path, file_name).0,
+                expected.0,
+                "{root}{pointer}"
+            );
+        }
         let mut arrays = vec![
-            "/foreground_decorations",
-            "/components",
             "/components/0/parameters",
             "/components/0/variables",
             "/connections/0/line/midpoints",
@@ -909,11 +922,19 @@ fn matching_instance_snapshots_share_the_component_interface_hash() {
         assert_ne!(relabeled.file_hash(), component.file_hash(), "{pointer}");
     }
 
-    let mut moved = child;
-    moved["component"]["foreground_decorations"]
+    let mut reordered = child.clone();
+    reordered["component"]["foreground_decorations"]
         .as_array_mut()
         .unwrap()
         .reverse();
+    fs::write(&child_path, serde_json::to_string(&reordered).unwrap()).unwrap();
+    let reordered_file =
+        read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
+    assert_eq!(reordered_file.interface_hash(), original.interface_hash());
+    assert_eq!(reordered_file.file_hash(), component.file_hash());
+
+    let mut moved = child;
+    moved["component"]["foreground_decorations"][0]["position"]["x"] = json!(42);
     fs::write(&child_path, serde_json::to_string(&moved).unwrap()).unwrap();
     let internal = read_component_file(&directory.path, Utf8Path::new("child.hxc"), None).unwrap();
     assert_eq!(internal.interface_hash(), original.interface_hash());

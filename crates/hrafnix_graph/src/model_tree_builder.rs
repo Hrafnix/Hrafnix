@@ -884,8 +884,8 @@ mod tests {
         assert_eq!(
             keys,
             [
+                "design_instance_builtin_source_missing",
                 "design_instance_source_stale",
-                "design_instance_builtin_source_missing"
             ]
         );
     }

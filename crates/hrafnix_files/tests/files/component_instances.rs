@@ -56,10 +56,9 @@ fn child_file_references_preserve_order_and_provenance_without_reading_children(
     );
     let expected = [
         (
-            "temperature_sensor",
-            ComponentSource::ExternalFile {
-                package,
-                path: "temperature_sensor.hxc".into(),
+            "another_heater",
+            ComponentSource::File {
+                path: "heater.hxc".into(),
             },
         ),
         (
@@ -69,9 +68,10 @@ fn child_file_references_preserve_order_and_provenance_without_reading_children(
             },
         ),
         (
-            "another_heater",
-            ComponentSource::File {
-                path: "heater.hxc".into(),
+            "temperature_sensor",
+            ComponentSource::ExternalFile {
+                package,
+                path: "temperature_sensor.hxc".into(),
             },
         ),
     ];
@@ -158,13 +158,16 @@ fn saved_names_and_descriptions_round_trip_without_changing_identifiers() {
                     assert_eq!(port.display_name(), label);
                 }
             }
-            assert_eq!(instances[0].id().as_str(), "temperature_sensor");
-            assert_eq!(instances[0].ports()[0].id().as_str(), "temperature");
-            assert_eq!(instances[0].ports()[1].id().as_str(), "auxiliary");
+            let sensor = instances
+                .iter()
+                .find(|instance| instance.id().as_str() == "temperature_sensor")
+                .unwrap();
+            assert_eq!(sensor.ports()[0].id().as_str(), "temperature");
+            assert_eq!(sensor.ports()[1].id().as_str(), "auxiliary");
             write(root, &directory.path, &file_name).unwrap();
             assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-            assert_eq!(written, value);
+            assert_eq!(written, common::canonical_document(root, value));
         }
     }
 }
@@ -275,8 +278,12 @@ fn builtin_sources_round_trip_version_boundaries_without_resolution() {
             });
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
+            let clock = instances
+                .iter()
+                .find(|instance| instance.id().as_str() == "simulation_clock")
+                .unwrap();
             assert_eq!(
-                instances[2].source(),
+                clock.source(),
                 &ComponentSource::Builtin {
                     key: hrafnix_keys::BuiltinComponentKey::new(
                         hrafnix_keys::plugin_key!("unknown").into(),
@@ -288,7 +295,7 @@ fn builtin_sources_round_trip_version_boundaries_without_resolution() {
             write(root, &directory.path, &file_name).unwrap();
             assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-            assert_eq!(written, document);
+            assert_eq!(written, common::canonical_document(root, document));
         }
     }
 }
@@ -433,7 +440,7 @@ fn interface_components_connect_exposed_ports_to_nested_components_and_round_tri
     assert_eq!(reloaded, original);
     document["component"]["interface_components"][0]["rotation"] = json!(90);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(written, document);
+    assert_eq!(written, common::canonical_document("component", document));
 }
 
 #[test]
@@ -881,13 +888,6 @@ fn interface_components_affect_only_file_hash_and_launder_their_keys() {
         ("/interface_components/0/position/y", json!(26)),
         ("/interface_components/0/rotation", json!(270)),
         ("/interface_components", json!([])),
-        (
-            "/interface_components",
-            json!([
-                original["component"]["interface_components"][1],
-                original["component"]["interface_components"][0]
-            ]),
-        ),
     ] {
         let mut changed = original.clone();
         *changed["component"].pointer_mut(pointer).unwrap() = value;
@@ -1039,7 +1039,7 @@ fn exposed_port_types_round_trip_without_duplicate_interface_types() {
         assert_eq!(reloaded.validate(), Ok(()));
         assert_eq!(reloaded, original);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written, document);
+        assert_eq!(written, common::canonical_document("component", document));
     }
 }
 
@@ -1156,9 +1156,13 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             }
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, &file_name).unwrap();
-            let port = &instances[0].ports()[0];
+            let sensor = instances
+                .iter()
+                .find(|instance| instance.id().as_str() == "temperature_sensor")
+                .unwrap();
+            let port = &sensor.ports()[0];
             assert_eq!(port.port_type(), port_type);
-            instance_hashes.insert(instances[0].interface_hash());
+            instance_hashes.insert(sensor.interface_hash());
             if root == "component" {
                 let component = read_component_file(&directory.path, &file_name, None).unwrap();
                 assert_eq!(component.ports()[0].port_type(), exposed_type);
@@ -1171,7 +1175,7 @@ fn port_domains_and_petri_net_roles_round_trip_in_definitions_and_snapshots() {
             write(root, &directory.path, &file_name).unwrap();
             assert_eq!(read(root, &directory.path, &file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-            assert_eq!(written, document);
+            assert_eq!(written, common::canonical_document(root, document));
         }
         assert_eq!(instance_hashes.len(), 13);
         if root == "component" {
@@ -1211,7 +1215,7 @@ fn assert_connection_document(
         assert_eq!(validation, Ok(()));
         write(root, &directory.path, file_name).unwrap();
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(&written, value);
+        assert_eq!(written, common::canonical_document(root, value.clone()));
     }
 }
 
@@ -1972,7 +1976,11 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_and_interfa
         second["id"] = json!("other");
         value[root]["components"][0]["ports"] = json!([first, second]);
         fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
-        let original = read(root, &directory.path, file_name).unwrap().remove(0);
+        let original = read(root, &directory.path, file_name)
+            .unwrap()
+            .into_iter()
+            .find(|item| item.id().as_str() == "temperature_sensor")
+            .unwrap();
         for (pointer, replacement) in [
             ("/metadata/display-name", json!("Changed name")),
             ("/metadata/description", json!("Changed description")),
@@ -1990,7 +1998,11 @@ fn snapshot_labels_ports_and_minimum_versions_contribute_to_instance_and_interfa
             let mut changed = value.clone();
             *changed[root]["components"][0].pointer_mut(pointer).unwrap() = replacement;
             fs::write(&path, serde_json::to_string(&changed).unwrap()).unwrap();
-            let instance = read(root, &directory.path, file_name).unwrap().remove(0);
+            let instance = read(root, &directory.path, file_name)
+                .unwrap()
+                .into_iter()
+                .find(|item| item.id().as_str() == "temperature_sensor")
+                .unwrap();
             assert_ne!(
                 instance.interface_hash(),
                 original.interface_hash(),
@@ -2073,7 +2085,7 @@ fn parents_use_the_lowest_version_able_to_open_them() {
                 canonical[root]["metadata"]["minimum-version-minor"] = json!(format.minor());
                 let written: Value =
                     serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-                assert_eq!(written, canonical);
+                assert_eq!(written, common::canonical_document(root, canonical));
             }
         }
     }
@@ -2199,27 +2211,25 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                 fs::write(&path, serde_json::to_string(&value).unwrap()).unwrap();
                 let expected = definition.minimum_version();
                 let instances = read(root, &directory.path, &file_name).unwrap();
-                assert_eq!(instances[0].metadata().minimum_version(), expected);
+                let clock = instances
+                    .iter()
+                    .find(|instance| instance.id().as_str() == "simulation_clock")
+                    .unwrap();
+                assert_eq!(clock.metadata().minimum_version(), expected);
+                assert_eq!(clock.metadata().display_name(), definition.display_name());
+                assert_eq!(clock.metadata().description(), definition.description());
+                assert_eq!(clock.metadata().author(), "");
                 assert_eq!(
-                    instances[0].metadata().display_name(),
-                    definition.display_name()
-                );
-                assert_eq!(
-                    instances[0].metadata().description(),
-                    definition.description()
-                );
-                assert_eq!(instances[0].metadata().author(), "");
-                assert_eq!(
-                    instances[0].gui_metadata().dimensions(),
+                    clock.gui_metadata().dimensions(),
                     definition.icon().dimensions()
                 );
-                assert_eq!(instances[0].gui_metadata().icon(), &Icon::Builtin);
+                assert_eq!(clock.gui_metadata().icon(), &Icon::Builtin);
                 assert_eq!(
-                    *instances[0].parameters().definition(),
+                    *clock.parameters().definition(),
                     definition.parameters().into_definition()
                 );
-                assert_eq!(instances[0].ports().len(), definition.ports().len());
-                for (port, defined) in instances[0].ports().iter().zip(definition.ports()) {
+                assert_eq!(clock.ports().len(), definition.ports().len());
+                for (port, defined) in clock.ports().iter().zip(definition.ports()) {
                     assert_eq!(*port.id(), defined.id());
                     assert_eq!(port.display_name(), defined.display_name());
                     assert_eq!(port.port_type(), defined.port_type());
@@ -2254,7 +2264,7 @@ fn registered_builtin_requirements_replace_snapshot_versions_and_propagate_to_pa
                         instance["constraints"] = Value::Null;
                     }
                 }
-                assert_eq!(written, value);
+                assert_eq!(written, common::canonical_document(root, value));
             }
         }
     }
@@ -2645,10 +2655,22 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
                 .iter()
                 .map(|instance| instance.id().as_str())
                 .collect::<Vec<_>>(),
-            ["temperature_sensor", "heater", "simulation_clock"]
+            ["heater", "simulation_clock", "temperature_sensor"]
         );
         assert_eq!(
             instances[0].source(),
+            &ComponentSource::File {
+                path: "heater.hxc".into(),
+            }
+        );
+        assert_eq!(
+            instances[1].source(),
+            &ComponentSource::Builtin {
+                key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
+            }
+        );
+        assert_eq!(
+            instances[2].source(),
             &ComponentSource::ExternalFile {
                 package: ProjectPackage::new(
                     project_key!("@hrafnix/sensors").into(),
@@ -2658,48 +2680,18 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
             }
         );
         assert_eq!(
-            instances[1].source(),
-            &ComponentSource::File {
-                path: "heater.hxc".into(),
-            }
-        );
-        assert_eq!(
-            instances[2].source(),
-            &ComponentSource::Builtin {
-                key: hrafnix_keys::builtin_component_key!("builtin", "clock", 1).into(),
-            }
-        );
-        assert_eq!(
             instances
                 .iter()
                 .map(|instance| (instance.position().x(), instance.position().y()))
                 .collect::<Vec<_>>(),
-            [(150, 0), (320, 0), (0, 0)]
+            [(320, 0), (0, 0), (150, 0)]
         );
-        assert_eq!(instances[0].rotation(), Rotation::Degrees0);
-        assert_eq!(instances[1].rotation(), Rotation::Degrees90);
-        assert_eq!(instances[2].rotation(), Rotation::Degrees180);
-        let unit = UnitDefinition::new_with_default(
-            "Unit",
-            UnitFamilyId::Temperature,
-            "u_temperature_celsius",
-        );
-        assert_eq!(
-            instances[0].parameters(),
-            &ParameterObjectFrozen::new_with_items(
-                ParameterObjectDefinition::builder()
-                    .with(parameter_key!("p_unit"), unit.clone())
-                    .finish(),
-                BTreeMap::from([(
-                    parameter_key!("p_unit").into(),
-                    ItemFrozen::Unit(UnitFrozen::new(unit)),
-                )]),
-            )
-            .unwrap()
-        );
+        assert_eq!(instances[0].rotation(), Rotation::Degrees90);
+        assert_eq!(instances[1].rotation(), Rotation::Degrees180);
+        assert_eq!(instances[2].rotation(), Rotation::Degrees0);
         let power = NumberDefinition::new_with_default("Maximum power", "2000");
         assert_eq!(
-            instances[1].parameters(),
+            instances[0].parameters(),
             &ParameterObjectFrozen::new_with_items(
                 ParameterObjectDefinition::builder()
                     .with(parameter_key!("p_maximum_power"), power.clone())
@@ -2712,15 +2704,33 @@ fn example_instances_round_trip_with_sources_snapshots_and_order() {
             .unwrap()
         );
         assert_eq!(
-            instances[2].parameters(),
+            instances[1].parameters(),
             &ParameterObjectFrozen::new(ParameterObjectDefinition::default())
+        );
+        let unit = UnitDefinition::new_with_default(
+            "Unit",
+            UnitFamilyId::Temperature,
+            "u_temperature_celsius",
+        );
+        assert_eq!(
+            instances[2].parameters(),
+            &ParameterObjectFrozen::new_with_items(
+                ParameterObjectDefinition::builder()
+                    .with(parameter_key!("p_unit"), unit.clone())
+                    .finish(),
+                BTreeMap::from([(
+                    parameter_key!("p_unit").into(),
+                    ItemFrozen::Unit(UnitFrozen::new(unit)),
+                )]),
+            )
+            .unwrap()
         );
 
         write(root, &directory.path, file_name).unwrap();
 
         assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written, document);
+        assert_eq!(written, common::canonical_document(root, document));
         assert_eq!(common::entries_in(&sub), [file_name.as_str()]);
     }
 }
@@ -2736,7 +2746,11 @@ fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
             .join(file_name);
         let mut document = document(root, instances_json());
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
-        let original = read(root, &directory.path, file_name).unwrap().remove(0);
+        let original = read(root, &directory.path, file_name)
+            .unwrap()
+            .into_iter()
+            .find(|instance| instance.id().as_str() == "temperature_sensor")
+            .unwrap();
         for (degrees, rotation) in [
             (0, Rotation::Degrees0),
             (44, Rotation::Degrees0),
@@ -2753,7 +2767,10 @@ fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
             document[root]["components"][0]["rotation"] = json!(degrees);
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
             let instances = read(root, &directory.path, file_name).unwrap();
-            let instance = &instances[0];
+            let instance = instances
+                .iter()
+                .find(|item| item.id().as_str() == "temperature_sensor")
+                .unwrap();
             assert_eq!(instance.rotation(), rotation);
             assert_eq!(instance.position(), original.position());
             assert_eq!(instance.gui_metadata(), original.gui_metadata());
@@ -2778,7 +2795,7 @@ fn instance_rotations_round_trip_without_changing_icon_local_geometry() {
             assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
             let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
             document[root]["components"][0]["rotation"] = json!(rotation.degrees());
-            assert_eq!(written, document);
+            assert_eq!(written, common::canonical_document(root, document.clone()));
         }
     }
 }
@@ -3024,7 +3041,7 @@ fn embedded_map_parameter_schema_errors_propagate_from_both_readers() {
         write(root, &directory.path, file_name).unwrap();
         assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written, document);
+        assert_eq!(written, common::canonical_document(root, document.clone()));
         for invalid in [json!({"first": []}), json!({"first": ["sample", "extra"]})] {
             document[root]["components"][0]["parameters"][0]["value"] = invalid;
             fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
@@ -3071,12 +3088,16 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
         ]);
         fs::write(&path, serde_json::to_string(&document).unwrap()).unwrap();
         let instances = read(root, &directory.path, file_name).unwrap();
+        let sensor = instances
+            .iter()
+            .find(|instance| instance.id().as_str() == "temperature_sensor")
+            .unwrap();
         assert_eq!(
-            (instances[0].position().x(), instances[0].position().y()),
+            (sensor.position().x(), sensor.position().y()),
             (i32::MIN, i32::MAX)
         );
         assert_eq!(
-            instances[0]
+            sensor
                 .parameters()
                 .ordered_iter()
                 .map(|(key, _)| key.as_str())
@@ -3088,7 +3109,7 @@ fn snapshot_expressions_parameter_order_and_unresolved_provenance_are_preserved(
 
         assert_eq!(read(root, &directory.path, file_name).unwrap(), instances);
         let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-        assert_eq!(written, document);
+        assert_eq!(written, common::canonical_document(root, document));
         assert_eq!(common::entries_in(&sub), [file_name.as_str()]);
     }
 }
@@ -3252,7 +3273,7 @@ fn builtin_instance_icons_require_builtin_sources() {
 
         let errors = write(root, &directory.path, file_name).unwrap_err();
         assert_eq!(errors.len(), 2, "{root}: {errors:?}");
-        for (error, component) in errors.iter().zip(["temperature_sensor", "heater"]) {
+        for (error, component) in errors.iter().zip(["heater", "temperature_sensor"]) {
             assert_eq!(
                 error.translate_data().message_key().as_str(),
                 "files_component_instance_builtin_icon",
