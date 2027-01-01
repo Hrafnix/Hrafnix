@@ -21,10 +21,10 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("en", "Component port '%{port}' cannot be a multiport (%{type}); expose a single port and connect it to a nested multiport instead"),
             ("zh", "组件端口“%{port}”不能是多端口（%{type}）；请公开单端口，并将其连接到嵌套的多端口"),
             ("de", "Komponentenport '%{port}' darf kein Mehrfachport sein (%{type}); geben Sie stattdessen einen Einzelport frei und verbinden Sie ihn mit einem verschachtelten Mehrfachport"),
-            ("es", "El puerto de componente '%{port}' no puede ser un puerto múltiple (%{type}); exponga un puerto simple y conéctelo a un puerto múltiple anidado"),
+            ("es", "El puerto de componente '%{port}' no puede ser un puerto múltiple (%{type}); exponga un puerto único y conéctelo a un puerto múltiple anidado en su lugar"),
             ("fr", "Le port de composant '%{port}' ne peut pas être un port multiple (%{type}) ; exposez plutôt un port simple et connectez-le à un port multiple imbriqué"),
             ("ja", "コンポーネントポート '%{port}' はマルチポート（%{type}）にできません。代わりに単一ポートを公開し、入れ子のマルチポートに接続してください"),
-            ("ko", "컴포넌트 포트 '%{port}'은(는) 멀티 포트(%{type})일 수 없습니다. 대신 단일 포트를 노출하고 중첩된 멀티 포트에 연결하세요"),
+            ("ko", "구성 요소 포트 '%{port}'은(는) 다중 포트(%{type})일 수 없습니다. 대신 단일 포트를 노출하고 중첩된 다중 포트에 연결하세요"),
         ]),
     );
     translation_map.set_translation_key(
@@ -36,19 +36,19 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("es", "El componente '%{component}' requiere una conexión a al menos uno de estos puertos: %{ports}"),
             ("fr", "Le composant '%{component}' nécessite une connexion à au moins un de ces ports : %{ports}"),
             ("ja", "コンポーネント '%{component}' は次のポートの少なくとも1つへの接続が必要です: %{ports}"),
-            ("ko", "컴포넌트 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}"),
+            ("ko", "구성 요소 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}"),
         ]),
     );
     translation_map.set_translation_key(
         "files_required_ports_exposed_type_mismatch",
         HashMap::from([
             ("en", "Component '%{component}' requires a connection to at least one of these ports: %{ports}. They reach only exposed ports of an incompatible type (%{exposed}); requirements are inherited only through exposed ports of the same role and domain"),
-            ("zh", "组件“%{component}”需要连接到以下至少一个端口：%{ports}。它们只连接到类型不兼容的公开端口（%{exposed}）；要求只能通过角色和领域相同的公开端口继承"),
+            ("zh", "组件“%{component}”需要连接到以下至少一个端口：%{ports}。它们只连接到类型不兼容的公开端口（%{exposed}）；必需端口要求只能通过角色和域相同的公开端口继承"),
             ("de", "Komponente '%{component}' benötigt eine Verbindung zu mindestens einem dieser Ports: %{ports}. Sie erreichen nur freigegebene Ports eines inkompatiblen Typs (%{exposed}); Anforderungen werden nur über freigegebene Ports mit derselben Rolle und Domäne geerbt"),
             ("es", "El componente '%{component}' requiere una conexión a al menos uno de estos puertos: %{ports}. Solo llegan a puertos expuestos de un tipo incompatible (%{exposed}); los requisitos solo se heredan a través de puertos expuestos con el mismo rol y dominio"),
-            ("fr", "Le composant '%{component}' nécessite une connexion à au moins un de ces ports : %{ports}. Ils n'atteignent que des ports exposés d'un type incompatible (%{exposed}) ; les exigences ne sont héritées que par des ports exposés de même rôle et de même domaine"),
+            ("fr", "Le composant '%{component}' nécessite une connexion à au moins un de ces ports : %{ports}. Ils n’atteignent que des ports exposés d’un type incompatible (%{exposed}) ; les exigences ne sont héritées que par des ports exposés de même rôle et de même domaine"),
             ("ja", "コンポーネント '%{component}' は次のポートの少なくとも1つへの接続が必要です: %{ports}。これらは互換性のない型の公開ポート（%{exposed}）にしか到達しません。要件は役割とドメインが同じ公開ポートを通じてのみ継承されます"),
-            ("ko", "컴포넌트 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}. 이 포트들은 호환되지 않는 유형의 노출 포트(%{exposed})에만 연결됩니다. 요구 사항은 역할과 도메인이 같은 노출 포트를 통해서만 상속됩니다"),
+            ("ko", "구성 요소 '%{component}'은(는) 다음 포트 중 하나 이상에 연결되어야 합니다: %{ports}. 이 포트들은 호환되지 않는 유형의 노출 포트(%{exposed})에만 연결됩니다. 요구 사항은 역할과 도메인이 같은 노출 포트를 통해서만 상속됩니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -56,11 +56,11 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             ("en", "Invalid required-port group on component '%{component}': %{ports}. Groups must be nonempty, contain unique existing required ports of the same type, and not duplicate or contain another group"),
             ("zh", "组件“%{component}”的必需端口组无效：%{ports}。组必须非空，包含唯一、已存在且类型相同的必需端口，且不能与其他组重复或相互包含"),
-            ("de", "Ungültige Pflichtport-Gruppe auf Komponente '%{component}': %{ports}. Gruppen müssen nichtleer sein, eindeutige vorhandene Pflichtports desselben Typs enthalten und dürfen keine andere Gruppe duplizieren oder enthalten"),
+            ("de", "Ungültige Pflichtport-Gruppe an Komponente '%{component}': %{ports}. Gruppen dürfen nicht leer sein, müssen eindeutige vorhandene Pflichtports desselben Typs enthalten und dürfen keine andere Gruppe duplizieren oder enthalten"),
             ("es", "Grupo de puertos requeridos no válido en el componente '%{component}': %{ports}. Los grupos deben ser no vacíos, contener puertos requeridos existentes, únicos y del mismo tipo, y no duplicar ni contener otro grupo"),
             ("fr", "Groupe de ports requis invalide sur le composant '%{component}' : %{ports}. Les groupes doivent être non vides, contenir des ports requis existants, uniques et de même type, et ne pas dupliquer ni contenir un autre groupe"),
             ("ja", "コンポーネント '%{component}' の必須ポートグループが無効です: %{ports}。グループは空でなく、同じ型の既存の必須ポートを一意に含み、他のグループと重複または包含関係にあってはなりません"),
-            ("ko", "컴포넌트 '%{component}'의 필수 포트 그룹이 잘못되었습니다: %{ports}. 그룹은 비어 있지 않아야 하며 같은 유형의 기존 필수 포트를 중복 없이 포함하고 다른 그룹과 중복되거나 포함 관계여서는 안 됩니다"),
+            ("ko", "구성 요소 '%{component}'의 필수 포트 그룹이 잘못되었습니다: %{ports}. 그룹은 비어 있지 않아야 하며 같은 유형의 기존 필수 포트를 중복 없이 포함하고 다른 그룹과 중복되거나 포함 관계여서는 안 됩니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -70,9 +70,9 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "组件文件的图标必须引用文件，因为组件文件没有内置来源"),
             ("de", "Symbole von Komponentendateien müssen auf eine Datei verweisen, da Komponentendateien keine integrierte Quelle haben"),
             ("es", "Los iconos de los archivos de componente deben hacer referencia a un archivo porque los archivos de componente no tienen un origen integrado"),
-            ("fr", "Les icônes des fichiers de composant doivent référencer un fichier, car les fichiers de composant n'ont pas de source intégrée"),
+            ("fr", "Les icônes des fichiers de composant doivent référencer un fichier, car les fichiers de composant n’ont pas de source intégrée"),
             ("ja", "コンポーネントファイルには組み込みソースがないため、アイコンはファイルを参照する必要があります"),
-            ("ko", "컴포넌트 파일에는 기본 제공 소스가 없으므로 아이콘은 파일을 참조해야 합니다"),
+            ("ko", "구성 요소 파일에는 기본 제공 소스가 없으므로 아이콘은 파일을 참조해야 합니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -82,9 +82,9 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "组件“%{component}”使用内置图标，但其来源不是内置组件"),
             ("de", "Komponente '%{component}' verwendet ein integriertes Symbol, ihre Quelle ist jedoch keine integrierte Komponente"),
             ("es", "El componente '%{component}' usa un icono integrado, pero su origen no es un componente integrado"),
-            ("fr", "Le composant '%{component}' utilise une icône intégrée, mais sa source n'est pas un composant intégré"),
+            ("fr", "Le composant '%{component}' utilise une icône intégrée, mais sa source n’est pas un composant intégré"),
             ("ja", "コンポーネント '%{component}' は組み込みアイコンを使用していますが、ソースが組み込みコンポーネントではありません"),
-            ("ko", "컴포넌트 '%{component}'은(는) 기본 제공 아이콘을 사용하지만 소스가 기본 제공 컴포넌트가 아닙니다"),
+            ("ko", "구성 요소 '%{component}'은(는) 기본 제공 아이콘을 사용하지만 소스가 기본 제공 구성 요소가 아닙니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -108,7 +108,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Les dimensions du composant %{width}x%{height} doivent être d'au moins %{minimum}x%{minimum}",
+                "Les dimensions du composant %{width}x%{height} doivent être d’au moins %{minimum}x%{minimum}",
             ),
             (
                 "ja",
@@ -116,7 +116,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
+                "구성 요소 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
             ),
         ]),
     );
@@ -141,7 +141,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Les dimensions %{width}x%{height} du composant '%{component}' doivent être d'au moins %{minimum}x%{minimum}",
+                "Les dimensions %{width}x%{height} du composant '%{component}' doivent être d’au moins %{minimum}x%{minimum}",
             ),
             (
                 "ja",
@@ -149,7 +149,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
+                "구성 요소 '%{component}'의 크기 %{width}x%{height}은(는) 최소 %{minimum}x%{minimum} 이상이어야 합니다",
             ),
         ]),
     );
@@ -206,7 +206,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "연결이 알 수 없는 컴포넌트 '%{component}'을(를) 참조합니다",
+                "연결이 알 수 없는 구성 요소 '%{component}'을(를) 참조합니다",
             ),
         ]),
     );
@@ -236,7 +236,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "연결이 컴포넌트 '%{component}'의 알 수 없는 포트 '%{port}'을(를) 참조합니다",
+                "연결이 구성 요소 '%{component}'의 알 수 없는 포트 '%{port}'을(를) 참조합니다",
             ),
         ]),
     );
@@ -325,7 +325,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ja",
-                "ポート '%{source_component}.%{source_port}' と '%{destination_component}.%{destination_port}' のタイプに互換性がありません",
+                "ポート '%{source_component}.%{source_port}' と '%{destination_component}.%{destination_port}' の型に互換性がありません",
             ),
             (
                 "ko",
@@ -396,7 +396,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Composant d'interface en double pour le port '%{key}'",
+                "Composant d’interface en double pour le port '%{key}'",
             ),
             (
                 "ja",
@@ -404,7 +404,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "포트 '%{key}'에 대한 인터페이스 컴포넌트가 중복되었습니다",
+                "포트 '%{key}'에 대한 인터페이스 구성 요소가 중복되었습니다",
             ),
         ]),
     );
@@ -470,7 +470,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "구성 요소 '%{component}'의 소스 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.hxc'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -495,7 +495,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Le nom de fichier d'icône '%{path}' du composant doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier d’icône '%{path}' du composant doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
@@ -503,7 +503,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "구성 요소 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -528,7 +528,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Le nom de fichier d'icône '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
+                "Le nom de fichier d’icône '%{path}' du composant '%{component}' doit comporter de 1 à 64 lettres minuscules, chiffres, traits de soulignement ou tirets, commencer par une lettre, se terminer par '.svg' ou '.png' et ne pas être un nom de périphérique réservé",
             ),
             (
                 "ja",
@@ -536,7 +536,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 '%{component}'의 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
+                "구성 요소 '%{component}'의 아이콘 파일 이름 '%{path}'은(는) 소문자로 시작하는 1-64자의 소문자, 숫자, 밑줄 또는 하이픈 뒤에 '.svg' 또는 '.png'이(가) 와야 하며 예약된 장치 이름이 아니어야 합니다",
             ),
         ]),
     );
@@ -569,7 +569,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "컴포넌트 소스가 대상 '%{path}'와(과) 일치하지 않습니다. 로컬 파일 '%{expected}'이(가) 필요합니다",
+                "구성 요소 소스가 대상 '%{path}'와(과) 일치하지 않습니다. 로컬 파일 '%{expected}'이(가) 필요합니다",
             ),
         ]),
     );
@@ -588,7 +588,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "fr",
-                "Le composant d'interface référence le port inconnu '%{key}'",
+                "Le composant d’interface référence le port inconnu '%{key}'",
             ),
             (
                 "ja",
@@ -596,7 +596,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ),
             (
                 "ko",
-                "인터페이스 컴포넌트가 알 수 없는 포트 '%{key}'을(를) 참조합니다",
+                "인터페이스 구성 요소가 알 수 없는 포트 '%{key}'을(를) 참조합니다",
             ),
         ]),
     );
@@ -609,7 +609,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("es", "El archivo '%{path}' se ha reemplazado, pero no se pudo sincronizar su directorio padre; no se garantiza la persistencia en caso de fallo"),
             ("fr", "Le fichier '%{path}' a été remplacé, mais la synchronisation de son répertoire parent a échoué ; la persistance en cas de panne est incertaine"),
             ("ja", "ファイル '%{path}' は置き換えられましたが、親ディレクトリの同期に失敗しました。クラッシュ後のデータ保持は保証できません"),
-            ("ko", "파일 '%{path}'이(가) 교체되었지만 상위 디렉터리 동기화에 실패했습니다. 충돌 후 데이터 보존은 확실하지 않습니다"),
+            ("ko", "파일 '%{path}'이(가) 교체되었지만 상위 디렉터리 동기화에 실패했습니다. 비정상 종료 시 데이터 보존이 확실하지 않습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -618,8 +618,8 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("en", "'%{path}' requires Hrafnix %{required} or newer, but this is Hrafnix %{current}"),
             ("zh", "“%{path}”需要 Hrafnix %{required} 或更高版本，但当前为 Hrafnix %{current}"),
             ("de", "'%{path}' erfordert Hrafnix %{required} oder neuer, dies ist jedoch Hrafnix %{current}"),
-            ("es", "'%{path}' requiere Hrafnix %{required} o posterior, pero esta es Hrafnix %{current}"),
-            ("fr", "'%{path}' nécessite Hrafnix %{required} ou une version ultérieure, mais il s'agit de Hrafnix %{current}"),
+            ("es", "'%{path}' requiere Hrafnix %{required} o posterior, pero esta versión es Hrafnix %{current}"),
+            ("fr", "'%{path}' nécessite Hrafnix %{required} ou une version ultérieure, mais il s’agit de Hrafnix %{current}"),
             ("ja", "'%{path}' には Hrafnix %{required} 以降が必要ですが、これは Hrafnix %{current} です"),
             ("ko", "'%{path}'에는 Hrafnix %{required} 이상이 필요하지만 현재 Hrafnix %{current}입니다"),
         ]),
@@ -658,7 +658,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "约束表达式不能为空。"),
             ("de", "Der Einschränkungsausdruck darf nicht leer sein."),
             ("es", "La expresión de restricción no puede estar vacía."),
-            ("fr", "L'expression de contrainte ne doit pas être vide."),
+            ("fr", "L’expression de contrainte ne doit pas être vide."),
             ("ja", "制約式を空にすることはできません。"),
             ("ko", "제약 조건 식은 비어 있을 수 없습니다."),
         ]),
@@ -717,10 +717,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("en", "Connection reset while accessing '%{path}'"),
             ("zh", "访问“%{path}”时连接被重置"),
             ("de", "Verbindung beim Zugriff auf '%{path}' zurückgesetzt"),
-            (
-                "es",
-                "Conexión restablecida por el servidor al acceder a '%{path}'",
-            ),
+            ("es", "Conexión restablecida al acceder a '%{path}'"),
             ("fr", "Connexion réinitialisée lors de l’accès à '%{path}'"),
             ("ja", "'%{path}' へのアクセス中に接続がリセットされました"),
             ("ko", "'%{path}'에 접근하는 동안 연결이 재설정되었습니다"),
@@ -735,10 +732,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
                 "de",
                 "Entfernter Rechner beim Zugriff auf '%{path}' nicht erreichbar",
             ),
-            (
-                "es",
-                "No se puede acceder al host remoto al acceder a '%{path}'",
-            ),
+            ("es", "El host remoto es inaccesible al acceder a '%{path}'"),
             (
                 "fr",
                 "Hôte distant inaccessible lors de l’accès à '%{path}'",
@@ -1275,7 +1269,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("en", "File operation is not supported: '%{path}'"),
             ("zh", "不支持此文件操作：“%{path}”"),
             ("de", "Dateizugriff wird nicht unterstützt: '%{path}'"),
-            ("es", "La operación de archivo no es compatible: '%{path}'"),
+            ("es", "La operación de archivo no se admite: '%{path}'"),
             (
                 "fr",
                 "L’opération de fichier n’est pas prise en charge : '%{path}'",
@@ -1455,7 +1449,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
                 "ja",
                 "'%{path}': データを TOML にシリアライズできませんでした",
             ),
-            ("ko", "'%{path}': 데이터를 TOML으로 직렬화할 수 없습니다"),
+            ("ko", "'%{path}': 데이터를 TOML로 직렬화할 수 없습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1585,7 +1579,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "映射项键“%{key}”重复"),
             ("de", "Doppelter Map-Elementschlüssel '%{key}'"),
             ("es", "Clave de elemento de mapa duplicada '%{key}'"),
-            ("fr", "Clé d’élément de map en double '%{key}'"),
+            ("fr", "Clé d’élément du dictionnaire en double '%{key}'"),
             ("ja", "マップ項目キー '%{key}' が重複しています"),
             ("ko", "맵 항목 키 '%{key}'이(가) 중복되었습니다"),
         ]),
@@ -1597,7 +1591,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "映射条目键“%{key}”重复"),
             ("de", "Doppelter Map-Eintragsschlüssel '%{key}'"),
             ("es", "Clave de entrada de mapa duplicada '%{key}'"),
-            ("fr", "Clé d’entrée de map en double '%{key}'"),
+            ("fr", "Clé d’entrée du dictionnaire en double '%{key}'"),
             ("ja", "マップエントリキー '%{key}' が重複しています"),
             ("ko", "맵 엔트리 키 '%{key}'이(가) 중복되었습니다"),
         ]),
@@ -1642,7 +1636,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         "files_table_default_row_width",
         HashMap::from([
             ("en", "Table default row %{row} has %{values} values but the table has %{columns} columns"),
-            ("zh", "表格默认第 %{row} 行有 %{values} 个值，但表格有 %{columns} 列"),
+            ("zh", "表格默认数据第 %{row} 行有 %{values} 个值，但表格有 %{columns} 列"),
             ("de", "Standardzeile %{row} der Tabelle hat %{values} Werte, die Tabelle hat aber %{columns} Spalten"),
             ("es", "La fila predeterminada %{row} de la tabla tiene %{values} valores, pero la tabla tiene %{columns} columnas"),
             ("fr", "La ligne par défaut %{row} du tableau contient %{values} valeurs, mais le tableau a %{columns} colonnes"),
@@ -1759,7 +1753,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         "files_test_no_active_metrics",
         HashMap::from([
             ("en", "Test case '%{case}' has no active metric thresholds for signal '%{signal}'"),
-            ("zh", "测试用例“%{case}”对信号“%{signal}”没有活动的指标阈值"),
+            ("zh", "测试用例“%{case}”对信号“%{signal}”没有启用的指标阈值"),
             ("de", "Testfall '%{case}' hat keine aktiven Metrik-Schwellenwerte für Signal '%{signal}'"),
             ("es", "El caso de prueba '%{case}' no tiene umbrales de métrica activos para la señal '%{signal}'"),
             ("fr", "Le cas de test '%{case}' n’a aucun seuil de métrique actif pour le signal '%{signal}'"),
@@ -1810,7 +1804,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("zh", "意外的基线归档“%{path}”不匹配任何已配置的测试用例"),
             ("de", "Unerwartetes Basisarchiv '%{path}' entspricht keinem konfigurierten Testfall"),
             ("es", "El archivo de referencia inesperado '%{path}' no coincide con ningún caso de prueba configurado"),
-            ("fr", "L'archive de référence inattendue '%{path}' ne correspond à aucun cas de test configuré"),
+            ("fr", "L’archive de référence inattendue '%{path}' ne correspond à aucun cas de test configuré"),
             ("ja", "予期しないベースラインアーカイブ '%{path}' はどの設定済みテストケースにも一致しません"),
             ("ko", "예상치 못한 기준선 아카이브 '%{path}'이(가) 설정된 테스트 케이스와 일치하지 않습니다"),
         ]),
@@ -1895,9 +1889,9 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
         HashMap::from([
             ("en", "Baseline time grid mismatch for '%{case}' (run 'hrafnix test --update' to refresh)"),
             ("zh", "“%{case}”的基线时间网格不匹配（请运行“hrafnix test --update”刷新）"),
-            ("de", "Zeitgitter-Abweichung der Basis für '%{case}' (führen Sie 'hrafnix test --update' aus)"),
-            ("es", "Desajuste en la malla temporal de referencia para '%{case}' (ejecute 'hrafnix test --update')"),
-            ("fr", "Décalage de la grille temporelle de référence pour '%{case}' (exécutez 'hrafnix test --update')"),
+            ("de", "Zeitgitter-Abweichung der Basis für '%{case}' (führen Sie 'hrafnix test --update' zum Aktualisieren aus)"),
+            ("es", "Desajuste en la malla temporal de referencia para '%{case}' (ejecute 'hrafnix test --update' para actualizar)"),
+            ("fr", "Décalage de la grille temporelle de référence pour '%{case}' (exécutez 'hrafnix test --update' pour actualiser)"),
             ("ja", "'%{case}' のベースライン時間グリッドが一致しません（'hrafnix test --update' で更新してください）"),
             ("ko", "'%{case}'의 기준선 시간 그리드가 일치하지 않습니다('hrafnix test --update'로 갱신하세요)"),
         ]),
@@ -1924,7 +1918,7 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
                 "en",
                 "Signal '%{signal}' was not found in simulation output",
             ),
-            ("zh", "在仿真输出中未找到信号“%{signal}”"),
+            ("zh", "在模拟输出中未找到信号“%{signal}”"),
             (
                 "de",
                 "Signal '%{signal}' wurde in der Simulationsausgabe nicht gefunden",
@@ -1953,8 +1947,8 @@ pub(crate) fn add_files_translation_map(translation_map: &mut SharedStringTransl
             ("en", "Signal '%{signal}' failed %{metric}: actual %{actual} (threshold %{threshold})"),
             ("zh", "信号“%{signal}”未通过 %{metric}：实际 %{actual}（阈值 %{threshold}）"),
             ("de", "Signal '%{signal}' hat %{metric} nicht bestanden: tatsächlich %{actual} (Schwellenwert %{threshold})"),
-            ("es", "La señal '%{signal}' falló %{metric}: real %{actual} (umbral %{threshold})"),
-            ("fr", "Le signal '%{signal}' a échoué à %{metric} : réel %{actual} (seuil %{threshold})"),
+            ("es", "La señal '%{signal}' falló en %{metric}: real %{actual} (umbral %{threshold})"),
+            ("fr", "Le signal '%{signal}' a échoué à %{metric} : valeur obtenue %{actual} (seuil %{threshold})"),
             ("ja", "信号 '%{signal}' が %{metric} に不合格でした: 実測 %{actual}（しきい値 %{threshold}）"),
             ("ko", "신호 '%{signal}'이(가) %{metric}에 실패했습니다: 실제 %{actual}(임계값 %{threshold})"),
         ]),

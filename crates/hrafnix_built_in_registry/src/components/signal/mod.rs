@@ -30,7 +30,7 @@ pub use filters_and_control::{
     lp2_filter_v1, pi_lead_v1, pid_v1, second_order_transfer_function_v1,
 };
 pub use logic::{
-    and_v1, counter_v1, greater_than_v1, jk_latch_v1, not_v1, or_v1, smaller_than_v1, sr_latch_v1,
+    and_v1, counter_v1, greater_than_v1, jk_latch_v1, less_than_v1, not_v1, or_v1, sr_latch_v1,
     xor_v1,
 };
 pub use math::{

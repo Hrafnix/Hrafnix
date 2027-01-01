@@ -8,12 +8,12 @@ pub mod counter_v1;
 pub mod greater_than_v1;
 /// Built-in `jk_latch_v1` signal component.
 pub mod jk_latch_v1;
+/// Built-in `less_than_v1` signal component.
+pub mod less_than_v1;
 /// Built-in `not_v1` signal component.
 pub mod not_v1;
 /// Built-in `or_v1` signal component.
 pub mod or_v1;
-/// Built-in `smaller_than_v1` signal component.
-pub mod smaller_than_v1;
 /// Built-in `sr_latch_v1` signal component.
 pub mod sr_latch_v1;
 /// Built-in `xor_v1` signal component.

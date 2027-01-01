@@ -45,7 +45,7 @@ pub(super) fn add_palette_plugins_translation_map(
         "palette_plugin_petri_net",
         HashMap::from([
             ("en", "Petri Net"),
-            ("zh", "彼得里网"),
+            ("zh", "Petri网"),
             ("de", "Petri-Netz"),
             ("es", "Red de Petri"),
             ("fr", "Réseau de Petri"),

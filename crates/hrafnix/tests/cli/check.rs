@@ -29,7 +29,7 @@ fn localizes_check_subcommand_help() {
 
     assert!(output.status.success());
     let stdout = String::from_utf8_lossy(&output.stdout);
-    assert!(stdout.contains("Prüft alle Modelle in einem Hrafnix-Projekt"));
+    assert!(stdout.contains("Prüft Modelle, Tests und Basisdaten in einem Hrafnix-Projekt"));
     assert!(stdout.contains("Argumente:"));
     assert!(stdout.contains("Pfad zum Hrafnix-Projektverzeichnis"));
 }

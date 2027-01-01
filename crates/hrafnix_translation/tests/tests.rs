@@ -2,11 +2,11 @@
 
 use hrafnix_shareable_string::{ShareableString, SharedStringStore};
 use hrafnix_translation::generate_translation_map;
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 404] = [
+const TRANSLATION_KEYS: [&str; 401] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -64,7 +64,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "datastore_key_conflict",
     "datastore_key_not_found",
     "datastore_map_value_set_not_supported",
-    "datastore_missing_schema",
     "datastore_schema_mismatch",
     "datastore_separator_value_set_not_supported",
     "design_component_background_decoration_not_found",
@@ -331,7 +330,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "hrafnix_help",
     "hrafnix_hint_project_name",
     "hrafnix_info",
-    "hrafnix_language",
     "hrafnix_more_information",
     "hrafnix_new",
     "hrafnix_new_created",
@@ -354,7 +352,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "hrafnix_test_test",
     "hrafnix_test_threads",
     "hrafnix_test_update",
-    "hrafnix_supported_languages",
     "hrafnix_tip",
     "hrafnix_usage",
     "hrafnix_version",
@@ -413,7 +410,7 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "simulation_zarr_store_open",
 ];
 
-const TRANSLATION_TEXTS: [&str; 649] = [
+const TRANSLATION_TEXTS: [&str; 642] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -541,7 +538,6 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Chamber 1",
     "Chamber 2",
     "Check valve",
-    "Clock",
     "Closing pilot",
     "Comparison operator",
     "Complementary state",
@@ -549,7 +545,7 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Computes the sum of the first inputs minus the sum of the second inputs.",
     "Conductance",
     "Connection",
-    "Connects or disconnects two electric ports under control.",
+    "Connects or disconnects two electric ports based on a control signal.",
     "Connects the higher-pressure hydraulic inlet to the outlet port.",
     "Connects three hydraulic ports without adding dynamics.",
     "Connects two Petri-net ports directly.",
@@ -707,16 +703,15 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Interpolates a scalar output from a three-dimensional lookup table.",
     "Interpolates a scalar output from a two-dimensional lookup table.",
     "Inverts a scalar input.",
-    "J input",
     "JK latch",
     "Join node",
-    "K input",
     "Kinetic friction",
     "Laminar orifice",
     "Lead frequency",
     "Leakage coefficient",
     "Left attachment",
     "Left end",
+    "Less than",
     "Lever arm 1",
     "Lever arm 2",
     "Limited error",
@@ -726,7 +721,7 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Line diameter",
     "Line length",
     "Linear spring",
-    "Linearisation coefficient",
+    "Linearization coefficient",
     "Load moment of inertia",
     "Load viscous friction",
     "Load-sensing port",
@@ -764,7 +759,7 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Measures the angle of a rotational mechanical attachment point.",
     "Measures the angular velocity of a rotational mechanical attachment point.",
     "Measures the current through an electric connection point.",
-    "Measures the energy flow at a pneumatic connection point.",
+    "Measures the energy flow through a pneumatic connection point.",
     "Measures the flow through a hydraulic connection point.",
     "Measures the force at a translational mechanical attachment point.",
     "Measures the hydraulic power transmitted through a connection point.",
@@ -822,10 +817,6 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Or",
     "Outlet",
     "Output",
-    "Output 1",
-    "Output 2",
-    "Output 3",
-    "Output 4",
     "Output log file",
     "Outputs 1 when the input signal has reached steady state, otherwise 0.",
     "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
@@ -863,7 +854,7 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Outputs true when at least one scalar input is true.",
     "Outputs true when exactly one of the two scalar inputs is true.",
     "Outputs true when the first scalar input is greater than the second.",
-    "Outputs true when the first scalar input is smaller than the second.",
+    "Outputs true when the first scalar input is less than the second.",
     "Outputs zero for inputs inside the dead zone and passes other inputs through.",
     "Outside temperature",
     "Over-center valve",
@@ -936,12 +927,12 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Selects one of two scalar inputs using a route signal.",
     "Signal logger",
     "SR latch",
-    "S^0 denominator coefficient",
-    "S^0 numerator coefficient",
-    "S^1 denominator coefficient",
-    "S^1 numerator coefficient",
-    "S^2 denominator coefficient",
-    "S^2 numerator coefficient",
+    "s^0 denominator coefficient",
+    "s^0 numerator coefficient",
+    "s^1 denominator coefficient",
+    "s^1 numerator coefficient",
+    "s^2 denominator coefficient",
+    "s^2 numerator coefficient",
     "Sample and hold",
     "Sample period",
     "Samples a scalar input signal at a configured sampling period and holds the value.",
@@ -964,7 +955,6 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Simulation time step",
     "Sine",
     "Sine wave",
-    "Smaller than",
     "Soft step",
     "Specific heat capacity",
     "Speed reference",
@@ -1068,43 +1058,93 @@ const TRANSLATION_TEXTS: [&str; 649] = [
 #[test]
 fn generated_map_contains_every_translation_key() {
     let map = generate_translation_map(&SharedStringStore::new());
-    assert_eq!(map.len(), TRANSLATION_KEYS.len() + TRANSLATION_TEXTS.len());
+    let all_keys: BTreeSet<&str> = TRANSLATION_KEYS
+        .into_iter()
+        .chain(TRANSLATION_TEXTS)
+        .collect();
+    assert_eq!(
+        all_keys.len(),
+        TRANSLATION_KEYS.len() + TRANSLATION_TEXTS.len(),
+        "duplicate key in TRANSLATION_KEYS or TRANSLATION_TEXTS"
+    );
+    assert_eq!(map.len(), all_keys.len());
 
-    for key in TRANSLATION_KEYS.into_iter().chain(TRANSLATION_TEXTS) {
+    let expected_languages: BTreeSet<&str> = LANGUAGES.into_iter().collect();
+
+    for key in all_keys {
         assert!(map.contains_key(key), "missing translation key {key}");
+
+        let languages = map
+            .languages_for_key(key)
+            .unwrap_or_else(|| panic!("missing translation key {key}"));
+        let actual_languages: BTreeSet<&str> = languages.iter().map(AsRef::as_ref).collect();
+        assert_eq!(
+            actual_languages, expected_languages,
+            "unexpected locale set for {key}"
+        );
 
         for language in LANGUAGES {
             assert!(
-                map.languages_for_key(key)
-                    .is_some_and(|languages| { languages.iter().any(|value| value == language) }),
-                "missing {language} translation for {key}"
-            );
-            assert!(
                 map.get_translation(key, language, None)
-                    .is_some_and(|value| !value.as_str().is_empty()),
-                "empty {language} translation for {key}"
+                    .is_some_and(|value| !value.as_str().trim().is_empty()),
+                "empty or whitespace-only {language} translation for {key}"
             );
         }
     }
 }
 
-/// Extracts placeholder names, rejecting malformed catalog templates.
+#[test]
+fn generated_map_matches_english_text_for_every_direct_translation_text() {
+    let map = generate_translation_map(&SharedStringStore::new());
+
+    for text in TRANSLATION_TEXTS {
+        assert_eq!(
+            map.get_translation(text, "en", None)
+                .as_ref()
+                .map(ShareableString::as_str),
+            Some(text),
+            "English translation for direct label {text:?} must match its key"
+        );
+    }
+}
+
+/// Extracts placeholder occurrence counts, rejecting malformed catalog templates.
 #[expect(
     clippy::panic,
     reason = "clippy does not treat integration-test helpers as tests; a malformed template must fail the test"
 )]
-fn placeholders(template: &str) -> BTreeSet<&str> {
-    template
-        .split("%{")
-        .skip(1)
-        .map(|part| {
-            let (name, _) = part
+fn placeholders(template: &str) -> BTreeMap<&str, usize> {
+    let mut counts = BTreeMap::new();
+    let mut rest = template;
+
+    while let Some(index) = rest.find(['%', '{']) {
+        let Some(tail) = rest.get(index..) else {
+            break;
+        };
+        if let Some(after_open) = tail.strip_prefix("%{") {
+            let (name, after_close) = after_open
                 .split_once('}')
                 .unwrap_or_else(|| panic!("unterminated placeholder in {template:?}"));
             assert!(!name.is_empty(), "empty placeholder in {template:?}");
-            name
-        })
-        .collect()
+            assert!(
+                !name.contains('{') && !name.chars().any(char::is_whitespace),
+                "malformed placeholder {name:?} in {template:?}"
+            );
+            let count = counts.entry(name).or_insert(0_usize);
+            *count = count.saturating_add(1);
+            rest = after_close;
+        } else if tail.starts_with('{') {
+            panic!("unescaped '{{' in {template:?}");
+        } else if tail.starts_with("%s") || tail.starts_with("%d") {
+            panic!("printf-style placeholder in {template:?}");
+        } else if let Some(after_percent) = tail.strip_prefix('%') {
+            rest = after_percent;
+        } else {
+            break;
+        }
+    }
+
+    counts
 }
 
 #[test]

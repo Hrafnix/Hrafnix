@@ -40,7 +40,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Port '%{port}' has an unknown type and cannot be simulated",
             ),
-            ("zh", "端口“%{port}”的类型未知，无法仿真"),
+            ("zh", "端口“%{port}”的类型未知，无法模拟"),
             (
                 "de",
                 "Port '%{port}' hat einen unbekannten Typ und kann nicht simuliert werden",
@@ -70,7 +70,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation node domain mismatch: expected '%{expected}', got '%{actual}'",
             ),
-            ("zh", "仿真节点域不匹配：应为“%{expected}”，实际为“%{actual}”"),
+            ("zh", "模拟节点域不匹配：应为“%{expected}”，实际为“%{actual}”"),
             (
                 "de",
                 "Domänenkonflikt des Simulationsknotens: erwartet '%{expected}', erhalten '%{actual}'",
@@ -97,7 +97,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_port_unknown",
         HashMap::from([
             ("en", "Unknown simulation port '%{port}'"),
-            ("zh", "未知的仿真端口“%{port}”"),
+            ("zh", "未知的模拟端口“%{port}”"),
             ("de", "Unbekannter Simulationsport '%{port}'"),
             ("es", "Puerto de simulación desconocido «%{port}»"),
             ("fr", "Port de simulation inconnu « %{port} »"),
@@ -112,7 +112,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation port '%{port}' is read-only in this TLM phase",
             ),
-            ("zh", "仿真端口“%{port}”在当前 TLM 阶段为只读"),
+            ("zh", "模拟端口“%{port}”在当前 TLM 阶段为只读"),
             (
                 "de",
                 "Simulationsport '%{port}' ist in dieser TLM-Phase schreibgeschützt",
@@ -142,18 +142,18 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation port '%{port}' is a multiport, not a single port",
             ),
-            ("zh", "仿真端口“%{port}”是多端口，而不是单端口"),
+            ("zh", "模拟端口“%{port}”是多端口，而不是单端口"),
             (
                 "de",
                 "Simulationsport '%{port}' ist ein Mehrfachport, kein Einzelport",
             ),
             (
                 "es",
-                "El puerto de simulación «%{port}» es un multipuerto, no un puerto único",
+                "El puerto de simulación «%{port}» es un puerto múltiple, no un puerto único",
             ),
             (
                 "fr",
-                "Le port de simulation « %{port} » est un multiport, pas un port unique",
+                "Le port de simulation « %{port} » est un port multiple, pas un port simple",
             ),
             (
                 "ja",
@@ -172,18 +172,18 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation port '%{port}' is a single port, not a multiport",
             ),
-            ("zh", "仿真端口“%{port}”是单端口，而不是多端口"),
+            ("zh", "模拟端口“%{port}”是单端口，而不是多端口"),
             (
                 "de",
                 "Simulationsport '%{port}' ist ein Einzelport, kein Mehrfachport",
             ),
             (
                 "es",
-                "El puerto de simulación «%{port}» es un puerto único, no un multipuerto",
+                "El puerto de simulación «%{port}» es un puerto único, no un puerto múltiple",
             ),
             (
                 "fr",
-                "Le port de simulation « %{port} » est un port unique, pas un multiport",
+                "Le port de simulation « %{port} » est un port simple, pas un port multiple",
             ),
             (
                 "ja",
@@ -199,7 +199,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_port_invalid_handle",
         HashMap::from([
             ("en", "Invalid simulation port handle %{handle}"),
-            ("zh", "无效的仿真端口句柄 %{handle}"),
+            ("zh", "无效的模拟端口句柄 %{handle}"),
             ("de", "Ungültiges Simulationsport-Handle %{handle}"),
             (
                 "es",
@@ -217,18 +217,18 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Invalid subport %{subport} for simulation multiport handle %{handle}",
             ),
-            ("zh", "仿真多端口句柄 %{handle} 的子端口 %{subport} 无效"),
+            ("zh", "模拟多端口句柄 %{handle} 的子端口 %{subport} 无效"),
             (
                 "de",
                 "Ungültiger Unterport %{subport} für Simulations-Mehrfachport-Handle %{handle}",
             ),
             (
                 "es",
-                "Subpuerto %{subport} no válido para el identificador de multipuerto de simulación %{handle}",
+                "Subpuerto %{subport} no válido para el identificador de puerto múltiple de simulación %{handle}",
             ),
             (
                 "fr",
-                "Sous-port %{subport} invalide pour l’identifiant de multiport de simulation %{handle}",
+                "Sous-port %{subport} invalide pour l’identifiant de port multiple de simulation %{handle}",
             ),
             (
                 "ja",
@@ -243,8 +243,8 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
     translation_map.set_translation_key(
         "simulation_node_invalid_id",
         HashMap::from([
-            ("en", "Invalid simulation node id %{node}"),
-            ("zh", "无效的仿真节点 ID %{node}"),
+            ("en", "Invalid simulation node ID %{node}"),
+            ("zh", "无效的模拟节点 ID %{node}"),
             ("de", "Ungültige Simulationsknoten-ID %{node}"),
             ("es", "Id. de nodo de simulación no válido %{node}"),
             ("fr", "Identifiant de nœud de simulation invalide %{node}"),
@@ -256,7 +256,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_config_missing_setting",
         HashMap::from([
             ("en", "Model global settings are missing required simulation timing setting '%{setting}'"),
-            ("zh", "模型全局设置缺少必需的仿真时间设置“%{setting}”"),
+            ("zh", "模型全局设置缺少必需的模拟时间设置“%{setting}”"),
             ("de", "In den globalen Modelleinstellungen fehlt die erforderliche Simulationszeiteinstellung '%{setting}'"),
             ("es", "A la configuración global del modelo le falta el ajuste obligatorio de tiempo de simulación «%{setting}»"),
             ("fr", "Les paramètres globaux du modèle ne contiennent pas le paramètre de temps de simulation requis « %{setting} »"),
@@ -268,7 +268,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_config_invalid_setting",
         HashMap::from([
             ("en", "Model global setting '%{setting}' is not a valid simulation time value"),
-            ("zh", "模型全局设置“%{setting}”不是有效的仿真时间值"),
+            ("zh", "模型全局设置“%{setting}”不是有效的模拟时间值"),
             ("de", "Die globale Modelleinstellung '%{setting}' ist kein gültiger Simulationszeitwert"),
             ("es", "La configuración global del modelo «%{setting}» no es un valor de tiempo de simulación válido"),
             ("fr", "Le paramètre global du modèle « %{setting} » n’est pas une valeur de temps de simulation valide"),
@@ -283,7 +283,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation start time %{start_time} must be greater than or equal to zero",
             ),
-            ("zh", "仿真开始时间 %{start_time} 必须大于或等于零"),
+            ("zh", "模拟开始时间 %{start_time} 必须大于或等于零"),
             (
                 "de",
                 "Die Simulationsstartzeit %{start_time} muss größer oder gleich null sein",
@@ -310,11 +310,11 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_config_non_finite",
         HashMap::from([
             ("en", "Simulation start time, stop time, and time step must be finite numbers"),
-            ("zh", "仿真开始时间、停止时间和时间步长必须为有限数值"),
-            ("de", "Startzeit, Stoppzeit und Zeitschritt der Simulation müssen endliche Zahlen sein"),
-            ("es", "El tiempo de inicio, el tiempo de parada y el paso de tiempo de la simulación deben ser números finitos"),
-            ("fr", "Le temps de début, le temps d’arrêt et le pas de temps de la simulation doivent être des nombres finis"),
-            ("ja", "シミュレーションの開始時刻、停止時刻、時間ステップは有限の数値である必要があります"),
+            ("zh", "模拟开始时间、停止时间和时间步长必须为有限数值"),
+            ("de", "Startzeit, Endzeit und Zeitschritt der Simulation müssen endliche Zahlen sein"),
+            ("es", "El tiempo de inicio, el tiempo de finalización y el paso de tiempo de la simulación deben ser números finitos"),
+            ("fr", "Le temps de début, le temps de fin et le pas de temps de la simulation doivent être des nombres finis"),
+            ("ja", "シミュレーションの開始時刻、終了時刻、時間刻みは有限の数値である必要があります"),
             ("ko", "시뮬레이션 시작 시간, 종료 시간 및 시간 간격은 유한한 숫자여야 합니다"),
         ]),
     );
@@ -325,7 +325,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Simulation time step %{time_step} must be greater than zero",
             ),
-            ("zh", "仿真时间步长 %{time_step} 必须大于零"),
+            ("zh", "模拟时间步长 %{time_step} 必须大于零"),
             (
                 "de",
                 "Der Simulationszeitschritt %{time_step} muss größer als null sein",
@@ -340,7 +340,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ),
             (
                 "ja",
-                "シミュレーション時間ステップ %{time_step} は 0 より大きくなければなりません",
+                "シミュレーション時間刻み %{time_step} は 0 より大きくなければなりません",
             ),
             (
                 "ko",
@@ -352,7 +352,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_config_too_many_steps",
         HashMap::from([
             ("en", "Simulation requires too many time steps (%{steps}); the maximum is %{max_steps}"),
-            ("zh", "仿真所需的时间步数过多（%{steps}）；最大值为 %{max_steps}"),
+            ("zh", "模拟所需的时间步数过多（%{steps}）；最大值为 %{max_steps}"),
             ("de", "Die Simulation erfordert zu viele Zeitschritte (%{steps}); das Maximum ist %{max_steps}"),
             ("es", "La simulación requiere demasiados pasos de tiempo (%{steps}); el máximo es %{max_steps}"),
             ("fr", "La simulation nécessite trop de pas de temps (%{steps}) ; le maximum est %{max_steps}"),
@@ -364,7 +364,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_config_unrepresentable_timestamps",
         HashMap::from([
             ("en", "The fixed time step cannot produce finite, strictly increasing simulation times over the requested range"),
-            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且严格递增的仿真时间"),
+            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且严格递增的模拟时间"),
             ("de", "Mit dem festen Zeitschritt lassen sich im angeforderten Zeitbereich keine endlichen, streng ansteigenden Simulationszeiten erzeugen"),
             ("es", "El paso de tiempo fijo no puede generar tiempos de simulación finitos y estrictamente crecientes en el intervalo solicitado"),
             ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis et strictement croissants sur l’intervalle demandé"),
@@ -376,7 +376,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_interrupted",
         HashMap::from([
             ("en", "Simulation interrupted"),
-            ("zh", "仿真已中断"),
+            ("zh", "模拟已中断"),
             ("de", "Simulation unterbrochen"),
             ("es", "Simulación interrumpida"),
             ("fr", "Simulation interrompue"),
@@ -388,7 +388,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_worker_spawn_failed",
         HashMap::from([
             ("en", "Could not start a simulation worker thread"),
-            ("zh", "无法启动仿真工作线程"),
+            ("zh", "无法启动模拟工作线程"),
             (
                 "de",
                 "Ein Arbeitsthread für die Simulation konnte nicht gestartet werden",
@@ -409,7 +409,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_node_unknown_component",
         HashMap::from([
             ("en", "Simulation node %{node} references port '%{port}' on a component that does not exist"),
-            ("zh", "仿真节点 %{node} 引用了不存在的组件上的端口“%{port}”"),
+            ("zh", "模拟节点 %{node} 引用了不存在的组件上的端口“%{port}”"),
             ("de", "Simulationsknoten %{node} verweist auf Port '%{port}' einer nicht vorhandenen Komponente"),
             ("es", "El nodo de simulación %{node} hace referencia al puerto «%{port}» de un componente que no existe"),
             ("fr", "Le nœud de simulation %{node} référence le port « %{port} » d’un composant inexistant"),
@@ -421,7 +421,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_signal_multiple_writers",
         HashMap::from([
             ("en", "Output port '%{port}' shares simulation node %{node} with another output"),
-            ("zh", "输出端口“%{port}”与另一个输出共享仿真节点 %{node}"),
+            ("zh", "输出端口“%{port}”与另一个输出共享模拟节点 %{node}"),
             ("de", "Ausgangsport '%{port}' teilt den Simulationsknoten %{node} mit einem anderen Ausgang"),
             ("es", "El puerto de salida «%{port}» comparte el nodo de simulación %{node} con otra salida"),
             ("fr", "Le port de sortie « %{port} » partage le nœud de simulation %{node} avec une autre sortie"),
@@ -438,7 +438,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ("es", "El nodo de potencia compartido %{node} requiere un par C/Q o un solo puerto C o Q con observadores exclusivamente pasivos (encontrados %{c_count} C, %{q_count} Q)"),
             ("fr", "Le nœud de puissance partagé %{node} nécessite une paire C/Q ou un seul port C ou Q avec uniquement des observateurs passifs (%{c_count} C, %{q_count} Q trouvés)"),
             ("ja", "共有パワーノード %{node} には、C/Q のペア、または受動オブザーバーのみを接続した単一の C または Q ポートが必要です（C: %{c_count}、Q: %{q_count}）"),
-            ("ko", "공유 파워 노드 %{node}에는 C/Q 쌍 또는 수동 관찰자만 연결된 단일 C 또는 Q 포트가 필요합니다(C %{c_count}개, Q %{q_count}개 발견)"),
+            ("ko", "공유 동력 노드 %{node}에는 C/Q 쌍 또는 수동 관측 포트만 연결된 단일 C 또는 Q 포트가 필요합니다(C %{c_count}개, Q %{q_count}개 발견)"),
         ]),
     );
     translation_map.set_translation_key(
@@ -448,7 +448,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ("zh", "Petri 网节点 %{node} 必须恰好连接一个 C 端口和一个 Q 端口（发现 %{c_count} 个 C，%{q_count} 个 Q）"),
             ("de", "Petri-Netz-Knoten %{node} muss genau einen C-Port und einen Q-Port verbinden (gefunden: %{c_count} C, %{q_count} Q)"),
             ("es", "El nodo de red de Petri %{node} debe conectar exactamente un puerto C y un puerto Q (encontrados %{c_count} C, %{q_count} Q)"),
-            ("fr", "Le nœud de réseau de Petri %{node} doit relier exactement un port C et un port Q (trouvé %{c_count} C, %{q_count} Q)"),
+            ("fr", "Le nœud de réseau de Petri %{node} doit relier exactement un port C et un port Q (%{c_count} C, %{q_count} Q trouvés)"),
             ("ja", "ペトリネットノード %{node} は C ポートと Q ポートをちょうど 1 つずつ接続する必要があります（C: %{c_count}、Q: %{q_count}）"),
             ("ko", "페트리 넷 노드 %{node}은(는) C 포트와 Q 포트를 정확히 하나씩 연결해야 합니다(C %{c_count}개, Q %{q_count}개 발견)"),
         ]),
@@ -469,7 +469,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_bidirectional_signal_unsupported",
         HashMap::from([
             ("en", "Bidirectional signal port '%{port}' is not supported by the simulation engine yet"),
-            ("zh", "仿真引擎尚不支持双向信号端口“%{port}”"),
+            ("zh", "模拟引擎尚不支持双向信号端口“%{port}”"),
             ("de", "Der bidirektionale Signalport '%{port}' wird von der Simulations-Engine noch nicht unterstützt"),
             ("es", "El motor de simulación aún no admite el puerto de señal bidireccional «%{port}»"),
             ("fr", "Le port de signal bidirectionnel « %{port} » n’est pas encore pris en charge par le moteur de simulation"),
@@ -481,7 +481,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_archive_write",
         HashMap::from([
             ("en", "Failed to write simulation result archive '%{path}': %{error}"),
-            ("zh", "无法写入仿真结果归档“%{path}”：%{error}"),
+            ("zh", "无法写入模拟结果归档“%{path}”：%{error}"),
             ("de", "Das Simulationsergebnis-Archiv '%{path}' konnte nicht geschrieben werden: %{error}"),
             ("es", "No se pudo escribir el archivo de resultados de simulación «%{path}»: %{error}"),
             ("fr", "Impossible d’écrire l’archive de résultats de simulation « %{path} » : %{error}"),
@@ -496,7 +496,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Failed to create simulation result array '%{path}': %{error}",
             ),
-            ("zh", "无法创建仿真结果数组“%{path}”：%{error}"),
+            ("zh", "无法创建模拟结果数组“%{path}”：%{error}"),
             (
                 "de",
                 "Das Simulationsergebnis-Array '%{path}' konnte nicht erstellt werden: %{error}",
@@ -523,7 +523,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_chunk_write",
         HashMap::from([
             ("en", "Failed to write simulation result data for '%{path}': %{error}"),
-            ("zh", "无法写入“%{path}”的仿真结果数据：%{error}"),
+            ("zh", "无法写入“%{path}”的模拟结果数据：%{error}"),
             ("de", "Simulationsergebnisdaten für '%{path}' konnten nicht geschrieben werden: %{error}"),
             ("es", "No se pudieron escribir los datos de resultados de simulación de «%{path}»: %{error}"),
             ("fr", "Impossible d’écrire les données de résultats de simulation pour « %{path} » : %{error}"),
@@ -538,7 +538,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Failed to create simulation result group '%{path}': %{error}",
             ),
-            ("zh", "无法创建仿真结果组“%{path}”：%{error}"),
+            ("zh", "无法创建模拟结果组“%{path}”：%{error}"),
             (
                 "de",
                 "Die Simulationsergebnis-Gruppe '%{path}' konnte nicht erstellt werden: %{error}",
@@ -565,7 +565,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_metadata_write",
         HashMap::from([
             ("en", "Failed to write simulation result metadata for '%{path}': %{error}"),
-            ("zh", "无法写入“%{path}”的仿真结果元数据：%{error}"),
+            ("zh", "无法写入“%{path}”的模拟结果元数据：%{error}"),
             ("de", "Simulationsergebnis-Metadaten für '%{path}' konnten nicht geschrieben werden: %{error}"),
             ("es", "No se pudieron escribir los metadatos de resultados de simulación de «%{path}»: %{error}"),
             ("fr", "Impossible d’écrire les métadonnées de résultats de simulation pour « %{path} » : %{error}"),
@@ -577,7 +577,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_resize",
         HashMap::from([
             ("en", "Failed to resize simulation result array '%{path}': %{error}"),
-            ("zh", "无法调整仿真结果数组“%{path}”的大小：%{error}"),
+            ("zh", "无法调整模拟结果数组“%{path}”的大小：%{error}"),
             ("de", "Die Größe des Simulationsergebnis-Arrays '%{path}' konnte nicht geändert werden: %{error}"),
             ("es", "No se pudo cambiar el tamaño de la matriz de resultados de simulación «%{path}»: %{error}"),
             ("fr", "Impossible de redimensionner le tableau de résultats de simulation « %{path} » : %{error}"),
@@ -589,7 +589,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_signal_width_changed",
         HashMap::from([
             ("en", "Signal width of simulation result port '%{path}' changed from %{expected} to %{actual} values; N-dimensional signal widths must stay fixed after initialization"),
-            ("zh", "仿真结果端口“%{path}”的信号宽度从 %{expected} 个值变为 %{actual} 个值；N 维信号宽度在初始化后必须保持不变"),
+            ("zh", "模拟结果端口“%{path}”的信号宽度从 %{expected} 个值变为 %{actual} 个值；N 维信号宽度在初始化后必须保持不变"),
             ("de", "Die Signalbreite des Simulationsergebnis-Ports '%{path}' hat sich von %{expected} auf %{actual} Werte geändert; N-dimensionale Signalbreiten müssen nach der Initialisierung unverändert bleiben"),
             ("es", "El ancho de señal del puerto de resultados de simulación «%{path}» cambió de %{expected} a %{actual} valores; el ancho de las señales N-dimensionales debe permanecer fijo tras la inicialización"),
             ("fr", "La largeur du signal du port de résultats de simulation « %{path} » est passée de %{expected} à %{actual} valeurs ; la largeur des signaux N-dimensionnels doit rester fixe après l’initialisation"),
@@ -601,7 +601,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_store_not_empty",
         HashMap::from([
             ("en", "Simulation result store '%{path}' already contains data; choose an empty location"),
-            ("zh", "仿真结果存储“%{path}”已包含数据；请选择一个空位置"),
+            ("zh", "模拟结果存储“%{path}”已包含数据；请选择一个空位置"),
             ("de", "Der Simulationsergebnis-Speicher '%{path}' enthält bereits Daten; wählen Sie einen leeren Speicherort"),
             ("es", "El almacén de resultados de simulación «%{path}» ya contiene datos; elija una ubicación vacía"),
             ("fr", "Le stockage de résultats de simulation « %{path} » contient déjà des données ; choisissez un emplacement vide"),
@@ -616,7 +616,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Failed to open simulation result store '%{path}': %{error}",
             ),
-            ("zh", "无法打开仿真结果存储“%{path}”：%{error}"),
+            ("zh", "无法打开模拟结果存储“%{path}”：%{error}"),
             (
                 "de",
                 "Der Simulationsergebnis-Speicher '%{path}' konnte nicht geöffnet werden: %{error}",
@@ -627,7 +627,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ),
             (
                 "fr",
-                "Impossible d’ouvrir le magasin de résultats de simulation « %{path} » : %{error}",
+                "Impossible d’ouvrir le stockage de résultats de simulation « %{path} » : %{error}",
             ),
             (
                 "ja",
@@ -736,7 +736,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         "simulation_zarr_array_not_found",
         HashMap::from([
             ("en", "Simulation result array '%{path}' was not found"),
-            ("zh", "未找到仿真结果数组“%{path}”"),
+            ("zh", "未找到模拟结果数组“%{path}”"),
             (
                 "de",
                 "Simulationsergebnis-Array '%{path}' wurde nicht gefunden",
@@ -763,7 +763,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
                 "en",
                 "Failed to read simulation result array '%{path}': %{error}",
             ),
-            ("zh", "无法读取仿真结果数组“%{path}”：%{error}"),
+            ("zh", "无法读取模拟结果数组“%{path}”：%{error}"),
             (
                 "de",
                 "Simulationsergebnis-Array '%{path}' konnte nicht gelesen werden: %{error}",
@@ -795,7 +795,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ),
             (
                 "zh",
-                "预期在“%{path}”处为一维仿真结果数组，但实际形状为 %{shape}",
+                "预期在“%{path}”处为一维模拟结果数组，但实际形状为 %{shape}",
             ),
             (
                 "de",

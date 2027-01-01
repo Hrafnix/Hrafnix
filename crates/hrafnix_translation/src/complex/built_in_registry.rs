@@ -80,9 +80,9 @@ pub(crate) fn add_built_in_registry_translation_map(
             ),
             (
                 "fr",
-                "L'instant de début ne doit pas dépasser l'instant de fin",
+                "L’instant de début ne doit pas dépasser l’instant de fin",
             ),
-            ("ja", "開始時刻は停止時刻を超えてはなりません"),
+            ("ja", "開始時刻は終了時刻を超えてはなりません"),
             ("ko", "시작 시각은 종료 시각을 초과할 수 없습니다"),
         ]),
     );
@@ -104,7 +104,7 @@ pub(crate) fn add_built_in_registry_translation_map(
             ),
             (
                 "fr",
-                "Le taux de diminution maximal ne doit pas dépasser le taux d'augmentation maximal",
+                "Le taux de diminution maximal ne doit pas dépasser le taux d’augmentation maximal",
             ),
             ("ja", "最大下降率は最大上昇率を超えてはなりません"),
             ("ko", "최대 감소율은 최대 증가율을 초과할 수 없습니다"),
@@ -120,7 +120,7 @@ pub(crate) fn add_built_in_registry_translation_map(
                 "Der minimale Winkel darf den maximalen Winkel nicht überschreiten",
             ),
             ("es", "El ángulo mínimo no debe superar el ángulo máximo"),
-            ("fr", "L'angle minimal ne doit pas dépasser l'angle maximal"),
+            ("fr", "L’angle minimal ne doit pas dépasser l’angle maximal"),
             ("ja", "最小角度は最大角度を超えてはなりません"),
             ("ko", "최소 각도는 최대 각도를 초과할 수 없습니다"),
         ]),
@@ -216,7 +216,7 @@ pub(crate) fn add_built_in_registry_translation_map(
                 "Die Steigung des Kugelgewindetriebs darf nicht null sein",
             ),
             ("es", "El avance del husillo de bolas no puede ser cero"),
-            ("fr", "L'avance de la vis à billes ne doit pas être nulle"),
+            ("fr", "Le pas de la vis à billes ne doit pas être nul"),
             ("ja", "ボールねじのリードをゼロにすることはできません"),
             ("ko", "볼 스크루의 리드는 0일 수 없습니다"),
         ]),
@@ -276,7 +276,7 @@ pub(crate) fn add_built_in_registry_translation_map(
                 "en",
                 "Simulation implementation is not yet available for this component",
             ),
-            ("zh", "该组件尚未提供仿真实现"),
+            ("zh", "该组件尚未提供模拟实现"),
             (
                 "de",
                 "Für diese Komponente ist noch keine Simulationsimplementierung verfügbar",
@@ -287,7 +287,7 @@ pub(crate) fn add_built_in_registry_translation_map(
             ),
             (
                 "fr",
-                "L'implémentation de simulation n'est pas encore disponible pour ce composant",
+                "L’implémentation de simulation n’est pas encore disponible pour ce composant",
             ),
             (
                 "ja",
@@ -307,7 +307,7 @@ pub(crate) fn add_built_in_registry_translation_map(
             ("de", "Erforderlicher Komponentenparameter fehlt"),
             ("es", "Falta un parámetro obligatorio del componente"),
             ("fr", "Un paramètre obligatoire du composant est manquant"),
-            ("ja", "必須のコンポーネントパラメータが不足しています"),
+            ("ja", "必須のコンポーネントパラメーターが不足しています"),
             ("ko", "필수 구성 요소 매개변수가 누락되었습니다"),
         ]),
     );
@@ -328,7 +328,7 @@ pub(crate) fn add_built_in_registry_translation_map(
                 "fr",
                 "Le paramètre du composant a un type de valeur non valide",
             ),
-            ("ja", "コンポーネントパラメータの値の型が無効です"),
+            ("ja", "コンポーネントパラメーターの値の型が無効です"),
             ("ko", "구성 요소 매개변수의 값 유형이 잘못되었습니다"),
         ]),
     );
@@ -336,7 +336,7 @@ pub(crate) fn add_built_in_registry_translation_map(
         "built_in_registry_simulation_non_finite",
         HashMap::from([
             ("en", "Component simulation produced a non-finite value"),
-            ("zh", "组件仿真产生了非有限值"),
+            ("zh", "组件模拟产生了非有限值"),
             (
                 "de",
                 "Die Komponentensimulation hat einen nicht endlichen Wert erzeugt",

@@ -73,7 +73,7 @@ impl Language {
 pub enum Action {
     /// Creates a new Hrafnix project.
     New(NewArgs),
-    /// Checks all models in a Hrafnix project.
+    /// Checks models, tests, and baselines in a Hrafnix project.
     Check(CheckArgs),
     /// Formats a Hrafnix project.
     Format,

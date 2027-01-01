@@ -141,7 +141,7 @@ pub(super) fn add_palette_categories_translation_map(
         "palette_category_routing",
         HashMap::from([
             ("en", "Routing"),
-            ("zh", "路径选择"),
+            ("zh", "路由"),
             ("de", "Verzweigungen"),
             ("es", "Enrutamiento"),
             ("fr", "Routage"),
@@ -218,7 +218,7 @@ pub(super) fn add_palette_categories_translation_map(
             ("es", "Almacenamiento"),
             ("fr", "Stockage"),
             ("ja", "貯蔵"),
-            ("ko", "저장"),
+            ("ko", "저장 요소"),
         ]),
     );
     translation_map.set_translation_key(

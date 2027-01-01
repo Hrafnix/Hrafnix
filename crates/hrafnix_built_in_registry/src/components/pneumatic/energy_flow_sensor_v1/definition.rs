@@ -15,7 +15,7 @@ pub const KEY: ConstBuiltinComponentKey =
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Energy flow sensor",
-    "Measures the energy flow at a pneumatic connection point.",
+    "Measures the energy flow through a pneumatic connection point.",
     category = "sensors",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),

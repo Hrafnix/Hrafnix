@@ -9,7 +9,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
         "Simulation start time",
         HashMap::from([
             ("en", "Simulation start time"),
-            ("zh", "仿真开始时间"),
+            ("zh", "模拟开始时间"),
             ("de", "Simulationsstartzeit"),
             ("es", "Tiempo de inicio de la simulación"),
             ("fr", "Temps de début de simulation"),
@@ -21,7 +21,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
         "Simulation stop time",
         HashMap::from([
             ("en", "Simulation stop time"),
-            ("zh", "仿真结束时间"),
+            ("zh", "模拟停止时间"),
             ("de", "Simulationsendzeit"),
             ("es", "Tiempo de finalización de la simulación"),
             ("fr", "Temps de fin de simulation"),
@@ -33,7 +33,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
         "Simulation time step",
         HashMap::from([
             ("en", "Simulation time step"),
-            ("zh", "仿真时间步长"),
+            ("zh", "模拟时间步长"),
             ("de", "Simulationszeitschritt"),
             ("es", "Paso de tiempo de la simulación"),
             ("fr", "Pas de temps de simulation"),
