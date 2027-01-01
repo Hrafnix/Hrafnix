@@ -46,6 +46,7 @@ __all__ = [
     "GuiMetadata",
     "InterfaceComponent",
     "MapValues",
+    "MetricThresholds",
     "Model",
     "ModelSnapshot",
     "ParameterDefinition",
@@ -53,8 +54,14 @@ __all__ = [
     "Port",
     "Project",
     "ResultPortInfo",
+    "SignalMetrics",
+    "SignalTestResult",
+    "SimulateReport",
+    "SimulatedModelRun",
     "SimulationResult",
     "TableValues",
+    "TestCaseRunResult",
+    "TestReport",
     "Translations",
     "VariableDefinition",
     "open_result",
@@ -379,6 +386,104 @@ class Project:
     def search_builtin_components(
         self, /, query: str
     ) -> list[BuiltinComponentInfo]: ...
+    def simulate(
+        self,
+        /,
+        model: str,
+        threads: int = 0,
+        single_file: bool = False,
+    ) -> SimulateReport: ...
+    def test(
+        self,
+        /,
+        test: str | None = None,
+        case: str | None = None,
+        threads: int = 0,
+        update: bool = False,
+        keep_results: bool = False,
+    ) -> TestReport: ...
+
+@final
+class SimulatedModelRun:
+    def __new__(cls, _private: NoReturn, /) -> SimulatedModelRun: ...
+    @property
+    def model_file(self) -> str: ...
+    @property
+    def output_path(self) -> str: ...
+    @property
+    def steps_completed(self) -> int: ...
+    @property
+    def final_time(self) -> float: ...
+
+@final
+class SimulateReport:
+    def __new__(cls, _private: NoReturn, /) -> SimulateReport: ...
+    @property
+    def run(self) -> SimulatedModelRun | None: ...
+    @property
+    def diagnostics(self) -> list[Diagnostic]: ...
+    @property
+    def succeeded(self) -> bool: ...
+
+@final
+class SignalMetrics:
+    def __new__(cls, _private: NoReturn, /) -> SignalMetrics: ...
+    @property
+    def evs(self) -> float: ...
+    @property
+    def r2(self) -> float: ...
+    @property
+    def smape(self) -> float: ...
+
+@final
+class MetricThresholds:
+    def __new__(cls, _private: NoReturn, /) -> MetricThresholds: ...
+    @property
+    def min_evs(self) -> float | None: ...
+    @property
+    def min_r2(self) -> float | None: ...
+    @property
+    def max_smape(self) -> float | None: ...
+
+@final
+class SignalTestResult:
+    def __new__(cls, _private: NoReturn, /) -> SignalTestResult: ...
+    @property
+    def signal(self) -> str: ...
+    @property
+    def metrics(self) -> SignalMetrics: ...
+    @property
+    def thresholds(self) -> MetricThresholds: ...
+    @property
+    def passed(self) -> bool: ...
+
+@final
+class TestCaseRunResult:
+    def __new__(cls, _private: NoReturn, /) -> TestCaseRunResult: ...
+    @property
+    def test_file(self) -> str: ...
+    @property
+    def case_name(self) -> str | None: ...
+    @property
+    def baseline_path(self) -> str: ...
+    @property
+    def result_path(self) -> str | None: ...
+    @property
+    def updated(self) -> bool: ...
+    @property
+    def passed(self) -> bool: ...
+    @property
+    def signal_results(self) -> list[SignalTestResult]: ...
+
+@final
+class TestReport:
+    def __new__(cls, _private: NoReturn, /) -> TestReport: ...
+    @property
+    def results(self) -> list[TestCaseRunResult]: ...
+    @property
+    def diagnostics(self) -> list[Diagnostic]: ...
+    @property
+    def passed(self) -> bool: ...
 
 @final
 class ResultPortInfo:

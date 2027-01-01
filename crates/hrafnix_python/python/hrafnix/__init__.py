@@ -25,6 +25,15 @@ from ._types import (
     SourceKind,
     ValidationMode,
 )
+from ._workflows import (
+    MetricThresholds,
+    SignalMetrics,
+    SignalTestResult,
+    SimulatedModelRun,
+    SimulateReport,
+    TestCaseRunResult,
+    TestReport,
+)
 
 __all__ = [
     "BackgroundDecoration",
@@ -45,6 +54,7 @@ __all__ = [
     "InterfaceComponent",
     "ItemKind",
     "MapValues",
+    "MetricThresholds",
     "Model",
     "ModelSnapshot",
     "ParameterDefinition",
@@ -56,9 +66,15 @@ __all__ = [
     "ResultPortInfo",
     "Rotation",
     "Scalar",
+    "SignalMetrics",
+    "SignalTestResult",
+    "SimulateReport",
+    "SimulatedModelRun",
     "SimulationResult",
     "SourceKind",
     "TableValues",
+    "TestCaseRunResult",
+    "TestReport",
     "Translations",
     "ValidationMode",
     "VariableDefinition",

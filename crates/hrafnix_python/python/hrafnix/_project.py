@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
 from typing import NoReturn, final
 
-from . import _component, _internal, _model, _results
+from . import _component, _internal, _model, _results, _workflows
 from ._builtins import BuiltinComponentInfo
 from ._copying import NotCopyable
 from ._types import ProjectPath
@@ -158,6 +159,56 @@ class Project(NotCopyable):
             BuiltinComponentInfo._from_native(item)
             for item in self._inner.search_builtin_components(query)
         ]
+
+    def simulate(
+        self,
+        /,
+        model: str,
+        threads: int = 0,
+        single_file: bool = False,
+    ) -> _workflows.SimulateReport:
+        """Simulate the given saved model file on disk synchronously."""
+        return _workflows.SimulateReport._from_native(
+            self._inner.simulate(model, threads, single_file)
+        )
+
+    async def simulate_async(
+        self,
+        /,
+        model: str,
+        threads: int = 0,
+        single_file: bool = False,
+    ) -> _workflows.SimulateReport:
+        """Simulate the given saved model file on disk without blocking the event loop."""
+        return await asyncio.to_thread(self.simulate, model, threads, single_file)
+
+    def test(
+        self,
+        /,
+        test: str | None = None,
+        case: str | None = None,
+        threads: int = 0,
+        update: bool = False,
+        keep_results: bool = False,
+    ) -> _workflows.TestReport:
+        """Run saved project baseline tests on disk (or refresh baselines when update=True) synchronously."""
+        return _workflows.TestReport._from_native(
+            self._inner.test(test, case, threads, update, keep_results)
+        )
+
+    async def test_async(
+        self,
+        /,
+        test: str | None = None,
+        case: str | None = None,
+        threads: int = 0,
+        update: bool = False,
+        keep_results: bool = False,
+    ) -> _workflows.TestReport:
+        """Run saved project baseline tests on disk without blocking the event loop."""
+        return await asyncio.to_thread(
+            self.test, test, case, threads, update, keep_results
+        )
 
     def __repr__(self) -> str:
         return repr(self._inner)

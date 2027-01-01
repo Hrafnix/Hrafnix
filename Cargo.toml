@@ -31,6 +31,7 @@ zip = { version = "9.10.1", default-features = false }
 # Optional dependencies
 hotpath = { version = "0.34.0", default-features = false }
 
+hrafnix = { path = "crates/hrafnix" }
 hrafnix_common = { path = "crates/hrafnix_common" }
 hrafnix_built_in_registry = { path = "crates/hrafnix_built_in_registry" }
 hrafnix_datastore = { path = "crates/hrafnix_datastore" }
