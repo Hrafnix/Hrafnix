@@ -1,0 +1,1734 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal combinational and sequential logic",
+      "description": "Exercises all signal logic components: JK latch, edge counter, comparators, NOT/AND/OR/XOR gates, and SR latch.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_compare_level",
+        "type": "number",
+        "description": "Counter threshold for enabling the logic window",
+        "default": "4.5",
+        "constraint": {
+          "type": "range",
+          "min": 1.5,
+          "max": 9.5,
+          "min_inclusive": true,
+          "max_inclusive": true
+        }
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.3",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.01",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "above_mid",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "greater_than",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Greater than",
+          "description": "Outputs true when the first scalar input is greater than the second.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 360,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "First input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Second input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "below_high",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "less_than",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Less than",
+          "description": "Outputs true when the first scalar input is less than the second.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 360,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "First input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Second input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "clock",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "jk_latch",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "JK latch",
+          "description": "A JK latch with set and reset inputs and complementary outputs.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "j",
+            "display_name": "Set condition",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "k",
+            "display_name": "Reset condition",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "State",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "inverted_output",
+            "display_name": "Complementary state",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "either_active",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "or",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Or",
+          "description": "Outputs true when at least one scalar input is true.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 480,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "high_level",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "gain",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Gain",
+          "description": "Multiplies a scalar input by a constant gain.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 240,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_gain",
+            "type": "number",
+            "definition": {
+              "description": "Gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "11.5"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "in_window",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "and",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "And",
+          "description": "Outputs true only when both scalar inputs are true.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 480,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "mid_level",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "gain",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Gain",
+          "description": "Multiplies a scalar input by a constant gain.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 240,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_gain",
+            "type": "number",
+            "definition": {
+              "description": "Gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_compare_level"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "not_above_mid",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "not",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Not",
+          "description": "Inverts a scalar input.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 480,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "one",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "cos",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Cosine",
+          "description": "Outputs the cosine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 80,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "pulse_counter",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "counter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Counter",
+          "description": "Counts enabled rising and falling edges on the input signal until reset.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 240,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "reset",
+            "display_name": "Reset",
+            "type": "input",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_count_rising_edges",
+            "type": "boolean",
+            "definition": {
+              "description": "Count rising edges",
+              "default": "true",
+              "true_description": "True",
+              "false_description": "False"
+            },
+            "value": "true"
+          },
+          {
+            "key": "p_count_falling_edges",
+            "type": "boolean",
+            "definition": {
+              "description": "Count falling edges",
+              "default": "true",
+              "true_description": "True",
+              "false_description": "False"
+            },
+            "value": "true"
+          },
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "reset_pulse",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "not",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Not",
+          "description": "Inverts a scalar input.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 480,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "window_latch",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sr_latch",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "SR latch",
+          "description": "A set-reset flip-flop latch operating on scalar logic inputs.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 600,
+          "y": 200
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "set",
+            "display_name": "Set",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "reset",
+            "display_name": "Reset",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "window_xor_clock",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "xor",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Xor",
+          "description": "Outputs true when exactly one of the two scalar inputs is true.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 600,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "First input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Second input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "zero",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sum",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sum",
+          "description": "Sums all connected input signals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input-multi",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "above_mid",
+        "source_port": "output",
+        "destination_component": "either_active",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "above_mid",
+        "source_port": "output",
+        "destination_component": "in_window",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "above_mid",
+        "source_port": "output",
+        "destination_component": "not_above_mid",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "above_mid",
+        "source_port": "output",
+        "destination_component": "window_latch",
+        "destination_port": "set",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "below_high",
+        "source_port": "output",
+        "destination_component": "in_window",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "below_high",
+        "source_port": "output",
+        "destination_component": "reset_pulse",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "clock",
+        "source_port": "output",
+        "destination_component": "either_active",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "clock",
+        "source_port": "output",
+        "destination_component": "pulse_counter",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "clock",
+        "source_port": "output",
+        "destination_component": "window_xor_clock",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "high_level",
+        "source_port": "output",
+        "destination_component": "below_high",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "in_window",
+        "source_port": "output",
+        "destination_component": "window_xor_clock",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "mid_level",
+        "source_port": "output",
+        "destination_component": "above_mid",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "clock",
+        "destination_port": "j",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "clock",
+        "destination_port": "k",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "high_level",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "mid_level",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "pulse_counter",
+        "source_port": "output",
+        "destination_component": "above_mid",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "pulse_counter",
+        "source_port": "output",
+        "destination_component": "below_high",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "reset_pulse",
+        "source_port": "output",
+        "destination_component": "window_latch",
+        "destination_port": "reset",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "zero",
+        "source_port": "output",
+        "destination_component": "one",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "zero",
+        "source_port": "output",
+        "destination_component": "pulse_counter",
+        "destination_port": "reset",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}

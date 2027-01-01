@@ -1,0 +1,28 @@
+file-version = "1"
+model = "combinational_and_sequential_logic.hxm"
+signals = [
+    "clock/output/value",
+    "clock/inverted_output/value",
+    "pulse_counter/output/value",
+    "above_mid/output/value",
+    "below_high/output/value",
+    "not_above_mid/output/value",
+    "in_window/output/value",
+    "either_active/output/value",
+    "window_xor_clock/output/value",
+    "window_latch/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "late_trigger"
+
+[case.parameters]
+p_compare_level = 8.5
