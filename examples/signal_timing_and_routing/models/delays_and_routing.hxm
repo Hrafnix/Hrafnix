@@ -1,0 +1,1510 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal delays and routing",
+      "description": "Exercises all 7 built-in signal timing and routing components: unit delay, time delay, variable time delay, sample and hold, dual route, triple route, and quad route.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_delay_time",
+        "type": "number_with_units",
+        "description": "Fixed delay duration",
+        "default": "0.05",
+        "constraint": {
+          "type": "min",
+          "min": 0.0,
+          "inclusive": true
+        },
+        "preferred_unit": "time_second"
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.5",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.01",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "adaptive_buffer_lag",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "variable_time_delay",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Variable time delay",
+          "description": "Delays a scalar input signal by a time duration given on a second input.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "delay",
+            "display_name": "Delay time",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 16,
+                "y": 0
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_maximum_delay",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Maximum delay",
+              "default": "10.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.2",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "adc_latch",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sample_and_hold",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sample and hold",
+          "description": "Samples a scalar input signal at a configured sampling period and holds the value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_sample_period",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Sample period",
+              "default": "0.01",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.05",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "boost_setpoint",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "constant",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 400
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "3.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "carrier_wave",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sine_wave",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sine wave",
+          "description": "Outputs a sine wave with the configured amplitude, frequency, and offset.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Frequency",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "frequency_hertz"
+            },
+            "value": "2.0",
+            "units": "u_frequency_hertz"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_offset",
+            "type": "number",
+            "definition": {
+              "description": "Offset",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "cruise_setpoint",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "constant",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 320
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "2.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "four_way_mux",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "quad_route",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Quad route",
+          "description": "Selects one of four scalar inputs using a route signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 320,
+          "y": 400
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 40
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 8
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "in3",
+            "display_name": "Input 3",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 24
+              }
+            }
+          },
+          {
+            "id": "in4",
+            "display_name": "Input 4",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 32
+              }
+            }
+          },
+          {
+            "id": "route",
+            "display_name": "Input selection",
+            "type": "input",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 16,
+                "y": 0
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Selected input",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_limit_12",
+            "type": "number",
+            "definition": {
+              "description": "Threshold between inputs 1 and 2",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_limit_23",
+            "type": "number",
+            "definition": {
+              "description": "Threshold between inputs 2 and 3",
+              "default": "1.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "2.0"
+          },
+          {
+            "key": "p_limit_34",
+            "type": "number",
+            "definition": {
+              "description": "Threshold between inputs 3 and 4",
+              "default": "2.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "3.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "idle_setpoint",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "constant",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "latency_profile",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "ramp",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Ramp",
+          "description": "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.01"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.09"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.5",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_start_time <= p_stop_time",
+            "message": "built_in_registry_start_time_exceeds_stop_time"
+          }
+        ]
+      },
+      {
+        "id": "mode_dial",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "ramp",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Ramp",
+          "description": "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "4.0"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.5",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_start_time <= p_stop_time",
+            "message": "built_in_registry_start_time_exceeds_stop_time"
+          }
+        ]
+      },
+      {
+        "id": "overdrive_setpoint",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "constant",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 480
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "4.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "pipe_transport_lag",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "time_delay",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Time delay",
+          "description": "Delays a scalar input signal by a configured time duration.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_delay_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Delay time",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "p_delay_time",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "prev_tick_echo",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "unit_delay",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Unit delay",
+          "description": "Delays a scalar input signal by one simulation time step.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_initial_value",
+            "type": "number",
+            "definition": {
+              "description": "Initial value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "three_way_mux",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "triple_route",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Triple route",
+          "description": "Selects one of three scalar inputs using a route signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 320,
+          "y": 280
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 8
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "in3",
+            "display_name": "Input 3",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 24
+              }
+            }
+          },
+          {
+            "id": "route",
+            "display_name": "Input selection",
+            "type": "input",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 16,
+                "y": 0
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Selected input",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_limit_12",
+            "type": "number",
+            "definition": {
+              "description": "Threshold between inputs 1 and 2",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.3"
+          },
+          {
+            "key": "p_limit_23",
+            "type": "number",
+            "definition": {
+              "description": "Threshold between inputs 2 and 3",
+              "default": "1.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "2.6"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "two_way_mux",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "dual_route",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Dual route",
+          "description": "Selects one of two scalar inputs using a route signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 320,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "route",
+            "display_name": "Input selection",
+            "type": "input",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 16,
+                "y": 0
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Selected input",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_limit",
+            "type": "number",
+            "definition": {
+              "description": "Selection threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "2.0"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "boost_setpoint",
+        "source_port": "output",
+        "destination_component": "four_way_mux",
+        "destination_port": "in3",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "boost_setpoint",
+        "source_port": "output",
+        "destination_component": "three_way_mux",
+        "destination_port": "in3",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "carrier_wave",
+        "source_port": "output",
+        "destination_component": "adaptive_buffer_lag",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "carrier_wave",
+        "source_port": "output",
+        "destination_component": "adc_latch",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "carrier_wave",
+        "source_port": "output",
+        "destination_component": "pipe_transport_lag",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "carrier_wave",
+        "source_port": "output",
+        "destination_component": "prev_tick_echo",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "cruise_setpoint",
+        "source_port": "output",
+        "destination_component": "four_way_mux",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "cruise_setpoint",
+        "source_port": "output",
+        "destination_component": "three_way_mux",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "cruise_setpoint",
+        "source_port": "output",
+        "destination_component": "two_way_mux",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "idle_setpoint",
+        "source_port": "output",
+        "destination_component": "four_way_mux",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "idle_setpoint",
+        "source_port": "output",
+        "destination_component": "three_way_mux",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "idle_setpoint",
+        "source_port": "output",
+        "destination_component": "two_way_mux",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "latency_profile",
+        "source_port": "output",
+        "destination_component": "adaptive_buffer_lag",
+        "destination_port": "delay",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "mode_dial",
+        "source_port": "output",
+        "destination_component": "four_way_mux",
+        "destination_port": "route",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "mode_dial",
+        "source_port": "output",
+        "destination_component": "three_way_mux",
+        "destination_port": "route",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "mode_dial",
+        "source_port": "output",
+        "destination_component": "two_way_mux",
+        "destination_port": "route",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "overdrive_setpoint",
+        "source_port": "output",
+        "destination_component": "four_way_mux",
+        "destination_port": "in4",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}
