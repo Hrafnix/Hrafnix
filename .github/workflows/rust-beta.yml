@@ -17,6 +17,8 @@ jobs:
     steps:
       - name: Checkout
         uses: actions/checkout@v7.0.1
+        with:
+          lfs: true
       - name: Install Rust beta
         run: rustup toolchain install beta --profile minimal
       - name: Build workspace on Rust beta
