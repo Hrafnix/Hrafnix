@@ -4,7 +4,12 @@
 //! sources and sinks, filters and transfer functions, non-linearities, and a
 //! PID controller. Ports carry scalar signals. Parameters use dimensionless
 //! values unless they carry a physical unit such as time or frequency.
-//! AND, OR, XOR, NOT, and Counter expose a Logical threshold (`p_threshold`, default `0.5`).
+//! AND, OR, XOR, NOT, Counter, SR latch, and JK latch expose a Logical threshold
+//! (`p_threshold`, default `0.5`).
+//! AND, OR, XOR, NOT, Greater than, Less than, SR latch, and JK latch also expose
+//! Logical high (`p_logical_high`, default `1.0`) and Logical low (`p_logical_low`,
+//! default `0.0`) output levels constrained to `p_logical_low < p_logical_high`
+//! (and `p_logical_low < p_threshold < p_logical_high` when `p_threshold` is present).
 //! The intended logic convention is that only inputs strictly above the threshold are true.
 //! Expression-variable schemas are empty; simulation state and results do not
 //! belong in them. No dynamics are implemented in these static definitions.

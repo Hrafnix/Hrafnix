@@ -55,6 +55,24 @@ pub(crate) const HYSTERESIS_THRESHOLDS: ConstraintCompileTime = const_constraint
     "built_in_registry_lower_threshold_exceeds_upper_threshold"
 );
 
+/// Validates `p_logical_low < p_logical_high`.
+pub(crate) const LOGICAL_LEVELS: ConstraintCompileTime = const_constraint!(
+    "p_logical_low < p_logical_high",
+    "built_in_registry_logical_low_not_less_than_logical_high"
+);
+
+/// Validates `p_logical_low < p_threshold`.
+pub(crate) const LOGICAL_LOW_BELOW_THRESHOLD: ConstraintCompileTime = const_constraint!(
+    "p_logical_low < p_threshold",
+    "built_in_registry_logical_low_not_less_than_threshold"
+);
+
+/// Validates `p_threshold < p_logical_high`.
+pub(crate) const LOGICAL_THRESHOLD_BELOW_HIGH: ConstraintCompileTime = const_constraint!(
+    "p_threshold < p_logical_high",
+    "built_in_registry_logical_threshold_not_less_than_logical_high"
+);
+
 /// Validates `p_minimum_voltage <= p_maximum_voltage`.
 pub(crate) const MIN_MAX_VOLTAGE: ConstraintCompileTime = const_constraint!(
     "p_minimum_voltage <= p_maximum_voltage",
@@ -451,5 +469,118 @@ mod tests {
             second_err.first().unwrap().translate_data().message_key(),
             "built_in_registry_transfer_function_zero_denominator"
         );
+    }
+
+    #[test]
+    fn logical_levels_require_low_strictly_less_than_high() {
+        for definition in [
+            &signal::and_v1::DEFINITION,
+            &signal::or_v1::DEFINITION,
+            &signal::xor_v1::DEFINITION,
+            &signal::not_v1::DEFINITION,
+            &signal::sr_latch_v1::DEFINITION,
+            &signal::jk_latch_v1::DEFINITION,
+            &signal::greater_than_v1::DEFINITION,
+            &signal::less_than_v1::DEFINITION,
+        ] {
+            assert!(evaluate(definition, &[]).is_ok());
+            assert!(
+                evaluate(
+                    definition,
+                    &[("p_logical_low", "-5.0"), ("p_logical_high", "5.0")],
+                )
+                .is_ok()
+            );
+
+            for (low, high) in [("1.0", "1.0"), ("5.0", "1.0")] {
+                let errors = evaluate(
+                    definition,
+                    &[("p_logical_low", low), ("p_logical_high", high)],
+                )
+                .expect_err("equal or inverted logical levels must fail constraint validation");
+                assert!(errors.iter().any(|error| {
+                    error.translate_data().message_key()
+                        == "built_in_registry_logical_low_not_less_than_logical_high"
+                }));
+            }
+        }
+    }
+
+    #[test]
+    fn logical_low_must_be_strictly_less_than_threshold() {
+        for definition in [
+            &signal::and_v1::DEFINITION,
+            &signal::or_v1::DEFINITION,
+            &signal::xor_v1::DEFINITION,
+            &signal::not_v1::DEFINITION,
+            &signal::sr_latch_v1::DEFINITION,
+            &signal::jk_latch_v1::DEFINITION,
+        ] {
+            assert!(
+                evaluate(
+                    definition,
+                    &[
+                        ("p_logical_low", "0.0"),
+                        ("p_threshold", "0.5"),
+                        ("p_logical_high", "1.0"),
+                    ],
+                )
+                .is_ok()
+            );
+
+            for low in ["0.5", "0.75"] {
+                let errors = evaluate(
+                    definition,
+                    &[
+                        ("p_logical_low", low),
+                        ("p_threshold", "0.5"),
+                        ("p_logical_high", "1.0"),
+                    ],
+                )
+                .expect_err("logical_low >= threshold must fail constraint validation");
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    errors.first().unwrap().translate_data().message_key(),
+                    "built_in_registry_logical_low_not_less_than_threshold"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn logical_threshold_must_be_strictly_less_than_high() {
+        for definition in [
+            &signal::and_v1::DEFINITION,
+            &signal::or_v1::DEFINITION,
+            &signal::xor_v1::DEFINITION,
+            &signal::not_v1::DEFINITION,
+            &signal::sr_latch_v1::DEFINITION,
+            &signal::jk_latch_v1::DEFINITION,
+        ] {
+            assert!(
+                evaluate(
+                    definition,
+                    &[
+                        ("p_logical_low", "-5.0"),
+                        ("p_threshold", "0.0"),
+                        ("p_logical_high", "5.0"),
+                    ],
+                )
+                .is_ok()
+            );
+
+            for (threshold, high) in [("1.0", "1.0"), ("2.0", "1.0")] {
+                let errors = evaluate(
+                    definition,
+                    &[("p_threshold", threshold), ("p_logical_high", high)],
+                )
+                .expect_err("threshold >= logical_high must fail constraint validation");
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    errors.first().unwrap().translate_data().message_key(),
+                    "built_in_registry_logical_threshold_not_less_than_logical_high"
+                );
+            }
+        }
     }
 }
