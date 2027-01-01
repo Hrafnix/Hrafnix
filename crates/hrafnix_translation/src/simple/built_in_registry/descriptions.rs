@@ -27,7 +27,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "带有标量状态输出的Petri网活动图动作状态。"),
             ("de", "Ein Petrinetz-Aktivitätsdiagramm-Aktionszustand mit skalarem Zustandsausgang."),
             ("es", "Un estado de acción de diagrama de actividades de red de Petri con salida de estado escalar."),
-            ("fr", "Un état d'action de diagramme d'activité de réseau de Petri avec une sortie d'état scalaire."),
+            ("fr", "Un état d’action de diagramme d’activité de réseau de Petri avec une sortie d’état scalaire."),
             ("ja", "スカラー状態出力を持つペトリネットアクティビティ図のアクション状態。"),
             ("ko", "스칼라 상태 출력을 가진 페트리 넷 활동 다이어그램 동작 상태."),
         ]),
@@ -50,7 +50,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Une batterie avec tension nominale, capacité et rapport d'état de charge.",
+                "Une batterie avec tension nominale, capacité et rapport d’état de charge.",
             ),
             ("ja", "公称電圧、容量、充電状態報告を持つ電池。"),
             ("ko", "정격 전압, 용량, 충전 상태 보고를 가진 배터리."),
@@ -99,9 +99,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "仅在压差超过开启压力时打开的单向阀。"),
             ("de", "Ein Rückschlagventil, das erst öffnet, wenn der Differenzdruck den Öffnungsdruck überschreitet."),
             ("es", "Una válvula antirretorno que solo se abre cuando la presión diferencial supera la presión de apertura."),
-            ("fr", "Un clapet anti-retour qui s'ouvre uniquement lorsque la pression différentielle dépasse la pression d'ouverture."),
+            ("fr", "Un clapet anti-retour qui s’ouvre uniquement lorsque la pression différentielle dépasse la pression d’ouverture."),
             ("ja", "差圧がクラッキング圧を超えたときのみ開く逆止弁。"),
-            ("ko", "차압이 개방 압력을 초과할 때만 열리는 체크 밸브."),
+            ("ko", "차압이 크래킹 압력을 초과할 때만 열리는 체크 밸브."),
         ]),
     );
     translation_map.set_translation_key(
@@ -125,7 +125,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Une bascule JK avec entrées de mise à un et de remise à zéro et sorties complémentaires.",
             ),
             ("ja", "セット入力とリセット入力、および相補出力を持つJKラッチ。"),
-            ("ko", "설정 및 재설정 입력과 상보 출력을 갖는 JK 래치."),
+            ("ko", "셋 및 리셋 입력과 상보 출력을 갖는 JK 래치."),
         ]),
     );
     translation_map.set_translation_key(
@@ -136,7 +136,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Ein Motor mit fester Verdrängung, der Hydraulikleistung in rotatorische mechanische Leistung umwandelt."),
             ("es", "Un motor de desplazamiento fijo que convierte la potencia hidráulica en potencia mecánica rotacional."),
             ("fr", "Un moteur à cylindrée fixe convertissant la puissance hydraulique en puissance mécanique rotative."),
-            ("ja", "油圧動力を回転動力に変換する固定変位モータ。"),
+            ("ja", "油圧動力を回転動力に変換する固定容量モータ。"),
             ("ko", "유압 동력을 회전 동력으로 변환하는 고정 배량 모터."),
         ]),
     );
@@ -148,7 +148,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Eine Pumpe mit fester Verdrängung, die mit konfigurierter Winkelgeschwindigkeit betrieben wird."),
             ("es", "Una bomba de desplazamiento fijo accionada a una velocidad angular configurada."),
             ("fr", "Une pompe à cylindrée fixe entraînée à une vitesse angulaire configurée."),
-            ("ja", "設定された角速度で駆動される固定変位ポンプ。"),
+            ("ja", "設定された角速度で駆動される固定容量ポンプ。"),
             ("ko", "설정된 각속도로 구동되는 고정 배량 펌프."),
         ]),
     );
@@ -159,7 +159,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "连接两个旋转机械连接点的柔性齿轮轴。"),
             ("de", "Eine elastische Getriebewelle zwischen zwei rotatorischen mechanischen Befestigungspunkten."),
             ("es", "Un eje flexible con engranaje que conecta dos puntos de conexión mecánicos rotacionales."),
-            ("fr", "Un arbre flexible à engrenages reliant deux points d'attache mécaniques rotatifs."),
+            ("fr", "Un arbre flexible à engrenages reliant deux points de raccordement mécaniques en rotation."),
             ("ja", "2つの回転機械接続点を結ぶ柔軟なギアシャフト。"),
             ("ko", "두 회전 기계 연결 지점을 연결하는 유연한 기어 축."),
         ]),
@@ -174,7 +174,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "连接两个旋转机械连接点的柔性轴。"),
             (
                 "de",
-                "Eine federnde Welle zwischen zwei rotationalen mechanischen Anschlusspunkten.",
+                "Eine federnde Welle zwischen zwei rotatorischen mechanischen Anschlusspunkten.",
             ),
             (
                 "es",
@@ -220,11 +220,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Ein proportionales 4/3-Hydraulikstromregelventil."),
             (
                 "es",
-                "Una válvula proporcional hidráulica de cuatro puertos y tres posiciones.",
+                "Una válvula proporcional hidráulica de control de flujo de cuatro puertos y tres posiciones.",
             ),
             (
                 "fr",
-                "Une vanne proportionnelle hydraulique à quatre orifices et trois positions.",
+                "Une vanne hydraulique proportionnelle de régulation de débit à quatre orifices et trois positions.",
             ),
             ("ja", "4ポート3位置の比例油圧流量制御弁。"),
             ("ko", "4포트 3위치 비례 유압 유량 제어 밸브."),
@@ -262,11 +262,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Ein proportionales 4/2-Hydraulikstromregelventil."),
             (
                 "es",
-                "Una válvula proporcional hidráulica de cuatro puertos y dos posiciones.",
+                "Una válvula proporcional hidráulica de control de flujo de cuatro puertos y dos posiciones.",
             ),
             (
                 "fr",
-                "Une vanne proportionnelle hydraulique à quatre orifices et deux positions.",
+                "Une vanne hydraulique proportionnelle de régulation de débit à quatre orifices et deux positions.",
             ),
             ("ja", "4ポート2位置の比例油圧流量制御弁。"),
             ("ko", "4포트 2위치 비례 유압 유량 제어 밸브."),
@@ -279,7 +279,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "储存加压流体能量的充气式液压蓄能器。"),
             ("de", "Ein gasgeladener Hydraulikspeicher zur Speicherung von Druckenergie."),
             ("es", "Un acumulador hidráulico cargado con gas que almacena energía de fluido presurizado."),
-            ("fr", "Un accumulateur hydraulique chargé en gaz stockant l'énergie du fluide sous pression."),
+            ("fr", "Un accumulateur hydraulique chargé en gaz stockant l’énergie du fluide sous pression."),
             ("ja", "加圧流体エネルギーを蓄えるガス封入式油圧アキュムレータ。"),
             ("ko", "가압 유체 에너지를 저장하는 가스 충전식 유압 어큐뮬레이터."),
         ]),
@@ -346,14 +346,14 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Un cilindro hidráulico con dos cámaras y una conexión de varilla mecánica.",
+                "Un cilindro hidráulico con dos cámaras y un punto de conexión mecánico de vástago.",
             ),
             (
                 "fr",
                 "Un vérin hydraulique avec deux chambres et une connexion de tige mécanique.",
             ),
             ("ja", "2つの油室と機械的ロッド接続点を持つ油圧シリンダ。"),
-            ("ko", "두 유압 실과 기계적 로드 연결점을 가진 유압 실린더."),
+            ("ko", "두 챔버와 기계적 로드 연결점을 가진 유압 실린더."),
         ]),
     );
     translation_map.set_translation_key(
@@ -442,11 +442,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Un restricción de flujo laminar con un coeficiente presión-flujo.",
+                "Una restricción de flujo laminar con un coeficiente presión-flujo.",
             ),
             (
                 "fr",
-                "Un restricteur d'écoulement laminaire avec un coefficient pression-débit.",
+                "Un restricteur d’écoulement laminaire avec un coefficient pression-débit.",
             ),
             ("ja", "圧力-流量係数を持つ層流制限器。"),
             ("ko", "압력-유량 계수를 가진 층류 유량 제한기."),
@@ -469,9 +469,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "A linear spring that becomes slack when its attachment points separate beyond the free length."),
             ("zh", "当连接点间距超过自由长度时变为松弛的线性弹簧。"),
-            ("de", "Eine lineare Feder, die spielerig wird, wenn ihre Anschlusspunkte weiter als die freie Länge auseinandergehen."),
+            ("de", "Eine lineare Feder, die Spiel bekommt, wenn ihre Anschlusspunkte weiter als die freie Länge auseinandergehen."),
             ("es", "Un resorte lineal que queda con holgura cuando sus puntos de conexión se separan más allá de la longitud libre."),
-            ("fr", "Un ressort linéaire qui devient mou quand ses points de raccordement s'écartent au-delà de la longueur libre."),
+            ("fr", "Un ressort linéaire qui se détend quand ses points de raccordement s’écartent au-delà de la longueur libre."),
             ("ja", "接続点が自由長を超えて離れると遊びになる線形ばね。"),
             ("ko", "연결점들이 자유 길이 이상으로 떨어지면 장력이 풀리는 선형 스프링."),
         ]),
@@ -486,23 +486,23 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "带有标量状态输出的多端口Petri网活动图动作状态。"),
             (
                 "de",
-                "Ein Mehrport-Petrinetz-Aktionszustand mit skalarem Zustandsausgang.",
+                "Ein Mehrport-Petrinetz-Aktivitätsdiagramm-Aktionszustand mit skalarem Zustandsausgang.",
             ),
             (
                 "es",
-                "Un estado de acción de red de Petri multipuerto con salida de estado escalar.",
+                "Un estado de acción de diagrama de actividades de red de Petri multipuerto con salida de estado escalar.",
             ),
             (
                 "fr",
-                "Un état d'action de réseau de Petri multiport avec une sortie d'état scalaire.",
+                "Un état d’action de diagramme d’activité de réseau de Petri multiport avec une sortie d’état scalaire.",
             ),
             (
                 "ja",
-                "スカラー状態出力を持つマルチポートペトリネットアクション状態。",
+                "スカラー状態出力を持つマルチポートペトリネットアクティビティ図のアクション状態。",
             ),
             (
                 "ko",
-                "스칼라 상태 출력을 가진 다중 포트 페트리 넷 동작 상태.",
+                "스칼라 상태 출력을 가진 다중 포트 페트리 넷 활동 다이어그램 동작 상태.",
             ),
         ]),
     );
@@ -586,7 +586,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "A pneumatic orifice with area, discharge coefficient, and gas properties."),
             ("zh", "具有面积、流量系数和气体属性的气动孔口。"),
-            ("de", "Eine pneumatische Blende mit Fläche, Flossbeiwert und Gas-Eigenschaften."),
+            ("de", "Eine pneumatische Blende mit Fläche, Flussbeiwert und Gas-Eigenschaften."),
             ("es", "Un orificio neumático con área, coeficiente de descarga y propiedades del gas."),
             ("fr", "Un orifice pneumatique avec surface, coefficient de décharge et propriétés du gaz."),
             ("ja", "面積、流量係数、気体物性を持つ空気圧オリフィス。"),
@@ -648,7 +648,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "电导由标量输入信号控制的电阻。"),
             ("de", "Ein Widerstand, dessen Leitwert durch ein skalares Eingangssignal gesteuert wird."),
             ("es", "Una resistencia cuya conductancia está controlada por una señal de entrada escalar."),
-            ("fr", "Une résistance dont la conductance est commandée par un signal d'entrée scalaire."),
+            ("fr", "Une résistance dont la conductance est commandée par un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号でコンダクタンスを制御する抵抗。"),
             ("ko", "스칼라 입력 신호로 컨덕턴스가 제어되는 저항."),
         ]),
@@ -658,7 +658,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "A resistor with configured conductance."),
             ("zh", "具有配置电导的电阻。"),
-            ("de", "Ein Widerstand mit konfigurierter Leitfähigkeit."),
+            ("de", "Ein Widerstand mit konfiguriertem Leitwert."),
             ("es", "Una resistencia con conductancia configurada."),
             ("fr", "Une résistance avec conductance configurée."),
             ("ja", "設定されたコンダクタンスを持つ抵抗。"),
@@ -672,7 +672,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "以配置传动比耦合在两根轴之间的转动惯量。"),
             ("de", "Eine Drehträgheit, die zwei Wellen mit einem konfigurierten Übersetzungsverhältnis koppelt."),
             ("es", "Una inercia rotacional acoplada entre dos ejes con una relación de transmisión configurada."),
-            ("fr", "Une inertie rotative couplée entre deux arbres avec un rapport d'engrenage configuré."),
+            ("fr", "Une inertie rotative couplée entre deux arbres avec un rapport d’engrenage configuré."),
             ("ja", "設定されたギア比で2本の軸の間に結合された回転慣性。"),
             ("ko", "설정된 기어비로 두 축 사이에 결합된 회전 관성."),
         ]),
@@ -692,7 +692,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Une inertie rotative avec des points d'attache mécaniques rotatifs multiports.",
+                "Une inertie rotative avec des points de raccordement mécaniques en rotation multiports.",
             ),
             ("ja", "マルチポート回転機械接続点を持つ回転慣性。"),
             ("ko", "다중 포트 회전 기계 연결 지점을 가진 회전 관성."),
@@ -732,7 +732,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "具有两个旋转机械连接点的转动惯量。"),
             (
                 "de",
-                "Ein Massenträgheitsmoment mit zwei rotationalen mechanischen Anschlusspunkten.",
+                "Eine Drehträgheit mit zwei rotatorischen mechanischen Anschlusspunkten.",
             ),
             (
                 "es",
@@ -743,7 +743,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Une inertie rotative avec deux points de raccordement mécaniques en rotation.",
             ),
             ("ja", "2つの回転機械接続点を持つ回転慣性。"),
-            ("ko", "두 개의 회전 기계 연결점을 가진 관성 모멘트."),
+            ("ko", "두 개의 회전 기계 연결점을 가진 회전 관성."),
         ]),
     );
     translation_map.set_translation_key(
@@ -771,7 +771,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "A six-port, three-position open-center hydraulic directional valve.",
         HashMap::from([
             ("en", "A six-port, three-position open-center hydraulic directional valve."),
-            ("zh", "六口三位中开式液压换向阀。"),
+            ("zh", "三位六通中开式液压换向阀。"),
             ("de", "Ein hydraulisches 6/3-Open-Center-Wegeventil."),
             ("es", "Una válvula direccional hidráulica de centro abierto de seis puertos y tres posiciones."),
             ("fr", "Un distributeur hydraulique à centre ouvert à six orifices et trois positions."),
@@ -788,7 +788,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Una válvula de asiento hidráulica de cartucho accionada por resorte con puerto de control."),
             ("fr", "Une valve hydraulique à clapet cartouche chargée par ressort avec orifice de commande."),
             ("ja", "制御ポートを備えたばね負荷油圧カートリッジポペット弁。"),
-            ("ko", "제어 포트가 있는 스프링 부하 유압 카트리지 포핏 밸브."),
+            ("ko", "제어 포트가 있는 스프링 장착 유압 카트리지 포핏 밸브."),
         ]),
     );
     translation_map.set_translation_key(
@@ -849,7 +849,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "带停止位置和粘性摩擦的固定墙。"),
             (
                 "de",
-                "Eine ortsfeste Wand mit Anschlagposition und visuoser Reibung.",
+                "Eine ortsfeste Wand mit Anschlagposition und viskoser Reibung.",
             ),
             (
                 "es",
@@ -874,11 +874,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Ein proportionales 3/3-Hydraulikstromregelventil."),
             (
                 "es",
-                "Una válvula proporcional hidráulica de tres puertos y tres posiciones.",
+                "Una válvula proporcional hidráulica de control de flujo de tres puertos y tres posiciones.",
             ),
             (
                 "fr",
-                "Une vanne proportionnelle hydraulique à trois orifices et trois positions.",
+                "Une vanne hydraulique proportionnelle de régulation de débit à trois orifices et trois positions.",
             ),
             ("ja", "3ポート3位置の比例油圧流量制御弁。"),
             ("ko", "3포트 3위치 비례 유압 유량 제어 밸브."),
@@ -915,7 +915,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "连接两个旋转机械连接点的扭转弹簧。"),
             (
                 "de",
-                "Eine Torsionsfeder zwischen zwei rotationalen mechanischen Anschlusspunkten.",
+                "Eine Torsionsfeder zwischen zwei rotatorischen mechanischen Anschlusspunkten.",
             ),
             (
                 "es",
@@ -959,7 +959,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Une masse en translation avec des points d'attache mécaniques multiports.",
+                "Une masse en translation avec des points de raccordement mécaniques multiports.",
             ),
             ("ja", "マルチポート機械接続点を持つ並進質量。"),
             ("ko", "다중 포트 기계 연결 지점을 가진 병진 질량."),
@@ -996,7 +996,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "en",
                 "A translating mass with two mechanical attachment points.",
             ),
-            ("zh", "具有两个机械连接点的平移质量块。"),
+            ("zh", "具有两个机械连接点的平动质量块。"),
             (
                 "de",
                 "Eine translatorisch bewegte Masse mit zwei mechanischen Anschlusspunkten.",
@@ -1018,11 +1018,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "A turbulent flow restrictor defined by area, discharge coefficient, and oil density."),
             ("zh", "由面积、流量系数和油液密度定义的湍流节流器。"),
-            ("de", "Ein turbulenter Strömungswiderstand, definiert durch Fläche, Flossbeiwert und Öldichte."),
-            ("es", "Una restricción de flujo turbulenta definida por área, coeficiente de descarga y densidad de aceite."),
-            ("fr", "Un restricteur d'écoulement turbulent défini par la surface, le coefficient de décharge et la densité de l'huile."),
+            ("de", "Ein turbulenter Strömungswiderstand, definiert durch Fläche, Flussbeiwert und Öldichte."),
+            ("es", "Una restricción de flujo turbulento definida por área, coeficiente de descarga y densidad de aceite."),
+            ("fr", "Un restricteur d’écoulement turbulent défini par la surface, le coefficient de décharge et la densité de l’huile."),
             ("ja", "面積、流量係数、油密度で定義される乱流制限器。"),
-            ("ko", "면적, 유량 계수, 유유 밀도로 정의되는 난류 유량 제한기."),
+            ("ko", "면적, 유량 계수, 오일 밀도로 정의되는 난류 유량 제한기."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1075,7 +1075,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Eine über einen Referenzdruckanschluss geregelte Verstellpumpe."),
             ("es", "Una bomba hidráulica de desplazamiento variable regulada por un puerto de presión de referencia."),
             ("fr", "Une pompe hydraulique à cylindrée variable régulée par un orifice de pression de référence."),
-            ("ja", "基準圧力ポートで制御される可変変位油圧ポンプ。"),
+            ("ja", "基準圧力ポートで制御される可変容量油圧ポンプ。"),
             ("ko", "기준 압력 포트로 조절되는 가변 배량 유압 펌프."),
         ]),
     );
@@ -1087,7 +1087,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Ein Motor mit variabler Verdrängung, der Hydraulikleistung in rotatorische mechanische Leistung umwandelt."),
             ("es", "Un motor de desplazamiento variable que convierte la potencia hidráulica en potencia mecánica rotacional."),
             ("fr", "Un moteur à cylindrée variable convertissant la puissance hydraulique en puissance mécanique rotative."),
-            ("ja", "油圧動力を回転動力に変換する可変変位モータ。"),
+            ("ja", "油圧動力を回転動力に変換する可変容量モータ。"),
             ("ko", "유압 동력을 회전 기계 동력으로 변환하는 가변 배량 모터."),
         ]),
     );
@@ -1111,7 +1111,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Une pompe à cylindrée variable avec un réglage de cylindrée configurable.",
             ),
-            ("ja", "設定可能な変位設定を持つ可変変位ポンプ。"),
+            ("ja", "設定可能な押しのけ容積設定を持つ可変容量ポンプ。"),
             ("ko", "설정 가능한 배량 설정을 가진 가변 배량 펌프."),
         ]),
     );
@@ -1121,7 +1121,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Actual value"),
             ("zh", "实际值"),
             ("de", "Istwert"),
-            ("es", "Valor actual"),
+            ("es", "Valor real"),
             ("fr", "Valeur réelle"),
             ("ja", "実測値"),
             ("ko", "실측값"),
@@ -1134,7 +1134,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "将两个标量输入信号相加。"),
             ("de", "Addiert zwei skalare Eingangssignale."),
             ("es", "Suma dos señales de entrada escalares."),
-            ("fr", "Additionne deux signaux d'entrée scalaires."),
+            ("fr", "Additionne deux signaux d’entrée scalaires."),
             ("ja", "2つのスカラー入力信号を加算します。"),
             ("ko", "두 개의 스칼라 입력 신호를 더합니다."),
         ]),
@@ -1157,7 +1157,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Ajoute un bruit aléatoire de moyenne nulle à un signal d'entrée scalaire.",
+                "Ajoute un bruit aléatoire de moyenne nulle à un signal d’entrée scalaire.",
             ),
             (
                 "ja",
@@ -1184,9 +1184,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Autorise l'écoulement dans un sens et le bloque dans l'autre.",
+                "Autorise l’écoulement dans un sens et le bloque dans l’autre.",
             ),
-            ("ja", "一方方向の流れを許容し、他方向は阻止します。"),
+            ("ja", "一方向の流れを許容し、逆方向は阻止します。"),
             ("ko", "한쪽 방향의 흐름은 허용하고 다른 쪽은 차단합니다."),
         ]),
     );
@@ -1211,7 +1211,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Una máquina de CA que convierte entre potencia eléctrica y potencia mecánica rotacional."),
             ("fr", "Une machine à courant alternatif convertissant entre puissance électrique et puissance mécanique rotative."),
             ("ja", "電気動力と回転動力を変換する交流機。"),
-            ("ko", "전기 동력과 회전 동력을 변환하는 교류 전동기."),
+            ("ko", "전기 동력과 회전 동력을 변환하는 교류기."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1230,7 +1230,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "An electric motor with an integrated gearbox converting electric power to rotational mechanical power.",
         HashMap::from([
             ("en", "An electric motor with an integrated gearbox converting electric power to rotational mechanical power."),
-            ("zh", "带集成齿轮箱的电动机，将电能转换为旋转机械能。"),
+            ("zh", "带集成齿轮箱的电动机，将电能转换为旋转机械功率。"),
             ("de", "Ein Elektromotor mit integriertem Getriebe, der elektrische Leistung in rotatorische mechanische Leistung umwandelt."),
             ("es", "Un motor eléctrico con caja de engranajes integrada que convierte potencia eléctrica en potencia mecánica rotacional."),
             ("fr", "Un moteur électrique avec réducteur intégré convertissant la puissance électrique en puissance mécanique rotative."),
@@ -1282,7 +1282,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Wendet eine konfigurierte Kraft auf einen translatorischen mechanischen Anschlusspunkt an."),
             ("es", "Aplica una fuerza configurada a un punto de conexión mecánico de traslación."),
             ("fr", "Applique une force configurée à un point de raccordement mécanique en translation."),
-            ("ja", "設定された力を並進機械接続点に施加します。"),
+            ("ja", "設定された力を並進機械接続点に加えます。"),
             ("ko", "설정된 힘을 병진 기계 연결점에 가합니다."),
         ]),
     );
@@ -1293,7 +1293,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "向旋转机械连接点施加配置的扭矩。"),
             ("de", "Bringt ein konfiguriertes Drehmoment auf einen rotatorischen mechanischen Befestigungspunkt auf."),
             ("es", "Aplica un par configurado a un punto de conexión mecánico rotacional."),
-            ("fr", "Applique un couple configuré à un point d'attache mécanique rotatif."),
+            ("fr", "Applique un couple configuré à un point de raccordement mécanique en rotation."),
             ("ja", "回転機械接続点に設定されたトルクを加えます。"),
             ("ko", "회전 기계 연결 지점에 설정된 토크를 가합니다."),
         ]),
@@ -1329,9 +1329,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "在阶跃时刻，输出突变一个幅值，然后以指数方式回到基准值。"),
             ("de", "Zum Sprungzeitpunkt springt der Ausgang um die Amplitude und kehrt dann exponentiell zum Grundwert zurück."),
             ("es", "En el instante del escalón, la salida cambia bruscamente en la amplitud y luego vuelve exponencialmente al valor base."),
-            ("fr", "À l'instant de l'échelon, la sortie varie brusquement de l'amplitude, puis revient exponentiellement à la valeur de base."),
-            ("ja", "ステップ時刻に出力が振幅分だけ急変し、その後指数関数的に基準値へ戻る。"),
-            ("ko", "스텝 시각에 출력이 진폭만큼 급변한 뒤 지수적으로 기준값으로 돌아간다."),
+            ("fr", "À l’instant de l’échelon, la sortie varie brusquement de l’amplitude, puis revient exponentiellement à la valeur de base."),
+            ("ja", "ステップ時刻に出力が振幅分だけ急変し、その後指数関数的に基準値へ戻ります。"),
+            ("ko", "스텝 시각에 출력이 진폭만큼 급변한 뒤 지수적으로 기준값으로 돌아갑니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -1478,7 +1478,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Módulo de compresibilidad"),
             ("fr", "Module de compressibilité"),
             ("ja", "体積弾性率"),
-            ("ko", "체적 계수"),
+            ("ko", "체적 탄성 계수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1526,7 +1526,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Cámara 1"),
             ("fr", "Chambre 1"),
             ("ja", "油室1"),
-            ("ko", "실 1"),
+            ("ko", "챔버 1"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1538,7 +1538,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Cámara 2"),
             ("fr", "Chambre 2"),
             ("ja", "油室2"),
-            ("ko", "실 2"),
+            ("ko", "챔버 2"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1574,7 +1574,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Estado complementario"),
             ("fr", "État complémentaire"),
             ("ja", "相補状態"),
-            ("ko", "보수 상태"),
+            ("ko", "상보 상태"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1588,7 +1588,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Berechnet ein PID-Stellsignal aus Soll- und Istwert."),
             (
                 "es",
-                "Calcula una señal de control PID a partir de los valores de referencia y actual.",
+                "Calcula una señal de control PID a partir de los valores de referencia y real.",
             ),
             (
                 "fr",
@@ -1630,7 +1630,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Conductance"),
             ("zh", "电导"),
-            ("de", "Leitfähigkeit"),
+            ("de", "Leitwert"),
             ("es", "Conductancia"),
             ("fr", "Conductance"),
             ("ja", "コンダクタンス"),
@@ -1659,7 +1659,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "在控制下连接或断开两个电气端口。"),
             (
                 "de",
-                "Verbindet oder trennt zwei elektrische Anschlüsse unter Steuerung.",
+                "Verbindet oder trennt zwei elektrische Anschlüsse gesteuert.",
             ),
             (
                 "es",
@@ -1691,7 +1691,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Connecte l'entrée hydraulique à plus haute pression à l'orifice de sortie.",
+                "Connecte l’entrée hydraulique à plus haute pression à l’orifice de sortie.",
             ),
             ("ja", "より高圧な油圧入口を出口ポートに接続します。"),
             ("ko", "더 높은 압력의 유압 입구를 출구 포트에 연결합니다."),
@@ -1751,9 +1751,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Conecta dos puertos hidráulicos sin añadir dinámica."),
             (
                 "fr",
-                "Connecte deux ports hydrauliques sans ajouter de dynamique.",
+                "Connecte deux orifices hydrauliques sans ajouter de dynamique.",
             ),
-            ("ja", "動力学を追加せず2つの油圧ポートを接続します。"),
+            ("ja", "動特性を追加せずに2つの油圧ポートを接続します。"),
             ("ko", "동역학을 추가하지 않고 두 유압 포트를 연결합니다."),
         ]),
     );
@@ -1764,7 +1764,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "在不增加动力学的情况下连接两个平动机械连接点。"),
             ("de", "Verbindet zwei translatorische mechanische Befestigungspunkte ohne zusätzliche Dynamik."),
             ("es", "Conecta dos puntos de conexión mecánicos traslacionales sin añadir dinámica."),
-            ("fr", "Connecte deux points d'attache mécaniques de translation sans ajouter de dynamique."),
+            ("fr", "Connecte deux points de raccordement mécaniques en translation sans ajouter de dynamique."),
             ("ja", "動特性を追加せずに2つの並進機械接続点を接続します。"),
             ("ko", "동역학을 추가하지 않고 두 병진 기계 연결 지점을 연결합니다."),
         ]),
@@ -1787,7 +1787,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Consomme les signaux d'entrée connectés sans produire de sortie.",
+                "Consomme les signaux d’entrée connectés sans produire de sortie.",
             ),
             ("ja", "接続された入力信号を消費し、出力は生成しません。"),
             ("ko", "연결된 입력 신호를 소비하며 출력은 만들지 않습니다."),
@@ -1822,10 +1822,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Controls a rotational mechanical attachment point to follow a speed reference with an internal PID controller."),
             ("zh", "通过内部PID控制器控制旋转机械连接点跟随速度参考。"),
-            ("de", "Steuert einen rotationalen mechanischen Anschlusspunkt mit einem internen PID-Regler einem Drehzahl-Sollwert folgend."),
+            ("de", "Regelt einen rotatorischen mechanischen Anschlusspunkt mit einem internen PID-Regler auf einen Drehzahl-Sollwert."),
             ("es", "Controla un punto de conexión mecánico rotacional para que siga una referencia de velocidad con un controlador PID interno."),
-            ("fr", "Commande un point de raccordement mécanique en rotation pour qu'il suive une consigne de vitesse avec un régulateur PID interne."),
-            ("ja", "内部PID控制器で回転機械接続点を速度指令に追従させます。"),
+            ("fr", "Commande un point de raccordement mécanique en rotation pour qu’il suive une consigne de vitesse avec un régulateur PID interne."),
+            ("ja", "内部PID制御器で回転機械接続点を速度指令に追従させます。"),
             ("ko", "내장 PID 제어기로 회전 기계 연결점이 속도 지령을 따르도록 제어합니다."),
         ]),
     );
@@ -1845,11 +1845,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Controls overrunning hydraulic loads using pilot pressure and a configured area ratio.",
         HashMap::from([
             ("en", "Controls overrunning hydraulic loads using pilot pressure and a configured area ratio."),
-            ("zh", "利用先导压力和配置的面积比控制超速液压负载。"),
+            ("zh", "利用先导压力和配置的面积比控制超越液压负载。"),
             ("de", "Steuert ziehende Hydrauliklasten mittels Steuerdruck und konfiguriertem Flächenverhältnis."),
             ("es", "Controla cargas hidráulicas motrices mediante presión piloto y una relación de áreas configurada."),
-            ("fr", "Contrôle les charges hydrauliques entraînantes à l'aide de la pression pilote et d'un rapport de surfaces configuré."),
-            ("ja", "パイロット圧力と設定された面積比を用いて過走油圧負荷を制御します。"),
+            ("fr", "Contrôle les charges hydrauliques entraînantes à l’aide de la pression pilote et d’un rapport de surfaces configuré."),
+            ("ja", "パイロット圧力と設定された面積比を用いて負の油圧負荷（オーバーランニング負荷）を制御します。"),
             ("ko", "파일럿 압력과 설정된 면적비를 사용하여 과주행 유압 부하를 제어합니다."),
         ]),
     );
@@ -1858,9 +1858,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Converts between translational and rotational motion with a ball screw."),
             ("zh", "通过滚珠丝杠在平移运动和旋转运动之间转换。"),
-            ("de", "Wandelt mit einer Kugelumlaufspindel zwischen translatorischer und rotationaler Bewegung um."),
+            ("de", "Wandelt mit einer Kugelumlaufspindel zwischen translatorischer und rotatorischer Bewegung um."),
             ("es", "Convierte entre movimiento de traslación y rotacional con un husillo de bolas."),
-            ("fr", "Convertit entre mouvement de translation et de rotation avec un sillet à billes."),
+            ("fr", "Convertit entre mouvement de translation et de rotation avec une vis à billes."),
             ("ja", "ボールねじで並進運動と回転運動を変換します。"),
             ("ko", "볼 스크루로 병진 운동과 회전 운동을 변환합니다."),
         ]),
@@ -1870,7 +1870,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Converts between translational and rotational motion with a rack and pinion."),
             ("zh", "通过齿轮齿条在平移运动和旋转运动之间转换。"),
-            ("de", "Wandelt mit einer Zahnstange und einem Ritzel zwischen translatorischer und rotationaler Bewegung um."),
+            ("de", "Wandelt mit einer Zahnstange und einem Ritzel zwischen translatorischer und rotatorischer Bewegung um."),
             ("es", "Convierte entre movimiento de traslación y rotacional con una cremallera y un piñón."),
             ("fr", "Convertit entre mouvement de translation et de rotation avec une crémaillère et un pignon."),
             ("ja", "ラックピニオンで並進運動と回転運動を変換します。"),
@@ -1916,7 +1916,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Compte les fronts montants et descendants activés du signal d'entrée jusqu'à la réinitialisation.",
+                "Compte les fronts montants et descendants activés du signal d’entrée jusqu’à la réinitialisation.",
             ),
             (
                 "ja",
@@ -1932,7 +1932,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "通过齿轮摩擦离合器连接两个旋转机械连接点。"),
             ("de", "Koppelt zwei rotatorische mechanische Befestigungspunkte über eine verzahnte Reibungskupplung."),
             ("es", "Acopla dos puntos de conexión mecánicos rotacionales mediante un embrague de fricción con engranaje."),
-            ("fr", "Couple deux points d'attache mécaniques rotatifs via un embrayage à friction à engrenages."),
+            ("fr", "Couple deux points de raccordement mécaniques en rotation via un embrayage à friction à engrenages."),
             ("ja", "ギア付き摩擦クラッチを介して2つの回転機械接続点を結合します。"),
             ("ko", "기어 마찰 클러치를 통해 두 회전 기계 연결 지점을 결합합니다."),
         ]),
@@ -1944,7 +1944,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "通过蜗轮蜗杆传动连接两个旋转机械连接点。"),
             ("de", "Koppelt zwei rotatorische mechanische Befestigungspunkte über ein Schneckengetriebe."),
             ("es", "Acopla dos puntos de conexión mecánicos rotacionales mediante un tornillo sin fin."),
-            ("fr", "Couple deux points d'attache mécaniques rotatifs par une transmission à vis sans fin."),
+            ("fr", "Couple deux points de raccordement mécaniques en rotation par une transmission à vis sans fin."),
             ("ja", "ウォームギア駆動を介して2つの回転機械接続点を結合します。"),
             ("ko", "웜 기어 구동을 통해 두 회전 기계 연결 지점을 결합합니다."),
         ]),
@@ -1954,7 +1954,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Couples two translational mechanical attachment points through a pulley with viscous friction."),
             ("zh", "通过带粘性摩擦的滑轮耦合两个平移机械连接点。"),
-            ("de", "Koppelt zwei translatorische mechanische Anschlusspunkte über eine Umlenkrolle mit visuoser Reibung."),
+            ("de", "Koppelt zwei translatorische mechanische Anschlusspunkte über eine Umlenkrolle mit viskoser Reibung."),
             ("es", "Acopla dos puntos de conexión mecánicos de traslación mediante una polea con fricción viscosa."),
             ("fr", "Couple deux points de raccordement mécaniques en translation via une poulie avec frottement visqueux."),
             ("ja", "粘性摩擦付きプーリーを介して2つの並進機械接続点を結合します。"),
@@ -1968,7 +1968,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "开启压力"),
             ("de", "Öffnungsdruck"),
             ("es", "Presión de apertura"),
-            ("fr", "Pression d'ouverture"),
+            ("fr", "Pression d’ouverture"),
             ("ja", "クラッキング圧力"),
             ("ko", "크래킹 압력"),
         ]),
@@ -2004,7 +2004,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "阻尼比"),
             ("de", "Dämpfungsgrad"),
             ("es", "Relación de amortiguamiento"),
-            ("fr", "Coefficient d'amortissement"),
+            ("fr", "Coefficient d’amortissement"),
             ("ja", "減衰比"),
             ("ko", "감쇠비"),
         ]),
@@ -2087,7 +2087,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Retarde un signal d'entrée scalaire d'une durée configurée.",
+                "Retarde un signal d’entrée scalaire d’une durée configurée.",
             ),
             ("ja", "スカラー入力信号を設定された時間だけ遅延させます。"),
             ("ko", "스칼라 입력 신호를 설정된 시간만큼 지연시킵니다."),
@@ -2100,7 +2100,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "按第二个输入给定的时间长度延迟标量输入信号。"),
             ("de", "Verzögert ein skalares Eingangssignal um eine am zweiten Eingang vorgegebene Zeitdauer."),
             ("es", "Retarda una señal de entrada escalar según la duración dada en una segunda entrada."),
-            ("fr", "Retarde un signal d'entrée scalaire d'une durée fournie sur une seconde entrée."),
+            ("fr", "Retarde un signal d’entrée scalaire d’une durée fournie sur une seconde entrée."),
             ("ja", "2番目の入力で指定された時間だけスカラー入力信号を遅延させます。"),
             ("ko", "두 번째 입력에 주어진 시간만큼 스칼라 입력 신호를 지연시킵니다."),
         ]),
@@ -2112,7 +2112,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "en",
                 "Delays a scalar input signal by one simulation time step.",
             ),
-            ("zh", "将标量输入信号延迟一个仿真时间步长。"),
+            ("zh", "将标量输入信号延迟一个模拟时间步长。"),
             (
                 "de",
                 "Verzögert ein skalares Eingangssignal um einen Simulationszeitschritt.",
@@ -2123,7 +2123,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Retarde un signal d'entrée scalaire d'un pas de temps de simulation.",
+                "Retarde un signal d’entrée scalaire d’un pas de temps de simulation.",
             ),
             (
                 "ja",
@@ -2180,7 +2180,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Coeficiente de descarga"),
             ("fr", "Coefficient de décharge"),
             ("ja", "流量係数"),
-            ("ko", "유량 계수"),
+            ("ko", "유출 계수"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2188,7 +2188,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Discharge exponent"),
             ("zh", "放电指数"),
-            ("de", "Entladungs-Exponent"),
+            ("de", "Durchflussexponent"),
             ("es", "Exponente de descarga"),
             ("fr", "Exposant de décharge"),
             ("ja", "放電指数"),
@@ -2213,10 +2213,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Displacement command"),
             ("zh", "排量指令"),
             ("de", "Verdrängungsvorgabe"),
-            ("es", "Consigna de cilindrada"),
+            ("es", "Consigna de desplazamiento"),
             ("fr", "Consigne de cylindrée"),
             ("ja", "押しのけ容積指令"),
-            ("ko", "배기량 명령"),
+            ("ko", "배량 명령"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2226,8 +2226,8 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "排量设置"),
             ("de", "Verdrängungseinstellung"),
             ("es", "Ajuste de desplazamiento"),
-            ("fr", "Réglage du déplacement"),
-            ("ja", "変位設定"),
+            ("fr", "Réglage de cylindrée"),
+            ("ja", "押しのけ容積設定"),
             ("ko", "배량 설정"),
         ]),
     );
@@ -2237,10 +2237,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Displacement setting when unconnected"),
             ("zh", "未连接时的排量设定"),
             ("de", "Verdrängungseinstellung ohne Verbindung"),
-            ("es", "Ajuste de cilindrada sin conexión"),
+            ("es", "Ajuste de desplazamiento sin conexión"),
             ("fr", "Réglage de cylindrée sans connexion"),
             ("ja", "未接続時の押しのけ容積設定"),
-            ("ko", "미연결 시 배기량 설정"),
+            ("ko", "미연결 시 배량 설정"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2290,8 +2290,8 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Dynamische Viskosität"),
             ("es", "Viscosidad dinámica"),
             ("fr", "Viscosité dynamique"),
-            ("ja", "動粘度"),
-            ("ko", "동점도"),
+            ("ja", "粘度"),
+            ("ko", "점도"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2325,7 +2325,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "能量流"),
             ("de", "Energiefluss"),
             ("es", "Flujo de energía"),
-            ("fr", "Flux d'énergie"),
+            ("fr", "Flux d’énergie"),
             ("ja", "エネルギー流"),
             ("ko", "에너지 흐름"),
         ]),
@@ -2349,7 +2349,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "估算方法"),
             ("de", "Schätzverfahren"),
             ("es", "Método de estimación"),
-            ("fr", "Méthode d'estimation"),
+            ("fr", "Méthode d’estimation"),
             ("ja", "推定手法"),
             ("ko", "추정 방법"),
         ]),
@@ -2506,13 +2506,16 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Filtra una entrada escalar con un filtro pasa bajos de primer orden.",
+                "Filtra una entrada escalar con un filtro paso bajo de primer orden.",
             ),
             (
                 "fr",
                 "Filtre une entrée scalaire avec un filtre passe-bas du premier ordre.",
             ),
-            ("ja", "一次ローパスフィルタでスカラー入力をフィルタします。"),
+            (
+                "ja",
+                "1次ローパスフィルタでスカラー入力をフィルタリングします。",
+            ),
             ("ko", "1차 저역 통과 필터로 스칼라 입력을 필터링합니다."),
         ]),
     );
@@ -2536,7 +2539,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Filtre une entrée scalaire avec une fonction de transfert du premier ordre.",
             ),
-            ("ja", "一次伝達関数でスカラー入力をフィルタします。"),
+            ("ja", "1次伝達関数でスカラー入力をフィルタリングします。"),
             ("ko", "1차 전달함수로 스칼라 입력을 필터링합니다."),
         ]),
     );
@@ -2614,7 +2617,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Filtre une entrée scalaire avec une fonction de transfert du second ordre.",
             ),
-            ("ja", "二次伝達関数でスカラー入力をフィルタします。"),
+            ("ja", "2次伝達関数でスカラー入力をフィルタリングします。"),
             ("ko", "2차 전달함수로 스칼라 입력을 필터링합니다."),
         ]),
     );
@@ -2757,7 +2760,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "齿轮摩擦系数"),
             ("de", "Getriebereibungskoeffizient"),
             ("es", "Coeficiente de fricción del engranaje"),
-            ("fr", "Coefficient de frottement d'engrenage"),
+            ("fr", "Coefficient de frottement d’engrenage"),
             ("ja", "ギア摩擦係数"),
             ("ko", "기어 마찰 계수"),
         ]),
@@ -2768,7 +2771,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Gear ratio"),
             ("zh", "齿轮比"),
             ("de", "Übersetzung"),
-            ("es", "Relación de engranaje"),
+            ("es", "Relación de transmisión"),
             ("fr", "Rapport de transmission"),
             ("ja", "ギア比"),
             ("ko", "기어비"),
@@ -2782,8 +2785,8 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Wärmeleitwert"),
             ("es", "Conductancia térmica"),
             ("fr", "Conductance thermique"),
-            ("ja", "熱伝導"),
-            ("ko", "열전도"),
+            ("ja", "熱コンダクタンス"),
+            ("ko", "열 컨덕턴스"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2793,7 +2796,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "迟滞压力"),
             ("de", "Hysteresedruck"),
             ("es", "Presión de histéresis"),
-            ("fr", "Pression d'hystérésis"),
+            ("fr", "Pression d’hystérésis"),
             ("ja", "ヒステリシス圧力"),
             ("ko", "히스테리시스 압력"),
         ]),
@@ -2827,7 +2830,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Imposes a configured angle and angular velocity on a rotational mechanical attachment point."),
             ("zh", "对旋转机械连接点施加配置的角度和角速度。"),
-            ("de", "Erzwingt einen konfigurierten Winkel und eine konfigurierte Winkelgeschwindigkeit an einem rotationalen mechanischen Anschlusspunkt."),
+            ("de", "Erzwingt einen konfigurierten Winkel und eine konfigurierte Winkelgeschwindigkeit an einem rotatorischen mechanischen Anschlusspunkt."),
             ("es", "Impone un ángulo y una velocidad angular configurados a un punto de conexión mecánico rotacional."),
             ("fr", "Impose un angle et une vitesse angulaire configurés à un point de raccordement mécanique en rotation."),
             ("ja", "設定された角度と角速度を回転機械接続点に強制します。"),
@@ -2839,7 +2842,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Imposes a configured angular velocity on a rotational mechanical attachment point."),
             ("zh", "对旋转机械连接点施加配置的角速度。"),
-            ("de", "Erzwingt eine konfigurierte Winkelgeschwindigkeit an einem rotationalen mechanischen Anschlusspunkt."),
+            ("de", "Erzwingt eine konfigurierte Winkelgeschwindigkeit an einem rotatorischen mechanischen Anschlusspunkt."),
             ("es", "Impone una velocidad angular configurada a un punto de conexión mecánico rotacional."),
             ("fr", "Impose une vitesse angulaire configurée à un point de raccordement mécanique en rotation."),
             ("ja", "設定された角速度を回転機械接続点に強制します。"),
@@ -2866,7 +2869,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Impose un courant configuré à un point de connexion électrique.",
             ),
-            ("ja", "設定された電流を電気接続点に強制します。"),
+            ("ja", "設定された電流を電気接続点に与えます。"),
             ("ko", "설정된 전류를 전기 연결점에 강제합니다."),
         ]),
     );
@@ -2974,7 +2977,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Impose une tension configurée à un point de connexion électrique.",
             ),
-            ("ja", "設定された電圧を電気接続点に強制します。"),
+            ("ja", "設定された電圧を電気接続点に印加します。"),
             ("ko", "설정된 전압을 전기 연결점에 강제합니다."),
         ]),
     );
@@ -3056,7 +3059,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Initie un jeton de réseau de Petri lorsque l'entrée d'événement se déclenche.",
+                "Initie un jeton de réseau de Petri lorsque l’entrée d’événement se déclenche.",
             ),
             (
                 "ja",
@@ -3132,11 +3135,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Input 3",
         HashMap::from([
             ("en", "Input 3"),
-            ("zh", "输入 3"),
+            ("zh", "输入3"),
             ("de", "Eingang 3"),
             ("es", "Entrada 3"),
             ("fr", "Entrée 3"),
-            ("ja", "入力 3"),
+            ("ja", "入力3"),
             ("ko", "입력 3"),
         ]),
     );
@@ -3144,11 +3147,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Input 4",
         HashMap::from([
             ("en", "Input 4"),
-            ("zh", "输入 4"),
+            ("zh", "输入4"),
             ("de", "Eingang 4"),
             ("es", "Entrada 4"),
             ("fr", "Entrée 4"),
-            ("ja", "入力 4"),
+            ("ja", "入力4"),
             ("ko", "입력 4"),
         ]),
     );
@@ -3159,7 +3162,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输入选择"),
             ("de", "Eingangsauswahl"),
             ("es", "Selección de entrada"),
-            ("fr", "Sélection d'entrée"),
+            ("fr", "Sélection d’entrée"),
             ("ja", "入力選択"),
             ("ko", "입력 선택"),
         ]),
@@ -3201,7 +3204,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "es",
                 "Integra una señal de entrada escalar a lo largo del tiempo.",
             ),
-            ("fr", "Intègre un signal d'entrée scalaire dans le temps."),
+            ("fr", "Intègre un signal d’entrée scalaire dans le temps."),
             ("ja", "スカラー入力信号を時間積分します。"),
             ("ko", "스칼라 입력 신호를 시간 적분합니다."),
         ]),
@@ -3213,7 +3216,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "从一维查找表中插值输出标量。"),
             ("de", "Interpoliert einen skalaren Ausgang aus einer eindimensionalen Nachschlagetabelle."),
             ("es", "Interpola una salida escalar a partir de una tabla de búsqueda unidimensional."),
-            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance unidimensionnelle."),
+            ("fr", "Interpole une sortie scalaire à partir d’une table de correspondance unidimensionnelle."),
             ("ja", "1次元ルックアップテーブルからスカラー出力を補間します。"),
             ("ko", "1차원 룩업 테이블에서 스칼라 출력을 보간합니다."),
         ]),
@@ -3225,9 +3228,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "从三维查找表插值标量输出。"),
             ("de", "Interpoliert einen Skalarausgang aus einer dreidimensionalen Nachschlagetabelle."),
             ("es", "Interpola una salida escalar a partir de una tabla de búsqueda tridimensional."),
-            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance tridimensionnelle."),
-            ("ja", "3次元ルックアップテーブルからスカラー出力を補間する。"),
-            ("ko", "3차원 룩업 테이블에서 스칼라 출력을 보간한다."),
+            ("fr", "Interpole une sortie scalaire à partir d’une table de correspondance tridimensionnelle."),
+            ("ja", "3次元ルックアップテーブルからスカラー出力を補間します。"),
+            ("ko", "3차원 룩업 테이블에서 스칼라 출력을 보간합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3237,7 +3240,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "从二维查找表中插值输出标量。"),
             ("de", "Interpoliert einen skalaren Ausgang aus einer zweidimensionalen Nachschlagetabelle."),
             ("es", "Interpola una salida escalar a partir de una tabla de búsqueda bidimensional."),
-            ("fr", "Interpole une sortie scalaire à partir d'une table de correspondance bidimensionnelle."),
+            ("fr", "Interpole une sortie scalaire à partir d’une table de correspondance bidimensionnelle."),
             ("ja", "2次元ルックアップテーブルからスカラー出力を補間します。"),
             ("ko", "2차원 룩업 테이블에서 스칼라 출력을 보간합니다."),
         ]),
@@ -3273,7 +3276,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "超前频率"),
             ("de", "Vorhaltfrequenz"),
             ("es", "Frecuencia de adelanto"),
-            ("fr", "Fréquence d'avance"),
+            ("fr", "Fréquence d’avance"),
             ("ja", "進み周波数"),
             ("ko", "리드 주파수"),
         ]),
@@ -3383,9 +3386,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("es", "Limita la tasa de cambio de una entrada escalar."),
             (
                 "fr",
-                "Limite la vitesse de variation d'une entrée scalaire.",
+                "Limite la vitesse de variation d’une entrée scalaire.",
             ),
-            ("ja", "スカラー入力の変化速率を制限します。"),
+            ("ja", "スカラー入力の変化率を制限します。"),
             ("ko", "스칼라 입력의 변화율을 제한합니다."),
         ]),
     );
@@ -3394,7 +3397,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Limits upstream hydraulic pressure by relieving flow above the configured threshold."),
             ("zh", "通过在超过配置阈值时溢流来限制上游液压压力。"),
-            ("de", "Begrenzt den vorgelagerten Hydraulikdruck durch Abblasen über dem konfigurierten Schwellenwert."),
+            ("de", "Begrenzt den vorgelagerten Hydraulikdruck durch Ablassen des Volumenstroms oberhalb des konfigurierten Schwellenwerts."),
             ("es", "Limita la presión hidráulica aguas arriba aliviando el flujo por encima del umbral configurado."),
             ("fr", "Limite la pression hydraulique en amont en déchargeant le débit au-dessus du seuil configuré."),
             ("ja", "設定されたしきい値を超えると流量を逃がして上流の油圧を制限します。"),
@@ -3420,7 +3423,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "管路长度"),
             ("de", "Leitungslänge"),
             ("es", "Longitud de línea"),
-            ("fr", "Longitud de la tuyauterie"),
+            ("fr", "Longueur de la tuyauterie"),
             ("ja", "配管長"),
             ("ko", "배관 길이"),
         ]),
@@ -3444,7 +3447,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "负载转动惯量"),
             ("de", "Lastträgheitsmoment"),
             ("es", "Momento de inercia de la carga"),
-            ("fr", "Moment d'inertie de la charge"),
+            ("fr", "Moment d’inertie de la charge"),
             ("ja", "負荷慣性モーメント"),
             ("ko", "부하 관성 모멘트"),
         ]),
@@ -3492,7 +3495,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "记录间隔"),
             ("de", "Aufzeichnungsintervall"),
             ("es", "Intervalo de registro"),
-            ("fr", "Intervalle d'enregistrement"),
+            ("fr", "Intervalle d’enregistrement"),
             ("ja", "記録間隔"),
             ("ko", "기록 간격"),
         ]),
@@ -3504,9 +3507,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "以配置的间隔将连接的输入信号记录到文件。"),
             ("de", "Zeichnet angeschlossene Eingangssignale im konfigurierten Intervall in eine Datei auf."),
             ("es", "Registra las señales de entrada conectadas en un archivo con el intervalo configurado."),
-            ("fr", "Enregistre les signaux d'entrée connectés dans un fichier à l'intervalle configuré."),
-            ("ja", "接続された入力信号を設定された間隔でファイルに記録する。"),
-            ("ko", "연결된 입력 신호를 설정된 간격으로 파일에 기록한다."),
+            ("fr", "Enregistre les signaux d’entrée connectés dans un fichier à l’intervalle configuré."),
+            ("ja", "接続された入力信号を設定された間隔でファイルに記録します。"),
+            ("ko", "연결된 입력 신호를 설정된 간격으로 파일에 기록합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3564,7 +3567,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "在液压节流口两端保持恒定压差。"),
             ("de", "Hält eine konstante Druckdifferenz über einer Hydraulikblende aufrecht."),
             ("es", "Mantiene una diferencia de presión constante a través de un orificio hidráulico."),
-            ("fr", "Maintient une différence de pression constante aux bornes d'un orifice hydraulique."),
+            ("fr", "Maintient une différence de pression constante de part et d’autre d’un orifice hydraulique."),
             ("ja", "油圧オリフィス間の圧力差を一定に保ちます。"),
             ("ko", "유압 오리피스 양단의 압력 차이를 일정하게 유지합니다."),
         ]),
@@ -3660,7 +3663,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "最大增长率"),
             ("de", "Maximale Anstiegsrate"),
             ("es", "Tasa máxima de aumento"),
-            ("fr", "Taux d'augmentation maximal"),
+            ("fr", "Taux d’augmentation maximal"),
             ("ja", "最大上昇率"),
             ("ko", "최대 증가율"),
         ]),
@@ -3759,7 +3762,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量旋转机械连接点的角度。"),
             (
                 "de",
-                "Miss den Winkel eines rotationalen mechanischen Anschlusspunkts.",
+                "Misst den Winkel eines rotatorischen mechanischen Anschlusspunkts.",
             ),
             (
                 "es",
@@ -3767,7 +3770,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Mesure l'angle d'un point de raccordement mécanique en rotation.",
+                "Mesure l’angle d’un point de raccordement mécanique en rotation.",
             ),
             ("ja", "回転機械接続点の角度を測定します。"),
             ("ko", "회전 기계 연결점의 각도를 측정합니다."),
@@ -3783,7 +3786,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量旋转机械连接点的角速度。"),
             (
                 "de",
-                "Miss die Winkelgeschwindigkeit eines rotationalen mechanischen Anschlusspunkts.",
+                "Misst die Winkelgeschwindigkeit eines rotatorischen mechanischen Anschlusspunkts.",
             ),
             (
                 "es",
@@ -3791,7 +3794,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Mesure la vitesse angulaire d'un point de raccordement mécanique en rotation.",
+                "Mesure la vitesse angulaire d’un point de raccordement mécanique en rotation.",
             ),
             ("ja", "回転機械接続点の角速度を測定します。"),
             ("ko", "회전 기계 연결점의 각속도를 측정합니다."),
@@ -3807,7 +3810,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量流过电气连接点的电流。"),
             (
                 "de",
-                "Miss den Strom durch einen elektrischen Anschlusspunkt.",
+                "Misst den Strom durch einen elektrischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -3831,7 +3834,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量气动连接点处的能量流。"),
             (
                 "de",
-                "Miss den Energiefluss an einem pneumatischen Anschlusspunkt.",
+                "Misst den Energiefluss an einem pneumatischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -3839,7 +3842,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Mesure le flux d'énergie en un point de connexion pneumatique.",
+                "Mesure le flux d’énergie en un point de connexion pneumatique.",
             ),
             ("ja", "空気圧接続点のエネルギー流を測定します。"),
             ("ko", "공기압 연결점의 에너지 흐름을 측정합니다."),
@@ -3853,7 +3856,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Measures the flow through a hydraulic connection point.",
             ),
             ("zh", "测量流过液压连接点的流量。"),
-            ("de", "Miss den Fluss durch einen Hydraulik-Anschlusspunkt."),
+            (
+                "de",
+                "Misst den Durchfluss durch einen Hydraulik-Anschlusspunkt.",
+            ),
             (
                 "es",
                 "Mide el caudal a través de un punto de conexión hidráulico.",
@@ -3876,7 +3882,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量平移机械连接点处的力。"),
             (
                 "de",
-                "Miss die Kraft an einem translatorischen mechanischen Anschlusspunkt.",
+                "Misst die Kraft an einem translatorischen mechanischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -3911,7 +3917,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Mesure la puissance hydraulique transmise par un point de connexion.",
             ),
             ("ja", "接続点を通過する油圧動力を測定します。"),
-            ("ko", "연결 지점을 통해 전달되는 유압 동력을 측정합니다."),
+            ("ko", "연결점을 통해 전달되는 유압 동력을 측정합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -3924,7 +3930,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量流过气动连接点的质量流量。"),
             (
                 "de",
-                "Miss den Massenstrom durch einen pneumatischen Anschlusspunkt.",
+                "Misst den Massenstrom durch einen pneumatischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -3948,7 +3954,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量平移机械连接点的位置。"),
             (
                 "de",
-                "Miss die Position eines translatorischen mechanischen Anschlusspunkts.",
+                "Misst die Position eines translatorischen mechanischen Anschlusspunkts.",
             ),
             (
                 "es",
@@ -3956,7 +3962,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Mesure la position d'un point de raccordement mécanique en translation.",
+                "Mesure la position d’un point de raccordement mécanique en translation.",
             ),
             ("ja", "並進機械接続点の位置を測定します。"),
             ("ko", "병진 기계 연결점의 위치를 측정합니다."),
@@ -3970,7 +3976,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Measures the pressure at a hydraulic connection point.",
             ),
             ("zh", "测量液压连接点处的压力。"),
-            ("de", "Miss den Druck an einem Hydraulik-Anschlusspunkt."),
+            ("de", "Misst den Druck an einem Hydraulik-Anschlusspunkt."),
             ("es", "Mide la presión en un punto de conexión hidráulico."),
             (
                 "fr",
@@ -3990,7 +3996,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量气动连接点处的压力。"),
             (
                 "de",
-                "Miss den Druck an einem pneumatischen Anschlusspunkt.",
+                "Misst den Druck an einem pneumatischen Anschlusspunkt.",
             ),
             ("es", "Mide la presión en un punto de conexión neumático."),
             (
@@ -4011,7 +4017,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量两个液压连接点之间的压差。"),
             (
                 "de",
-                "Miss die Druckdifferenz zwischen zwei Hydraulik-Anschlusspunkten.",
+                "Misst die Druckdifferenz zwischen zwei Hydraulik-Anschlusspunkten.",
             ),
             (
                 "es",
@@ -4021,7 +4027,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "fr",
                 "Mesure la différence de pression entre deux points de connexion hydrauliques.",
             ),
-            ("ja", "2つの油圧接続点間の圧差を測定します。"),
+            ("ja", "2つの油圧接続点間の圧力差を測定します。"),
             ("ko", "두 유압 연결점 사이의 차압을 측정합니다."),
         ]),
     );
@@ -4035,7 +4041,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量气动连接点处的温度。"),
             (
                 "de",
-                "Miss die Temperatur an einem pneumatischen Anschlusspunkt.",
+                "Misst die Temperatur an einem pneumatischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -4059,7 +4065,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量旋转机械连接点处的扭矩。"),
             (
                 "de",
-                "Miss das Drehmoment an einem rotationalen mechanischen Anschlusspunkt.",
+                "Misst das Drehmoment an einem rotatorischen mechanischen Anschlusspunkt.",
             ),
             (
                 "es",
@@ -4083,7 +4089,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量平移机械连接点的速度。"),
             (
                 "de",
-                "Miss die Geschwindigkeit eines translatorischen mechanischen Anschlusspunkts.",
+                "Misst die Geschwindigkeit eines translatorischen mechanischen Anschlusspunkts.",
             ),
             (
                 "es",
@@ -4091,7 +4097,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Mesure la vitesse d'un point de raccordement mécanique en translation.",
+                "Mesure la vitesse d’un point de raccordement mécanique en translation.",
             ),
             ("ja", "並進機械接続点の速度を測定します。"),
             ("ko", "병진 기계 연결점의 속도를 측정합니다."),
@@ -4107,7 +4113,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "测量电气连接点处的电压。"),
             (
                 "de",
-                "Miss die Spannung an einem elektrischen Anschlusspunkt.",
+                "Misst die Spannung an einem elektrischen Anschlusspunkt.",
             ),
             ("es", "Mide la tensión en un punto de conexión eléctrico."),
             (
@@ -4139,7 +4145,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Mesure la tension et le courant à un point de connexion électrique.",
             ),
             ("ja", "電気接続点の電圧と電流を測定します。"),
-            ("ko", "전기 연결 지점의 전압과 전류를 측정합니다."),
+            ("ko", "전기 연결점의 전압과 전류를 측정합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -4150,7 +4156,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Führt mehrere alternative Petrinetz-Zweige zu einem einzelnen Ausgangsfluss zusammen."),
             ("es", "Combina múltiples ramas alternativas de red de Petri en un único flujo de salida."),
             ("fr", "Fusionne plusieurs branches alternatives de réseau de Petri en un seul flux de sortie."),
-            ("ja", "複数の代替ペトリネット分岐を単一の出力フローに合流します。"),
+            ("ja", "複数の代替ペトリネット分岐を単一の出力フローに合流させます。"),
             ("ko", "여러 대안 페트리 넷 분기를 단일 출력 흐름으로 병합합니다."),
         ]),
     );
@@ -4162,7 +4168,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Führt zwei alternative Petrinetz-Zweige zu einem einzelnen Ausgangsfluss zusammen."),
             ("es", "Combina dos ramas alternativas de red de Petri en un único flujo de salida."),
             ("fr", "Fusionne deux branches alternatives de réseau de Petri en un seul flux de sortie."),
-            ("ja", "2つの代替ペトリネット分岐を単一の出力フローに合流します。"),
+            ("ja", "2つの代替ペトリネット分岐を単一の出力フローに合流させます。"),
             ("ko", "두 개의 대안 페트리 넷 분기를 단일 출력 흐름으로 병합합니다."),
         ]),
     );
@@ -4257,7 +4263,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "转动惯量"),
             ("de", "Massenträgheit"),
             ("es", "Momento de inercia"),
-            ("fr", "Moment d'inertie"),
+            ("fr", "Moment d’inertie"),
             ("ja", "慣性モーメント"),
             ("ko", "관성 모멘트"),
         ]),
@@ -4287,7 +4293,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "将两个标量输入信号相乘。"),
             ("de", "Multipliziert zwei skalare Eingangssignale."),
             ("es", "Multiplica dos señales de entrada escalares."),
-            ("fr", "Multiplie deux signaux d'entrée scalaires."),
+            ("fr", "Multiplie deux signaux d’entrée scalaires."),
             ("ja", "2つのスカラー入力信号を乗算します。"),
             ("ko", "두 개의 스칼라 입력 신호를 곱합니다."),
         ]),
@@ -4369,9 +4375,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Off-state resistance"),
             ("zh", "关断电阻"),
-            ("de", "Ausschaltwiderstand"),
+            ("de", "Sperrwiderstand"),
             ("es", "Resistencia en estado apagado"),
-            ("fr", "Résistance à l'état bloqué"),
+            ("fr", "Résistance à l’état bloqué"),
             ("ja", "オフ状態抵抗"),
             ("ko", "오프 상태 저항"),
         ]),
@@ -4395,9 +4401,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "油液密度"),
             ("de", "Öldichte"),
             ("es", "Densidad de aceite"),
-            ("fr", "Densité de l'huile"),
+            ("fr", "Masse volumique de l’huile"),
             ("ja", "油密度"),
-            ("ko", "유유 밀도"),
+            ("ko", "오일 밀도"),
         ]),
     );
     translation_map.set_translation_key(
@@ -4407,7 +4413,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "导通电阻"),
             ("de", "Einschaltwiderstand"),
             ("es", "Resistencia en estado encendido"),
-            ("fr", "Résistance à l'état passant"),
+            ("fr", "Résistance à l’état passant"),
             ("ja", "オン状態抵抗"),
             ("ko", "온 상태 저항"),
         ]),
@@ -4419,7 +4425,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "开启先导口"),
             ("de", "Öffnender Steueranschluss"),
             ("es", "Piloto de apertura"),
-            ("fr", "Pilote d'ouverture"),
+            ("fr", "Pilote d’ouverture"),
             ("ja", "開側パイロット"),
             ("ko", "개방 파일럿"),
         ]),
@@ -4467,32 +4473,32 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "当输入信号达到稳态时输出1，否则输出0。"),
             ("de", "Gibt 1 aus, wenn das Eingangssignal den Stationärzustand erreicht hat, sonst 0."),
             ("es", "Emite 1 cuando la señal de entrada ha alcanzado el estado estacionario; en caso contrario, 0."),
-            ("fr", "Sort 1 lorsque le signal d'entrée a atteint l'état permanent, sinon 0."),
-            ("ja", "入力信号が定常状態に達した場合1、それ以外は0を出力する。"),
-            ("ko", "입력 신호가 정상 상태에 도달하면 1을, 그렇지 않으면 0을 출력한다."),
+            ("fr", "Produit 1 lorsque le signal d’entrée a atteint le régime permanent, sinon 0."),
+            ("ja", "入力信号が定常状態に達した場合は1、それ以外は0を出力します。"),
+            ("ko", "입력 신호가 정상 상태에 도달하면 1을, 그렇지 않으면 0을 출력합니다."),
         ]),
     );
     translation_map.set_translation_key(
         "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
         HashMap::from([
             ("en", "Outputs a base value that ramps by the amplitude between the start time and the stop time."),
-            ("zh", "输出在开始时间和停止时间之间按幅值线性增长的基础值。"),
+            ("zh", "输出在开始时间和停止时间之间按幅值线性变化的基准值。"),
             ("de", "Gibt einen Grundwert aus, der zwischen Startzeit und Stoppzeit um die Amplitude ansteigt."),
-            ("es", "Salta un valor base que aumenta linealmente por la amplitud entre el inicio y el final."),
-            ("fr", "Fournit une valeur de base qui augmente linéairement de l'amplitude entre l'instant de début et celui de fin."),
-            ("ja", "開始時刻から停止時刻まで振幅だけランプ変化する場合の基準値を出力します。"),
-            ("ko", "시작 시각부터 종료 시각까지 진폭만큼 증가하는 기준값을 출력합니다."),
+            ("es", "Emite un valor base que aumenta linealmente en la amplitud entre el tiempo de inicio y el tiempo de finalización."),
+            ("fr", "Fournit une valeur de base qui augmente linéairement de l’amplitude entre l’instant de début et celui de fin."),
+            ("ja", "開始時刻から停止時刻にかけて基準値から振幅だけランプ変化する信号を出力します。"),
+            ("ko", "시작 시각부터 종료 시각까지 진폭만큼 선형 변화하는 기준값을 출력합니다."),
         ]),
     );
     translation_map.set_translation_key(
         "Outputs a base value that rises by the amplitude at the start time and returns at the stop time.",
         HashMap::from([
             ("en", "Outputs a base value that rises by the amplitude at the start time and returns at the stop time."),
-            ("zh", "输出在开始时刻按幅值跃升、并在停止时刻返回的基础值。"),
+            ("zh", "输出在开始时刻按幅值跃升、并在停止时刻返回的基准值。"),
             ("de", "Gibt einen Grundwert aus, der zur Startzeit um die Amplitude springt und zur Stoppzeit zurückkehrt."),
-            ("es", "Salta un valor base que sube por la amplitud al inicio y vuelve al final."),
-            ("fr", "Fournit une valeur de base qui monte de l'amplitude au début et redescend à la fin."),
-            ("ja", "開始時刻に振幅だけ立ち上がり、停止時刻に戻る基準値を出力します。"),
+            ("es", "Emite un valor base que sube en la amplitud en el tiempo de inicio y vuelve en el tiempo de finalización."),
+            ("fr", "Fournit une valeur de base qui monte de l’amplitude au début et redescend à la fin."),
+            ("ja", "基準値から開始時刻に振幅だけ立ち上がり、停止時刻に戻る信号を出力します。"),
             ("ko", "시작 시각에 진폭만큼 올라갔다가 종료 시각에 돌아오는 기준값을 출력합니다."),
         ]),
     );
@@ -4500,12 +4506,12 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Outputs a base value that steps by the amplitude at the step time.",
         HashMap::from([
             ("en", "Outputs a base value that steps by the amplitude at the step time."),
-            ("zh", "输出在阶跃时刻按幅值跃变的基础值。"),
-            ("de", "Gibt einen Grundwert aus, der zur Stufe um die Amplitude springt."),
-            ("es", "Salta un valor base que aumenta por la amplitud en el instante del escalón."),
-            ("fr", "Fournit une valeur de base qui passe par un marche de l'amplitude à l'instant du marche."),
-            ("ja", "ステップ時刻に振幅だけ変化する基準値を出力します。"),
-            ("ko", "계단 시각에 진폭만큼 변하는 기준값을 출력합니다."),
+            ("zh", "输出在阶跃时刻按幅值跃变的基准值。"),
+            ("de", "Gibt einen Grundwert aus, der zum Zeitpunkt der Stufe um die Amplitude springt."),
+            ("es", "Emite un valor base que aumenta en la amplitud en el instante del escalón."),
+            ("fr", "Fournit une valeur de base qui passe par une marche de l’amplitude à l’instant de la marche."),
+            ("ja", "ステップ時刻に基準値から振幅だけステップ変化する信号を出力します。"),
+            ("ko", "스텝 시각에 진폭만큼 스텝 변화하는 기준값을 출력합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -4514,7 +4520,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Outputs a configured constant value."),
             ("zh", "输出配置的常数值。"),
             ("de", "Gibt einen konfigurierten Konstantwert aus."),
-            ("es", "Salta un valor constante configurado."),
+            ("es", "Emite un valor constante configurado."),
             ("fr", "Fournit une valeur constante configurée."),
             ("ja", "設定された定数値を出力します。"),
             ("ko", "설정된 상수 값을 출력합니다."),
@@ -4525,7 +4531,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Outputs a periodic pulse wave with configured frequency and duty cycle."),
             ("zh", "输出具有配置频率和占空比的周期脉冲波。"),
-            ("de", "Gibt eine periodische Pulswelle mit konfigurierter Frequenz und Tastverhältnis aus."),
+            ("de", "Gibt eine periodische Pulswelle mit konfigurierter Frequenz und konfiguriertem Tastverhältnis aus."),
             ("es", "Emite una onda de pulsos periódica con frecuencia y ciclo de trabajo configurados."),
             ("fr", "Produit une onde impulsionnelle périodique avec fréquence et rapport cyclique configurés."),
             ("ja", "設定された周波数とデューティ比の周期パルス波を出力します。"),
@@ -4537,9 +4543,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Outputs a random scalar noise signal with configured mean and standard deviation."),
             ("zh", "输出具有配置均值和标准差的随机标量噪声信号。"),
-            ("de", "Gibt ein zufälliges skalares Rauschsignal mit konfiguriertem Mittelwert und Standardabweichung aus."),
+            ("de", "Gibt ein zufälliges skalares Rauschsignal mit konfiguriertem Mittelwert und konfigurierter Standardabweichung aus."),
             ("es", "Emite una señal de ruido escalar aleatoria con media y desviación estándar configuradas."),
-            ("fr", "Produit un signal de bruit scalaire aléatoire avec moyenne et écart type configurés."),
+            ("fr", "Produit un signal de bruit scalaire aléatoire avec moyenne et écart-type configurés."),
             ("ja", "設定された平均と標準偏差のランダムスカラーノイズ信号を出力します。"),
             ("ko", "설정된 평균과 표준 편차를 가진 무작위 스칼라 잡음 신호를 출력합니다."),
         ]),
@@ -4554,11 +4560,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出具有配置幅值、频率和偏移的正弦波。"),
             (
                 "de",
-                "Gibt eine Sinuswelle mit konfigurierter Amplitude, Frequenz und Versatz aus.",
+                "Gibt eine Sinuswelle mit konfigurierter Amplitude, Frequenz und konfiguriertem Versatz aus.",
             ),
             (
                 "es",
-                "Salta una onda sinusoidal con amplitud, frecuencia y desplazamiento configurados.",
+                "Emite una onda sinusoidal con amplitud, frecuencia y desplazamiento configurados.",
             ),
             (
                 "fr",
@@ -4581,7 +4587,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出基准值与幅值之间的平滑阶跃过渡。"),
             (
                 "de",
-                "Gibt einen sanften Sprungübergang zwischen Basiswert und Amplitude aus.",
+                "Gibt einen sanften Sprungübergang zwischen Grundwert und Amplitude aus.",
             ),
             (
                 "es",
@@ -4589,12 +4595,12 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit une transition en échelon lissée entre la valeur de base et l'amplitude.",
+                "Produit une transition en échelon lissée entre la valeur de base et l’amplitude.",
             ),
             ("ja", "基準値と振幅の間の滑らかなステップ遷移を出力します。"),
             (
                 "ko",
-                "기본값과 진폭 사이의 부드러운 스텝 전환을 출력합니다.",
+                "기준값과 진폭 사이의 부드러운 스텝 전환을 출력합니다.",
             ),
         ]),
     );
@@ -4608,11 +4614,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出具有配置基准值、幅值和频率的方波。"),
             (
                 "de",
-                "Gibt eine Rechteckwelle mit konfiguriertem Grundwert, Amplitude und Frequenz aus.",
+                "Gibt eine Rechteckwelle mit konfiguriertem Grundwert, konfigurierter Amplitude und konfigurierter Frequenz aus.",
             ),
             (
                 "es",
-                "Salta una onda cuadrada con valor base, amplitud y frecuencia configurados.",
+                "Emite una onda cuadrada con valor base, amplitud y frecuencia configurados.",
             ),
             (
                 "fr",
@@ -4655,10 +4661,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Outputs the absolute value of a scalar input."),
             ("zh", "输出标量输入的绝对值。"),
             ("de", "Gibt den Absolutwert eines skalaren Eingangs aus."),
-            ("es", "Salta el valor absoluto de una entrada escalar."),
-            ("fr", "Fournit la valeur absolue d'une entrée scalaire."),
+            ("es", "Emite el valor absoluto de una entrada escalar."),
+            ("fr", "Fournit la valeur absolue d’une entrée scalaire."),
             ("ja", "スカラー入力の絶対値を出力します。"),
-            ("ko", "스칼라 입력의 절대값을 출력합니다."),
+            ("ko", "스칼라 입력의 절댓값을 출력합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -4679,7 +4685,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit le logarithme décimal d'un signal d'entrée scalaire.",
+                "Produit le logarithme décimal d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の常用対数を出力します。"),
             ("ko", "스칼라 입력 신호의 상용로그를 출력합니다."),
@@ -4692,7 +4698,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出标量输入信号的余弦值。"),
             ("de", "Gibt den Kosinus eines skalaren Eingangssignals aus."),
             ("es", "Emite el coseno de una señal de entrada escalar."),
-            ("fr", "Produit le cosinus d'un signal d'entrée scalaire."),
+            ("fr", "Produit le cosinus d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の余弦を出力します。"),
             ("ko", "스칼라 입력 신호의 코사인 값을 출력합니다."),
         ]),
@@ -4701,7 +4707,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Outputs the current simulation time step.",
         HashMap::from([
             ("en", "Outputs the current simulation time step."),
-            ("zh", "输出当前仿真时间步长。"),
+            ("zh", "输出当前模拟时间步长。"),
             ("de", "Gibt den aktuellen Simulationszeitschritt aus."),
             ("es", "Emite el paso de tiempo actual de la simulación."),
             ("fr", "Produit le pas de temps actuel de la simulation."),
@@ -4713,10 +4719,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Outputs the current simulation time.",
         HashMap::from([
             ("en", "Outputs the current simulation time."),
-            ("zh", "输出当前仿真时间。"),
+            ("zh", "输出当前模拟时间。"),
             ("de", "Gibt die aktuelle Simulationszeit aus."),
-            ("es", "Salta el tiempo de simulación actual."),
-            ("fr", "Fournit l'heure de simulation actuelle."),
+            ("es", "Emite el tiempo de simulación actual."),
+            ("fr", "Fournit le temps de simulation actuel."),
             ("ja", "現在のシミュレーション時刻を出力します。"),
             ("ko", "현재 시뮬레이션 시간을 출력합니다."),
         ]),
@@ -4736,9 +4742,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit l'exponentielle d'un signal d'entrée scalaire.",
+                "Produit l’exponentielle d’un signal d’entrée scalaire.",
             ),
-            ("ja", "スカラー入力信号の指数を出力します。"),
+            ("ja", "スカラー入力信号の指数関数を出力します。"),
             ("ko", "스칼라 입력 신호의 지수 값을 출력합니다."),
         ]),
     );
@@ -4760,7 +4766,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit le cosinus hyperbolique d'un signal d'entrée scalaire.",
+                "Produit le cosinus hyperbolique d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の双曲線余弦を出力します。"),
             ("ko", "스칼라 입력 신호의 쌍곡선 코사인 값을 출력합니다."),
@@ -4784,7 +4790,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit le sinus hyperbolique d'un signal d'entrée scalaire.",
+                "Produit le sinus hyperbolique d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の双曲線正弦を出力します。"),
             ("ko", "스칼라 입력 신호의 쌍곡선 사인 값을 출력합니다."),
@@ -4808,7 +4814,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit la tangente hyperbolique d'un signal d'entrée scalaire.",
+                "Produit la tangente hyperbolique d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の双曲線正接を出力します。"),
             ("ko", "스칼라 입력 신호의 쌍곡선 탄젠트 값을 출력합니다."),
@@ -4824,7 +4830,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Gibt den Arkuskosinus eines skalaren Eingangssignals aus.",
             ),
             ("es", "Emite el arcocoseno de una señal de entrada escalar."),
-            ("fr", "Produit l'arc cosinus d'un signal d'entrée scalaire."),
+            ("fr", "Produit l’arc cosinus d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の逆余弦を出力します。"),
             ("ko", "스칼라 입력 신호의 아크코사인 값을 출력합니다."),
         ]),
@@ -4839,7 +4845,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Gibt den Arkussinus eines skalaren Eingangssignals aus.",
             ),
             ("es", "Emite el arcoseno de una señal de entrada escalar."),
-            ("fr", "Produit l'arc sinus d'un signal d'entrée scalaire."),
+            ("fr", "Produit l’arc sinus d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の逆正弦を出力します。"),
             ("ko", "스칼라 입력 신호의 아크사인 값을 출력합니다."),
         ]),
@@ -4862,7 +4868,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit l'arc tangente d'un signal d'entrée scalaire.",
+                "Produit l’arc tangente d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の逆正接を出力します。"),
             ("ko", "스칼라 입력 신호의 아크탄젠트 값을 출력합니다."),
@@ -4879,11 +4885,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Salta el máximo de todas las señales de entrada conectadas.",
+                "Emite el máximo de todas las señales de entrada conectadas.",
             ),
             (
                 "fr",
-                "Fournit le maximum de tous les signaux d'entrée connectés.",
+                "Fournit le maximum de tous les signaux d’entrée connectés.",
             ),
             ("ja", "接続されたすべての入力信号の最大値を出力します。"),
             ("ko", "연결된 모든 입력 신호의 최댓값을 출력합니다."),
@@ -4900,11 +4906,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Salta el mínimo de todas las señales de entrada conectadas.",
+                "Emite el mínimo de todas las señales de entrada conectadas.",
             ),
             (
                 "fr",
-                "Fournit le minimum de tous les signaux d'entrée connectés.",
+                "Fournit le minimum de tous les signaux d’entrée connectés.",
             ),
             ("ja", "接続されたすべての入力信号の最小値を出力します。"),
             ("ko", "연결된 모든 입력 신호의 최솟값을 출력합니다."),
@@ -4928,7 +4934,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit le logarithme naturel d'un signal d'entrée scalaire.",
+                "Produit le logarithme naturel d’un signal d’entrée scalaire.",
             ),
             ("ja", "スカラー入力信号の自然対数を出力します。"),
             ("ko", "스칼라 입력 신호의 자연로그를 출력합니다."),
@@ -4944,7 +4950,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "Gibt das Vorzeichen eines skalaren Eingangssignals aus.",
             ),
             ("es", "Emite el signo de una señal de entrada escalar."),
-            ("fr", "Produit le signe d'un signal d'entrée scalaire."),
+            ("fr", "Produit le signe d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の符号を出力します。"),
             ("ko", "스칼라 입력 신호의 부호를 출력합니다."),
         ]),
@@ -4956,7 +4962,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出标量输入信号的正弦值。"),
             ("de", "Gibt den Sinus eines skalaren Eingangssignals aus."),
             ("es", "Emite el seno de una señal de entrada escalar."),
-            ("fr", "Produit le sinus d'un signal d'entrée scalaire."),
+            ("fr", "Produit le sinus d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の正弦を出力します。"),
             ("ko", "스칼라 입력 신호의 사인 값을 출력합니다."),
         ]),
@@ -4968,7 +4974,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出标量输入信号的平方。"),
             ("de", "Gibt das Quadrat eines skalaren Eingangssignals aus."),
             ("es", "Emite el cuadrado de una señal de entrada escalar."),
-            ("fr", "Produit le carré d'un signal d'entrée scalaire."),
+            ("fr", "Produit le carré d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の二乗を出力します。"),
             ("ko", "스칼라 입력 신호의 제곱을 출력합니다."),
         ]),
@@ -4979,8 +4985,8 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Outputs the square root of a scalar input."),
             ("zh", "输出标量输入的平方根。"),
             ("de", "Gibt die Quadratwurzel eines skalaren Eingangs aus."),
-            ("es", "Salta la raíz cuadrada de una entrada escalar."),
-            ("fr", "Fournit la racine carrée d'une entrée scalaire."),
+            ("es", "Emite la raíz cuadrada de una entrada escalar."),
+            ("fr", "Fournit la racine carrée d’une entrée scalaire."),
             ("ja", "スカラー入力の平方根を出力します。"),
             ("ko", "스칼라 입력의 제곱근을 출력합니다."),
         ]),
@@ -4992,7 +4998,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "输出标量输入信号的正切值。"),
             ("de", "Gibt den Tangens eines skalaren Eingangssignals aus."),
             ("es", "Emite la tangente de una señal de entrada escalar."),
-            ("fr", "Produit la tangente d'un signal d'entrée scalaire."),
+            ("fr", "Produit la tangente d’un signal d’entrée scalaire."),
             ("ja", "スカラー入力信号の正接を出力します。"),
             ("ko", "스칼라 입력 신호의 탄젠트 값을 출력합니다."),
         ]),
@@ -5015,7 +5021,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Produit l'arc tangente à deux arguments de deux entrées scalaires.",
+                "Produit l’arc tangente à deux arguments de deux entrées scalaires.",
             ),
             ("ja", "2つのスカラー入力の2引数逆正接を出力します。"),
             ("ko", "두 스칼라 입력의 2인수 아크탄젠트를 출력합니다."),
@@ -5032,7 +5038,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Salta verdadero solo cuando ambas entradas escalares son verdaderas.",
+                "Emite verdadero solo cuando ambas entradas escalares son verdaderas.",
             ),
             (
                 "fr",
@@ -5056,7 +5062,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Salta verdadero cuando al menos una entrada escalar es verdadera.",
+                "Emite verdadero cuando al menos una entrada escalar es verdadera.",
             ),
             (
                 "fr",
@@ -5076,7 +5082,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "仅当两个标量输入中恰有一个为真时输出真。"),
             ("de", "Gibt wahr aus, wenn genau einer der beiden skalaren Eingänge wahr ist."),
             ("es", "Emite verdadero cuando exactamente una de las dos entradas escalares es verdadera."),
-            ("fr", "Produit vrai lorsqu'exactement une des deux entrées scalaires est vraie."),
+            ("fr", "Produit vrai lorsqu’exactement une des deux entrées scalaires est vraie."),
             ("ja", "2つのスカラー入力のうちちょうど1つが真のとき真を出力します。"),
             ("ko", "두 스칼라 입력 중 정확히 하나만 참일 때 참을 출력합니다."),
         ]),
@@ -5155,7 +5161,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "es",
-                "Salta cero para entradas dentro de la zona muerta y deja pasar las demás.",
+                "Emite cero para entradas dentro de la zona muerta y deja pasar las demás.",
             ),
             (
                 "fr",
@@ -5261,7 +5267,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Plain row-wise CSV"),
             ("zh", "普通按行CSV"),
             ("de", "Einfaches zeilenweises CSV"),
-            ("es", "CSV filar simple"),
+            ("es", "CSV simple por filas"),
             ("fr", "CSV simple par lignes"),
             ("ja", "単純行方向CSV"),
             ("ko", "일반 행방향 CSV"),
@@ -5308,10 +5314,10 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Precharge pressure"),
             ("zh", "预充压力"),
-            ("de", "Vorladedruck"),
+            ("de", "Vorspanndruck"),
             ("es", "Presión de precarga"),
             ("fr", "Pression de précharge"),
-            ("ja", "予圧圧力"),
+            ("ja", "封入圧力"),
             ("ko", "예비 충전 압력"),
         ]),
     );
@@ -5382,7 +5388,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
                 "en",
                 "Raises the first scalar input to the power of the second.",
             ),
-            ("zh", "计算第一个标量输入的第二个标量输入次幂。"),
+            ("zh", "计算以第一个标量输入为底、第二个标量输入为指数的幂。"),
             (
                 "de",
                 "Potenziert den ersten skalaren Eingang mit dem zweiten.",
@@ -5393,7 +5399,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Éleve la première entrée scalaire à la puissance de la seconde.",
+                "Élève la première entrée scalaire à la puissance de la seconde.",
             ),
             ("ja", "最初のスカラー入力を2番目の入力でべき乗します。"),
             (
@@ -5410,7 +5416,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Rechteckiges gleitendes Fenster"),
             ("es", "Ventana deslizante rectangular"),
             ("fr", "Fenêtre glissante rectangulaire"),
-            ("ja", "長方形スライディングウィンドウ"),
+            ("ja", "矩形スライディングウィンドウ"),
             ("ko", "직사각형 슬라이딩 창"),
         ]),
     );
@@ -5506,7 +5512,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("de", "Blenden-Koeffizient"),
             ("es", "Coeficiente de restricción"),
             ("fr", "Coefficient de restriction"),
-            ("ja", "制限器係数"),
+            ("ja", "絞り係数"),
             ("ko", "제한기 계수"),
         ]),
     );
@@ -5564,7 +5570,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Arrondit un signal d'entrée scalaire à l'entier inférieur.",
+                "Arrondit un signal d’entrée scalaire à l’entier inférieur.",
             ),
             ("ja", "スカラー入力信号を最も近い整数に切り捨てます。"),
             ("ko", "스칼라 입력 신호를 가장 가까운 정수로 내림합니다."),
@@ -5585,7 +5591,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Arrondit un signal d'entrée scalaire à l'entier le plus proche.",
+                "Arrondit un signal d’entrée scalaire à l’entier le plus proche.",
             ),
             ("ja", "スカラー入力信号を最も近い整数に丸めます。"),
             ("ko", "스칼라 입력 신호를 가장 가까운 정수로 반올림합니다."),
@@ -5609,7 +5615,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Arrondit un signal d'entrée scalaire à l'entier supérieur.",
+                "Arrondit un signal d’entrée scalaire à l’entier supérieur.",
             ),
             ("ja", "スカラー入力信号を最も近い整数に切り上げます。"),
             ("ko", "스칼라 입력 신호를 가장 가까운 정수로 올림합니다."),
@@ -5622,7 +5628,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "根据标量事件输入将Petri网令牌路由到两个分支之一。"),
             ("de", "Leitet ein Petrinetz-Token abhängig von skalaren Ereigniseingängen an einen von zwei Zweigen."),
             ("es", "Dirige un token de red de Petri a una de dos ramas según las entradas de eventos escalares."),
-            ("fr", "Achemine un jeton de réseau de Petri vers l'une des deux branches selon des entrées d'événement scalaires."),
+            ("fr", "Achemine un jeton de réseau de Petri vers l’une des deux branches selon des entrées d’événement scalaires."),
             ("ja", "スカラーイベント入力に応じてペトリネットトークンを2つの分岐のいずれかに送ります。"),
             ("ko", "스칼라 이벤트 입력에 따라 페트리 넷 토큰을 두 분기 중 하나로 전달합니다."),
         ]),
@@ -5645,7 +5651,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Sélectionne l'une des quatre entrées scalaires à l'aide d'un signal de sélection.",
+                "Sélectionne l’une des quatre entrées scalaires à l’aide d’un signal de sélection.",
             ),
             ("ja", "選択信号に従って4つのスカラー入力から1つを選びます。"),
             (
@@ -5672,7 +5678,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Sélectionne l'une des trois entrées scalaires à l'aide d'un signal de sélection.",
+                "Sélectionne l’une des trois entrées scalaires à l’aide d’un signal de sélection.",
             ),
             ("ja", "選択信号に従って3つのスカラー入力から1つを選びます。"),
             (
@@ -5699,7 +5705,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Sélectionne l'une des deux entrées scalaires à l'aide d'un signal de sélection.",
+                "Sélectionne l’une des deux entrées scalaires à l’aide d’un signal de sélection.",
             ),
             ("ja", "選択信号に従って2つのスカラー入力から1つを選びます。"),
             (
@@ -5787,7 +5793,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "采样周期"),
             ("de", "Abtastperiode"),
             ("es", "Período de muestreo"),
-            ("fr", "Période d'échantillonnage"),
+            ("fr", "Période d’échantillonnage"),
             ("ja", "サンプリング周期"),
             ("ko", "샘플링 주기"),
         ]),
@@ -5798,8 +5804,8 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "Samples a scalar input signal at a configured sampling period and holds the value."),
             ("zh", "按配置的采样周期对标量输入信号采样并保持。"),
             ("de", "Tastet ein skalares Eingangssignal mit konfigurierter Abtastperiode ab und hält den Wert."),
-            ("es", "Muestrea una señal de entrada escalar con un período configurado y mantiene el valor."),
-            ("fr", "Échantillonne un signal d'entrée scalaire à une période configurée et maintient la valeur."),
+            ("es", "Muestrea una señal de entrada escalar con un período de muestreo configurado y mantiene el valor."),
+            ("fr", "Échantillonne un signal d’entrée scalaire à une période configurée et maintient la valeur."),
             ("ja", "設定されたサンプリング周期でスカラー入力をサンプルし保持します。"),
             ("ko", "설정된 샘플링 주기로 스칼라 입력 신호를 샘플링하고 값을 유지합니다."),
         ]),
@@ -5905,7 +5911,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         HashMap::from([
             ("en", "Speed reference"),
             ("zh", "速度参考"),
-            ("de", "Sollwert"),
+            ("de", "Drehzahlsollwert"),
             ("es", "Referencia de velocidad"),
             ("fr", "Consigne de vitesse"),
             ("ja", "速度指令"),
@@ -5967,7 +5973,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "标准差"),
             ("de", "Standardabweichung"),
             ("es", "Desviación estándar"),
-            ("fr", "Écart type"),
+            ("fr", "Écart-type"),
             ("ja", "標準偏差"),
             ("ko", "표준 편차"),
         ]),
@@ -6024,7 +6030,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Step height",
         HashMap::from([
             ("en", "Step height"),
-            ("zh", "步高"),
+            ("zh", "阶梯高度"),
             ("de", "Stufenhöhe"),
             ("es", "Altura del escalón"),
             ("fr", "Hauteur de marche"),
@@ -6051,9 +6057,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "阶跃时间"),
             ("de", "Zeitpunkt der Stufe"),
             ("es", "Tiempo del escalón"),
-            ("fr", "Instant du marche"),
+            ("fr", "Instant de la marche"),
             ("ja", "ステップ時刻"),
-            ("ko", "계단 시각"),
+            ("ko", "스텝 시각"),
         ]),
     );
     translation_map.set_translation_key(
@@ -6075,7 +6081,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "停止消息"),
             ("de", "Stoppmeldung"),
             ("es", "Mensaje de detención"),
-            ("fr", "Message d'arrêt"),
+            ("fr", "Message d’arrêt"),
             ("ja", "停止メッセージ"),
             ("ko", "중지 메시지"),
         ]),
@@ -6108,12 +6114,12 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Stops the simulation when the input satisfies the selected comparison with the threshold.",
         HashMap::from([
             ("en", "Stops the simulation when the input satisfies the selected comparison with the threshold."),
-            ("zh", "当输入值满足与阈值的所选比较条件时，停止仿真。"),
+            ("zh", "当输入值满足与阈值的所选比较条件时，停止模拟。"),
             ("de", "Beendet die Simulation, wenn der Eingangswert die gewählte Vergleichsbedingung zum Schwellenwert erfüllt."),
             ("es", "Detiene la simulación cuando la entrada cumple la condición de comparación seleccionada con el umbral."),
-            ("fr", "Arrête la simulation lorsque l'entrée satisfait la condition de comparaison choisie avec le seuil."),
-            ("ja", "入力値がしきい値との選択された比較条件を満たすと、シミュレーションを停止する。"),
-            ("ko", "입력값이 임계값과의 선택된 비교 조건을 만족하면 시뮬레이션을 중지한다."),
+            ("fr", "Arrête la simulation lorsque l’entrée satisfait la condition de comparaison choisie avec le seuil."),
+            ("ja", "入力値がしきい値に対して選択された比較条件を満たすと、シミュレーションを停止します。"),
+            ("ko", "입력값이 임계값과 선택한 비교 조건을 만족하면 시뮬레이션을 중지합니다."),
         ]),
     );
     translation_map.set_translation_key(
@@ -6132,7 +6138,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         "Subtract inputs",
         HashMap::from([
             ("en", "Subtract inputs"),
-            ("zh", "相减输入"),
+            ("zh", "减法输入"),
             ("de", "Subtraktionseingänge"),
             ("es", "Entradas de sustracción"),
             ("fr", "Entrées de soustraction"),
@@ -6159,7 +6165,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "对所有连接的输入信号求和。"),
             ("de", "Summiert alle angeschlossenen Eingangssignale."),
             ("es", "Suma todas las señales de entrada conectadas."),
-            ("fr", "Additionne tous les signaux d'entrée connectés."),
+            ("fr", "Additionne tous les signaux d’entrée connectés."),
             ("ja", "接続されたすべての入力信号を合計します。"),
             ("ko", "연결된 모든 입력 신호의 합을 구합니다."),
         ]),
@@ -6171,7 +6177,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "供油口"),
             ("de", "Versorgungsanschluss"),
             ("es", "Puerto de suministro"),
-            ("fr", "Orifice d'alimentation"),
+            ("fr", "Orifice d’alimentation"),
             ("ja", "供給ポート"),
             ("ko", "공급 포트"),
         ]),
@@ -6242,7 +6248,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ),
             (
                 "fr",
-                "Termine un jeton de réseau de Petri lorsque l'entrée d'événement se déclenche.",
+                "Termine un jeton de réseau de Petri lorsque l’entrée d’événement se déclenche.",
             ),
             (
                 "ja",
@@ -6260,9 +6266,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("en", "The electric reference potential."),
             ("zh", "电气参考电位。"),
             ("de", "Das elektrische Bezugspotenzial."),
-            ("es", "La referencia de potencial eléctrico."),
+            ("es", "El potencial eléctrico de referencia."),
             ("fr", "Le potentiel de référence électrique."),
-            ("ja", "電気参照電位。"),
+            ("ja", "電気的基準電位。"),
             ("ko", "전기 기준 전위."),
         ]),
     );
@@ -6369,7 +6375,7 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("zh", "当事件输入触发时在两个状态之间传递Petri网令牌。"),
             ("de", "Überträgt ein Petrinetz-Token zwischen zwei Zuständen, wenn der Ereigniseingang auslöst."),
             ("es", "Transfiere un token de red de Petri entre dos estados cuando se dispara la entrada de evento."),
-            ("fr", "Transfère un jeton de réseau de Petri entre deux états lorsque l'entrée d'événement se déclenche."),
+            ("fr", "Transfère un jeton de réseau de Petri entre deux états lorsque l’entrée d’événement se déclenche."),
             ("ja", "イベント入力がトリガされると2つの状態間でペトリネットトークンを転送します。"),
             ("ko", "이벤트 입력이 트리거될 때 두 상태 간에 페트리 넷 토큰을 전달합니다."),
         ]),

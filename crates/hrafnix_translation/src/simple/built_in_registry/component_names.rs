@@ -161,7 +161,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Máquina de CA"),
             ("fr", "Machine à courant alternatif"),
             ("ja", "交流機"),
-            ("ko", "교류 전동기"),
+            ("ko", "교류기"),
         ]),
     );
     translation_map.set_translation_key(
@@ -183,7 +183,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "动作状态"),
             ("de", "Aktionszustand"),
             ("es", "Estado de acción"),
-            ("fr", "État d'action"),
+            ("fr", "État d’action"),
             ("ja", "アクション状態"),
             ("ko", "동작 상태"),
         ]),
@@ -231,7 +231,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "角度传感器"),
             ("de", "Winkelsensor"),
             ("es", "Sensor de ángulo"),
-            ("fr", "Capteur d'angle"),
+            ("fr", "Capteur d’angle"),
             ("ja", "角度センサー"),
             ("ko", "각도 센서"),
         ]),
@@ -243,9 +243,9 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "角度源"),
             ("de", "Winkelquelle"),
             ("es", "Fuente de ángulo"),
-            ("fr", "Source d'angle"),
+            ("fr", "Source d’angle"),
             ("ja", "角度源"),
-            ("ko", "각도 원천"),
+            ("ko", "각도원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -269,7 +269,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de velocidad angular"),
             ("fr", "Source de vitesse angulaire"),
             ("ja", "角速度源"),
-            ("ko", "각속도 원천"),
+            ("ko", "각속도원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -315,7 +315,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "滚珠丝杠"),
             ("de", "Kugelumlaufspindel"),
             ("es", "Husillo de bolas"),
-            ("fr", "Sillet à billes"),
+            ("fr", "Vis à billes"),
             ("ja", "ボールねじ"),
             ("ko", "볼 스크루"),
         ]),
@@ -386,8 +386,8 @@ pub(super) fn add_component_names_translation_map(
             ("en", "Check valve"),
             ("zh", "单向阀"),
             ("de", "Rückschlagventil"),
-            ("es", "Válvula de retención"),
-            ("fr", "Clapet de retenue"),
+            ("es", "Válvula antirretorno"),
+            ("fr", "Clapet anti-retour"),
             ("ja", "逆止弁"),
             ("ko", "체크 밸브"),
         ]),
@@ -461,7 +461,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de corriente"),
             ("fr", "Source de courant"),
             ("ja", "電流源"),
-            ("ko", "전류 원천"),
+            ("ko", "전류원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -470,7 +470,7 @@ pub(super) fn add_component_names_translation_map(
             ("en", "Cylinder"),
             ("zh", "液压缸"),
             ("de", "Hydraulikzylinder"),
-            ("es", "Cilindro hidráulico"),
+            ("es", "Cilindro"),
             ("fr", "Vérin hydraulique"),
             ("ja", "油圧シリンダ"),
             ("ko", "유압 실린더"),
@@ -567,7 +567,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "能量流传感器"),
             ("de", "Energieflusssensor"),
             ("es", "Sensor de flujo de energía"),
-            ("fr", "Capteur de flux d'énergie"),
+            ("fr", "Capteur de flux d’énergie"),
             ("ja", "エネルギー流センサー"),
             ("ko", "에너지 흐름 센서"),
         ]),
@@ -600,7 +600,7 @@ pub(super) fn add_component_names_translation_map(
         "Final transition",
         HashMap::from([
             ("en", "Final transition"),
-            ("zh", "终止转换"),
+            ("zh", "终止变迁"),
             ("de", "Endübergang"),
             ("es", "Transición final"),
             ("fr", "Transition finale"),
@@ -626,9 +626,9 @@ pub(super) fn add_component_names_translation_map(
             ("en", "First-order low-pass filter"),
             ("zh", "一阶低通滤波器"),
             ("de", "Tiefpass erster Ordnung"),
-            ("es", "Filtro pasa bajos de primer orden"),
+            ("es", "Filtro paso bajo de primer orden"),
             ("fr", "Filtre passe-bas du premier ordre"),
-            ("ja", "一次ローパスフィルタ"),
+            ("ja", "1次ローパスフィルタ"),
             ("ko", "1차 저역 통과 필터"),
         ]),
     );
@@ -640,7 +640,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Transferfunktion erster Ordnung"),
             ("es", "Función de transferencia de primer orden"),
             ("fr", "Fonction de transfert du premier ordre"),
-            ("ja", "一次伝達関数"),
+            ("ja", "1次伝達関数"),
             ("ko", "1차 전달함수"),
         ]),
     );
@@ -664,7 +664,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Motor mit fester Verdrängung"),
             ("es", "Motor de desplazamiento fijo"),
             ("fr", "Moteur à cylindrée fixe"),
-            ("ja", "固定変位モータ"),
+            ("ja", "固定容量モータ"),
             ("ko", "고정 배량 모터"),
         ]),
     );
@@ -676,7 +676,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Pumpe mit fester Verdrängung"),
             ("es", "Bomba de desplazamiento fijo"),
             ("fr", "Pompe à cylindrée fixe"),
-            ("ja", "固定変位ポンプ"),
+            ("ja", "固定容量ポンプ"),
             ("ko", "고정 배량 펌프"),
         ]),
     );
@@ -713,7 +713,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de caudal"),
             ("fr", "Source de débit"),
             ("ja", "流量源"),
-            ("ko", "유량 원천"),
+            ("ko", "유량원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -737,7 +737,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de fuerza"),
             ("fr", "Source de force"),
             ("ja", "力源"),
-            ("ko", "힘 원천"),
+            ("ko", "힘 소스"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1036,7 +1036,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Verlustfreier Verbinder"),
             ("es", "Conector sin pérdidas"),
             ("fr", "Connecteur sans pertes"),
-            ("ja", "損失なしコネクタ"),
+            ("ja", "無損失コネクタ"),
             ("ko", "무손실 커넥터"),
         ]),
     );
@@ -1044,7 +1044,7 @@ pub(super) fn add_component_names_translation_map(
         "Mass",
         HashMap::from([
             ("en", "Mass"),
-            ("zh", "质量"),
+            ("zh", "质量块"),
             ("de", "Masse"),
             ("es", "Masa"),
             ("fr", "Masse"),
@@ -1073,7 +1073,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de flujo másico"),
             ("fr", "Source de débit massique"),
             ("ja", "質量流量源"),
-            ("ko", "질량 유량 원천"),
+            ("ko", "질량 유량원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1155,7 +1155,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "多端口动作状态"),
             ("de", "Mehrport-Aktionszustand"),
             ("es", "Estado de acción multipuerto"),
-            ("fr", "État d'action multiport"),
+            ("fr", "État d’action multiport"),
             ("ja", "マルチポートアクション状態"),
             ("ko", "다중 포트 동작 상태"),
         ]),
@@ -1310,7 +1310,7 @@ pub(super) fn add_component_names_translation_map(
             ("en", "Not"),
             ("zh", "非"),
             ("de", "Nicht"),
-            ("es", "NO"),
+            ("es", "No"),
             ("fr", "Non"),
             ("ja", "NOT"),
             ("ko", "NOT"),
@@ -1347,7 +1347,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "平衡阀"),
             ("de", "Senkbremsventil"),
             ("es", "Válvula de contrabalance"),
-            ("fr", "Valve d'équilibrage"),
+            ("fr", "Valve d’équilibrage"),
             ("ja", "カウンタバランス弁"),
             ("ko", "오버센터 밸브"),
         ]),
@@ -1372,7 +1372,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "PID-Regler"),
             ("es", "Controlador PID"),
             ("fr", "Régulateur PID"),
-            ("ja", "PID控制器"),
+            ("ja", "PID制御器"),
             ("ko", "PID 제어기"),
         ]),
     );
@@ -1541,7 +1541,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de presión"),
             ("fr", "Source de pression"),
             ("ja", "圧力源"),
-            ("ko", "압력 원천"),
+            ("ko", "압력원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1565,7 +1565,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de presión-temperatura"),
             ("fr", "Source pression-température"),
             ("ja", "圧力・温度源"),
-            ("ko", "압력·온도 원천"),
+            ("ko", "압력·온도원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1645,8 +1645,8 @@ pub(super) fn add_component_names_translation_map(
         HashMap::from([
             ("en", "Rate limiter"),
             ("zh", "速率限制器"),
-            ("de", "Begrenzer"),
-            ("es", "Limitador de velocidad"),
+            ("de", "Steigungsbegrenzer"),
+            ("es", "Limitador de tasa de cambio"),
             ("fr", "Limiteur de pente"),
             ("ja", "レートリミッタ"),
             ("ko", "레이트 리미터"),
@@ -1669,11 +1669,11 @@ pub(super) fn add_component_names_translation_map(
         HashMap::from([
             ("en", "Rotational inertia"),
             ("zh", "转动惯量"),
-            ("de", "Massenträgheit"),
+            ("de", "Drehträgheit"),
             ("es", "Inercia rotacional"),
             ("fr", "Inertie rotative"),
             ("ja", "回転慣性"),
-            ("ko", "관성 모멘트"),
+            ("ko", "회전 관성"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1695,7 +1695,7 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "带传动比的转动惯量"),
             ("de", "Drehträgheit mit Übersetzungsverhältnis"),
             ("es", "Inercia rotacional con relación de transmisión"),
-            ("fr", "Inertie rotative avec rapport d'engrenage"),
+            ("fr", "Inertie rotative avec rapport d’engrenage"),
             ("ja", "ギア比付き回転慣性"),
             ("ko", "기어비 부착 회전 관성"),
         ]),
@@ -1792,7 +1792,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Transferfunktion zweiter Ordnung"),
             ("es", "Función de transferencia de segundo orden"),
             ("fr", "Fonction de transfert du second ordre"),
-            ("ja", "二次伝達関数"),
+            ("ja", "2次伝達関数"),
             ("ko", "2차 전달함수"),
         ]),
     );
@@ -1836,12 +1836,12 @@ pub(super) fn add_component_names_translation_map(
         "Signal sink",
         HashMap::from([
             ("en", "Signal sink"),
-            ("zh", "信号槽"),
-            ("de", "Signal Senke"),
+            ("zh", "信号信宿"),
+            ("de", "Signalsenke"),
             ("es", "Sumidero de señal"),
             ("fr", "Puits de signal"),
-            ("ja", "シンク"),
-            ("ko", "싱크"),
+            ("ja", "信号シンク"),
+            ("ko", "신호 싱크"),
         ]),
     );
     translation_map.set_translation_key(
@@ -1896,7 +1896,7 @@ pub(super) fn add_component_names_translation_map(
         "Spring with slack",
         HashMap::from([
             ("en", "Spring with slack"),
-            ("zh", "带间隙弹簧"),
+            ("zh", "带松弛弹簧"),
             ("de", "Feder mit Spiel"),
             ("es", "Resorte con holgura"),
             ("fr", "Ressort avec jeu"),
@@ -1959,8 +1959,8 @@ pub(super) fn add_component_names_translation_map(
             ("zh", "稳态辨识器"),
             ("de", "Stationärzustands-Identifikator"),
             ("es", "Identificador de estado estacionario"),
-            ("fr", "Identificateur d'état permanent"),
-            ("ja", "定常状態識別子"),
+            ("fr", "Identificateur d’état permanent"),
+            ("ja", "定常状態判定器"),
             ("ko", "정상 상태 식별자"),
         ]),
     );
@@ -1969,9 +1969,9 @@ pub(super) fn add_component_names_translation_map(
         HashMap::from([
             ("en", "Step"),
             ("zh", "阶跃"),
-            ("de", "Stufe"),
+            ("de", "Sprung"),
             ("es", "Escalón"),
-            ("fr", "Marche"),
+            ("fr", "Échelon"),
             ("ja", "ステップ"),
             ("ko", "계단"),
         ]),
@@ -1992,7 +1992,7 @@ pub(super) fn add_component_names_translation_map(
         "Stop simulation",
         HashMap::from([
             ("en", "Stop simulation"),
-            ("zh", "停止仿真"),
+            ("zh", "停止模拟"),
             ("de", "Simulation beenden"),
             ("es", "Detener simulación"),
             ("fr", "Arrêter la simulation"),
@@ -2160,7 +2160,7 @@ pub(super) fn add_component_names_translation_map(
         "Transition edge",
         HashMap::from([
             ("en", "Transition edge"),
-            ("zh", "转换边"),
+            ("zh", "变迁边"),
             ("de", "Übergangskante"),
             ("es", "Arista de transición"),
             ("fr", "Transition"),
@@ -2260,7 +2260,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Motor mit variabler Verdrängung"),
             ("es", "Motor de desplazamiento variable"),
             ("fr", "Moteur à cylindrée variable"),
-            ("ja", "可変変位モータ"),
+            ("ja", "可変容量モータ"),
             ("ko", "가변 배량 모터"),
         ]),
     );
@@ -2272,7 +2272,7 @@ pub(super) fn add_component_names_translation_map(
             ("de", "Pumpe mit variabler Verdrängung"),
             ("es", "Bomba de desplazamiento variable"),
             ("fr", "Pompe à cylindrée variable"),
-            ("ja", "可変変位ポンプ"),
+            ("ja", "可変容量ポンプ"),
             ("ko", "가변 배량 펌프"),
         ]),
     );
@@ -2285,7 +2285,7 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de velocidad"),
             ("fr", "Source de vitesse"),
             ("ja", "速度源"),
-            ("ko", "속도 원천"),
+            ("ko", "속도원"),
         ]),
     );
     translation_map.set_translation_key(
@@ -2309,14 +2309,14 @@ pub(super) fn add_component_names_translation_map(
             ("es", "Fuente de tensión"),
             ("fr", "Source de tension"),
             ("ja", "電圧源"),
-            ("ko", "전압 원천"),
+            ("ko", "전압원"),
         ]),
     );
     translation_map.set_translation_key(
         "Volume",
         HashMap::from([
             ("en", "Volume"),
-            ("zh", "容积"),
+            ("zh", "容腔"),
             ("de", "Volumen"),
             ("es", "Volumen"),
             ("fr", "Volume"),

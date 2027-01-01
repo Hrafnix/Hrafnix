@@ -19,7 +19,7 @@ pub(super) fn add_palette_search_translation_map(translation_map: &mut SharedStr
         "palette_search_inverse_tangent",
         HashMap::from([
             ("en", "Inverse tangent"),
-            ("zh", "逆正切"),
+            ("zh", "反正切"),
             ("de", "Inverser Tangens"),
             ("es", "Tangente inversa"),
             ("fr", "Tangente inverse"),
