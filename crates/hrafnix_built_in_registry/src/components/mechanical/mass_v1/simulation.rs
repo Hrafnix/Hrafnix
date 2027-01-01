@@ -1,10 +1,10 @@
 //! TLM Q-type simulation implementation for `mechanical::mass` v1
 //! (based on Hopsan's `MechanicTranslationalMass`).
 
-use super::super::ensure_finite;
 use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_simulation_types::ensure_finite;
 use hrafnix_simulation_types::{
     ComponentPortBindings, PortData, PortHandle, QComponent, SimulationComponent, SimulationContext,
 };
@@ -76,7 +76,7 @@ impl QComponent for TranslatingMass {
         let f_a = z_a.mul_add(self.velocity.neg(), c_a);
         let f_b = z_b.mul_add(self.velocity, c_b);
         let net_force = f_a.sub(f_b);
-        ensure_finite(&[f_a, f_b, net_force])?;
+        ensure_finite(&[("a.force", f_a), ("b.force", f_b), ("net_force", net_force)])?;
 
         self.prev_net_force = net_force;
         ports.translational_mechanical_mut(port_a)?.force = f_a;
@@ -197,7 +197,14 @@ impl QComponent for TranslatingMass {
         let f_a = z_a.mul_add(v_a, c_a);
         let f_b = z_b.mul_add(v_new, c_b);
         let net_force = f_a.sub(f_b);
-        ensure_finite(&[effective_mass, v_new, x_new, f_a, f_b, net_force])?;
+        ensure_finite(&[
+            ("effective_mass", effective_mass),
+            ("velocity", v_new),
+            ("position", x_new),
+            ("a.force", f_a),
+            ("b.force", f_b),
+            ("net_force", net_force),
+        ])?;
 
         self.velocity = v_new;
         self.position = x_new;

@@ -757,6 +757,25 @@ impl<'a> PortData<'a> {
         }
     }
 
+    /// Writes a finite scalar signal value to `handle`, rejecting `NaN` and infinities.
+    ///
+    /// # Errors
+    ///
+    /// Returns a [`MessageCollector`] with `simulation_non_finite` if `value` is not finite,
+    /// or a port access diagnostic on invalid handle or node kind mismatch.
+    pub fn set_finite_signal_scalar(
+        &mut self,
+        handle: PortHandle,
+        value: f64,
+    ) -> Result<(), MessageCollector> {
+        if !value.is_finite() {
+            let port_name = self.single_binding(handle)?.key().as_str();
+            return ensure_finite(&[(port_name, value)]);
+        }
+        self.set_signal_scalar(handle, value)?;
+        Ok(())
+    }
+
     /// Reads a scalar signal value from `subport` of multiport `handle`.
     ///
     /// # Errors
@@ -1072,6 +1091,31 @@ const fn kind_mismatch(expected: NodeKind, actual: &NodeData) -> PortAccessError
     }
 }
 
+/// Rejects non-finite floating-point values (`NaN`, `+Inf`, `-Inf`) before publishing simulation
+/// state, reporting the offending value's name and non-finite representation.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] with `simulation_non_finite` (including `name` and `value`
+/// parameters) for the first entry in `values` that is not finite.
+pub fn ensure_finite(values: &[(&str, f64)]) -> Result<(), MessageCollector> {
+    for &(name, value) in values {
+        if !value.is_finite() {
+            return Err(MessageCollector::from(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "simulation_non_finite",
+                )
+                .with_param("name", name)
+                .with_param("value", value.to_string())
+                .build(),
+            ));
+        }
+    }
+    Ok(())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1355,5 +1399,71 @@ mod tests {
         assert_eq!(b_bindings.single_ports().len(), 2);
         assert!(b_bindings.single_ports()[0].is_connected());
         assert!(b_bindings.single_ports()[1].is_connected());
+    }
+
+    #[test]
+    fn ensure_finite_and_set_finite_signal_scalar_reject_non_finite_values() {
+        assert!(ensure_finite(&[]).is_ok());
+        assert!(ensure_finite(&[("zero", 0.0), ("neg", -42.5), ("max", f64::MAX)]).is_ok());
+
+        for (bad, expected_str) in [
+            (f64::NAN, "NaN"),
+            (f64::INFINITY, "inf"),
+            (f64::NEG_INFINITY, "-inf"),
+        ] {
+            let errors = ensure_finite(&[("ok", 1.0), ("velocity", bad)]).unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let data = errors.first().unwrap().translate_data();
+            assert_eq!(data.message_key(), "simulation_non_finite");
+            assert_eq!(
+                data.message_params()
+                    .get("name")
+                    .map(hrafnix_shareable_string::ShareableString::as_str),
+                Some("velocity")
+            );
+            assert_eq!(
+                data.message_params()
+                    .get("value")
+                    .map(hrafnix_shareable_string::ShareableString::as_str),
+                Some(expected_str)
+            );
+        }
+
+        let mut bindings = ComponentPortBindings::new();
+        let output = bindings.push_single_port(SinglePortBinding::new(
+            PortKey::new("output".into()).unwrap(),
+            NodeId::new(0),
+            PortType::Output(SignalKind::Scalar),
+            true,
+        ));
+        let mut nodes = [NodeData::SignalScalar(0.0)];
+        let mut ports = PortData::new(&bindings, &mut nodes);
+
+        ports.set_finite_signal_scalar(output, 42.5).unwrap();
+        assert_eq!(ports.signal_scalar(output).unwrap(), 42.5);
+
+        for (bad, expected_str) in [
+            (f64::NAN, "NaN"),
+            (f64::INFINITY, "inf"),
+            (f64::NEG_INFINITY, "-inf"),
+        ] {
+            let errors = ports.set_finite_signal_scalar(output, bad).unwrap_err();
+            assert_eq!(errors.len(), 1);
+            let data = errors.first().unwrap().translate_data();
+            assert_eq!(data.message_key(), "simulation_non_finite");
+            assert_eq!(
+                data.message_params()
+                    .get("name")
+                    .map(hrafnix_shareable_string::ShareableString::as_str),
+                Some("output")
+            );
+            assert_eq!(
+                data.message_params()
+                    .get("value")
+                    .map(hrafnix_shareable_string::ShareableString::as_str),
+                Some(expected_str)
+            );
+            assert_eq!(ports.signal_scalar(output).unwrap(), 42.5);
+        }
     }
 }

@@ -88,6 +88,57 @@ pub(crate) fn extract_number(
     }
 }
 
+/// Extracts an evaluated boolean parameter from `parameters`.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if `key` is missing or not a boolean.
+pub(crate) fn extract_bool(
+    parameters: &ParameterObjectComputedData,
+    key: &str,
+) -> Result<bool, MessageCollector> {
+    use hrafnix_expression_engine::prelude::ComputedItem;
+
+    let Some(item) = parameters.get(key) else {
+        let mut errors = MessageCollector::new();
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_parameter_missing",
+            )
+            .with_object_path(Path::new(key))
+            .build(),
+        );
+        return Err(errors);
+    };
+
+    match item {
+        ComputedItem::Boolean(value) => Ok(*value),
+        ComputedItem::Integer(_)
+        | ComputedItem::Float(_)
+        | ComputedItem::FloatWithUnit { .. }
+        | ComputedItem::String(_)
+        | ComputedItem::Identifier(_)
+        | ComputedItem::Path(_)
+        | ComputedItem::Table(_)
+        | ComputedItem::TableWithUnits(_)
+        | ComputedItem::Unit(_) => {
+            let mut errors = MessageCollector::new();
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "built_in_registry_parameter_invalid_type",
+                )
+                .with_object_path(Path::new(key))
+                .build(),
+            );
+            Err(errors)
+        }
+    }
+}
+
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,
@@ -963,6 +1014,46 @@ mod tests {
         assert_eq!(
             errors.first().unwrap().translate_data().message_key(),
             "built_in_registry_simulation_not_implemented"
+        );
+    }
+
+    #[test]
+    #[allow(clippy::unwrap_used)]
+    fn extract_bool_handles_valid_missing_and_wrong_type() {
+        use hrafnix_datastore::frozen::ParameterObjectFrozen;
+        use hrafnix_datastore::{const_boolean, const_item, const_number};
+        use hrafnix_expression_engine::prelude::{ExpressionEngine, ParameterObjectInputData};
+
+        let params_def = hrafnix_datastore::const_parameter_object!([
+            (
+                "p_enabled",
+                const_item!(boolean = const_boolean!("Enabled", default = true)),
+            ),
+            (
+                "p_gain",
+                const_item!(number = const_number!("Gain", default = "1.0")),
+            ),
+        ]);
+        let engine = ExpressionEngine::new();
+        let frozen = ParameterObjectFrozen::new(params_def.into_definition());
+        let (computed, messages) =
+            engine.evaluate_parameters(&ParameterObjectInputData::new(&frozen));
+        assert!(messages.is_empty(), "{messages:?}");
+
+        assert!(extract_bool(&computed, "p_enabled").unwrap());
+
+        let missing = extract_bool(&computed, "p_missing").unwrap_err();
+        assert_eq!(missing.len(), 1);
+        assert_eq!(
+            missing.first().unwrap().translate_data().message_key(),
+            "built_in_registry_parameter_missing"
+        );
+
+        let wrong_type = extract_bool(&computed, "p_gain").unwrap_err();
+        assert_eq!(wrong_type.len(), 1);
+        assert_eq!(
+            wrong_type.first().unwrap().translate_data().message_key(),
+            "built_in_registry_parameter_invalid_type"
         );
     }
 }

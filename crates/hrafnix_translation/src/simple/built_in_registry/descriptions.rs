@@ -3513,6 +3513,30 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
+        "Logical high",
+        HashMap::from([
+            ("en", "Logical high"),
+            ("zh", "逻辑高电平"),
+            ("de", "Hoher Logikpegel"),
+            ("es", "Nivel lógico alto"),
+            ("fr", "Niveau logique haut"),
+            ("ja", "論理ハイ"),
+            ("ko", "논리 하이"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "Logical low",
+        HashMap::from([
+            ("en", "Logical low"),
+            ("zh", "逻辑低电平"),
+            ("de", "Niedriger Logikpegel"),
+            ("es", "Nivel lógico bajo"),
+            ("fr", "Niveau logique bas"),
+            ("ja", "論理ロー"),
+            ("ko", "논리 로우"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Logical threshold",
         HashMap::from([
             ("en", "Logical threshold"),

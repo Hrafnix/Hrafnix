@@ -6,7 +6,7 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 401] = [
+const TRANSLATION_KEYS: [&str; 406] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -50,6 +50,9 @@ const TRANSLATION_KEYS: [&str; 401] = [
     "built_in_registry_minimum_angle_exceeds_maximum_angle",
     "built_in_registry_minimum_position_exceeds_maximum_position",
     "built_in_registry_lower_threshold_exceeds_upper_threshold",
+    "built_in_registry_logical_low_not_less_than_logical_high",
+    "built_in_registry_logical_low_not_less_than_threshold",
+    "built_in_registry_logical_threshold_not_less_than_logical_high",
     "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
     "built_in_registry_minimum_current_exceeds_maximum_current",
     "built_in_registry_transfer_function_zero_denominator",
@@ -376,6 +379,7 @@ const TRANSLATION_KEYS: [&str; 401] = [
     "simulation_config_non_finite",
     "simulation_config_too_many_steps",
     "simulation_config_unrepresentable_timestamps",
+    "simulation_divide_by_zero",
     "simulation_metrics_empty_series",
     "simulation_metrics_length_mismatch",
     "simulation_metrics_non_finite",
@@ -384,6 +388,7 @@ const TRANSLATION_KEYS: [&str; 401] = [
     "simulation_node_invalid_id",
     "simulation_node_kind_mismatch",
     "simulation_node_unknown_component",
+    "simulation_non_finite",
     "simulation_petri_net_node_invalid_causality",
     "simulation_port_invalid_handle",
     "simulation_port_invalid_subport",
@@ -410,7 +415,7 @@ const TRANSLATION_KEYS: [&str; 401] = [
     "simulation_zarr_store_open",
 ];
 
-const TRANSLATION_TEXTS: [&str; 642] = [
+const TRANSLATION_TEXTS: [&str; 644] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -727,6 +732,8 @@ const TRANSLATION_TEXTS: [&str; 642] = [
     "Load-sensing port",
     "Logged variables",
     "Logging interval",
+    "Logical high",
+    "Logical low",
     "Logical threshold",
     "Logs connected input signals to a file at the configured interval.",
     "Lookup table",

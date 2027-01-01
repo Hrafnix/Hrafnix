@@ -819,4 +819,52 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
             ),
         ]),
     );
+    translation_map.set_translation_key(
+        "simulation_divide_by_zero",
+        HashMap::from([
+            ("en", "Division by zero in signal divide component"),
+            ("zh", "信号除法组件中出现除以零错误"),
+            ("de", "Division durch null in der Signaldivisionskomponente"),
+            (
+                "es",
+                "División por cero en el componente de división de señal",
+            ),
+            (
+                "fr",
+                "Division par zéro dans le composant de division de signal",
+            ),
+            ("ja", "信号除算コンポーネントでゼロ除算が発生しました"),
+            (
+                "ko",
+                "신호 나눗셈 구성 요소에서 0으로 나누기가 발생했습니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "simulation_non_finite",
+        HashMap::from([
+            ("en", "Simulation value '%{name}' is not finite (%{value})"),
+            ("zh", "模拟值“%{name}”不是有限值（%{value}）"),
+            (
+                "de",
+                "Simulationswert '%{name}' ist nicht endlich (%{value})",
+            ),
+            (
+                "es",
+                "El valor de simulación «%{name}» no es finito (%{value})",
+            ),
+            (
+                "fr",
+                "La valeur de simulation « %{name} » n’est pas finie (%{value})",
+            ),
+            (
+                "ja",
+                "シミュレーション値「%{name}」は有限ではありません（%{value}）",
+            ),
+            (
+                "ko",
+                "시뮬레이션 값 '%{name}'이(가) 유한하지 않습니다(%{value})",
+            ),
+        ]),
+    );
 }

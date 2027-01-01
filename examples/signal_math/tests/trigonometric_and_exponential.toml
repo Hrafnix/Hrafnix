@@ -1,0 +1,31 @@
+file-version = "1"
+model = "trigonometric_and_exponential.hxm"
+signals = [
+    "unit_sin/output/value",
+    "unit_cos/output/value",
+    "tan_x/output/value",
+    "asin_x/output/value",
+    "acos_x/output/value",
+    "atan_x/output/value",
+    "atan2_xy/output/value",
+    "sinh_x/output/value",
+    "cosh_x/output/value",
+    "tanh_x/output/value",
+    "exp_x/output/value",
+    "log_x/output/value",
+    "log10_x/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "smaller_amplitude"
+
+[case.parameters]
+p_amplitude = 0.4

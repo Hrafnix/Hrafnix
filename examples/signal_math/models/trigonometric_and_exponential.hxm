@@ -1,0 +1,1764 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal trigonometric and exponential functions",
+      "description": "Exercises trigonometric, inverse trigonometric, hyperbolic, exponential, and logarithmic signal math components.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_amplitude",
+        "type": "number",
+        "description": "Amplitude of the bounded sine input",
+        "default": "0.75",
+        "constraint": {
+          "type": "range",
+          "min": 0.05,
+          "max": 0.95,
+          "min_inclusive": true,
+          "max_inclusive": true
+        }
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.5",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.01",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "acos_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "acos",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Arccosine",
+          "description": "Outputs the inverse cosine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 640,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "error",
+            "display_name": "Domain error",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "angle",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "gain",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Gain",
+          "description": "Multiplies a scalar input by a constant gain.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 320,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_gain",
+            "type": "number",
+            "definition": {
+              "description": "Gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.25"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "asin_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "asin",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Arcsine",
+          "description": "Outputs the inverse sine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 640,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "error",
+            "display_name": "Domain error",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "atan2_xy",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "atan2",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Two-argument arctangent",
+          "description": "Outputs the two-argument arctangent of two scalar inputs.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 640,
+          "y": 320
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "First input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Second input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "atan_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "atan",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Arctangent",
+          "description": "Outputs the inverse tangent of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 640,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "bounded_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "gain",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Gain",
+          "description": "Multiplies a scalar input by a constant gain.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 480,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_gain",
+            "type": "number",
+            "definition": {
+              "description": "Gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "clock",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "jk_latch",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "JK latch",
+          "description": "A JK latch with set and reset inputs and complementary outputs.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "j",
+            "display_name": "Set condition",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "k",
+            "display_name": "Reset condition",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "State",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "inverted_output",
+            "display_name": "Complementary state",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          },
+          {
+            "key": "p_logical_high",
+            "type": "number",
+            "definition": {
+              "description": "Logical high",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_logical_low",
+            "type": "number",
+            "definition": {
+              "description": "Logical low",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_logical_low < p_logical_high",
+            "message": "built_in_registry_logical_low_not_less_than_logical_high"
+          },
+          {
+            "expression": "p_logical_low < p_threshold",
+            "message": "built_in_registry_logical_low_not_less_than_threshold"
+          },
+          {
+            "expression": "p_threshold < p_logical_high",
+            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
+          }
+        ]
+      },
+      {
+        "id": "cosh_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "cosh",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Hyperbolic cosine",
+          "description": "Outputs the hyperbolic cosine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "exp_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "exp",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Exponential",
+          "description": "Outputs the exponential of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "log10_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "log10",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Base-10 logarithm",
+          "description": "Outputs the base-10 logarithm of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 400
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "error",
+            "display_name": "Domain error",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "log_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "log",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Natural logarithm",
+          "description": "Outputs the natural logarithm of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 320
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "error",
+            "display_name": "Domain error",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 20
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "one",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "cos",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Cosine",
+          "description": "Outputs the cosine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 80,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "positive_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "add",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Add",
+          "description": "Adds two scalar input signals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 560,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "sinh_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sinh",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Hyperbolic sine",
+          "description": "Outputs the hyperbolic sine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "step_count",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "counter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Counter",
+          "description": "Counts enabled rising and falling edges on the input signal until reset.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 240,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "reset",
+            "display_name": "Reset",
+            "type": "input",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_count_rising_edges",
+            "type": "boolean",
+            "definition": {
+              "description": "Count rising edges",
+              "default": "true",
+              "true_description": "True",
+              "false_description": "False"
+            },
+            "value": "true"
+          },
+          {
+            "key": "p_count_falling_edges",
+            "type": "boolean",
+            "definition": {
+              "description": "Count falling edges",
+              "default": "true",
+              "true_description": "True",
+              "false_description": "False"
+            },
+            "value": "true"
+          },
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Logical threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.5"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "tan_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "tan",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Tangent",
+          "description": "Outputs the tangent of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 640,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "tanh_x",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "tanh",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Hyperbolic tangent",
+          "description": "Outputs the hyperbolic tangent of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 760,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "unit_cos",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "cos",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Cosine",
+          "description": "Outputs the cosine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 400,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "unit_sin",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sin",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sine",
+          "description": "Outputs the sine of a scalar input signal.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 400,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "zero",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sum",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sum",
+          "description": "Sums all connected input signals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input-multi",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "angle",
+        "source_port": "output",
+        "destination_component": "unit_cos",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "angle",
+        "source_port": "output",
+        "destination_component": "unit_sin",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "acos_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "asin_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "atan_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "cosh_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "exp_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "positive_x",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "sinh_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "tan_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "bounded_x",
+        "source_port": "output",
+        "destination_component": "tanh_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "clock",
+        "source_port": "output",
+        "destination_component": "step_count",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "clock",
+        "destination_port": "j",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "clock",
+        "destination_port": "k",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "one",
+        "source_port": "output",
+        "destination_component": "positive_x",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "positive_x",
+        "source_port": "output",
+        "destination_component": "log10_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "positive_x",
+        "source_port": "output",
+        "destination_component": "log_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "step_count",
+        "source_port": "output",
+        "destination_component": "angle",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "unit_cos",
+        "source_port": "output",
+        "destination_component": "atan2_xy",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "unit_sin",
+        "source_port": "output",
+        "destination_component": "atan2_xy",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "unit_sin",
+        "source_port": "output",
+        "destination_component": "bounded_x",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "zero",
+        "source_port": "output",
+        "destination_component": "one",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "zero",
+        "source_port": "output",
+        "destination_component": "step_count",
+        "destination_port": "reset",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}

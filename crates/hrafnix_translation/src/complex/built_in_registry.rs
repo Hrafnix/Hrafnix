@@ -168,6 +168,69 @@ pub(crate) fn add_built_in_registry_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "built_in_registry_logical_low_not_less_than_logical_high",
+        HashMap::from([
+            ("en", "Logical low must be less than logical high"),
+            ("zh", "逻辑低电平必须小于逻辑高电平"),
+            (
+                "de",
+                "Der niedrige Logikpegel muss kleiner als der hohe Logikpegel sein",
+            ),
+            (
+                "es",
+                "El nivel lógico bajo debe ser menor que el nivel lógico alto",
+            ),
+            (
+                "fr",
+                "Le niveau logique bas doit être inférieur au niveau logique haut",
+            ),
+            ("ja", "論理ローは論理ハイより小さくなければなりません"),
+            ("ko", "논리 로우는 논리 하이보다 작아야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_logical_low_not_less_than_threshold",
+        HashMap::from([
+            ("en", "Logical low must be less than logical threshold"),
+            ("zh", "逻辑低电平必须小于逻辑阈值"),
+            (
+                "de",
+                "Der niedrige Logikpegel muss kleiner als die Logikschwelle sein",
+            ),
+            (
+                "es",
+                "El nivel lógico bajo debe ser menor que el umbral lógico",
+            ),
+            (
+                "fr",
+                "Le niveau logique bas doit être inférieur au seuil logique",
+            ),
+            ("ja", "論理ローは論理しきい値より小さくなければなりません"),
+            ("ko", "논리 로우는 논리 임계값보다 작아야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
+        "built_in_registry_logical_threshold_not_less_than_logical_high",
+        HashMap::from([
+            ("en", "Logical threshold must be less than logical high"),
+            ("zh", "逻辑阈值必须小于逻辑高电平"),
+            (
+                "de",
+                "Die Logikschwelle muss kleiner als der hohe Logikpegel sein",
+            ),
+            (
+                "es",
+                "El umbral lógico debe ser menor que el nivel lógico alto",
+            ),
+            (
+                "fr",
+                "Le seuil logique doit être inférieur au niveau logique haut",
+            ),
+            ("ja", "論理しきい値は論理ハイより小さくなければなりません"),
+            ("ko", "논리 임계값은 논리 하이보다 작아야 합니다"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "built_in_registry_minimum_voltage_exceeds_maximum_voltage",
         HashMap::from([
             ("en", "Minimum voltage must not exceed maximum voltage"),
