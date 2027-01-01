@@ -8,9 +8,9 @@ use hrafnix_domain::port::{PortType, SignalKind};
 use hrafnix_keys::{ConstBuiltinComponentKey, builtin_component_key};
 
 /// Registry key of this component version.
-pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("signal", "smaller_than", 1);
+pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("signal", "less_than", 1);
 
-/// Version 1 definition of the Smaller than component.
+/// Version 1 definition of the Less than component.
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Less than",
@@ -19,7 +19,7 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
     hrafnix_datastore::const_variable_object!([]),
-    icon_definition!(include_str!("smaller_than.svg"), (32, 32)),
+    icon_definition!(include_str!("less_than.svg"), (32, 32)),
     [
         port_definition!(
             "in1",
