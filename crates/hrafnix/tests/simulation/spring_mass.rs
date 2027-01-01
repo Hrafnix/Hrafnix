@@ -54,7 +54,7 @@ fn simulate_free_mass_preserves_finite_state_at_numeric_limits() {
         let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg("simulate")
             .arg(&project.root)
-            .arg("--print-result-path")
+            .args(["--model", "spring_mass.hxm", "--print-result-path"])
             .output()
             .unwrap();
         assert!(
@@ -110,7 +110,7 @@ fn simulate_mass_preserves_finite_velocity_at_numeric_limits() {
         let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg("simulate")
             .arg(&project.root)
-            .arg("--print-result-path")
+            .args(["--model", "spring_mass.hxm", "--print-result-path"])
             .output()
             .unwrap();
         assert!(
@@ -152,7 +152,7 @@ fn simulate_spring_preserves_finite_initial_force_when_displacement_sum_overflow
     let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
         .arg("simulate")
         .arg(&project.root)
-        .arg("--print-result-path")
+        .args(["--model", "spring_mass.hxm", "--print-result-path"])
         .output()
         .unwrap();
     assert!(
@@ -199,7 +199,7 @@ fn simulate_spring_preserves_finite_reflected_waves_at_numeric_limits() {
         let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg("simulate")
             .arg(&project.root)
-            .arg("--print-result-path")
+            .args(["--model", "spring_mass.hxm", "--print-result-path"])
             .output()
             .unwrap();
         assert!(
@@ -238,7 +238,7 @@ fn simulate_rejects_non_finite_mechanical_state_before_recording_it() {
         let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
             .arg("simulate")
             .arg(&project.root)
-            .arg("--print-result-path")
+            .args(["--model", "spring_mass.hxm", "--print-result-path"])
             .env("LC_ALL", "en")
             .env_remove("LANGUAGE")
             .output()
@@ -283,6 +283,7 @@ fn simulate_spring_mass_matches_analytical_harmonic_oscillator() {
     let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
         .arg("simulate")
         .arg(&project.root)
+        .args(["--model", "spring_mass.hxm"])
         .env("LC_ALL", "en")
         .env_remove("LANGUAGE")
         .env_remove("LANG")

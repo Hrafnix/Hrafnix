@@ -177,13 +177,13 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
     translation_map.set_translation_key(
         "hrafnix_simulate",
         HashMap::from([
-            ("en", "Simulates a Hrafnix project"),
-            ("zh", "模拟 Hrafnix 项目"),
-            ("de", "Simuliert ein Hrafnix-Projekt"),
-            ("es", "Simula un proyecto de Hrafnix"),
-            ("fr", "Simule un projet Hrafnix"),
-            ("ja", "Hrafnix プロジェクトをシミュレートします"),
-            ("ko", "Hrafnix 프로젝트를 시뮬레이션합니다"),
+            ("en", "Simulates a model in a Hrafnix project"),
+            ("zh", "模拟 Hrafnix 项目中的模型"),
+            ("de", "Simuliert ein Modell in einem Hrafnix-Projekt"),
+            ("es", "Simula un modelo en un proyecto de Hrafnix"),
+            ("fr", "Simule un modèle dans un projet Hrafnix"),
+            ("ja", "Hrafnix プロジェクト内のモデルをシミュレートします"),
+            ("ko", "Hrafnix 프로젝트의 모델을 시뮬레이션합니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -219,55 +219,25 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
     translation_map.set_translation_key(
         "hrafnix_simulate_model",
         HashMap::from([
-            (
-                "en",
-                "Model filename under models/ to simulate (defaults to all models)",
-            ),
-            ("zh", "要模拟的 models/ 下的模型文件名（默认模拟所有模型）"),
-            (
-                "de",
-                "Modelldateiname unter models/ zur Simulation (Standard: alle Modelle)",
-            ),
-            (
-                "es",
-                "Nombre del archivo de modelo en models/ a simular (predeterminado: todos los modelos)",
-            ),
-            (
-                "fr",
-                "Nom du fichier de modèle sous models/ à simuler (par défaut : tous les modèles)",
-            ),
-            (
-                "ja",
-                "シミュレートする models/ 配下のモデルファイル名（既定: すべてのモデル）",
-            ),
-            (
-                "ko",
-                "시뮬레이션할 models/ 아래의 모델 파일 이름(기본값: 모든 모델)",
-            ),
+            ("en", "Model filename under models/ to simulate"),
+            ("zh", "要模拟的 models/ 下的模型文件名"),
+            ("de", "Modelldateiname unter models/ zur Simulation"),
+            ("es", "Nombre del archivo de modelo en models/ a simular"),
+            ("fr", "Nom du fichier de modèle sous models/ à simuler"),
+            ("ja", "シミュレートする models/ 配下のモデルファイル名"),
+            ("ko", "시뮬레이션할 models/ 아래의 모델 파일 이름"),
         ]),
     );
     translation_map.set_translation_key(
         "hrafnix_simulate_print_result_path",
         HashMap::from([
-            ("en", "Print only the result path for each successful model"),
-            ("zh", "仅输出每个成功模拟的模型的结果路径"),
-            (
-                "de",
-                "Nur den Ergebnispfad für jedes erfolgreich simulierte Modell ausgeben",
-            ),
-            (
-                "es",
-                "Mostrar solo la ruta del resultado de cada modelo simulado con éxito",
-            ),
-            (
-                "fr",
-                "Afficher uniquement le chemin du résultat de chaque modèle simulé avec succès",
-            ),
-            (
-                "ja",
-                "シミュレーションに成功したモデルごとに結果のパスのみを表示する",
-            ),
-            ("ko", "시뮬레이션에 성공한 각 모델의 결과 경로만 출력"),
+            ("en", "Print only the result path"),
+            ("zh", "仅输出结果路径"),
+            ("de", "Nur den Ergebnispfad ausgeben"),
+            ("es", "Mostrar solo la ruta del resultado"),
+            ("fr", "Afficher uniquement le chemin du résultat"),
+            ("ja", "結果のパスのみを表示する"),
+            ("ko", "결과 경로만 출력"),
         ]),
     );
     translation_map.set_translation_key(

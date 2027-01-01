@@ -30,6 +30,8 @@ mod results;
 mod structured;
 /// Document translation bindings.
 mod translations;
+/// Project simulation and baseline test workflow bindings.
+mod workflows;
 
 use builtins::PyBuiltinComponentInfo;
 use component::{PyComponent, PyComponentSnapshot, PyGuiMetadata, PyInterfaceComponent, PyPort};
@@ -45,6 +47,10 @@ use pyo3::prelude::*;
 use results::{PyResultPortInfo, PySimulationResult, open_result};
 use structured::{PyMapValues, PyTableValues};
 use translations::PyTranslations;
+use workflows::{
+    PyMetricThresholds, PySignalMetrics, PySignalTestResult, PySimulateReport, PySimulatedModelRun,
+    PyTestCaseRunResult, PyTestReport,
+};
 
 /// Formats an optional string like Python's `repr`, printing `None` instead of `Some(...)`.
 fn repr_option(value: Option<&str>) -> String {
@@ -79,6 +85,13 @@ fn native(module: &Bound<'_, PyModule>) -> PyResult<()> {
     module.add_class::<PyDiagnostic>()?;
     module.add_class::<PyResultPortInfo>()?;
     module.add_class::<PySimulationResult>()?;
+    module.add_class::<PySimulatedModelRun>()?;
+    module.add_class::<PySimulateReport>()?;
+    module.add_class::<PySignalMetrics>()?;
+    module.add_class::<PyMetricThresholds>()?;
+    module.add_class::<PySignalTestResult>()?;
+    module.add_class::<PyTestCaseRunResult>()?;
+    module.add_class::<PyTestReport>()?;
     module.add_function(wrap_pyfunction!(edit::copy_edit_value, module)?)?;
     module.add_function(wrap_pyfunction!(open_result, module)?)?;
     Ok(())

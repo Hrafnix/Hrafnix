@@ -4,6 +4,7 @@ use super::{
     diagnostics::{message_error, standalone_message_error},
     model::PyModel,
     results::{self, PySimulationResult},
+    workflows::{self, PySimulateReport, PyTestReport},
 };
 use camino::{Utf8Path, Utf8PathBuf};
 use hrafnix_built_in_registry::search::SearchDatabase;
@@ -237,6 +238,48 @@ impl PyProject {
             .builtin_search
             .get_or_init(|| builtins::build_search_database(translations));
         builtins::search_builtin_components(query, search_db, translations)
+    }
+
+    /// Runs simulation for `model` in this project, releasing the GIL while executing.
+    #[pyo3(signature = (model, threads = 0, single_file = false))]
+    fn simulate(
+        &self,
+        py: Python<'_>,
+        model: String,
+        threads: usize,
+        single_file: bool,
+    ) -> PySimulateReport {
+        workflows::run_simulate(
+            py,
+            self.inner.working_directory().to_path_buf(),
+            self.inner.translation_map(),
+            model,
+            threads,
+            single_file,
+        )
+    }
+
+    /// Runs baseline test(s) for this project, releasing the GIL while executing.
+    #[pyo3(signature = (test = None, case = None, threads = 0, update = false, keep_results = false))]
+    fn test(
+        &self,
+        py: Python<'_>,
+        test: Option<String>,
+        case: Option<String>,
+        threads: usize,
+        update: bool,
+        keep_results: bool,
+    ) -> PyTestReport {
+        workflows::run_test(
+            py,
+            self.inner.working_directory().to_path_buf(),
+            self.inner.translation_map(),
+            test,
+            case,
+            threads,
+            update,
+            keep_results,
+        )
     }
 
     /// Returns a concise debug representation.
