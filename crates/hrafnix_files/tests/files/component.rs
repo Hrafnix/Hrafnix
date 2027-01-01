@@ -261,7 +261,7 @@ fn populated_component_sections_round_trip_through_disk() {
     assert_eq!(reloaded.validate(), Ok(()));
     assert_eq!(reloaded, original);
     let written: Value = serde_json::from_str(&fs::read_to_string(&path).unwrap()).unwrap();
-    assert_eq!(written, document);
+    assert_eq!(written, common::canonical_document("component", document));
     assert_eq!(common::entries_in(&components_dir), ["populated.hxc"]);
 }
 

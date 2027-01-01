@@ -102,6 +102,29 @@ impl ComponentFile {
             &constraint_definition,
             &required_port_groups,
         );
+        let mut foreground_decorations = foreground_decorations;
+        foreground_decorations.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut background_decorations = background_decorations;
+        background_decorations.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut components = components;
+        components.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut interface_components = interface_components;
+        interface_components.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut connections = connections;
+        connections.sort_by(|a, b| {
+            (
+                a.source_component(),
+                a.source_port(),
+                a.destination_component(),
+                a.destination_port(),
+            )
+                .cmp(&(
+                    b.source_component(),
+                    b.source_port(),
+                    b.destination_component(),
+                    b.destination_port(),
+                ))
+        });
         let mut component = Self {
             metadata,
             source,

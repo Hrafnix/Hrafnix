@@ -71,7 +71,7 @@ class InstanceAndConnectionTests(unittest.TestCase):
                 )
                 for wire in saved["connections"]
             ],
-            [("support", "mechanical", "spring", "a"), ("spring", "b", "mass", "a")],
+            [("spring", "b", "mass", "a"), ("support", "mechanical", "spring", "a")],
         )
 
     def test_edit_and_resave_spring_mass_model(self):

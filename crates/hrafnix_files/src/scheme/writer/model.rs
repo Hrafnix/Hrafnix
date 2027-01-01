@@ -32,15 +32,15 @@ struct ModelDataWriter {
     variable_definition: VariableDefinitionWriter,
     /// Declarative constraint definitions in declaration order.
     constraint_definition: ConstraintDefinitionWriter,
-    /// Decorations drawn in front of model contents.
+    /// Foreground decorations sorted by identifier.
     foreground_decorations: Vec<ForegroundDecorationWriter>,
-    /// Decorations drawn behind model contents.
+    /// Background decorations sorted by identifier.
     background_decorations: Vec<BackgroundDecorationWriter>,
     /// Global settings in definition order with their definitions and frozen values.
     global_settings: GlobalFrozenWriter,
-    /// Ordered saved component instances with unique identifiers.
+    /// Saved component instances sorted by identifier.
     components: Vec<ComponentInstanceWriter>,
-    /// Connections between component ports within the model.
+    /// Connections between component ports sorted by endpoints.
     connections: Vec<ConnectionWriter>,
     /// Source language and translated text used by the model.
     translations: TranslationsWriter,

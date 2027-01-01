@@ -60,6 +60,27 @@ impl ModelFile {
     ) -> Self {
         let mut metadata = metadata;
         metadata.set_minimum_version(lowest_minimum_version(&components));
+        let mut foreground_decorations = foreground_decorations;
+        foreground_decorations.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut background_decorations = background_decorations;
+        background_decorations.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut components = components;
+        components.sort_by(|a, b| a.id().cmp(b.id()));
+        let mut connections = connections;
+        connections.sort_by(|a, b| {
+            (
+                a.source_component(),
+                a.source_port(),
+                a.destination_component(),
+                a.destination_port(),
+            )
+                .cmp(&(
+                    b.source_component(),
+                    b.source_port(),
+                    b.destination_component(),
+                    b.destination_port(),
+                ))
+        });
         let mut model = Self {
             metadata,
             foreground_decorations,
