@@ -1,3 +1,7 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
 [project]
 name = "hrafnix-workspace"
 version = "0.1.0"
@@ -5,12 +9,20 @@ requires-python = ">=3.11"
 dependencies = [
     "commit-check~=2.29.0",
     "hrafnix",
+    "matplotlib~=3.11.0",
     "pyrefly~=1.5.3",
     "pytest~=9.2.0",
     "pytest-cov~=7.1.0",
     "ruff~=0.17.8",
     "ty~=1.5.0",
 ]
+
+[project.scripts]
+plot-model = "run_and_plot:main"
+
+[tool.hatch.build.targets.wheel]
+only-include = ["dev/scripts/run_and_plot.py"]
+sources = ["dev/scripts"]
 
 [tool.pytest.ini_options]
 testpaths = ["crates/hrafnix_python/tests"]
@@ -51,9 +63,6 @@ project-includes = ["crates/hrafnix_python"]
 [tool.pyrefly.errors]
 unused-ignore = true
 redundant-cast = true
-
-[tool.uv]
-package = false
 
 [tool.uv.sources]
 hrafnix = { workspace = true }

@@ -9,10 +9,14 @@ End-to-end example demonstrating:
 ## Usage
 
 ```bash
-uv run --with matplotlib python examples/spring_mass/run_and_plot.py
+# Run the analytical comparison plot (overlays x(t) = 0.1 * cos(10t))
+uv run python examples/spring_mass/run_and_plot.py
+
+# Or plot recorded signals with the workspace helper CLI
+uv run plot-model examples/spring_mass --signals "mass/b/position" "mass/b/velocity" "spring/b/force"
 ```
 
-Pass `--show` to open an interactive window. The script always runs a new simulation and plots the result reported by that run.
+Pass `--show` to either command to open an interactive window. Both commands run a new simulation and plot the result reported by that run.
 
 The CLI prints the result path on a single line in `--print-result-path` mode, so the project path cannot contain line breaks.
 
