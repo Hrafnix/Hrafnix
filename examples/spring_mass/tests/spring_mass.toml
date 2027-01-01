@@ -9,10 +9,10 @@ signals = [
 [metrics]
 min-evs = 0.999
 min-r2 = 0.999
-max-smape = 1.0
+max-smape = 0.01
 
 [signal-metrics."spring/b/force"]
-max-smape = 2.0
+max-smape = 0.01
 
 [[case]]
 name = "nominal"
@@ -21,7 +21,7 @@ name = "nominal"
 name = "stiff_spring"
 
 [case.metrics]
-min-r2 = 0.995
+min-r2 = 0.999
 
 [case.parameters]
 p_stiffness = { value = 400.0, unit = "u_linear_stiffness_newton_per_meter" }
