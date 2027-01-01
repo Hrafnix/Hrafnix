@@ -29,7 +29,7 @@ impl SignalComponent for Atan2 {
         let output = self.output;
         let a = ports.signal_scalar(in1)?;
         let b = ports.signal_scalar(in2)?;
-        ports.set_signal_scalar(output, libm::atan2(a, b))?;
+        ports.set_finite_signal_scalar(output, libm::atan2(a, b))?;
         Ok(())
     }
 
@@ -43,7 +43,7 @@ impl SignalComponent for Atan2 {
         let output = self.output;
         let a = ports.signal_scalar(in1)?;
         let b = ports.signal_scalar(in2)?;
-        ports.set_signal_scalar(output, libm::atan2(a, b))?;
+        ports.set_finite_signal_scalar(output, libm::atan2(a, b))?;
         Ok(())
     }
 }

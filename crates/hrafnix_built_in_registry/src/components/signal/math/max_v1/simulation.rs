@@ -40,7 +40,7 @@ impl SignalComponent for Max {
     ) -> Result<(), MessageCollector> {
         let output = self.output;
         let value = self.compute(ports)?;
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 
@@ -51,7 +51,7 @@ impl SignalComponent for Max {
     ) -> Result<(), MessageCollector> {
         let output = self.output;
         let value = self.compute(ports)?;
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 }

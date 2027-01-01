@@ -29,7 +29,7 @@ impl SignalComponent for Gain {
         let input = self.input;
         let output = self.output;
         let value = ports.signal_scalar(input)?;
-        ports.set_signal_scalar(output, value.mul(self.factor))?;
+        ports.set_finite_signal_scalar(output, value.mul(self.factor))?;
         Ok(())
     }
 
@@ -41,7 +41,7 @@ impl SignalComponent for Gain {
         let input = self.input;
         let output = self.output;
         let value = ports.signal_scalar(input)?;
-        ports.set_signal_scalar(output, value.mul(self.factor))?;
+        ports.set_finite_signal_scalar(output, value.mul(self.factor))?;
         Ok(())
     }
 }

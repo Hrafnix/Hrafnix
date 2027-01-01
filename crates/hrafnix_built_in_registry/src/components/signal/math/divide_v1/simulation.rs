@@ -49,7 +49,7 @@ impl SignalComponent for Divide {
         let in2 = self.in2;
         let output = self.output;
         let value = Self::checked_div(ports.signal_scalar(in1)?, ports.signal_scalar(in2)?)?;
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 
@@ -62,7 +62,7 @@ impl SignalComponent for Divide {
         let in2 = self.in2;
         let output = self.output;
         let value = Self::checked_div(ports.signal_scalar(in1)?, ports.signal_scalar(in2)?)?;
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 }

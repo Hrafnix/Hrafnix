@@ -1,10 +1,10 @@
 //! TLM C-type simulation implementation for `mechanical::linear_spring` v1
 //! (based on Hopsan's `MechanicTranslationalSpring`).
 
-use super::super::ensure_finite;
 use crate::definitions::built_in_component_definition::extract_number;
 use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
 use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_simulation_types::ensure_finite;
 use hrafnix_simulation_types::{
     CComponent, ComponentPortBindings, PortData, PortHandle, SimulationComponent, SimulationContext,
 };
@@ -33,7 +33,7 @@ impl CComponent for LinearSpring {
         let port_b = self.port_b;
 
         let zc = self.stiffness.mul(context.time_step());
-        ensure_finite(&[zc])?;
+        ensure_finite(&[("char_impedance", zc)])?;
         ports.translational_mechanical_mut(port_a)?.char_impedance = zc;
         ports.translational_mechanical_mut(port_b)?.char_impedance = zc;
         Ok(())
@@ -74,7 +74,7 @@ impl CComponent for LinearSpring {
         };
         let c_a = zc.neg().mul_add(v_a, f0);
         let c_b = zc.neg().mul_add(v_b, f0);
-        ensure_finite(&[c_a, c_b])?;
+        ensure_finite(&[("a.wave_variable", c_a), ("b.wave_variable", c_b)])?;
 
         let a_mut = ports.translational_mechanical_mut(port_a)?;
         a_mut.wave_variable = c_a;
@@ -119,7 +119,7 @@ impl CComponent for LinearSpring {
         };
         let c_a = reflect(v_b, last_c_b);
         let c_b = reflect(v_a, last_c_a);
-        ensure_finite(&[c_a, c_b])?;
+        ensure_finite(&[("a.wave_variable", c_a), ("b.wave_variable", c_b)])?;
 
         let a_mut = ports.translational_mechanical_mut(port_a)?;
         a_mut.wave_variable = c_a;

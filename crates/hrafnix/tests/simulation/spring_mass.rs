@@ -247,9 +247,8 @@ fn simulate_rejects_non_finite_mechanical_state_before_recording_it() {
         assert!(!output.status.success());
         assert_eq!(output.stdout, Vec::<u8>::new());
         assert!(
-            stderr.contains(&format!(
-                "({component}): Component simulation produced a non-finite value"
-            )),
+            stderr.contains(&format!("({component}): Simulation value '"))
+                && stderr.contains("is not finite ("),
             "{stderr}"
         );
 

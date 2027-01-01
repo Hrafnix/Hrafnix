@@ -12,9 +12,6 @@
 //! free end. Use the mass's initial-position or initial-velocity parameters to
 //! set an initial disturbance. The spring and mass reject non-finite simulation state.
 
-use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
-use hrafnix_message::message_collector::MessageCollector;
-
 /// Measures the angle of a rotational mechanical attachment point.
 pub mod angle_sensor_v1;
 /// Measures the angular velocity of a rotational mechanical attachment point.
@@ -83,22 +80,6 @@ pub mod torsional_spring_v1;
 pub mod velocity_source_v1;
 /// Couples two rotational attachment points through a worm gear drive.
 pub mod worm_drive_v1;
-
-/// Rejects non-finite values before publishing mechanical simulation state.
-fn ensure_finite(values: &[f64]) -> Result<(), MessageCollector> {
-    if values.iter().all(|value| value.is_finite()) {
-        Ok(())
-    } else {
-        Err(MessageCollector::from(
-            MessageBuilder::new(
-                MessageLevel::Error,
-                MessageCategory::Component,
-                "built_in_registry_simulation_non_finite",
-            )
-            .build(),
-        ))
-    }
-}
 
 #[cfg(test)]
 mod tests {

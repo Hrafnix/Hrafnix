@@ -38,7 +38,7 @@ impl SignalComponent for Subtract {
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let value = Self::sum_multi(ports, self.insum)?.sub(Self::sum_multi(ports, self.insub)?);
-        ports.set_signal_scalar(self.output, value)?;
+        ports.set_finite_signal_scalar(self.output, value)?;
         Ok(())
     }
 
@@ -48,7 +48,7 @@ impl SignalComponent for Subtract {
         ports: &mut PortData<'_>,
     ) -> Result<(), MessageCollector> {
         let value = Self::sum_multi(ports, self.insum)?.sub(Self::sum_multi(ports, self.insub)?);
-        ports.set_signal_scalar(self.output, value)?;
+        ports.set_finite_signal_scalar(self.output, value)?;
         Ok(())
     }
 }

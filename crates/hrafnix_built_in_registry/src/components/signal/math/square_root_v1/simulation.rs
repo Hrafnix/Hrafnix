@@ -27,7 +27,7 @@ impl SquareRoot {
         error: PortHandle,
     ) -> Result<(), MessageCollector> {
         let x = ports.signal_scalar(input)?;
-        if let Some(y) = (x >= 0.0).then(|| libm::sqrt(x)) {
+        if let Some(y) = (x >= 0.0 && x.is_finite()).then(|| libm::sqrt(x)) {
             ports.set_signal_scalar(output, y)?;
             ports.set_signal_scalar(error, 0.0)?;
         } else {
@@ -125,8 +125,8 @@ mod tests {
             assert_eq!(ports.signal_scalar(output).unwrap(), 0.0);
             assert_eq!(ports.signal_scalar(error).unwrap(), 1.0);
         }
-        nodes[0] = NodeData::SignalScalar(f64::NAN);
-        {
+        for bad in [f64::NAN, f64::INFINITY] {
+            nodes[0] = NodeData::SignalScalar(bad);
             let mut ports = PortData::new(&bindings, &mut nodes);
             comp.simulate_one_timestep(&context, &mut ports).unwrap();
             assert_eq!(ports.signal_scalar(output).unwrap(), 0.0);

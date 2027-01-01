@@ -29,7 +29,7 @@ impl SignalComponent for Add {
         let in2 = self.in2;
         let output = self.output;
         let value = ports.signal_scalar(in1)?.add(ports.signal_scalar(in2)?);
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 
@@ -42,7 +42,7 @@ impl SignalComponent for Add {
         let in2 = self.in2;
         let output = self.output;
         let value = ports.signal_scalar(in1)?.add(ports.signal_scalar(in2)?);
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 }

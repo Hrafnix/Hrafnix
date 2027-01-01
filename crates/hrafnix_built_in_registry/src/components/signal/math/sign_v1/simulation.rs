@@ -40,7 +40,7 @@ impl SignalComponent for Sign {
         let input = self.input;
         let output = self.output;
         let value = Self::eval(ports.signal_scalar(input)?);
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 
@@ -52,7 +52,7 @@ impl SignalComponent for Sign {
         let input = self.input;
         let output = self.output;
         let value = Self::eval(ports.signal_scalar(input)?);
-        ports.set_signal_scalar(output, value)?;
+        ports.set_finite_signal_scalar(output, value)?;
         Ok(())
     }
 }

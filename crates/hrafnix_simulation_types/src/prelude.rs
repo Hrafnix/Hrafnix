@@ -3,7 +3,7 @@
 pub use crate::component::{SimulationComponent, SimulationComponentKind};
 pub use crate::context::{
     ComponentPortBindings, MultiPortBinding, MultiPortHandle, PortAccessError, PortData,
-    PortHandle, SimulationContext, SinglePortBinding,
+    PortHandle, SimulationContext, SinglePortBinding, ensure_finite,
 };
 pub use crate::model::SimulationModel;
 pub use crate::node::{SimulationEndpoint, SimulationNode};
