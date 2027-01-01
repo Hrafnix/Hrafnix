@@ -304,7 +304,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 160,
+          "x": 120,
           "y": 0
         },
         "rotation": 0,
@@ -556,12 +556,12 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "gain",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Gain",
-          "description": "Multiplies a scalar input by a constant gain.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
@@ -582,19 +582,6 @@
         },
         "ports": [
           {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
-          {
             "id": "output",
             "display_name": "Output",
             "type": "output",
@@ -611,10 +598,10 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_gain",
+            "key": "p_value",
             "type": "number",
             "definition": {
-              "description": "Gain",
+              "description": "Value",
               "default": "1.0",
               "constraint": {
                 "type": "none"
@@ -756,12 +743,12 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "gain",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Gain",
-          "description": "Multiplies a scalar input by a constant gain.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
@@ -782,19 +769,6 @@
         },
         "ports": [
           {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
-          {
             "id": "output",
             "display_name": "Output",
             "type": "output",
@@ -811,10 +785,10 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_gain",
+            "key": "p_value",
             "type": "number",
             "definition": {
-              "description": "Gain",
+              "description": "Value",
               "default": "1.0",
               "constraint": {
                 "type": "none"
@@ -943,18 +917,18 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "cos",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Cosine",
-          "description": "Outputs the cosine of a scalar input signal.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 80,
+          "x": 0,
           "y": 0
         },
         "rotation": 0,
@@ -968,19 +942,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -996,7 +957,20 @@
           }
         ],
         "required_port_groups": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          }
+        ],
         "variables": [],
         "constraints": []
       },
@@ -1471,68 +1445,6 @@
             "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
           }
         ]
-      },
-      {
-        "id": "zero",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "sum",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "Sum",
-          "description": "Sums all connected input signals.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 0,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input-multi",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "Output",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 16
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [],
-        "variables": [],
-        "constraints": []
       }
     ],
     "connections": [
@@ -1663,24 +1575,6 @@
         }
       },
       {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "high_level",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "mid_level",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
         "source_component": "pulse_counter",
         "source_port": "output",
         "destination_component": "above_mid",
@@ -1702,24 +1596,6 @@
         "source_component": "reset_pulse",
         "source_port": "output",
         "destination_component": "window_latch",
-        "destination_port": "reset",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "one",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "pulse_counter",
         "destination_port": "reset",
         "line": {
           "midpoints": []

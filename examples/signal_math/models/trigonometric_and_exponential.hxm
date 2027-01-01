@@ -94,7 +94,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 640,
+          "x": 480,
           "y": 160
         },
         "rotation": 0,
@@ -158,18 +158,18 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "gain",
+          "component_key": "ramp",
           "version": 1
         },
         "metadata": {
-          "display-name": "Gain",
-          "description": "Multiplies a scalar input by a constant gain.",
+          "display-name": "Ramp",
+          "description": "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 320,
+          "x": 0,
           "y": 0
         },
         "rotation": 0,
@@ -183,19 +183,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -213,20 +200,65 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_gain",
+            "key": "p_base_value",
             "type": "number",
             "definition": {
-              "description": "Gain",
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
               "default": "1.0",
               "constraint": {
                 "type": "none"
               }
             },
-            "value": "0.25"
+            "value": "6.25"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.5",
+            "units": "u_time_second"
           }
         ],
         "variables": [],
-        "constraints": []
+        "constraints": [
+          {
+            "expression": "p_start_time < p_stop_time",
+            "message": "built_in_registry_start_time_less_than_stop_time"
+          }
+        ]
       },
       {
         "id": "asin_x",
@@ -244,7 +276,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 640,
+          "x": 480,
           "y": 80
         },
         "rotation": 0,
@@ -319,7 +351,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 640,
+          "x": 480,
           "y": 320
         },
         "rotation": 0,
@@ -394,7 +426,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 640,
+          "x": 480,
           "y": 240
         },
         "rotation": 0,
@@ -456,7 +488,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 480,
+          "x": 240,
           "y": 0
         },
         "rotation": 0,
@@ -516,144 +548,6 @@
         "constraints": []
       },
       {
-        "id": "clock",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "jk_latch",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "JK latch",
-          "description": "A JK latch with set and reset inputs and complementary outputs.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 160,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "j",
-            "display_name": "Set condition",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "k",
-            "display_name": "Reset condition",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 20
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "State",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "inverted_output",
-            "display_name": "Complementary state",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 20
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [
-          {
-            "key": "p_threshold",
-            "type": "number",
-            "definition": {
-              "description": "Logical threshold",
-              "default": "0.5",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "0.5"
-          },
-          {
-            "key": "p_logical_high",
-            "type": "number",
-            "definition": {
-              "description": "Logical high",
-              "default": "1.0",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "1.0"
-          },
-          {
-            "key": "p_logical_low",
-            "type": "number",
-            "definition": {
-              "description": "Logical low",
-              "default": "0.0",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "0.0"
-          }
-        ],
-        "variables": [],
-        "constraints": [
-          {
-            "expression": "p_logical_low < p_logical_high",
-            "message": "built_in_registry_logical_low_not_less_than_logical_high"
-          },
-          {
-            "expression": "p_logical_low < p_threshold",
-            "message": "built_in_registry_logical_low_not_less_than_threshold"
-          },
-          {
-            "expression": "p_threshold < p_logical_high",
-            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
-          }
-        ]
-      },
-      {
         "id": "cosh_x",
         "source": {
           "type": "builtin",
@@ -669,7 +563,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 80
         },
         "rotation": 0,
@@ -731,7 +625,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 240
         },
         "rotation": 0,
@@ -793,7 +687,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 400
         },
         "rotation": 0,
@@ -868,7 +762,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 320
         },
         "rotation": 0,
@@ -932,19 +826,19 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "cos",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Cosine",
-          "description": "Outputs the cosine of a scalar input signal.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 80,
-          "y": 0
+          "x": 0,
+          "y": 80
         },
         "rotation": 0,
         "gui_metadata": {
@@ -957,19 +851,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -985,7 +866,20 @@
           }
         ],
         "required_port_groups": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          }
+        ],
         "variables": [],
         "constraints": []
       },
@@ -1005,7 +899,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 560,
+          "x": 360,
           "y": 80
         },
         "rotation": 0,
@@ -1080,7 +974,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 0
         },
         "rotation": 0,
@@ -1127,116 +1021,6 @@
         "constraints": []
       },
       {
-        "id": "step_count",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "counter",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "Counter",
-          "description": "Counts enabled rising and falling edges on the input signal until reset.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 240,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "reset",
-            "display_name": "Reset",
-            "type": "input",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 20
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "Output",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 16
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [
-          {
-            "key": "p_count_rising_edges",
-            "type": "boolean",
-            "definition": {
-              "description": "Count rising edges",
-              "default": "true",
-              "true_description": "True",
-              "false_description": "False"
-            },
-            "value": "true"
-          },
-          {
-            "key": "p_count_falling_edges",
-            "type": "boolean",
-            "definition": {
-              "description": "Count falling edges",
-              "default": "true",
-              "true_description": "True",
-              "false_description": "False"
-            },
-            "value": "true"
-          },
-          {
-            "key": "p_threshold",
-            "type": "number",
-            "definition": {
-              "description": "Logical threshold",
-              "default": "0.5",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "0.5"
-          }
-        ],
-        "variables": [],
-        "constraints": []
-      },
-      {
         "id": "tan_x",
         "source": {
           "type": "builtin",
@@ -1252,7 +1036,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 640,
+          "x": 480,
           "y": 0
         },
         "rotation": 0,
@@ -1314,7 +1098,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 760,
+          "x": 600,
           "y": 160
         },
         "rotation": 0,
@@ -1376,7 +1160,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 400,
+          "x": 120,
           "y": 80
         },
         "rotation": 0,
@@ -1438,7 +1222,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 400,
+          "x": 120,
           "y": 0
         },
         "rotation": 0,
@@ -1458,68 +1242,6 @@
             "type": "input",
             "kind": "signal",
             "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "Output",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 16
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [],
-        "variables": [],
-        "constraints": []
-      },
-      {
-        "id": "zero",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "sum",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "Sum",
-          "description": "Sums all connected input signals.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 0,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input-multi",
-            "kind": "signal",
-            "required": false,
             "gui_metadata": {
               "location": {
                 "x": 0,
@@ -1648,33 +1370,6 @@
         }
       },
       {
-        "source_component": "clock",
-        "source_port": "output",
-        "destination_component": "step_count",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "clock",
-        "destination_port": "j",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "clock",
-        "destination_port": "k",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
         "source_component": "one",
         "source_port": "output",
         "destination_component": "positive_x",
@@ -1696,15 +1391,6 @@
         "source_component": "positive_x",
         "source_port": "output",
         "destination_component": "log_x",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "step_count",
-        "source_port": "output",
-        "destination_component": "angle",
         "destination_port": "input",
         "line": {
           "midpoints": []
@@ -1733,24 +1419,6 @@
         "source_port": "output",
         "destination_component": "bounded_x",
         "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "one",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "step_count",
-        "destination_port": "reset",
         "line": {
           "midpoints": []
         }
