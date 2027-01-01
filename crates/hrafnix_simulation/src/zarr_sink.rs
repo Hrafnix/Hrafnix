@@ -21,7 +21,7 @@ use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 use zarrs::array::codec::GzipCodec;
 use zarrs::array::codec::array_to_bytes::pcodec::{
@@ -216,13 +216,107 @@ fn archive_staging_path(archive: &Path) -> PathBuf {
     archive.with_extension("hxrc-staging")
 }
 
+/// Outcome of checking whether a path's filename is listed in its parent directory.
+#[cfg(any(windows, test))]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum DirEntryLookup {
+    /// The entry is currently listed in the parent directory (e.g. NTFS delete-pending).
+    Present,
+    /// The parent directory is readable and the entry is absent.
+    Absent,
+    /// The parent directory could not be read (e.g. ACL denies directory access).
+    Unreadable,
+}
+
+/// Checks whether `path`'s file name is currently listed in its parent directory.
+#[cfg(windows)]
+fn lookup_directory_entry(path: &Path) -> DirEntryLookup {
+    let (Some(parent), Some(file_name)) = (path.parent(), path.file_name()) else {
+        return DirEntryLookup::Unreadable;
+    };
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return DirEntryLookup::Unreadable;
+    };
+    if entries
+        .flatten()
+        .any(|entry| entry.file_name() == file_name)
+    {
+        DirEntryLookup::Present
+    } else {
+        DirEntryLookup::Absent
+    }
+}
+
+/// Classifies and retries Windows NTFS delete-pending `PermissionDenied` errors when creating an
+/// exclusive reservation file.
+///
+/// Only maps `PermissionDenied` to `AlreadyExists` when the entry is positively observed in the
+/// directory; retries briefly if a racing unlink just completed; preserves the original error
+/// when occupancy cannot be established (e.g. genuine ACL failures).
+#[cfg(any(windows, test))]
+fn reserve_result_name_with_ops(
+    mut open_exclusive: impl FnMut() -> io::Result<()>,
+    mut check_metadata: impl FnMut() -> io::Result<()>,
+    mut lookup_entry: impl FnMut() -> DirEntryLookup,
+) -> io::Result<()> {
+    const MAX_WINDOWS_DELETE_PENDING_RETRIES: u32 = 8;
+    for attempt in 0..MAX_WINDOWS_DELETE_PENDING_RETRIES {
+        match open_exclusive() {
+            Ok(()) => return Ok(()),
+            Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
+                let has_retry = attempt.saturating_add(1) < MAX_WINDOWS_DELETE_PENDING_RETRIES;
+                match check_metadata() {
+                    Ok(()) => return Err(io::ErrorKind::AlreadyExists.into()),
+                    Err(meta_err) if meta_err.kind() == io::ErrorKind::PermissionDenied => {
+                        match lookup_entry() {
+                            DirEntryLookup::Present => {
+                                return Err(io::ErrorKind::AlreadyExists.into());
+                            }
+                            DirEntryLookup::Absent if has_retry => {
+                                std::thread::yield_now();
+                            }
+                            DirEntryLookup::Absent | DirEntryLookup::Unreadable => {
+                                return Err(err);
+                            }
+                        }
+                    }
+                    Err(meta_err) if meta_err.kind() == io::ErrorKind::NotFound && has_retry => {
+                        std::thread::yield_now();
+                    }
+                    Err(_) => return Err(err),
+                }
+            }
+            Err(err) => return Err(err),
+        }
+    }
+    Err(io::ErrorKind::PermissionDenied.into())
+}
+
 /// Exclusively reserves a result stem until its reservation file is removed.
 fn reserve_result_name(reservation: &Path) -> io::Result<()> {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(reservation)
-        .map(drop)
+    #[cfg(not(windows))]
+    {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(reservation)
+            .map(drop)
+    }
+
+    #[cfg(windows)]
+    {
+        reserve_result_name_with_ops(
+            || {
+                std::fs::OpenOptions::new()
+                    .write(true)
+                    .create_new(true)
+                    .open(reservation)
+                    .map(drop)
+            },
+            || std::fs::symlink_metadata(reservation).map(drop),
+            || lookup_directory_entry(reservation),
+        )
+    }
 }
 
 /// Fails if any entry, including a dangling symlink, already occupies the path.
@@ -236,10 +330,13 @@ fn ensure_result_path_available(path: &Path) -> io::Result<()> {
 
 /// Reserves a project archive, its staging directory, and the name of its potential fallback.
 fn reserve_archive_and_directory(archive: &Path) -> io::Result<()> {
+    let fallback = archive.with_extension("hxr");
+    ensure_result_path_available(archive)?;
+    ensure_result_path_available(&fallback)?;
     let reservation = archive_reservation_path(archive);
     reserve_result_name(&reservation)?;
     if let Err(err) = ensure_result_path_available(archive)
-        .and_then(|()| ensure_result_path_available(&archive.with_extension("hxr")))
+        .and_then(|()| ensure_result_path_available(&fallback))
         .and_then(|()| std::fs::create_dir(archive_staging_path(archive)))
     {
         std::fs::remove_file(reservation)?;
@@ -250,6 +347,7 @@ fn reserve_archive_and_directory(archive: &Path) -> io::Result<()> {
 
 /// Creates a directory result without taking the fallback name of an active archive.
 fn reserve_result_directory(directory: &Path) -> io::Result<()> {
+    ensure_result_path_available(directory)?;
     let reservation = archive_reservation_path(directory);
     reserve_result_name(&reservation)?;
     let result = std::fs::create_dir(directory);
@@ -689,6 +787,7 @@ impl ZarrOutputSink {
         zip_path: impl AsRef<Path>,
         options: ZarrOutputOptions,
     ) -> Result<Self, MessageCollector> {
+        static STAGING_COUNTER: AtomicU64 = AtomicU64::new(0);
         let zip_path = std::path::absolute(zip_path.as_ref()).map_err(|err| {
             zarr_error(
                 "simulation_zarr_store_open",
@@ -714,8 +813,9 @@ impl ZarrOutputSink {
                 )
             })?;
         }
+        let seq = STAGING_COUNTER.fetch_add(1, Ordering::Relaxed);
         let staging_base = zip_path.with_file_name(format!(
-            ".hrafnix.stage.{}.hxrc-staging",
+            ".hrafnix.stage.{}.{seq}.hxrc-staging",
             std::process::id()
         ));
         let staging_dir = reserve_unique_path(&staging_base, |path| std::fs::create_dir(path))?;
@@ -3164,5 +3264,199 @@ mod tests {
         );
 
         drop(std::fs::remove_file(&zip_path));
+    }
+
+    #[test]
+    fn concurrent_project_result_reservations_assign_unique_paths() {
+        let project_root = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_concurrent_reserve_{}",
+            std::process::id()
+        ));
+        drop(std::fs::remove_dir_all(&project_root));
+        let model_name = FileNameKey::new("spring_mass".into()).unwrap();
+        let barrier = Arc::new(std::sync::Barrier::new(8));
+
+        let reserved: Vec<(ZarrOutputSink, PathBuf)> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|idx| {
+                    let root = &project_root;
+                    let name = &model_name;
+                    let barrier = Arc::clone(&barrier);
+                    scope.spawn(move || {
+                        barrier.wait();
+                        if idx % 2 == 0 {
+                            ZarrOutputSink::for_project_results(
+                                root,
+                                name,
+                                ZarrOutputOptions::new(),
+                            )
+                            .unwrap()
+                        } else {
+                            ZarrOutputSink::for_project_single_file_results(
+                                root,
+                                name,
+                                ZarrOutputOptions::new(),
+                            )
+                            .unwrap()
+                        }
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .collect()
+        });
+
+        let unique: BTreeSet<_> = reserved
+            .iter()
+            .map(|(_, path)| archive_reservation_path(path))
+            .collect();
+        assert_eq!(unique.len(), reserved.len());
+        drop(reserved);
+        drop(std::fs::remove_dir_all(&project_root));
+    }
+
+    #[test]
+    fn windows_reservation_retry_classifies_delete_pending_and_preserves_acl_errors() {
+        // Metadata confirms entry exists -> AlreadyExists.
+        let err = reserve_result_name_with_ops(
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || Ok(()),
+            || DirEntryLookup::Unreadable,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+
+        // Metadata denied but parent directory lists the entry (delete-pending) -> AlreadyExists.
+        let err = reserve_result_name_with_ops(
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || DirEntryLookup::Present,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+
+        // Metadata denied and entry disappears before read_dir -> retries and succeeds.
+        let mut opens = 0_u32;
+        reserve_result_name_with_ops(
+            || {
+                opens += 1;
+                if opens == 1 {
+                    Err(io::ErrorKind::PermissionDenied.into())
+                } else {
+                    Ok(())
+                }
+            },
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || DirEntryLookup::Absent,
+        )
+        .unwrap();
+        assert_eq!(opens, 2);
+
+        // Metadata returns NotFound after delete-pending finishes -> retries and succeeds.
+        let mut opens = 0_u32;
+        reserve_result_name_with_ops(
+            || {
+                opens += 1;
+                if opens == 1 {
+                    Err(io::ErrorKind::PermissionDenied.into())
+                } else {
+                    Ok(())
+                }
+            },
+            || Err(io::ErrorKind::NotFound.into()),
+            || DirEntryLookup::Unreadable,
+        )
+        .unwrap();
+        assert_eq!(opens, 2);
+
+        // Unreadable parent directory (ACL denies access) -> preserves PermissionDenied immediately.
+        let mut opens = 0_u32;
+        let err = reserve_result_name_with_ops(
+            || {
+                opens += 1;
+                Err(io::ErrorKind::PermissionDenied.into())
+            },
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || DirEntryLookup::Unreadable,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+        assert_eq!(opens, 1);
+
+        // Persistent PermissionDenied with absent entry (read-only parent dir) -> PermissionDenied.
+        let err = reserve_result_name_with_ops(
+            || Err(io::ErrorKind::PermissionDenied.into()),
+            || Err(io::ErrorKind::NotFound.into()),
+            || DirEntryLookup::Absent,
+        )
+        .unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::PermissionDenied);
+    }
+
+    #[test]
+    fn single_file_sink_rejects_caller_populated_staging_store() {
+        let zip_path = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_single_prepopulated_{}.hxrc",
+            std::process::id()
+        ));
+        drop(std::fs::remove_file(&zip_path));
+
+        let mut sink = ZarrOutputSink::single_file(&zip_path, ZarrOutputOptions::new()).unwrap();
+        sink.store()
+            .set(
+                &StoreKey::new("caller_key").unwrap(),
+                b"data".to_vec().into(),
+            )
+            .unwrap();
+        let err = SimulationEngine::run(
+            &mut ramp_model("ramp"),
+            &SimulationOptions::default(),
+            &mut sink,
+        )
+        .unwrap_err();
+        assert!(message_keys(&err).contains(&"simulation_zarr_store_not_empty".to_owned()));
+        assert!(!zip_path.exists());
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn windows_delete_pending_reservation_reports_already_exists_until_handle_closes() {
+        use std::os::windows::fs::OpenOptionsExt;
+
+        let root = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_win_delete_pending_{}",
+            std::process::id()
+        ));
+        drop(std::fs::remove_dir_all(&root));
+        std::fs::create_dir_all(&root).unwrap();
+        let reservation = root.join("demo.hxrc-reservation");
+
+        // Hold an open handle with FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE (0x7),
+        // then open and drop a second handle with DELETE access (0x0001_0000) and
+        // FILE_FLAG_DELETE_ON_CLOSE (0x0400_0000) so NTFS keeps the entry in classic
+        // delete-pending state until `held` drops (`std::fs::remove_file` uses POSIX unlink
+        // semantics on modern Windows, which removes the directory entry immediately).
+        let held = std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .share_mode(0x7)
+            .open(&reservation)
+            .unwrap();
+        let mark_delete = std::fs::OpenOptions::new()
+            .access_mode(0x0001_0000)
+            .share_mode(0x7)
+            .custom_flags(0x0400_0000)
+            .open(&reservation)
+            .unwrap();
+        drop(mark_delete);
+
+        let err = reserve_result_name(&reservation).unwrap_err();
+        assert_eq!(err.kind(), io::ErrorKind::AlreadyExists);
+
+        drop(held);
+        reserve_result_name(&reservation).unwrap();
+        drop(std::fs::remove_dir_all(&root));
     }
 }
