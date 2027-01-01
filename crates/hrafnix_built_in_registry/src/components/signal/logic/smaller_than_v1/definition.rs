@@ -13,8 +13,8 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("signal", "smal
 /// Version 1 definition of the Smaller than component.
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
-    "Smaller than",
-    "Outputs true when the first scalar input is smaller than the second.",
+    "Less than",
+    "Outputs true when the first scalar input is less than the second.",
     category = "logic",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),

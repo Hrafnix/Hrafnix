@@ -22,27 +22,27 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
     hrafnix_datastore::const_parameter_object!([
         (
             "p_a_2",
-            const_item!(number = const_number!("S^2 numerator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^2 numerator coefficient", default = "1.0")),
         ),
         (
             "p_a_1",
-            const_item!(number = const_number!("S^1 numerator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^1 numerator coefficient", default = "1.0")),
         ),
         (
             "p_a_0",
-            const_item!(number = const_number!("S^0 numerator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^0 numerator coefficient", default = "1.0")),
         ),
         (
             "p_b_2",
-            const_item!(number = const_number!("S^2 denominator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^2 denominator coefficient", default = "1.0")),
         ),
         (
             "p_b_1",
-            const_item!(number = const_number!("S^1 denominator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^1 denominator coefficient", default = "1.0")),
         ),
         (
             "p_b_0",
-            const_item!(number = const_number!("S^0 denominator coefficient", default = "1.0")),
+            const_item!(number = const_number!("s^0 denominator coefficient", default = "1.0")),
         ),
     ]),
     hrafnix_datastore::const_variable_object!([]),

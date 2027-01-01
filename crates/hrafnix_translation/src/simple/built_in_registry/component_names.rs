@@ -993,6 +993,18 @@ pub(super) fn add_component_names_translation_map(
         ]),
     );
     translation_map.set_translation_key(
+        "Less than",
+        HashMap::from([
+            ("en", "Less than"),
+            ("zh", "小于"),
+            ("de", "Kleiner als"),
+            ("es", "Menor que"),
+            ("fr", "Inférieur à"),
+            ("ja", "より小さい"),
+            ("ko", "보다 작음"),
+        ]),
+    );
+    translation_map.set_translation_key(
         "Linear spring",
         HashMap::from([
             ("en", "Linear spring"),
@@ -1854,18 +1866,6 @@ pub(super) fn add_component_names_translation_map(
             ("fr", "Onde sinusoïdale"),
             ("ja", "正弦波"),
             ("ko", "정현파"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "Smaller than",
-        HashMap::from([
-            ("en", "Smaller than"),
-            ("zh", "小于"),
-            ("de", "Kleiner als"),
-            ("es", "Menor que"),
-            ("fr", "Inférieur à"),
-            ("ja", "より小さい"),
-            ("ko", "보다 작음"),
         ]),
     );
     translation_map.set_translation_key(

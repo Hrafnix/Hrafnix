@@ -369,7 +369,7 @@ pub(crate) fn add_expression_engine_translation_map(
     translation_map.set_translation_key(
         "expression_engine_translator_index_target_must_be_identifier",
         HashMap::from([
-            ("en", "Only named values can be indexed, found '%{target}'."),
+            ("en", "Only named values can be indexed; found '%{target}'."),
             ("zh", "只能对命名值进行索引，但找到的是“%{target}”。"),
             ("de", "Nur benannte Werte können indiziert werden, gefunden wurde '%{target}'."),
             ("es", "Solo se pueden indexar valores con nombre; se encontró '%{target}'."),

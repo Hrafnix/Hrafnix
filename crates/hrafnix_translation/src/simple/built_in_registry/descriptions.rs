@@ -1650,11 +1650,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "Connects or disconnects two electric ports under control.",
+        "Connects or disconnects two electric ports based on a control signal.",
         HashMap::from([
             (
                 "en",
-                "Connects or disconnects two electric ports under control.",
+                "Connects or disconnects two electric ports based on a control signal.",
             ),
             ("zh", "在控制下连接或断开两个电气端口。"),
             (
@@ -3426,9 +3426,9 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "Linearisation coefficient",
+        "Linearization coefficient",
         HashMap::from([
-            ("en", "Linearisation coefficient"),
+            ("en", "Linearization coefficient"),
             ("zh", "线性化系数"),
             ("de", "Linearisierungskoeffizient"),
             ("es", "Coeficiente de linealización"),
@@ -3822,11 +3822,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "Measures the energy flow at a pneumatic connection point.",
+        "Measures the energy flow through a pneumatic connection point.",
         HashMap::from([
             (
                 "en",
-                "Measures the energy flow at a pneumatic connection point.",
+                "Measures the energy flow through a pneumatic connection point.",
             ),
             ("zh", "测量气动连接点处的能量流。"),
             (
@@ -5112,11 +5112,11 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "Outputs true when the first scalar input is smaller than the second.",
+        "Outputs true when the first scalar input is less than the second.",
         HashMap::from([
             (
                 "en",
-                "Outputs true when the first scalar input is smaller than the second.",
+                "Outputs true when the first scalar input is less than the second.",
             ),
             ("zh", "当第一个标量输入小于第二个时输出真。"),
             (
@@ -5709,75 +5709,75 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "S^0 denominator coefficient",
+        "s^0 denominator coefficient",
         HashMap::from([
-            ("en", "S^0 denominator coefficient"),
-            ("zh", "S^0 分母系数"),
-            ("de", "Koeffizient im Nenner S^0"),
-            ("es", "Coeficiente del denominador S^0"),
-            ("fr", "Coefficient du dénominateur S^0"),
-            ("ja", "S^0 分母係数"),
-            ("ko", "S^0 분모 계수"),
+            ("en", "s^0 denominator coefficient"),
+            ("zh", "s^0 分母系数"),
+            ("de", "Koeffizient im Nenner s^0"),
+            ("es", "Coeficiente del denominador s^0"),
+            ("fr", "Coefficient du dénominateur s^0"),
+            ("ja", "s^0 分母係数"),
+            ("ko", "s^0 분모 계수"),
         ]),
     );
     translation_map.set_translation_key(
-        "S^0 numerator coefficient",
+        "s^0 numerator coefficient",
         HashMap::from([
-            ("en", "S^0 numerator coefficient"),
-            ("zh", "S^0 分子系数"),
-            ("de", "Koeffizient im Zähler S^0"),
-            ("es", "Coeficiente del numerador S^0"),
-            ("fr", "Coefficient du numérateur S^0"),
-            ("ja", "S^0 分子係数"),
-            ("ko", "S^0 분자 계수"),
+            ("en", "s^0 numerator coefficient"),
+            ("zh", "s^0 分子系数"),
+            ("de", "Koeffizient im Zähler s^0"),
+            ("es", "Coeficiente del numerador s^0"),
+            ("fr", "Coefficient du numérateur s^0"),
+            ("ja", "s^0 分子係数"),
+            ("ko", "s^0 분자 계수"),
         ]),
     );
     translation_map.set_translation_key(
-        "S^1 denominator coefficient",
+        "s^1 denominator coefficient",
         HashMap::from([
-            ("en", "S^1 denominator coefficient"),
-            ("zh", "S^1 分母系数"),
-            ("de", "Koeffizient im Nenner S^1"),
-            ("es", "Coeficiente del denominador S^1"),
-            ("fr", "Coefficient du dénominateur S^1"),
-            ("ja", "S^1 分母係数"),
-            ("ko", "S^1 분모 계수"),
+            ("en", "s^1 denominator coefficient"),
+            ("zh", "s^1 分母系数"),
+            ("de", "Koeffizient im Nenner s^1"),
+            ("es", "Coeficiente del denominador s^1"),
+            ("fr", "Coefficient du dénominateur s^1"),
+            ("ja", "s^1 分母係数"),
+            ("ko", "s^1 분모 계수"),
         ]),
     );
     translation_map.set_translation_key(
-        "S^1 numerator coefficient",
+        "s^1 numerator coefficient",
         HashMap::from([
-            ("en", "S^1 numerator coefficient"),
-            ("zh", "S^1 分子系数"),
-            ("de", "Koeffizient im Zähler S^1"),
-            ("es", "Coeficiente del numerador S^1"),
-            ("fr", "Coefficient du numérateur S^1"),
-            ("ja", "S^1 分子係数"),
-            ("ko", "S^1 분자 계수"),
+            ("en", "s^1 numerator coefficient"),
+            ("zh", "s^1 分子系数"),
+            ("de", "Koeffizient im Zähler s^1"),
+            ("es", "Coeficiente del numerador s^1"),
+            ("fr", "Coefficient du numérateur s^1"),
+            ("ja", "s^1 分子係数"),
+            ("ko", "s^1 분자 계수"),
         ]),
     );
     translation_map.set_translation_key(
-        "S^2 denominator coefficient",
+        "s^2 denominator coefficient",
         HashMap::from([
-            ("en", "S^2 denominator coefficient"),
-            ("zh", "S^2 分母系数"),
-            ("de", "Koeffizient im Nenner S^2"),
-            ("es", "Coeficiente del denominador S^2"),
-            ("fr", "Coefficient du dénominateur S^2"),
-            ("ja", "S^2 分母係数"),
-            ("ko", "S^2 분모 계수"),
+            ("en", "s^2 denominator coefficient"),
+            ("zh", "s^2 分母系数"),
+            ("de", "Koeffizient im Nenner s^2"),
+            ("es", "Coeficiente del denominador s^2"),
+            ("fr", "Coefficient du dénominateur s^2"),
+            ("ja", "s^2 分母係数"),
+            ("ko", "s^2 분모 계수"),
         ]),
     );
     translation_map.set_translation_key(
-        "S^2 numerator coefficient",
+        "s^2 numerator coefficient",
         HashMap::from([
-            ("en", "S^2 numerator coefficient"),
-            ("zh", "S^2 分子系数"),
-            ("de", "Koeffizient im Zähler S^2"),
-            ("es", "Coeficiente del numerador S^2"),
-            ("fr", "Coefficient du numérateur S^2"),
-            ("ja", "S^2 分子係数"),
-            ("ko", "S^2 분자 계수"),
+            ("en", "s^2 numerator coefficient"),
+            ("zh", "s^2 分子系数"),
+            ("de", "Koeffizient im Zähler s^2"),
+            ("es", "Coeficiente del numerador s^2"),
+            ("fr", "Coefficient du numérateur s^2"),
+            ("ja", "s^2 分子係数"),
+            ("ko", "s^2 분자 계수"),
         ]),
     );
     translation_map.set_translation_key(

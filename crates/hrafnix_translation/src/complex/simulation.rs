@@ -243,7 +243,7 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
     translation_map.set_translation_key(
         "simulation_node_invalid_id",
         HashMap::from([
-            ("en", "Invalid simulation node id %{node}"),
+            ("en", "Invalid simulation node ID %{node}"),
             ("zh", "无效的仿真节点 ID %{node}"),
             ("de", "Ungültige Simulationsknoten-ID %{node}"),
             ("es", "Id. de nodo de simulación no válido %{node}"),

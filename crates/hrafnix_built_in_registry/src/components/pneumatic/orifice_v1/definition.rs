@@ -65,10 +65,10 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             ),
         ),
         (
-            "p_linearisation_coefficient",
+            "p_linearization_coefficient",
             const_item!(
                 number = const_number!(
-                    "Linearisation coefficient",
+                    "Linearization coefficient",
                     constraint = NumberConstraint::min(0.0, true),
                     default = "0.02"
                 )

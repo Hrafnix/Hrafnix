@@ -14,7 +14,7 @@ pub const KEY: ConstBuiltinComponentKey = builtin_component_key!("electric", "sw
 pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definition!(
     KEY,
     "Switch",
-    "Connects or disconnects two electric ports under control.",
+    "Connects or disconnects two electric ports based on a control signal.",
     category = "control_and_conversion",
     MinimumVersion::new(0, 1),
     hrafnix_datastore::const_parameter_object!([]),
