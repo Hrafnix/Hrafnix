@@ -34,18 +34,6 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         ]),
     );
     translation_map.set_translation_key(
-        "hrafnix_language",
-        HashMap::from([
-            ("en", "Language used for command-line help"),
-            ("zh", "用于命令行帮助的语言"),
-            ("de", "Sprache für die Befehlszeilenhilfe"),
-            ("es", "Idioma usado para la ayuda de la línea de comandos"),
-            ("fr", "Langue utilisée pour l’aide en ligne de commande"),
-            ("ja", "コマンドラインヘルプで使用する言語"),
-            ("ko", "명령줄 도움말에 사용할 언어"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "hrafnix_new",
         HashMap::from([
             ("en", "Creates a new Hrafnix project"),
@@ -451,39 +439,6 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("fr", "Affiche la version"),
             ("ja", "バージョンを表示します"),
             ("ko", "버전을 표시합니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "hrafnix_supported_languages",
-        HashMap::from([
-            (
-                "en",
-                "Supported languages: en (English), zh (Chinese), de (German), es (Spanish), fr (French), ja (Japanese), ko (Korean)",
-            ),
-            (
-                "zh",
-                "支持的语言：en（英语）、zh（中文）、de（德语）、es（西班牙语）、fr（法语）、ja（日语）、ko（韩语）",
-            ),
-            (
-                "de",
-                "Unterstützte Sprachen: en (Englisch), zh (Chinesisch), de (Deutsch), es (Spanisch), fr (Französisch), ja (Japanisch), ko (Koreanisch)",
-            ),
-            (
-                "es",
-                "Idiomas compatibles: en (inglés), zh (chino), de (alemán), es (español), fr (francés), ja (japonés), ko (coreano)",
-            ),
-            (
-                "fr",
-                "Langues prises en charge : en (anglais), zh (chinois), de (allemand), es (espagnol), fr (français), ja (japonais), ko (coréen)",
-            ),
-            (
-                "ja",
-                "対応言語: en（英語）、zh（中国語）、de（ドイツ語）、es（スペイン語）、fr（フランス語）、ja（日本語）、ko（韓国語）",
-            ),
-            (
-                "ko",
-                "지원 언어: en(영어), zh(중국어), de(독일어), es(스페인어), fr(프랑스어), ja(일본어), ko(한국어)",
-            ),
         ]),
     );
     translation_map.set_translation_key(

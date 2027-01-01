@@ -64,18 +64,6 @@ pub(crate) fn add_datastore_translation_map(translation_map: &mut SharedStringTr
         ]),
     );
     translation_map.set_translation_key(
-        "datastore_missing_schema",
-        HashMap::from([
-            ("en", "Missing schema"),
-            ("zh", "缺少模式"),
-            ("de", "Schema fehlt"),
-            ("es", "Falta el esquema"),
-            ("fr", "Schéma manquant"),
-            ("ja", "スキーマがありません"),
-            ("ko", "스키마가 없습니다"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "datastore_map_value_set_not_supported",
         HashMap::from([
             (

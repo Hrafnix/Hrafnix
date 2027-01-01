@@ -1542,18 +1542,6 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "Clock",
-        HashMap::from([
-            ("en", "Clock"),
-            ("zh", "时钟"),
-            ("de", "Takt"),
-            ("es", "Reloj"),
-            ("fr", "Horloge"),
-            ("ja", "クロック"),
-            ("ko", "클럭"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "Closing pilot",
         HashMap::from([
             ("en", "Closing pilot"),
@@ -3267,30 +3255,6 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
         ]),
     );
     translation_map.set_translation_key(
-        "J input",
-        HashMap::from([
-            ("en", "J input"),
-            ("zh", "J输入"),
-            ("de", "J-Eingang"),
-            ("es", "Entrada J"),
-            ("fr", "Entrée J"),
-            ("ja", "J入力"),
-            ("ko", "J 입력"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "K input",
-        HashMap::from([
-            ("en", "K input"),
-            ("zh", "K输入"),
-            ("de", "K-Eingang"),
-            ("es", "Entrada K"),
-            ("fr", "Entrée K"),
-            ("ja", "K入力"),
-            ("ko", "K 입력"),
-        ]),
-    );
-    translation_map.set_translation_key(
         "Kinetic friction",
         HashMap::from([
             ("en", "Kinetic friction"),
@@ -4482,54 +4446,6 @@ pub(super) fn add_descriptions_translation_map(translation_map: &mut SharedStrin
             ("fr", "Sortie"),
             ("ja", "出力"),
             ("ko", "출력"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "Output 1",
-        HashMap::from([
-            ("en", "Output 1"),
-            ("zh", "输出 1"),
-            ("de", "Ausgang 1"),
-            ("es", "Salida 1"),
-            ("fr", "Sortie 1"),
-            ("ja", "出力 1"),
-            ("ko", "출력 1"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "Output 2",
-        HashMap::from([
-            ("en", "Output 2"),
-            ("zh", "输出 2"),
-            ("de", "Ausgang 2"),
-            ("es", "Salida 2"),
-            ("fr", "Sortie 2"),
-            ("ja", "出力 2"),
-            ("ko", "출력 2"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "Output 3",
-        HashMap::from([
-            ("en", "Output 3"),
-            ("zh", "输出 3"),
-            ("de", "Ausgang 3"),
-            ("es", "Salida 3"),
-            ("fr", "Sortie 3"),
-            ("ja", "出力 3"),
-            ("ko", "출력 3"),
-        ]),
-    );
-    translation_map.set_translation_key(
-        "Output 4",
-        HashMap::from([
-            ("en", "Output 4"),
-            ("zh", "输出 4"),
-            ("de", "Ausgang 4"),
-            ("es", "Salida 4"),
-            ("fr", "Sortie 4"),
-            ("ja", "出力 4"),
-            ("ko", "출력 4"),
         ]),
     );
     translation_map.set_translation_key(

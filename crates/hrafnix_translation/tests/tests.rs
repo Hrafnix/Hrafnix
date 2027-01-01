@@ -6,7 +6,7 @@ use std::collections::{BTreeSet, HashMap};
 
 const LANGUAGES: [&str; 7] = ["en", "zh", "de", "es", "fr", "ja", "ko"];
 
-const TRANSLATION_KEYS: [&str; 404] = [
+const TRANSLATION_KEYS: [&str; 401] = [
     "palette_search_amplifier",
     "palette_search_inverse_tangent",
     "palette_search_inverter",
@@ -64,7 +64,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "datastore_key_conflict",
     "datastore_key_not_found",
     "datastore_map_value_set_not_supported",
-    "datastore_missing_schema",
     "datastore_schema_mismatch",
     "datastore_separator_value_set_not_supported",
     "design_component_background_decoration_not_found",
@@ -331,7 +330,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "hrafnix_help",
     "hrafnix_hint_project_name",
     "hrafnix_info",
-    "hrafnix_language",
     "hrafnix_more_information",
     "hrafnix_new",
     "hrafnix_new_created",
@@ -354,7 +352,6 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "hrafnix_test_test",
     "hrafnix_test_threads",
     "hrafnix_test_update",
-    "hrafnix_supported_languages",
     "hrafnix_tip",
     "hrafnix_usage",
     "hrafnix_version",
@@ -413,7 +410,7 @@ const TRANSLATION_KEYS: [&str; 404] = [
     "simulation_zarr_store_open",
 ];
 
-const TRANSLATION_TEXTS: [&str; 649] = [
+const TRANSLATION_TEXTS: [&str; 642] = [
     "1D lookup table",
     "2/2 directional valve",
     "2/2 poppet valve",
@@ -541,7 +538,6 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Chamber 1",
     "Chamber 2",
     "Check valve",
-    "Clock",
     "Closing pilot",
     "Comparison operator",
     "Complementary state",
@@ -707,10 +703,8 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Interpolates a scalar output from a three-dimensional lookup table.",
     "Interpolates a scalar output from a two-dimensional lookup table.",
     "Inverts a scalar input.",
-    "J input",
     "JK latch",
     "Join node",
-    "K input",
     "Kinetic friction",
     "Laminar orifice",
     "Lead frequency",
@@ -822,10 +816,6 @@ const TRANSLATION_TEXTS: [&str; 649] = [
     "Or",
     "Outlet",
     "Output",
-    "Output 1",
-    "Output 2",
-    "Output 3",
-    "Output 4",
     "Output log file",
     "Outputs 1 when the input signal has reached steady state, otherwise 0.",
     "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
