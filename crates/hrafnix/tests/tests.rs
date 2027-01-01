@@ -22,4 +22,5 @@
 
 mod cli;
 mod common;
+mod examples;
 mod simulation;
