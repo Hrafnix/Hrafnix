@@ -216,13 +216,93 @@ fn archive_staging_path(archive: &Path) -> PathBuf {
     archive.with_extension("hxrc-staging")
 }
 
+/// Outcome of checking whether a path's filename is listed in its parent directory.
+#[cfg(windows)]
+enum DirEntryLookup {
+    /// The entry is currently listed in the parent directory (e.g. NTFS delete-pending).
+    Present,
+    /// The parent directory is readable and the entry is absent.
+    Absent,
+    /// The parent directory could not be read (e.g. ACL denies directory access).
+    Unreadable,
+}
+
+/// Checks whether `path`'s file name is currently listed in its parent directory.
+#[cfg(windows)]
+fn lookup_directory_entry(path: &Path) -> DirEntryLookup {
+    let (Some(parent), Some(file_name)) = (path.parent(), path.file_name()) else {
+        return DirEntryLookup::Unreadable;
+    };
+    let Ok(entries) = std::fs::read_dir(parent) else {
+        return DirEntryLookup::Unreadable;
+    };
+    if entries
+        .flatten()
+        .any(|entry| entry.file_name() == file_name)
+    {
+        DirEntryLookup::Present
+    } else {
+        DirEntryLookup::Absent
+    }
+}
+
 /// Exclusively reserves a result stem until its reservation file is removed.
 fn reserve_result_name(reservation: &Path) -> io::Result<()> {
-    std::fs::OpenOptions::new()
-        .write(true)
-        .create_new(true)
-        .open(reservation)
-        .map(drop)
+    #[cfg(not(windows))]
+    {
+        std::fs::OpenOptions::new()
+            .write(true)
+            .create_new(true)
+            .open(reservation)
+            .map(drop)
+    }
+
+    #[cfg(windows)]
+    {
+        // On Windows (NTFS), opening a path that is in delete-pending state right after a racing
+        // reservation unlinked it returns ERROR_ACCESS_DENIED (PermissionDenied) instead of
+        // ERROR_FILE_EXISTS (AlreadyExists). Only map PermissionDenied to AlreadyExists when we
+        // can positively observe the entry in the directory; retry briefly if a racing unlink just
+        // completed between open and the directory check; otherwise preserve the original error so
+        // genuine ACL failures are never misreported as path collisions.
+        const MAX_WINDOWS_DELETE_PENDING_RETRIES: u32 = 8;
+        for attempt in 0..MAX_WINDOWS_DELETE_PENDING_RETRIES {
+            match std::fs::OpenOptions::new()
+                .write(true)
+                .create_new(true)
+                .open(reservation)
+            {
+                Ok(_) => return Ok(()),
+                Err(err) if err.kind() == io::ErrorKind::PermissionDenied => {
+                    let has_retry = attempt.saturating_add(1) < MAX_WINDOWS_DELETE_PENDING_RETRIES;
+                    match std::fs::symlink_metadata(reservation) {
+                        Ok(_) => return Err(io::ErrorKind::AlreadyExists.into()),
+                        Err(meta_err) if meta_err.kind() == io::ErrorKind::PermissionDenied => {
+                            match lookup_directory_entry(reservation) {
+                                DirEntryLookup::Present => {
+                                    return Err(io::ErrorKind::AlreadyExists.into());
+                                }
+                                DirEntryLookup::Absent if has_retry => {
+                                    std::thread::yield_now();
+                                }
+                                DirEntryLookup::Absent | DirEntryLookup::Unreadable => {
+                                    return Err(err);
+                                }
+                            }
+                        }
+                        Err(meta_err)
+                            if meta_err.kind() == io::ErrorKind::NotFound && has_retry =>
+                        {
+                            std::thread::yield_now();
+                        }
+                        Err(_) => return Err(err),
+                    }
+                }
+                Err(err) => return Err(err),
+            }
+        }
+        Err(io::ErrorKind::PermissionDenied.into())
+    }
 }
 
 /// Fails if any entry, including a dangling symlink, already occupies the path.
@@ -236,10 +316,13 @@ fn ensure_result_path_available(path: &Path) -> io::Result<()> {
 
 /// Reserves a project archive, its staging directory, and the name of its potential fallback.
 fn reserve_archive_and_directory(archive: &Path) -> io::Result<()> {
+    let fallback = archive.with_extension("hxr");
+    ensure_result_path_available(archive)?;
+    ensure_result_path_available(&fallback)?;
     let reservation = archive_reservation_path(archive);
     reserve_result_name(&reservation)?;
     if let Err(err) = ensure_result_path_available(archive)
-        .and_then(|()| ensure_result_path_available(&archive.with_extension("hxr")))
+        .and_then(|()| ensure_result_path_available(&fallback))
         .and_then(|()| std::fs::create_dir(archive_staging_path(archive)))
     {
         std::fs::remove_file(reservation)?;
@@ -250,6 +333,7 @@ fn reserve_archive_and_directory(archive: &Path) -> io::Result<()> {
 
 /// Creates a directory result without taking the fallback name of an active archive.
 fn reserve_result_directory(directory: &Path) -> io::Result<()> {
+    ensure_result_path_available(directory)?;
     let reservation = archive_reservation_path(directory);
     reserve_result_name(&reservation)?;
     let result = std::fs::create_dir(directory);
@@ -3164,5 +3248,56 @@ mod tests {
         );
 
         drop(std::fs::remove_file(&zip_path));
+    }
+
+    #[test]
+    fn concurrent_project_result_reservations_assign_unique_paths() {
+        let project_root = std::env::temp_dir().join(format!(
+            "hrafnix_zarr_concurrent_reserve_{}",
+            std::process::id()
+        ));
+        drop(std::fs::remove_dir_all(&project_root));
+        let model_name = FileNameKey::new("spring_mass".into()).unwrap();
+        let barrier = Arc::new(std::sync::Barrier::new(8));
+
+        let reserved: Vec<(ZarrOutputSink, PathBuf)> = std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..8)
+                .map(|idx| {
+                    let root = &project_root;
+                    let name = &model_name;
+                    let barrier = Arc::clone(&barrier);
+                    scope.spawn(move || {
+                        barrier.wait();
+                        if idx % 2 == 0 {
+                            ZarrOutputSink::for_project_results(
+                                root,
+                                name,
+                                ZarrOutputOptions::new(),
+                            )
+                            .unwrap()
+                        } else {
+                            ZarrOutputSink::for_project_single_file_results(
+                                root,
+                                name,
+                                ZarrOutputOptions::new(),
+                            )
+                            .unwrap()
+                        }
+                    })
+                })
+                .collect();
+            handles
+                .into_iter()
+                .map(|handle| handle.join().unwrap())
+                .collect()
+        });
+
+        let unique: BTreeSet<_> = reserved
+            .iter()
+            .map(|(_, path)| archive_reservation_path(path))
+            .collect();
+        assert_eq!(unique.len(), reserved.len());
+        drop(reserved);
+        drop(std::fs::remove_dir_all(&project_root));
     }
 }

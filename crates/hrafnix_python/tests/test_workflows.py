@@ -118,7 +118,7 @@ class ProjectWorkflowTests(unittest.TestCase):
             reports, ticks = asyncio.run(_run_while_ticking(_both()))
             self.assertGreater(ticks, 0)
             for report in reports:
-                self.assertTrue(report.succeeded)
+                self.assertTrue(report.succeeded, msg=repr(report.diagnostics))
                 self.assertIsNotNone(report.run)
                 assert report.run is not None
                 self.assertGreater(report.run.steps_completed, 0)
