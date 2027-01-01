@@ -8,28 +8,28 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         HashMap::from([
             (
                 "en",
-                "Create, check, format, and simulate Hrafnix projects.",
+                "Create, check, format, simulate, and test Hrafnix projects.",
             ),
-            ("zh", "创建、检查、格式化和模拟 Hrafnix 项目。"),
+            ("zh", "创建、检查、格式化、模拟和测试 Hrafnix 项目。"),
             (
                 "de",
-                "Hrafnix-Projekte erstellen, prüfen, formatieren und simulieren.",
+                "Hrafnix-Projekte erstellen, prüfen, formatieren, simulieren und testen.",
             ),
             (
                 "es",
-                "Cree, compruebe, dé formato y simule proyectos de Hrafnix.",
+                "Cree, compruebe, dé formato, simule y pruebe proyectos de Hrafnix.",
             ),
             (
                 "fr",
-                "Crée, vérifie, formate et simule des projets Hrafnix.",
+                "Crée, vérifie, formate, simule et teste des projets Hrafnix.",
             ),
             (
                 "ja",
-                "Hrafnix プロジェクトを作成、検証、整形、シミュレートします。",
+                "Hrafnix プロジェクトを作成、検証、整形、シミュレート、テストします。",
             ),
             (
                 "ko",
-                "Hrafnix 프로젝트를 생성, 검사, 서식 지정 및 시뮬레이션합니다.",
+                "Hrafnix 프로젝트를 생성, 검사, 서식 지정, 시뮬레이션 및 테스트합니다.",
             ),
         ]),
     );
@@ -105,16 +105,31 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
     translation_map.set_translation_key(
         "hrafnix_check",
         HashMap::from([
-            ("en", "Checks all models in a Hrafnix project"),
-            ("zh", "检查 Hrafnix 项目中的所有模型"),
-            ("de", "Prüft alle Modelle in einem Hrafnix-Projekt"),
+            (
+                "en",
+                "Checks models, tests, and baselines in a Hrafnix project",
+            ),
+            ("zh", "检查 Hrafnix 项目中的模型、测试和基线"),
+            (
+                "de",
+                "Prüft Modelle, Tests und Basisdaten in einem Hrafnix-Projekt",
+            ),
             (
                 "es",
-                "Comprueba todos los modelos de un proyecto de Hrafnix",
+                "Comprueba los modelos, las pruebas y las referencias de un proyecto de Hrafnix",
             ),
-            ("fr", "Vérifie tous les modèles d’un projet Hrafnix"),
-            ("ja", "Hrafnix プロジェクト内のすべてのモデルを検証します"),
-            ("ko", "Hrafnix 프로젝트의 모든 모델을 검사합니다"),
+            (
+                "fr",
+                "Vérifie les modèles, les tests et les références d’un projet Hrafnix",
+            ),
+            (
+                "ja",
+                "Hrafnix プロジェクト内のモデル、テスト、ベースラインを検証します",
+            ),
+            (
+                "ko",
+                "Hrafnix 프로젝트의 모델, 테스트 및 기준선을 검사합니다",
+            ),
         ]),
     );
     translation_map.set_translation_key(
@@ -741,28 +756,61 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
     translation_map.set_translation_key(
         "hrafnix_test_path",
         HashMap::from([
-            ("en", "Path to the Hrafnix project directory"),
-            ("zh", "Hrafnix 项目目录的路径"),
-            ("de", "Pfad zum Hrafnix-Projektverzeichnis"),
-            ("es", "Ruta al directorio del proyecto de Hrafnix"),
-            ("fr", "Chemin vers le répertoire du projet Hrafnix"),
-            ("ja", "Hrafnix プロジェクトディレクトリへのパス"),
-            ("ko", "Hrafnix 프로젝트 디렉터리 경로"),
+            (
+                "en",
+                "Path to the Hrafnix project directory (defaults to the current directory)",
+            ),
+            ("zh", "Hrafnix 项目目录的路径（默认为当前目录）"),
+            (
+                "de",
+                "Pfad zum Hrafnix-Projektverzeichnis (Standard: aktuelles Verzeichnis)",
+            ),
+            (
+                "es",
+                "Ruta al directorio del proyecto de Hrafnix (predeterminada: directorio actual)",
+            ),
+            (
+                "fr",
+                "Chemin vers le répertoire du projet Hrafnix (par défaut : répertoire courant)",
+            ),
+            (
+                "ja",
+                "Hrafnix プロジェクトディレクトリへのパス（既定: 現在のディレクトリ）",
+            ),
+            (
+                "ko",
+                "Hrafnix 프로젝트 디렉터리 경로(기본값: 현재 디렉터리)",
+            ),
         ]),
     );
     translation_map.set_translation_key(
         "hrafnix_test_test",
         HashMap::from([
-            ("en", "Test filename under tests/ to run"),
-            ("zh", "要运行的 tests/ 下的测试文件名"),
-            ("de", "Auszuführender Testdateiname unter tests/"),
+            (
+                "en",
+                "Test filename under tests/ to run (defaults to all tests)",
+            ),
+            ("zh", "要运行的 tests/ 下的测试文件名（默认运行所有测试）"),
+            (
+                "de",
+                "Auszuführender Testdateiname unter tests/ (Standard: alle Tests)",
+            ),
             (
                 "es",
-                "Nombre del archivo de prueba en tests/ que se ejecutará",
+                "Nombre del archivo de prueba en tests/ que se ejecutará (predeterminado: todas las pruebas)",
             ),
-            ("fr", "Nom du fichier de test sous tests/ à exécuter"),
-            ("ja", "実行する tests/ 配下のテストファイル名"),
-            ("ko", "실행할 tests/ 아래의 테스트 파일 이름"),
+            (
+                "fr",
+                "Nom du fichier de test sous tests/ à exécuter (par défaut : tous les tests)",
+            ),
+            (
+                "ja",
+                "実行する tests/ 配下のテストファイル名（既定: すべてのテスト）",
+            ),
+            (
+                "ko",
+                "실행할 tests/ 아래의 테스트 파일 이름(기본값: 모든 테스트)",
+            ),
         ]),
     );
     translation_map.set_translation_key(
