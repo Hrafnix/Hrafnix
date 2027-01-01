@@ -702,6 +702,7 @@ dependencies = [
  "camino",
  "clap",
  "ctrlc",
+ "hotpath",
  "hrafnix_common",
  "hrafnix_files",
  "hrafnix_graph",
@@ -730,6 +731,7 @@ dependencies = [
  "hrafnix_simulation_types",
  "hrafnix_translation",
  "hrafnix_units",
+ "libm",
  "unicode-normalization",
 ]
 
@@ -826,6 +828,7 @@ name = "hrafnix_graph"
 version = "0.1.0"
 dependencies = [
  "camino",
+ "hotpath",
  "hrafnix_built_in_registry",
  "hrafnix_common",
  "hrafnix_datastore",
@@ -909,6 +912,8 @@ dependencies = [
 name = "hrafnix_simulation"
 version = "0.1.0"
 dependencies = [
+ "hotpath",
+ "hrafnix_built_in_registry",
  "hrafnix_datastore",
  "hrafnix_domain",
  "hrafnix_expression_engine",
@@ -927,6 +932,7 @@ dependencies = [
 name = "hrafnix_simulation_types"
 version = "0.1.0"
 dependencies = [
+ "hotpath",
  "hrafnix_domain",
  "hrafnix_expression_engine",
  "hrafnix_keys",

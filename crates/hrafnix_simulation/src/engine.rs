@@ -590,6 +590,7 @@ impl SimulationEngine {
     ///
     /// Returns a [`MessageCollector`] if configuration, planning, initialization, stepping,
     /// worker creation, finalization, or output recording fails.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     pub fn run(
         model: &mut SimulationModel,
         options: &SimulationOptions,
@@ -750,6 +751,7 @@ fn lifecycle_order(plan: &ExecutionPlan) -> impl Iterator<Item = &ComponentPath>
 
 /// Runs all simulation timesteps sequentially on the calling thread.
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn run_steps_sequential(
     model: &mut SimulationModel,
     plan: &ExecutionPlan,
@@ -992,6 +994,7 @@ fn execute_task_chunk(context: &SimulationContext, chunk: &mut [ParallelComponen
 
 /// Executes a precomputed TLM `C` or `Q` schedule level-by-level, reusing persistent worker
 /// threads and per-component workspaces with deterministic write-back between levels.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn run_bucket_schedule<'a>(
     plan: &ExecutionPlan,
     schedule: &mut [BucketLevel<'a>],
@@ -1338,6 +1341,7 @@ fn run_steps_parallel(
 ///
 /// Returns the number of leading components that completed successfully and whether every
 /// executed call succeeded.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 fn run_components<'a>(
     model: &mut SimulationModel,
     plan: &ExecutionPlan,

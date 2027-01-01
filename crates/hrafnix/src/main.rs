@@ -8,6 +8,7 @@ use hrafnix::{
 use std::io::Write;
 use std::process::ExitCode;
 
+#[cfg_attr(feature = "hotpath", hotpath::main)]
 fn main() -> ExitCode {
     let language = selected_language();
     let mut command = build_command(language);

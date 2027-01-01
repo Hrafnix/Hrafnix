@@ -332,6 +332,43 @@ impl PySimulationResult {
         self.total_samples
     }
 
+    /// Project-relative path of the snapshotted root model, or `None` if no `/snapshot` group exists.
+    #[getter]
+    fn snapshot_model_path(&self) -> Option<String> {
+        let group = Group::open(Arc::clone(&self.store), "/snapshot").ok()?;
+        group
+            .attributes()
+            .get("model_path")
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned)
+    }
+
+    /// Captured `hrafnix.toml` manifest contents, or `None` if no snapshot manifest was stored.
+    #[getter]
+    fn snapshot_manifest(&self) -> Option<String> {
+        let group = Group::open(Arc::clone(&self.store), "/snapshot").ok()?;
+        group
+            .attributes()
+            .get("manifest")
+            .and_then(Value::as_str)
+            .map(ToOwned::to_owned)
+    }
+
+    /// Returns a dict mapping normalized project-relative paths to exact UTF-8 file contents
+    /// captured in `/snapshot`, or an empty dict if no `/snapshot` group exists.
+    fn snapshot_files(&self) -> BTreeMap<String, String> {
+        let Ok(group) = Group::open(Arc::clone(&self.store), "/snapshot") else {
+            return BTreeMap::new();
+        };
+        let Some(files) = group.attributes().get("files").and_then(Value::as_object) else {
+            return BTreeMap::new();
+        };
+        files
+            .iter()
+            .filter_map(|(path, val)| val.as_str().map(|s| (path.clone(), s.to_owned())))
+            .collect()
+    }
+
     /// Reads the `/time` coordinate array (in seconds), optionally sliced to `[start:stop]`.
     #[pyo3(signature = (start=None, stop=None))]
     fn time(

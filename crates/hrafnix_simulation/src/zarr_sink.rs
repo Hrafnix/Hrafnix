@@ -16,7 +16,7 @@ use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_simulation_types::{NodeData, NodeId, SimulationModel, SimulationNode};
 use serde_json::{Map, Value, json};
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::io;
 use std::path::{Path, PathBuf};
@@ -411,6 +411,67 @@ pub enum ZarrCompression {
     Pcodec(u8),
 }
 
+/// Self-contained snapshot of a simulated model and its transitive project dependencies,
+/// stored under the Zarr v3 `/snapshot` group for reproducible run archives.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ModelSnapshot {
+    /// Project-relative path of the root model file (for example, `"models/spring_mass.hxm"`).
+    model_path: String,
+    /// Exact UTF-8 contents of `hrafnix.toml`, if present.
+    manifest: Option<String>,
+    /// Project-relative paths (forward-slash normalized) mapped to exact UTF-8 file contents
+    /// (the root `.hxm` model and all transitive `.hxc` component dependencies).
+    files: BTreeMap<String, String>,
+}
+
+impl ModelSnapshot {
+    /// Creates a new model snapshot for the given project-relative `model_path`.
+    #[must_use]
+    pub fn new(model_path: impl Into<String>) -> Self {
+        Self {
+            model_path: normalize_rel_path(&model_path.into()),
+            manifest: None,
+            files: BTreeMap::new(),
+        }
+    }
+
+    /// Attaches the project manifest (`hrafnix.toml`) contents.
+    #[must_use]
+    pub fn with_manifest(mut self, manifest: impl Into<String>) -> Self {
+        self.manifest = Some(manifest.into());
+        self
+    }
+
+    /// Inserts a project-relative file and its exact UTF-8 contents into the snapshot.
+    pub fn insert_file(&mut self, relative_path: impl AsRef<str>, contents: impl Into<String>) {
+        self.files
+            .insert(normalize_rel_path(relative_path.as_ref()), contents.into());
+    }
+
+    /// Returns the project-relative path of the root model file.
+    #[must_use]
+    pub fn model_path(&self) -> &str {
+        &self.model_path
+    }
+
+    /// Returns the captured `hrafnix.toml` manifest contents, if present.
+    #[must_use]
+    pub fn manifest(&self) -> Option<&str> {
+        self.manifest.as_deref()
+    }
+
+    /// Returns the captured project files keyed by normalized project-relative path.
+    #[must_use]
+    pub const fn files(&self) -> &BTreeMap<String, String> {
+        &self.files
+    }
+}
+
+/// Normalizes a project-relative path to forward slashes for portable Zarr metadata.
+fn normalize_rel_path(path: &str) -> String {
+    path.replace('\\', "/")
+}
+
 /// Configuration options for [`ZarrOutputSink`].
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ZarrOutputOptions {
@@ -571,6 +632,7 @@ impl ChunkedSeries {
     }
 
     /// Writes a full chunk at `self.flushed_chunks` and clears the buffer.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn flush_full_chunk(&mut self) -> Result<(), MessageCollector> {
         self.array
             .store_chunk(&[self.flushed_chunks], &self.buffer)
@@ -690,6 +752,8 @@ pub struct ZarrOutputSink {
     /// Optional empty `.hxr` directory created by `for_project_results` that must be removed on
     /// drop if the sink never writes to the store.
     reserved_dir_path: Option<PathBuf>,
+    /// Optional model and dependency snapshot written to `/snapshot`.
+    snapshot: Option<ModelSnapshot>,
     /// Time coordinate array `/time`.
     time_series: Option<ChunkedSeries>,
     /// Per-component-port variable arrays.
@@ -763,6 +827,7 @@ impl ZarrOutputSink {
             interrupt_flag: None,
             reserved_placeholder: false,
             reserved_dir_path: None,
+            snapshot: None,
             time_series: None,
             port_records: Vec::new(),
             scratch_values: Vec::new(),
@@ -968,6 +1033,18 @@ impl ZarrOutputSink {
         Ok((sink, output_path))
     }
 
+    /// Attaches a [`ModelSnapshot`] to be written into the Zarr v3 `/snapshot` group on
+    /// initialization, making the result store a self-contained reproducible archive.
+    #[must_use]
+    pub fn with_snapshot(mut self, snapshot: ModelSnapshot) -> Self {
+        self.snapshot = Some(snapshot);
+        self
+    }
+
+    /// Sets or replaces the [`ModelSnapshot`] written into the Zarr v3 `/snapshot` group.
+    pub fn set_snapshot(&mut self, snapshot: ModelSnapshot) {
+        self.snapshot = Some(snapshot);
+    }
     /// Creates an in-memory Zarr output sink, returning both the sink and a handle to its
     /// [`MemoryStore`] for reading results directly.
     #[must_use]
@@ -1100,6 +1177,7 @@ impl ZarrOutputSink {
 
     /// Records a single time sample across `/time` and all component port arrays, flushing full
     /// chunks in parallel whenever the active chunk buffer fills.
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn record_sample(&mut self, time: f64, nodes: &[NodeData]) -> Result<(), MessageCollector> {
         // Validate before buffering anything so a mismatch never leaves series misaligned.
         for record in &self.port_records {
@@ -1228,6 +1306,7 @@ impl ZarrOutputSink {
 }
 
 impl SimulationOutputSink for ZarrOutputSink {
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn on_initialize(
         &mut self,
         model: &SimulationModel,
@@ -1299,6 +1378,21 @@ impl SimulationOutputSink for ZarrOutputSink {
 
         let mut created_groups = BTreeSet::new();
         created_groups.insert("/".to_owned());
+        if let Some(ref snapshot) = self.snapshot {
+            let mut snapshot_attrs = Map::new();
+            snapshot_attrs.insert("model_path".to_owned(), json!(snapshot.model_path()));
+            if let Some(manifest) = snapshot.manifest() {
+                snapshot_attrs.insert("manifest".to_owned(), json!(manifest));
+            }
+            let files_map: Map<String, Value> = snapshot
+                .files()
+                .iter()
+                .map(|(path, contents)| (path.clone(), Value::String(contents.clone())))
+                .collect();
+            snapshot_attrs.insert("files".to_owned(), Value::Object(files_map));
+            create_group(&self.store, "/snapshot", snapshot_attrs)?;
+            created_groups.insert("/snapshot".to_owned());
+        }
         create_group(&self.store, "/components", Map::new())?;
         created_groups.insert("/components".to_owned());
 
@@ -1394,6 +1488,7 @@ impl SimulationOutputSink for ZarrOutputSink {
         self.record_sample(time, nodes)
     }
 
+    #[cfg_attr(feature = "hotpath", hotpath::measure)]
     fn on_finalize(&mut self, _steps_completed: usize) -> Result<(), MessageCollector> {
         if !self.initialized {
             return Ok(());
@@ -3458,5 +3553,48 @@ mod tests {
         drop(held);
         reserve_result_name(&reservation).unwrap();
         drop(std::fs::remove_dir_all(&root));
+    }
+
+    #[test]
+    fn zarr_sink_writes_model_snapshot_group() {
+        let mut model = SimulationModel::new(
+            "Snapshot Demo".into(),
+            evaluated_globals("0.0", "0.2", "0.1"),
+            BTreeMap::new(),
+            Vec::new(),
+            BTreeMap::new(),
+        );
+
+        let mut snapshot = ModelSnapshot::new("models\\demo.hxm")
+            .with_manifest("file-version = \"1\"\n[package]\nname = \"demo\"\n");
+        snapshot.insert_file("models\\demo.hxm", "{\"file-version\":\"1\"}");
+        snapshot.insert_file("components\\valve.hxc", "{\"component\":true}");
+
+        let (sink, store) = ZarrOutputSink::in_memory(ZarrOutputOptions::new());
+        let mut sink = sink.with_snapshot(snapshot);
+        SimulationEngine::run(&mut model, &SimulationOptions::default(), &mut sink).unwrap();
+
+        let group = zarrs::group::Group::open(store, "/snapshot").unwrap();
+        let attrs = group.attributes();
+        assert_eq!(
+            attrs.get("model_path").and_then(Value::as_str),
+            Some("models/demo.hxm")
+        );
+        assert!(
+            attrs
+                .get("manifest")
+                .and_then(Value::as_str)
+                .unwrap()
+                .contains("name = \"demo\"")
+        );
+        let files = attrs.get("files").and_then(Value::as_object).unwrap();
+        assert_eq!(
+            files.get("models/demo.hxm").and_then(Value::as_str),
+            Some("{\"file-version\":\"1\"}")
+        );
+        assert_eq!(
+            files.get("components/valve.hxc").and_then(Value::as_str),
+            Some("{\"component\":true}")
+        );
     }
 }

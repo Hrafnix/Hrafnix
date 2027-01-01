@@ -1,8 +1,7 @@
 //! Integration tests for the `hrafnix simulate` CLI subcommand.
 
-use crate::common::TempProject;
+use crate::common::{TempProject, hrafnix_command};
 use std::fs;
-use std::process::Command;
 
 /// Real spring-mass oscillator model fixture (`k = 100 N/m`, `m = 1 kg`, `x0 = 0.1 m`, `dt = 1 ms`).
 const SPRING_MASS_MODEL: &str = include_str!("../data/spring_mass.hxm");
@@ -24,7 +23,7 @@ fn simulate_prints_only_the_result_path() {
         &SPRING_MASS_MODEL.replace("\"value\": \"10.0\"", "\"value\": \"0.001\""),
     );
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("simulate")
         .arg(&project.root)
         .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -66,7 +65,7 @@ fn simulate_sigterm_discards_an_in_progress_archive() {
 #[cfg(unix)]
 #[allow(clippy::unwrap_used)]
 fn assert_signal_discards_in_progress_archive(signal: &str) {
-    use std::process::Stdio;
+    use std::process::{Command, Stdio};
     use std::thread;
     use std::time::{Duration, Instant};
 
@@ -76,7 +75,7 @@ fn assert_signal_discards_in_progress_archive(signal: &str) {
         "models/spring_mass.hxm",
         &SPRING_MASS_MODEL.replace("\"value\": \"10.0\"", "\"value\": \"100000.0\""),
     );
-    let mut child = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let mut child = hrafnix_command()
         .arg("simulate")
         .arg(&project.root)
         .args([
@@ -157,7 +156,7 @@ fn simulate_rejects_line_breaks_in_result_paths_before_writing() {
             &SPRING_MASS_MODEL.replace("\"value\": \"10.0\"", "\"value\": \"0.001\""),
         );
         let root = project.root.join(name);
-        let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = hrafnix_command()
             .arg("simulate")
             .arg(&root)
             .args(["--model", "spring_mass.hxm", "--print-result-path"])
@@ -179,7 +178,7 @@ fn simulate_requires_model_flag() {
     project.write_file("hrafnix.toml", VALID_MANIFEST);
     project.write_file("models/spring_mass.hxm", SPRING_MASS_MODEL);
 
-    let output = Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = hrafnix_command()
         .arg("simulate")
         .arg(&project.root)
         .env("LC_ALL", "en")

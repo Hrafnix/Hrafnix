@@ -1,0 +1,76 @@
+//! TLM C-type simulation implementation for `petri_net::action_multi` v1.
+
+use hrafnix_expression_engine::prelude::{ParameterObjectComputedData, VariableObjectComputedData};
+use hrafnix_message::message_collector::MessageCollector;
+use hrafnix_simulation_types::{
+    CComponent, ComponentPortBindings, MultiPortHandle, PortData, PortHandle, SimulationComponent,
+    SimulationContext,
+};
+use std::ops::Add;
+
+/// Multi-port Petri-net action place.
+#[derive(Debug)]
+struct PetriNetActionMulti {
+    /// Current token state (`0.0` or `1.0`).
+    state: f64,
+    /// Bound `petri_net` multiport handle.
+    petri_net: Option<MultiPortHandle>,
+    /// Bound `state` signal output port.
+    state_port: PortHandle,
+}
+
+impl CComponent for PetriNetActionMulti {
+    fn initialize(
+        &mut self,
+        _context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        let state_port = self.state_port;
+        if let Some(handle) = self.petri_net {
+            let count = ports.multi_port_len(handle)?;
+            for i in 0..count {
+                ports.petri_net_subport_mut(handle, i)?.state = self.state;
+            }
+        }
+        ports.set_signal_scalar(state_port, self.state)?;
+        Ok(())
+    }
+
+    fn simulate_one_timestep(
+        &mut self,
+        _context: &SimulationContext,
+        ports: &mut PortData<'_>,
+    ) -> Result<(), MessageCollector> {
+        let state_port = self.state_port;
+
+        let mut total = self.state;
+        if let Some(handle) = self.petri_net {
+            let count = ports.multi_port_len(handle)?;
+            for i in 0..count {
+                let flow = ports.petri_net_subport_mut(handle, i)?.flow;
+                total = total.add(flow);
+            }
+            self.state = if total >= 0.5 { 1.0 } else { 0.0 };
+            for i in 0..count {
+                ports.petri_net_subport_mut(handle, i)?.state = self.state;
+            }
+        }
+        ports.set_signal_scalar(state_port, self.state)?;
+        Ok(())
+    }
+}
+
+/// Constructs a [`SimulationComponent`] for `petri_net::action_multi` v1.
+pub(crate) fn create_component(
+    _parameters: &ParameterObjectComputedData,
+    _variables: &VariableObjectComputedData,
+    ports: &ComponentPortBindings,
+) -> Result<SimulationComponent, MessageCollector> {
+    let petri_net = ports.multi_port("petri_net").ok();
+    let state_port = ports.port("state")?;
+    Ok(SimulationComponent::from_c(PetriNetActionMulti {
+        state: 0.0,
+        petri_net,
+        state_port,
+    }))
+}

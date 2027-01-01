@@ -1,5 +1,6 @@
+use super::simulation;
 use crate::definitions::built_in_component_definition::{
-    BuiltInComponentDefinition, built_in_component_definition, unimplemented_component,
+    BuiltInComponentDefinition, built_in_component_definition,
 };
 use crate::definitions::icon_definition::icon_definition;
 use crate::definitions::port_definition::port_definition;
@@ -96,6 +97,6 @@ pub static DEFINITION: BuiltInComponentDefinition = built_in_component_definitio
             false
         ),
     ],
-    create_component = unimplemented_component,
+    create_component = simulation::create_component,
     constraints = [crate::constraints::MIN_MAX_VOLTAGE],
 );
