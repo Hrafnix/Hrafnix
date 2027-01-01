@@ -10,7 +10,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
                 "en",
                 "Simulation start time must be less than simulation stop time",
             ),
-            ("zh", "仿真开始时间必须小于仿真结束时间"),
+            ("zh", "模拟开始时间必须小于模拟停止时间"),
             (
                 "de",
                 "Die Simulationsstartzeit muss kleiner als die Simulationsendzeit sein",
@@ -37,7 +37,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
                 "en",
                 "Simulation time step must not exceed the simulation duration",
             ),
-            ("zh", "仿真时间步长不能大于仿真持续时间"),
+            ("zh", "模拟时间步长不能大于模拟持续时间"),
             (
                 "de",
                 "Der Simulationszeitschritt darf die Simulationsdauer nicht überschreiten",
@@ -64,7 +64,7 @@ pub(crate) fn add_model_settings_translation_map(translation_map: &mut SharedStr
         "model_settings_time_step_not_positive",
         HashMap::from([
             ("en", "Simulation time step must be greater than zero"),
-            ("zh", "仿真时间步长必须大于零"),
+            ("zh", "模拟时间步长必须大于零"),
             ("de", "Der Simulationszeitschritt muss größer als null sein"),
             (
                 "es",

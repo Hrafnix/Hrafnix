@@ -200,7 +200,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
             (
                 "es",
-                "Ruta al directorio del proyecto de Hrafnix (predeterminado: directorio actual)",
+                "Ruta al directorio del proyecto de Hrafnix (predeterminada: directorio actual)",
             ),
             (
                 "fr",
@@ -250,7 +250,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         "hrafnix_simulate_print_result_path",
         HashMap::from([
             ("en", "Print only the result path for each successful model"),
-            ("zh", "仅输出每个成功仿真的模型的结果路径"),
+            ("zh", "仅输出每个成功模拟的模型的结果路径"),
             (
                 "de",
                 "Nur den Ergebnispfad für jedes erfolgreich simulierte Modell ausgeben",
@@ -274,7 +274,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         "hrafnix_simulate_interrupt_handler_failed",
         HashMap::from([
             ("en", "Could not set up Ctrl+C handling for simulation"),
-            ("zh", "无法为仿真设置 Ctrl+C 处理"),
+            ("zh", "无法为模拟设置 Ctrl+C 处理"),
             (
                 "de",
                 "Die Verarbeitung von Strg+C konnte für die Simulation nicht eingerichtet werden",
@@ -320,11 +320,11 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
             (
                 "es",
-                "Escribir los resultados como un contenedor único .hxrc en lugar de una carpeta .hxr",
+                "Escribir los resultados como un contenedor .hxrc de un solo archivo en lugar de una carpeta .hxr",
             ),
             (
                 "fr",
-                "Écrire les résultats dans un conteneur unique .hxrc au lieu d'un dossier .hxr",
+                "Écrire les résultats dans un conteneur monofichier .hxrc au lieu d’un dossier .hxr",
             ),
             (
                 "ja",
@@ -346,7 +346,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("zh", "用于并行 TLM C/Q 阶段的工作线程数（0 = 自动）"),
             (
                 "de",
-                "Arbeitsthreads für parallele TLM-C/Q-Phasen (0 = automatisch)",
+                "Worker-Threads für parallele TLM-C/Q-Phasen (0 = automatisch)",
             ),
             (
                 "es",
@@ -354,7 +354,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ),
             (
                 "fr",
-                "Fils de travail pour les phases TLM C/Q parallèles (0 = auto)",
+                "Threads de travail pour les phases TLM C/Q parallèles (0 = auto)",
             ),
             (
                 "ja",
@@ -537,7 +537,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("es", "se encontró el argumento inesperado «%{value}»"),
             ("fr", "argument inattendu « %{value} » trouvé"),
             ("ja", "予期しない引数「%{value}」が見つかりました"),
-            ("ko", "예기치 않은 인수 '%{value}'을(를) 찾았습니다"),
+            ("ko", "예기치 않은 인수 '%{value}'이(가) 발견되었습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -624,7 +624,7 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
             ("en", "path '%{path}' is not valid UTF-8"),
             ("zh", "路径“%{path}”不是有效的 UTF-8"),
             ("de", "Pfad „%{path}“ ist kein gültiges UTF-8"),
-            ("es", "la ruta «%{path}» no es UTF-8 válida"),
+            ("es", "la ruta «%{path}» no es UTF-8 válido"),
             ("fr", "le chemin « %{path} » n’est pas un UTF-8 valide"),
             ("ja", "パス「%{path}」は有効な UTF-8 ではありません"),
             ("ko", "경로 '%{path}'은(는) 유효한 UTF-8이 아닙니다"),

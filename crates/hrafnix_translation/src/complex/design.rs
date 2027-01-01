@@ -53,11 +53,11 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
         HashMap::from([
             ("en", "Cannot connect multiport %{source_component}/%{source_port} directly to multiport %{destination_component}/%{destination_port}"),
             ("zh", "不能将多端口 %{source_component}/%{source_port} 直接连接到多端口 %{destination_component}/%{destination_port}"),
-            ("de", "Der Multiport %{source_component}/%{source_port} kann nicht direkt mit dem Multiport %{destination_component}/%{destination_port} verbunden werden"),
+            ("de", "Der Mehrfachport %{source_component}/%{source_port} kann nicht direkt mit dem Mehrfachport %{destination_component}/%{destination_port} verbunden werden"),
             ("es", "No se puede conectar directamente el puerto múltiple %{source_component}/%{source_port} al puerto múltiple %{destination_component}/%{destination_port}"),
             ("fr", "Impossible de relier directement le port multiple %{source_component}/%{source_port} au port multiple %{destination_component}/%{destination_port}"),
             ("ja", "マルチポート %{source_component}/%{source_port} をマルチポート %{destination_component}/%{destination_port} に直接接続することはできません"),
-            ("ko", "멀티포트 %{source_component}/%{source_port}을(를) 멀티포트 %{destination_component}/%{destination_port}에 직접 연결할 수 없습니다"),
+            ("ko", "다중 포트 %{source_component}/%{source_port}을(를) 다중 포트 %{destination_component}/%{destination_port}에 직접 연결할 수 없습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -67,7 +67,7 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
                 "en",
                 "A simulation node cannot have more than one signal output",
             ),
-            ("zh", "一个仿真节点不能有多个信号输出端口"),
+            ("zh", "一个模拟节点不能有多个信号输出端口"),
             (
                 "de",
                 "Ein Simulationsknoten darf höchstens einen Signalausgang haben",
@@ -97,7 +97,7 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
                 "en",
                 "A simulation node cannot have more than two Petri-net port attachments",
             ),
-            ("zh", "一个仿真节点最多只能连接两个 Petri 网端口"),
+            ("zh", "一个模拟节点最多只能连接两个 Petri 网端口"),
             (
                 "de",
                 "Ein Simulationsknoten darf höchstens zwei Petri-Netz-Anschlüsse haben",
@@ -124,11 +124,11 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
         "design_model_node_too_many_power_ports",
         HashMap::from([
             ("en", "A simulation node cannot have more than two power port attachments"),
-            ("zh", "一个仿真节点最多只能连接两个功率端口"),
+            ("zh", "一个模拟节点最多只能连接两个功率端口"),
             ("de", "Ein Simulationsknoten darf höchstens zwei Leistungsanschlüsse haben"),
             ("es", "Un nodo de simulación no puede tener más de dos conexiones de puertos de potencia"),
             ("fr", "Un nœud de simulation ne peut pas avoir plus de deux raccordements de ports de puissance"),
-            ("ja", "シミュレーションノードには動力ポートを二つまでしか接続できません"),
+            ("ja", "シミュレーションノードにはパワーポートを 2 つまでしか接続できません"),
             ("ko", "시뮬레이션 노드에는 동력 포트 연결을 두 개까지만 허용합니다"),
         ]),
     );
@@ -141,7 +141,7 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
             ("es", "Ninguna salida de señal de otro componente alimenta la entrada obligatoria %{component}/%{port}"),
             ("fr", "Aucune sortie de signal d’un autre composant n’alimente l’entrée obligatoire %{component}/%{port}"),
             ("ja", "必須入力 %{component}/%{port} は別のコンポーネントの信号出力で駆動されていません"),
-            ("ko", "다른 구성 요소의 신호 출력이 필수 입력 %{component}/%{port}을(를) 구동하지 않습니다"),
+            ("ko", "필수 입력 %{component}/%{port}이(가) 다른 구성 요소의 신호 출력에 의해 구동되지 않습니다"),
         ]),
     );
     translation_map.set_translation_key(
@@ -149,7 +149,7 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
         HashMap::from([
             ("en", "Required port %{component}/%{port} has no compatible connection to another component"),
             ("zh", "必需端口 %{component}/%{port} 未连接到其他组件的兼容端口"),
-            ("de", "Der erforderliche Anschluss %{component}/%{port} ist mit keinem kompatiblen Anschluss einer anderen Komponente verbunden"),
+            ("de", "Der erforderliche Port %{component}/%{port} ist mit keinem kompatiblen Port einer anderen Komponente verbunden"),
             ("es", "El puerto obligatorio %{component}/%{port} no está conectado a un puerto compatible de otro componente"),
             ("fr", "Le port obligatoire %{component}/%{port} n’est relié à aucun port compatible d’un autre composant"),
             ("ja", "必須ポート %{component}/%{port} は別のコンポーネントの互換ポートに接続されていません"),
@@ -163,7 +163,7 @@ pub(crate) fn add_design_translation_map(translation_map: &mut SharedStringTrans
             ("zh", "模型展开后超过 %{limit} 个组件"),
             (
                 "de",
-                "Das Modell wird auf mehr als %{limit} Komponenten erweitert",
+                "Das Modell expandiert auf mehr als %{limit} Komponenten",
             ),
             ("es", "El modelo se expande a más de %{limit} componentes"),
             (
@@ -480,7 +480,7 @@ fn add_component_translation_map(translation_map: &mut SharedStringTranslationMa
                 "Schnittstellenkomponente '%{id}' wurde nicht gefunden",
             ),
             ("es", "No se encontró el componente de interfaz '%{id}'"),
-            ("fr", "Le composant d'interface '%{id}' est introuvable"),
+            ("fr", "Le composant d’interface '%{id}' est introuvable"),
             (
                 "ja",
                 "インターフェースコンポーネント '%{id}' が見つかりません",
@@ -492,8 +492,8 @@ fn add_component_translation_map(translation_map: &mut SharedStringTranslationMa
         "design_component_port_not_found",
         HashMap::from([
             ("en", "Exposed port '%{id}' was not found"),
-            ("zh", "未找到外部端口“%{id}”"),
-            ("de", "Exponierter Port '%{id}' wurde nicht gefunden"),
+            ("zh", "未找到公开端口“%{id}”"),
+            ("de", "Freigegebener Port '%{id}' wurde nicht gefunden"),
             ("es", "No se encontró el puerto expuesto '%{id}'"),
             ("fr", "Le port exposé '%{id}' est introuvable"),
             ("ja", "公開ポート '%{id}' が見つかりません"),
@@ -585,7 +585,7 @@ fn add_project_translation_map(translation_map: &mut SharedStringTranslationMap)
             ("es", "Ya existe un manifiesto de proyecto en '%{path}'"),
             (
                 "fr",
-                "Un manifeste de projet existe déjà à l'emplacement '%{path}'",
+                "Un manifeste de projet existe déjà à l’emplacement '%{path}'",
             ),
             ("ja", "'%{path}' にプロジェクトマニフェストが既に存在します"),
             ("ko", "'%{path}'에 프로젝트 매니페스트가 이미 존재합니다"),
@@ -609,7 +609,7 @@ fn add_project_translation_map(translation_map: &mut SharedStringTranslationMap)
             ),
             (
                 "fr",
-                "Impossible de vérifier le manifeste de projet à l'emplacement '%{path}' : %{error}",
+                "Impossible de vérifier le manifeste de projet à l’emplacement '%{path}' : %{error}",
             ),
             (
                 "ja",
