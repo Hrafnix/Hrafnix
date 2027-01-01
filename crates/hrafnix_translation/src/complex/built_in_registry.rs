@@ -69,21 +69,21 @@ pub(crate) fn add_built_in_registry_translation_map(
         ]),
     );
     translation_map.set_translation_key(
-        "built_in_registry_start_time_exceeds_stop_time",
+        "built_in_registry_start_time_less_than_stop_time",
         HashMap::from([
-            ("en", "Start time must not exceed stop time"),
-            ("zh", "开始时间不能晚于停止时间"),
-            ("de", "Die Startzeit darf die Stoppzeit nicht überschreiten"),
+            ("en", "Start time must be less than stop time"),
+            ("zh", "开始时间必须早于停止时间"),
+            ("de", "Die Startzeit muss kleiner als die Stoppzeit sein"),
             (
                 "es",
-                "El tiempo de inicio no debe superar el tiempo de finalización",
+                "El tiempo de inicio debe ser menor que el tiempo de finalización",
             ),
             (
                 "fr",
-                "L’instant de début ne doit pas dépasser l’instant de fin",
+                "L’instant de début doit être inférieur à l’instant de fin",
             ),
-            ("ja", "開始時刻は終了時刻を超えてはなりません"),
-            ("ko", "시작 시각은 종료 시각을 초과할 수 없습니다"),
+            ("ja", "開始時刻は終了時刻より小さくなければなりません"),
+            ("ko", "시작 시각은 종료 시각보다 작아야 합니다"),
         ]),
     );
     translation_map.set_translation_key(

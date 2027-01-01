@@ -40,6 +40,8 @@ pub mod node_data;
 pub mod prelude;
 /// Simulation component traits (`Q`, `C`, `Signal`, and `PetriNet`).
 pub mod traits;
+/// Shared periodic waveform evaluation helpers for signal components.
+pub mod waveform;
 
 pub use component::{SimulationComponent, SimulationComponentKind};
 pub use context::{
@@ -54,3 +56,4 @@ pub use node_data::{
     TranslationalMechanicalNodeData,
 };
 pub use traits::{CComponent, PetriNetComponent, QComponent, SignalComponent};
+pub use waveform::{elapsed_cycles_mod_one_signed, is_periodic_pulse_high};

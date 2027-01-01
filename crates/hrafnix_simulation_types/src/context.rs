@@ -14,6 +14,10 @@ use hrafnix_shareable_string::SharedStringStore;
 use std::collections::BTreeMap;
 use std::fmt;
 
+/// Relative tolerance for matching on-grid simulation timestamps (`2 * f64::EPSILON`),
+/// covering fixed-step FMA and decimal rounding without firing distinctly future events early.
+const TIME_BOUNDARY_TOLERANCE: f64 = f64::EPSILON * 2.0;
+
 /// Timing and execution metadata for a simulation step.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimulationContext {
@@ -61,6 +65,84 @@ impl SimulationContext {
     #[must_use]
     pub const fn stop_time(&self) -> f64 {
         self.stop_time
+    }
+
+    /// Returns the bounded floating-point tolerance (in seconds) for comparing the current
+    /// simulation time against `target_time`.
+    ///
+    /// Scales with `max(|self.time()|, |target_time|)` and is capped at half a positive timestep
+    /// so adjacent fixed-step ticks never alias.
+    #[must_use]
+    pub fn time_tolerance(&self, target_time: f64) -> f64 {
+        use std::ops::Mul;
+
+        let relative = self
+            .time
+            .abs()
+            .max(target_time.abs())
+            .mul(TIME_BOUNDARY_TOLERANCE);
+        if self.time_step > 0.0 {
+            relative.min(self.time_step.mul(0.5))
+        } else {
+            relative
+        }
+    }
+
+    /// Returns whether `self.time()` matches `target_time` as the current fixed-step grid tick
+    /// (allowing only the single adjacent ULP in the direction of the exact FMA grid-rounding
+    /// residual, without snapping off-grid or future targets).
+    #[must_use]
+    pub fn is_on_grid_match(&self, target_time: f64) -> bool {
+        use std::ops::{Add, Div, Mul, Neg, Sub};
+
+        if !self.time.is_finite() || !target_time.is_finite() {
+            return false;
+        }
+        #[allow(clippy::float_cmp)]
+        if self.time == target_time {
+            return true;
+        }
+        if self.time_step <= 0.0 || self.time <= self.start_time {
+            return false;
+        }
+        let tol = self.time_tolerance(target_time);
+        if self.time.sub(target_time).abs() > tol {
+            return false;
+        }
+        let grid_step = target_time.sub(self.start_time).div(self.time_step);
+        if !grid_step.is_finite() {
+            return false;
+        }
+        let nearest_step = grid_step.round();
+        if nearest_step
+            .mul_add(self.time_step, self.start_time)
+            .to_bits()
+            != self.time.to_bits()
+        {
+            return false;
+        }
+        // Compute the exact rounding residual `(start_time + nearest_step * time_step) - self.time`.
+        let prod = nearest_step.mul(self.time_step);
+        if !prod.is_finite() {
+            return false;
+        }
+        let prod_err = nearest_step.mul_add(self.time_step, prod.neg());
+        let sum_hi = self.start_time.add(prod);
+        let bb = sum_hi.sub(self.start_time);
+        let sum_err = self.start_time.sub(sum_hi.sub(bb)).add(prod.sub(bb));
+        let grid_err = sum_hi.sub(self.time).add(sum_err).add(prod_err);
+        if grid_err > 0.0 {
+            self.time.next_up().to_bits() == target_time.to_bits()
+        } else {
+            grid_err < 0.0 && self.time.next_down().to_bits() == target_time.to_bits()
+        }
+    }
+
+    /// Returns whether `self.time()` is at or past `target_time`, snapping only when `target_time`
+    /// rounds onto the current fixed-step grid tick.
+    #[must_use]
+    pub fn is_at_or_after(&self, target_time: f64) -> bool {
+        self.time >= target_time || self.is_on_grid_match(target_time)
     }
 }
 
@@ -1125,6 +1207,48 @@ mod tests {
     use hrafnix_domain::port::PortCausality;
     use hrafnix_expression_engine::prelude::ExpressionEngine;
     use hrafnix_keys::ComponentKey;
+
+    #[test]
+    fn time_tolerance_covers_rounding_without_firing_future_events_early() {
+        let t11 = 11.0_f64.mul_add(0.03, 0.0);
+        let grid_ctx = SimulationContext::new(t11, 0.03, 0.0, 1.0);
+        assert!(grid_ctx.is_at_or_after(0.33));
+
+        // Nonzero origin where FMA timestamp rounds 1 ULP below the decimal on-grid target.
+        let nonzero_t1 = 1.0_f64.mul_add(0.03, 0.3);
+        let nonzero_ctx = SimulationContext::new(nonzero_t1, 0.03, 0.3, 1.0);
+        assert!(nonzero_ctx.is_on_grid_match(0.33));
+        assert!(nonzero_ctx.is_at_or_after(0.33));
+
+        let nonzero_t2 = 1.0_f64.mul_add(0.1, 0.7);
+        let nonzero_ctx2 = SimulationContext::new(nonzero_t2, 0.1, 0.7, 1.0);
+        assert!(nonzero_ctx2.is_on_grid_match(0.8));
+        assert!(nonzero_ctx2.is_at_or_after(0.8));
+
+        let start = 1e12_f64;
+        let large_ctx = SimulationContext::new(start, 0.01, start, start + 1.0);
+        assert!(!large_ctx.is_at_or_after(start + 0.004));
+        assert!(!large_ctx.is_at_or_after(start + 0.0005));
+
+        let later_tick = 100.0_f64.mul_add(0.01, start);
+        let later_ctx = SimulationContext::new(later_tick, 0.01, start, start + 2.0);
+        assert!(!later_ctx.is_on_grid_match(later_tick + 0.000_244_140_625));
+        assert!(!later_ctx.is_at_or_after(later_tick + 0.000_244_140_625));
+
+        // Exact binary tick (`3 * 0.25 == 0.75`) has zero rounding error and must not match a
+        // distinctly future target.
+        let exact_ctx = SimulationContext::new(0.75, 0.25, 0.0, 2.0);
+        assert!(!exact_ctx.is_on_grid_match(0.750_000_000_000_000_3));
+        assert!(!exact_ctx.is_at_or_after(0.750_000_000_000_000_3));
+
+        // Signed zeros must compare equal, while NaN must never match.
+        let zero_ctx = SimulationContext::new(0.0, 0.1, 0.0, 1.0);
+        assert!(zero_ctx.is_on_grid_match(-0.0));
+        assert!(zero_ctx.is_at_or_after(-0.0));
+        let nan_ctx = SimulationContext::new(f64::NAN, 0.1, 0.0, 1.0);
+        assert!(!nan_ctx.is_on_grid_match(f64::NAN));
+        assert!(!nan_ctx.is_at_or_after(f64::NAN));
+    }
 
     #[derive(Debug)]
     struct GainTestComponent {

@@ -25,10 +25,10 @@ pub(crate) const DEAD_ZONE_BOUNDS: ConstraintCompileTime = const_constraint!(
     "built_in_registry_dead_zone_start_exceeds_dead_zone_end"
 );
 
-/// Validates `p_start_time <= p_stop_time`.
+/// Validates `p_start_time < p_stop_time`.
 pub(crate) const START_STOP_TIMES: ConstraintCompileTime = const_constraint!(
-    "p_start_time <= p_stop_time",
-    "built_in_registry_start_time_exceeds_stop_time"
+    "p_start_time < p_stop_time",
+    "built_in_registry_start_time_less_than_stop_time"
 );
 
 /// Validates `p_maximum_decrease_rate <= p_maximum_increase_rate`.
@@ -323,18 +323,6 @@ mod tests {
                 "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
             ),
             (
-                &signal::pulse_v1::DEFINITION,
-                "p_start_time",
-                "p_stop_time",
-                "built_in_registry_start_time_exceeds_stop_time",
-            ),
-            (
-                &signal::ramp_v1::DEFINITION,
-                "p_start_time",
-                "p_stop_time",
-                "built_in_registry_start_time_exceeds_stop_time",
-            ),
-            (
                 &signal::rate_limiter_v1::DEFINITION,
                 "p_maximum_decrease_rate",
                 "p_maximum_increase_rate",
@@ -427,6 +415,32 @@ mod tests {
             assert_eq!(errors.len(), 1);
             let error = errors.first().unwrap();
             assert_eq!(error.translate_data().message_key(), message_key);
+        }
+    }
+
+    #[test]
+    fn start_stop_time_constraints_require_start_strictly_before_stop() {
+        for definition in [&signal::pulse_v1::DEFINITION, &signal::ramp_v1::DEFINITION] {
+            assert!(evaluate(definition, &[]).is_ok());
+            assert!(
+                evaluate(
+                    definition,
+                    &[("p_start_time", "-1.0"), ("p_stop_time", "1.0")]
+                )
+                .is_ok()
+            );
+            for (start, stop) in [("2.0", "2.0"), ("5.0", "1.0")] {
+                let errors = evaluate(
+                    definition,
+                    &[("p_start_time", start), ("p_stop_time", stop)],
+                )
+                .expect_err("equal or inverted start/stop times must fail validation");
+                assert_eq!(errors.len(), 1);
+                assert_eq!(
+                    errors.first().unwrap().translate_data().message_key(),
+                    "built_in_registry_start_time_less_than_stop_time"
+                );
+            }
         }
     }
 

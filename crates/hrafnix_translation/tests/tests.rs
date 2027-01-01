@@ -45,7 +45,7 @@ const TRANSLATION_KEYS: [&str; 406] = [
     "built_in_registry_lower_limit_exceeds_upper_limit",
     "built_in_registry_minimum_output_exceeds_maximum_output",
     "built_in_registry_dead_zone_start_exceeds_dead_zone_end",
-    "built_in_registry_start_time_exceeds_stop_time",
+    "built_in_registry_start_time_less_than_stop_time",
     "built_in_registry_decrease_rate_exceeds_increase_rate",
     "built_in_registry_minimum_angle_exceeds_maximum_angle",
     "built_in_registry_minimum_position_exceeds_maximum_position",

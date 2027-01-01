@@ -12,6 +12,7 @@ hrafnix_expression_engine.workspace = true
 hrafnix_keys.workspace = true
 hrafnix_message.workspace = true
 hrafnix_shareable_string.workspace = true
+libm.workspace = true
 
 [lints]
 workspace = true
