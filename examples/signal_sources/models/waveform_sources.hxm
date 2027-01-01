@@ -1,0 +1,1368 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal waveform sources",
+      "description": "Exercises all 13 built-in signal source components: constant, time, timestep, step, soft step, exponential step, ramp, pulse, pulse wave, square wave, sine wave, staircase, and deterministic noise generator.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_amplitude",
+        "type": "number",
+        "description": "Shared amplitude / scale factor for waveform sources",
+        "default": "2.0",
+        "constraint": {
+          "type": "range",
+          "min": 0.1,
+          "max": 10.0,
+          "min_inclusive": true,
+          "max_inclusive": true
+        }
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.5",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.01",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "baseline_bias",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "constant",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "chopper_clock",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "square_wave",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Square wave",
+          "description": "Outputs a square wave with the configured base value, amplitude, and frequency.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 420,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Frequency",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "frequency_hertz"
+            },
+            "value": "4.0",
+            "units": "u_frequency_hertz"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "gear_ladder",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "staircase",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Staircase",
+          "description": "Outputs a staircase signal stepping at regular intervals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 560,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_step_height",
+            "type": "number",
+            "definition": {
+              "description": "Step height",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_step_period",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step period",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.1",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "harmonic_drive",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sine_wave",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sine wave",
+          "description": "Outputs a sine wave with the configured amplitude, frequency, and offset.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 420,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Frequency",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "frequency_hertz"
+            },
+            "value": "3.0",
+            "units": "u_frequency_hertz"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_offset",
+            "type": "number",
+            "definition": {
+              "description": "Offset",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.25"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "ignition_burst",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "pulse",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Pulse",
+          "description": "Outputs a base value that rises by the amplitude at the start time and returns at the stop time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 420,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.1",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.35",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_start_time < p_stop_time",
+            "message": "built_in_registry_start_time_less_than_stop_time"
+          }
+        ]
+      },
+      {
+        "id": "pwm_carrier",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "pulse_wave",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Pulse wave",
+          "description": "Outputs a periodic pulse wave with configured frequency and duty cycle.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 420,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Frequency",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "frequency_hertz"
+            },
+            "value": "4.0",
+            "units": "u_frequency_hertz"
+          },
+          {
+            "key": "p_duty_cycle",
+            "type": "number",
+            "definition": {
+              "description": "Duty cycle",
+              "default": "0.5",
+              "constraint": {
+                "type": "range",
+                "min": 0.0,
+                "max": 1.0,
+                "min_inclusive": true,
+                "max_inclusive": true
+              }
+            },
+            "value": "0.35"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "sensor_jitter",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "noise_generator",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Noise generator",
+          "description": "Outputs a random scalar noise signal with configured mean and standard deviation.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 560,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_seed",
+            "type": "integer",
+            "definition": {
+              "description": "Random seed",
+              "default": "",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "42"
+          },
+          {
+            "key": "p_mean",
+            "type": "number",
+            "definition": {
+              "description": "Mean",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_standard_deviation",
+            "type": "number",
+            "definition": {
+              "description": "Standard deviation",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              }
+            },
+            "value": "p_amplitude"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "sim_clock",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "time",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Time",
+          "description": "Outputs the current simulation time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "smooth_throttle",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "soft_step",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Soft step",
+          "description": "Outputs a smooth step transition between the base value and amplitude.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_step_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.15",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_time_constant",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Time constant",
+              "default": "0.1",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.08",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "solver_tick",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "timestep",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Time step",
+          "description": "Outputs the current simulation time step.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "spool_sweep",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "ramp",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Ramp",
+          "description": "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.05",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.45",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_start_time < p_stop_time",
+            "message": "built_in_registry_start_time_less_than_stop_time"
+          }
+        ]
+      },
+      {
+        "id": "telemetry_sum",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sum",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sum",
+          "description": "Sums all connected input signals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 140,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input-multi",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "thermal_warmup",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "step_exponential_delay",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Step with exponential delay",
+          "description": "At the step time, the output jumps by the amplitude, then decays exponentially back to the base value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_time_constant",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Time constant",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.1",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_step_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.15",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "valve_command",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "step",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Step",
+          "description": "Outputs a base value that steps by the amplitude at the step time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "p_amplitude"
+          },
+          {
+            "key": "p_step_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.2",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "baseline_bias",
+        "source_port": "output",
+        "destination_component": "telemetry_sum",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "sim_clock",
+        "source_port": "output",
+        "destination_component": "telemetry_sum",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "solver_tick",
+        "source_port": "output",
+        "destination_component": "telemetry_sum",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}
