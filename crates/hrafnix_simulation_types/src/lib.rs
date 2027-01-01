@@ -30,6 +30,8 @@
 pub mod component;
 /// Simulation execution context and port data types.
 pub mod context;
+/// Bounded, fallible delay history buffer allocation helpers for simulation components.
+pub mod delay_buffer;
 /// Executable simulation model containing constructed components and shared nodes.
 pub mod model;
 /// Shared simulation nodes and their attached port endpoints.
@@ -48,6 +50,7 @@ pub use context::{
     ComponentPortBindings, MultiPortBinding, MultiPortHandle, PortAccessError, PortData,
     PortHandle, SimulationContext, SinglePortBinding, ensure_finite,
 };
+pub use delay_buffer::{MAX_DELAY_BUFFER_BYTES, MAX_DELAY_BUFFER_SAMPLES, allocate_delay_buffer};
 pub use model::SimulationModel;
 pub use node::{SimulationEndpoint, SimulationNode};
 pub use node_data::{
