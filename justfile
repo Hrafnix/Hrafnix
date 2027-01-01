@@ -20,17 +20,25 @@ test: test-rust test-python
 [script("uv", "run", "--no-sync", "python")]
 coverage: sync-python-tools
     import os
+    from pathlib import Path
     import shlex
     import subprocess
     import sys
 
+    cov_target_dir = str(Path.cwd() / "target" / "llvm-cov-target")
+    base_env = {
+        **os.environ,
+        "CARGO_TARGET_DIR": cov_target_dir,
+        "CARGO_BUILD_BUILD_DIR": cov_target_dir,
+    }
     show_env = subprocess.run(
         ["cargo", "llvm-cov", "show-env", "--sh"],
         capture_output=True,
         encoding="utf-8",
+        env=base_env,
         check=True,
     )
-    env = dict(os.environ)
+    env = dict(base_env)
     for line in show_env.stdout.splitlines():
         line = line.strip()
         if not line:
@@ -44,13 +52,15 @@ coverage: sync-python-tools
         else:
             raise ValueError(f"Unexpected cargo llvm-cov show-env line: {line!r}")
 
-    subprocess.run(["cargo", "llvm-cov", "clean", "--workspace"], env=env, check=True)
-    subprocess.run(
-        ["cargo", "test", "--workspace", "--all-features", "--locked"],
-        env=env,
-        check=True,
-    )
+    bindings_instrumented = False
     try:
+        subprocess.run(["cargo", "llvm-cov", "clean", "--workspace"], env=env, check=True)
+        subprocess.run(
+            ["cargo", "test", "--workspace", "--all-features", "--locked"],
+            env=env,
+            check=True,
+        )
+        bindings_instrumented = True
         subprocess.run(
             ["uv", "sync", "--locked", "--reinstall-package", "hrafnix"],
             env={**env, "MATURIN_PEP517_ARGS": "--profile=dev"},
@@ -76,12 +86,14 @@ coverage: sync-python-tools
             check=True,
         )
     finally:
-        # Replace the instrumented bindings so later pytest runs don't emit stray .profraw files.
-        restore = subprocess.run(["uv", "sync", "--locked", "--reinstall-package", "hrafnix"])
-        if restore.returncode != 0:
-            print("Failed to restore non-instrumented hrafnix bindings; run `just sync-python`.", file=sys.stderr)
-            if sys.exc_info()[0] is None:
-                sys.exit(restore.returncode)
+        subprocess.run(["cargo", "llvm-cov", "clean", "--workspace"], env=env, check=False)
+        if bindings_instrumented:
+            # Replace the instrumented bindings so later pytest runs don't emit stray .profraw files.
+            restore = subprocess.run(["uv", "sync", "--locked", "--reinstall-package", "hrafnix"])
+            if restore.returncode != 0:
+                print("Failed to restore non-instrumented hrafnix bindings; run `just sync-python`.", file=sys.stderr)
+                if sys.exc_info()[0] is None:
+                    sys.exit(restore.returncode)
 
 # Install extra Rust tools
 [group('rust')]
