@@ -19,6 +19,11 @@ use std::fmt;
 const TIME_BOUNDARY_TOLERANCE: f64 = f64::EPSILON * 2.0;
 
 /// Timing and execution metadata for a simulation step.
+///
+/// When constructed by the simulation engine (`SimulationConfig`), all fields are validated
+/// finite with `0.0 <= start_time < stop_time`, `time_step > 0.0`, at least 16 bits of
+/// sub-step timestamp precision (`time_step >= 65_536 * ulp(final_time)`), and `time`
+/// advancing strictly monotonically on the fixed grid `step.mul_add(time_step, start_time)`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct SimulationContext {
     /// Current simulation time in seconds.

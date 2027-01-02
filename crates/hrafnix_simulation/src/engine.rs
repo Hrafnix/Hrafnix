@@ -35,6 +35,10 @@ pub struct SimulationConfig {
     num_steps: usize,
 }
 
+/// Minimum number of representable `f64` values per fixed time step at the end of a run
+/// (16 bits of sub-step timestamp precision, bounding step rounding jitter below `2^-16`).
+const MIN_SUBSTEP_PRECISION_ULPS: f64 = 65_536.0;
+
 impl SimulationConfig {
     /// Derives and validates a [`SimulationConfig`] from `model.global_settings()`.
     ///
@@ -200,73 +204,20 @@ impl SimulationConfig {
         fixed_step_time(self.start_time, self.time_step, step)
     }
 
-    /// Checks that every fixed-step timestamp over the run is finite and strictly increasing.
+    /// Checks that the final fixed-step timestamp is finite and that `time_step` retains at least
+    /// [`MIN_SUBSTEP_PRECISION_ULPS`] distinct `f64` values per step at the end of the run.
     ///
-    /// Rounding is monotone, so two timestamps can only collide when both round to the same
-    /// float. Steps are therefore analysed one binade (floats sharing an exponent) at a time,
-    /// costing `O(binades * log(num_steps))` instead of enumerating every step.
+    /// Because `f64` spacing is non-decreasing with magnitude for `time >= 0.0`, satisfying this
+    /// bound at the final timestamp guarantees strictly increasing, well-conditioned timestamps
+    /// across the entire simulation.
     fn has_representable_timestamps(&self) -> bool {
-        if !self.time_at_step(self.num_steps).is_finite() {
+        let final_time = self.time_at_step(self.num_steps);
+        if !final_time.is_finite() {
             return false;
         }
-
-        let mut first = 0;
-        while first < self.num_steps {
-            let (spacing, upper) = binade_of(self.time_at_step(first));
-
-            // Last step whose timestamp still lies in this binade.
-            let mut last = first;
-            let mut high = self.num_steps;
-            while last < high {
-                let middle = last.midpoint(high).saturating_add(1);
-                if self.time_at_step(middle) < upper {
-                    last = middle;
-                } else {
-                    high = middle.saturating_sub(1);
-                }
-            }
-
-            // Every rounding cell in the binade is at most `spacing` wide, so a larger step
-            // always moves to a new float.
-            if self.time_step <= spacing && !self.binade_steps_advance(first, last) {
-                return false;
-            }
-            first = last.saturating_add(1);
-        }
-        true
+        let spacing = final_time.next_up().sub(final_time);
+        self.time_step >= spacing.mul(MIN_SUBSTEP_PRECISION_ULPS)
     }
-
-    /// Checks that steps `first..=last`, whose timestamps share a binade with float spacing
-    /// `>= time_step`, round to strictly increasing timestamps.
-    fn binade_steps_advance(&self, first: usize, last: usize) -> bool {
-        // With `time_step` equal to the spacing, an unaligned grid landing exactly on rounding
-        // ties alternates between repeated and skipped floats; one of any two consecutive
-        // pairs repeats.
-        for step in first.saturating_add(1)..=last.min(first.saturating_add(2)) {
-            if self.time_at_step(step) <= self.time_at_step(step.saturating_sub(1)) {
-                return false;
-            }
-        }
-
-        // Otherwise each step advances by at most one float in the binade (whose bit patterns
-        // are consecutive integers), so the timestamps are strictly increasing exactly when
-        // the float count spanned matches the step count.
-        let floats_spanned = self
-            .time_at_step(last)
-            .to_bits()
-            .saturating_sub(self.time_at_step(first).to_bits());
-        u64::try_from(last.saturating_sub(first)).is_ok_and(|steps| floats_spanned >= steps)
-    }
-}
-
-/// Returns the float spacing within the binade containing non-negative `time` and the binade's
-/// exclusive upper bound. Zero and subnormals share the minimum spacing up to `f64::MIN_POSITIVE`.
-fn binade_of(time: f64) -> (f64, f64) {
-    if time < f64::MIN_POSITIVE {
-        return (f64::from_bits(1), f64::MIN_POSITIVE);
-    }
-    let lower = f64::from_bits(time.to_bits() & 0x7FF0_0000_0000_0000);
-    (lower.mul(f64::EPSILON), lower.mul(2.0))
 }
 
 /// Extracts a time setting in seconds from evaluated model global settings.
@@ -1835,9 +1786,11 @@ mod tests {
     fn config_rejects_overflow_and_timestamp_precision_loss() {
         for (start, stop, step) in [
             ("0.0", "1.7e308", "1.0e308"),
+            ("0.0", "5e-324", "5e-324"),
             ("9007199254740992.0", "9007199254740996.0", "1.0"),
-            // The first steps advance, but later ties repeat a timestamp.
-            ("9007199254740991.0", "9007199254741000.0", "2.0"),
+            ("9007199254740992.0", "9007199254741000.0", "2.0"),
+            ("1.0e12", "1000000000001.0", "0.01"),
+            ("1.0", "1.0000000000000007", "2e-16"),
         ] {
             let errors =
                 SimulationConfig::from_global_settings(&evaluated_globals(start, stop, step))
@@ -1854,40 +1807,14 @@ mod tests {
             );
         }
 
-        // A step exactly matching the spacing is valid on an aligned grid.
-        let aligned = SimulationConfig::from_global_settings(&evaluated_globals(
-            "9007199254740992.0",
-            "9007199254741000.0",
-            "2.0",
+        // Well-conditioned grids with >= 16 bits of sub-step precision are accepted.
+        let valid = SimulationConfig::from_global_settings(&evaluated_globals(
+            "1000000.0",
+            "1000001.0",
+            "0.001",
         ))
         .unwrap();
-        assert_eq!(aligned.num_steps(), 4);
-        assert!(
-            (1..=aligned.num_steps())
-                .all(|step| aligned.time_at_step(step) > aligned.time_at_step(step - 1))
-        );
-
-        // A step equal to the spacing over a long run is validated without enumerating steps.
-        let long_run = SimulationConfig::from_global_settings(&evaluated_globals(
-            "0.1",
-            "1.5",
-            "2.220446049250313e-16",
-        ))
-        .unwrap();
-        assert_eq!(long_run.num_steps(), 6_305_039_478_318_694);
-
-        // A step below the timestamp spacing is valid when each rounded timestamp still advances.
-        let sub_spacing = SimulationConfig::from_global_settings(&evaluated_globals(
-            "1.0",
-            "1.0000000000000007",
-            "2e-16",
-        ))
-        .unwrap();
-        assert_eq!(sub_spacing.num_steps(), 3);
-        assert!(
-            (1..=sub_spacing.num_steps())
-                .all(|step| sub_spacing.time_at_step(step) > sub_spacing.time_at_step(step - 1))
-        );
+        assert_eq!(valid.num_steps(), 1_000);
     }
 
     #[derive(Debug)]

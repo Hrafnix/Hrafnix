@@ -8,6 +8,10 @@ use std::fmt::Debug;
 ///
 /// Q-type components read wave variables from connected C-type nodes and compute
 /// flow and effort variables each time step.
+///
+/// Built-in component parameters are validated finite before construction, and computed
+/// outputs are validated finite via [`crate::ensure_finite`] (or
+/// [`PortData::set_finite_signal_scalar`] for scalar signal ports).
 pub trait QComponent: Debug + Send {
     /// Initializes component state before the first simulation time step.
     ///
@@ -69,6 +73,10 @@ pub trait QComponent: Debug + Send {
 ///
 /// C-type components read flow and effort variables from connected Q-type components
 /// and compute wave variables and characteristic impedances each time step.
+///
+/// Built-in component parameters are validated finite before construction, and computed
+/// outputs are validated finite via [`crate::ensure_finite`] (or
+/// [`PortData::set_finite_signal_scalar`] for scalar signal ports).
 pub trait CComponent: Debug + Send {
     /// Initializes component state before the first simulation time step.
     ///
@@ -130,6 +138,10 @@ pub trait CComponent: Debug + Send {
 ///
 /// Signal components read directional input signals and compute output signals
 /// (such as math operations, filters, controllers, sources, and sensors).
+///
+/// Built-in component parameters are validated finite and domain-constrained by the expression
+/// engine, definition constraints, and `extract_number` before construction; outputs are
+/// validated finite through [`PortData::set_finite_signal_scalar`] / [`crate::ensure_finite`].
 pub trait SignalComponent: Debug + Send {
     /// Initializes component state before the first simulation time step.
     ///
