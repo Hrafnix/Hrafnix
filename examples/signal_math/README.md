@@ -2,7 +2,7 @@
 
 Example project exercising all 29 built-in `signal` math components across two time-varying models:
 
-1. `models/arithmetic_and_bounds.hxm`: covers `sum`, `gain`, `add`, `subtract`, `multiply`, `divide`, `square`, `square_root`, `power`, `absolute_value`, `sign`, `floor`, `ceil`, `round`, `min`, and `max` driven by a counter-based ramp.
+1. `models/arithmetic_and_bounds.hxm`: covers `sum`, `gain`, `add`, `subtract`, `multiply`, `divide`, `square`, `square_root`, `power`, `absolute_value`, `sign`, `floor`, `ceil`, `round`, `min`, and `max` driven by a ramp and constant sources.
 2. `models/trigonometric_and_exponential.hxm`: covers `sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `sinh`, `cosh`, `tanh`, `exp`, `log`, and `log10` driven by a bounded sine/cosine sweep.
 
 ## Baseline Tests

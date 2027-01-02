@@ -1,0 +1,30 @@
+file-version = "1"
+model = "waveform_sources.hxm"
+signals = [
+    "sim_clock/output/value",
+    "telemetry_sum/output/value",
+    "valve_command/output/value",
+    "smooth_throttle/output/value",
+    "thermal_warmup/output/value",
+    "spool_sweep/output/value",
+    "ignition_burst/output/value",
+    "pwm_carrier/output/value",
+    "chopper_clock/output/value",
+    "harmonic_drive/output/value",
+    "gear_ladder/output/value",
+    "sensor_jitter/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "scaled_amplitude"
+
+[case.parameters]
+p_amplitude = 4.0

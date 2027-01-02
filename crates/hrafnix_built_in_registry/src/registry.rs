@@ -770,7 +770,11 @@ mod tests {
         for definition in definitions() {
             let mut parameters =
                 ParameterObjectFrozen::new(definition.parameters().into_definition());
-            if definition.key() == crate::components::signal::additive_noise_v1::KEY {
+            if matches!(
+                definition.key(),
+                crate::components::signal::additive_noise_v1::KEY
+                    | crate::components::signal::noise_generator_v1::KEY
+            ) {
                 let (_, messages) =
                     engine.evaluate_parameters(&ParameterObjectInputData::new(&parameters));
                 assert!(messages.has_errors());
@@ -1031,7 +1035,7 @@ mod tests {
         );
 
         let unimplemented_key: BuiltinComponentKey =
-            builtin_component_key!("signal", "pulse", 1).into();
+            builtin_component_key!("signal", "pid", 1).into();
         let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();

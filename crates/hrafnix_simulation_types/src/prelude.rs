@@ -13,3 +13,4 @@ pub use crate::node_data::{
     TranslationalMechanicalNodeData,
 };
 pub use crate::traits::{CComponent, PetriNetComponent, QComponent, SignalComponent};
+pub use crate::waveform::{elapsed_cycles_mod_one_signed, is_periodic_pulse_high};

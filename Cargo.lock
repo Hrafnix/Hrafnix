@@ -933,6 +933,7 @@ dependencies = [
  "hrafnix_keys",
  "hrafnix_message",
  "hrafnix_shareable_string",
+ "libm",
 ]
 
 [[package]]

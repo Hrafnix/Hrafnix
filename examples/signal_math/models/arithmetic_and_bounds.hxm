@@ -3,7 +3,7 @@
   "model": {
     "metadata": {
       "display-name": "Signal arithmetic and bounds",
-      "description": "Exercises arithmetic, power, rounding, and min/max signal math components driven by a counter-based ramp.",
+      "description": "Exercises arithmetic, power, rounding, and min/max signal math components driven by a ramp and constant sources.",
       "author": "Hrafnix",
       "minimum-version-major": 0,
       "minimum-version-minor": 1
@@ -12,7 +12,7 @@
       {
         "key": "p_scale",
         "type": "number",
-        "description": "Ramp increment scale factor",
+        "description": "Ramp scale factor",
         "default": "0.25",
         "constraint": {
           "type": "range",
@@ -94,7 +94,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 720,
+          "x": 600,
           "y": 0
         },
         "rotation": 0,
@@ -156,7 +156,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 720,
+          "x": 600,
           "y": 240
         },
         "rotation": 0,
@@ -203,161 +203,23 @@
         "constraints": []
       },
       {
-        "id": "clock",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "jk_latch",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "JK latch",
-          "description": "A JK latch with set and reset inputs and complementary outputs.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 160,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "j",
-            "display_name": "Set condition",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "k",
-            "display_name": "Reset condition",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 20
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "State",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "inverted_output",
-            "display_name": "Complementary state",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 20
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [
-          {
-            "key": "p_threshold",
-            "type": "number",
-            "definition": {
-              "description": "Logical threshold",
-              "default": "0.5",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "0.5"
-          },
-          {
-            "key": "p_logical_high",
-            "type": "number",
-            "definition": {
-              "description": "Logical high",
-              "default": "1.0",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "1.0"
-          },
-          {
-            "key": "p_logical_low",
-            "type": "number",
-            "definition": {
-              "description": "Logical low",
-              "default": "0.0",
-              "constraint": {
-                "type": "none"
-              }
-            },
-            "value": "0.0"
-          }
-        ],
-        "variables": [],
-        "constraints": [
-          {
-            "expression": "p_logical_low < p_logical_high",
-            "message": "built_in_registry_logical_low_not_less_than_logical_high"
-          },
-          {
-            "expression": "p_logical_low < p_threshold",
-            "message": "built_in_registry_logical_low_not_less_than_threshold"
-          },
-          {
-            "expression": "p_threshold < p_logical_high",
-            "message": "built_in_registry_logical_threshold_not_less_than_logical_high"
-          }
-        ]
-      },
-      {
         "id": "exponent",
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "gain",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Gain",
-          "description": "Multiplies a scalar input by a constant gain.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 400,
-          "y": 160
+          "x": 0,
+          "y": 240
         },
         "rotation": 0,
         "gui_metadata": {
@@ -370,19 +232,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -400,10 +249,10 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_gain",
+            "key": "p_value",
             "type": "number",
             "definition": {
-              "description": "Gain",
+              "description": "Value",
               "default": "1.0",
               "constraint": {
                 "type": "none"
@@ -431,7 +280,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 720,
+          "x": 600,
           "y": 160
         },
         "rotation": 0,
@@ -493,7 +342,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 400,
+          "x": 240,
           "y": 80
         },
         "rotation": 0,
@@ -568,7 +417,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 840,
+          "x": 720,
           "y": 80
         },
         "rotation": 0,
@@ -630,7 +479,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 840,
+          "x": 720,
           "y": 0
         },
         "rotation": 0,
@@ -692,7 +541,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 480,
+          "x": 360,
           "y": 160
         },
         "rotation": 0,
@@ -743,19 +592,19 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "gain",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Gain",
-          "description": "Multiplies a scalar input by a constant gain.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 320,
-          "y": 80
+          "x": 0,
+          "y": 160
         },
         "rotation": 0,
         "gui_metadata": {
@@ -768,19 +617,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -798,10 +634,10 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_gain",
+            "key": "p_value",
             "type": "number",
             "definition": {
-              "description": "Gain",
+              "description": "Value",
               "default": "1.0",
               "constraint": {
                 "type": "none"
@@ -818,19 +654,19 @@
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "cos",
+          "component_key": "constant",
           "version": 1
         },
         "metadata": {
-          "display-name": "Cosine",
-          "description": "Outputs the cosine of a scalar input signal.",
+          "display-name": "Constant",
+          "description": "Outputs a configured constant value.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 80,
-          "y": 0
+          "x": 0,
+          "y": 80
         },
         "rotation": 0,
         "gui_metadata": {
@@ -843,19 +679,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -871,7 +694,20 @@
           }
         ],
         "required_port_groups": [],
-        "parameters": [],
+        "parameters": [
+          {
+            "key": "p_value",
+            "type": "number",
+            "definition": {
+              "description": "Value",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          }
+        ],
         "variables": [],
         "constraints": []
       },
@@ -891,7 +727,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 600,
+          "x": 480,
           "y": 320
         },
         "rotation": 0,
@@ -966,7 +802,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 600,
+          "x": 480,
           "y": 0
         },
         "rotation": 0,
@@ -1041,7 +877,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 600,
+          "x": 480,
           "y": 80
         },
         "rotation": 0,
@@ -1116,7 +952,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 320,
+          "x": 120,
           "y": 0
         },
         "rotation": 0,
@@ -1176,22 +1012,22 @@
         "constraints": []
       },
       {
-        "id": "ramp_count",
+        "id": "ramp_src",
         "source": {
           "type": "builtin",
           "plugin": "signal",
-          "component_key": "counter",
+          "component_key": "ramp",
           "version": 1
         },
         "metadata": {
-          "display-name": "Counter",
-          "description": "Counts enabled rising and falling edges on the input signal until reset.",
+          "display-name": "Ramp",
+          "description": "Outputs a base value that ramps by the amplitude between the start time and the stop time.",
           "author": "",
           "minimum-version-major": 0,
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 240,
+          "x": 0,
           "y": 0
         },
         "rotation": 0,
@@ -1205,32 +1041,6 @@
           }
         },
         "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input",
-            "kind": "signal",
-            "required": true,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 12
-              }
-            }
-          },
-          {
-            "id": "reset",
-            "display_name": "Reset",
-            "type": "input",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 20
-              }
-            }
-          },
           {
             "id": "output",
             "display_name": "Output",
@@ -1248,42 +1058,65 @@
         "required_port_groups": [],
         "parameters": [
           {
-            "key": "p_count_rising_edges",
-            "type": "boolean",
-            "definition": {
-              "description": "Count rising edges",
-              "default": "true",
-              "true_description": "True",
-              "false_description": "False"
-            },
-            "value": "true"
-          },
-          {
-            "key": "p_count_falling_edges",
-            "type": "boolean",
-            "definition": {
-              "description": "Count falling edges",
-              "default": "true",
-              "true_description": "True",
-              "false_description": "False"
-            },
-            "value": "true"
-          },
-          {
-            "key": "p_threshold",
+            "key": "p_base_value",
             "type": "number",
             "definition": {
-              "description": "Logical threshold",
-              "default": "0.5",
+              "description": "Base value",
+              "default": "0.0",
               "constraint": {
                 "type": "none"
               }
             },
-            "value": "0.5"
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "25.0"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_stop_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Stop time",
+              "default": "2.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.5",
+            "units": "u_time_second"
           }
         ],
         "variables": [],
-        "constraints": []
+        "constraints": [
+          {
+            "expression": "p_start_time < p_stop_time",
+            "message": "built_in_registry_start_time_less_than_stop_time"
+          }
+        ]
       },
       {
         "id": "root",
@@ -1301,7 +1134,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 600,
+          "x": 480,
           "y": 240
         },
         "rotation": 0,
@@ -1376,7 +1209,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 720,
+          "x": 600,
           "y": 320
         },
         "rotation": 0,
@@ -1438,7 +1271,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 480,
+          "x": 360,
           "y": 80
         },
         "rotation": 0,
@@ -1513,7 +1346,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 720,
+          "x": 600,
           "y": 80
         },
         "rotation": 0,
@@ -1575,7 +1408,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 480,
+          "x": 360,
           "y": 0
         },
         "rotation": 0,
@@ -1650,7 +1483,7 @@
           "minimum-version-minor": 1
         },
         "position": {
-          "x": 600,
+          "x": 480,
           "y": 160
         },
         "rotation": 0,
@@ -1695,80 +1528,9 @@
         "parameters": [],
         "variables": [],
         "constraints": []
-      },
-      {
-        "id": "zero",
-        "source": {
-          "type": "builtin",
-          "plugin": "signal",
-          "component_key": "sum",
-          "version": 1
-        },
-        "metadata": {
-          "display-name": "Sum",
-          "description": "Sums all connected input signals.",
-          "author": "",
-          "minimum-version-major": 0,
-          "minimum-version-minor": 1
-        },
-        "position": {
-          "x": 0,
-          "y": 0
-        },
-        "rotation": 0,
-        "gui_metadata": {
-          "dimensions": {
-            "width": 32,
-            "height": 32
-          },
-          "icon": {
-            "type": "builtin"
-          }
-        },
-        "ports": [
-          {
-            "id": "input",
-            "display_name": "Input",
-            "type": "input-multi",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 0,
-                "y": 16
-              }
-            }
-          },
-          {
-            "id": "output",
-            "display_name": "Output",
-            "type": "output",
-            "kind": "signal",
-            "required": false,
-            "gui_metadata": {
-              "location": {
-                "x": 32,
-                "y": 16
-              }
-            }
-          }
-        ],
-        "required_port_groups": [],
-        "parameters": [],
-        "variables": [],
-        "constraints": []
       }
     ],
     "connections": [
-      {
-        "source_component": "clock",
-        "source_port": "output",
-        "destination_component": "ramp_count",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
       {
         "source_component": "exponent",
         "source_port": "output",
@@ -1826,33 +1588,6 @@
       {
         "source_component": "one",
         "source_port": "output",
-        "destination_component": "clock",
-        "destination_port": "j",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "clock",
-        "destination_port": "k",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "exponent",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
         "destination_component": "max_val",
         "destination_port": "input",
         "line": {
@@ -1872,15 +1607,6 @@
         "source_component": "one",
         "source_port": "output",
         "destination_component": "multi_sum",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "one",
-        "source_port": "output",
-        "destination_component": "offset",
         "destination_port": "input",
         "line": {
           "midpoints": []
@@ -1932,7 +1658,7 @@
         }
       },
       {
-        "source_component": "ramp_count",
+        "source_component": "ramp_src",
         "source_port": "output",
         "destination_component": "ramp",
         "destination_port": "input",
@@ -2053,24 +1779,6 @@
         "source_port": "output",
         "destination_component": "squared",
         "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "one",
-        "destination_port": "input",
-        "line": {
-          "midpoints": []
-        }
-      },
-      {
-        "source_component": "zero",
-        "source_port": "output",
-        "destination_component": "ramp_count",
-        "destination_port": "reset",
         "line": {
           "midpoints": []
         }

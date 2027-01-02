@@ -553,7 +553,7 @@ mod tests {
 
     #[test]
     fn build_simulation_model_reports_unregistered_and_unimplemented_with_object_paths() {
-        let (flat, _, _) = sample_flat_model(("signal", "pulse"), ("signal", "missing"));
+        let (flat, _, _) = sample_flat_model(("signal", "pid"), ("signal", "missing"));
 
         let errors = build_simulation_model(&flat).unwrap_err();
         assert_eq!(errors.len(), 2);
