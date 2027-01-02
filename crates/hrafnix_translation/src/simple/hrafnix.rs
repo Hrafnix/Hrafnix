@@ -274,6 +274,39 @@ pub(crate) fn add_hrafnix_translation_map(translation_map: &mut SharedStringTran
         ]),
     );
     translation_map.set_translation_key(
+        "hrafnix_simulate_hotpath_stdout_conflict",
+        HashMap::from([
+            (
+                "en",
+                "--print-result-path cannot be used when hotpath writes its report to stdout; set HOTPATH_OUTPUT_PATH=<file> or HOTPATH_OUTPUT_FORMAT=none",
+            ),
+            (
+                "zh",
+                "当 hotpath 将报告输出到标准输出时，无法使用 --print-result-path；请设置 HOTPATH_OUTPUT_PATH=<file> 或 HOTPATH_OUTPUT_FORMAT=none",
+            ),
+            (
+                "de",
+                "--print-result-path kann nicht verwendet werden, wenn hotpath seinen Bericht auf stdout ausgibt; setzen Sie HOTPATH_OUTPUT_PATH=<file> oder HOTPATH_OUTPUT_FORMAT=none",
+            ),
+            (
+                "es",
+                "No se puede usar --print-result-path cuando hotpath escribe su informe en stdout; configure HOTPATH_OUTPUT_PATH=<file> o HOTPATH_OUTPUT_FORMAT=none",
+            ),
+            (
+                "fr",
+                "--print-result-path ne peut pas être utilisé lorsque hotpath écrit son rapport sur stdout ; définissez HOTPATH_OUTPUT_PATH=<file> ou HOTPATH_OUTPUT_FORMAT=none",
+            ),
+            (
+                "ja",
+                "hotpath がレポートを標準出力に書き出す場合、--print-result-path は使用できません。HOTPATH_OUTPUT_PATH=<file> または HOTPATH_OUTPUT_FORMAT=none を設定してください",
+            ),
+            (
+                "ko",
+                "hotpath가 보고서를 표준 출력에 기록할 때는 --print-result-path를 사용할 수 없습니다. HOTPATH_OUTPUT_PATH=<file> 또는 HOTPATH_OUTPUT_FORMAT=none을 설정하세요",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "hrafnix_simulate_single_file",
         HashMap::from([
             (

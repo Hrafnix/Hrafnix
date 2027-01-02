@@ -24,6 +24,7 @@ use std::collections::{BTreeMap, BTreeSet};
 ///
 /// Returns a [`MessageCollector`] if any component key is unregistered or fails to
 /// construct.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub(crate) fn build_simulation_model(
     model: &FlatModel,
 ) -> Result<SimulationModel, MessageCollector> {

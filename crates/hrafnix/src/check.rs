@@ -36,6 +36,7 @@ pub struct CheckArgs {
 
 /// Validates the project manifest and every model in `root` along with its
 /// transitive component dependencies.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 #[must_use]
 pub fn check_project(root: &Utf8Path) -> MessageCollector {
     let store = SharedStringStore::new();

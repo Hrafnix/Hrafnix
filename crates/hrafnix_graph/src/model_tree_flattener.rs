@@ -44,6 +44,7 @@ pub(crate) fn flatten_model_tree(model: &Model) -> (Option<FlatModel>, MessageCo
 
 /// Flattens `model` using optional overridden model parameter values instead of defaults.
 #[must_use]
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub(crate) fn flatten_model_tree_with_parameters(
     model: &Model,
     model_parameters: Option<&ParameterObjectFrozen>,

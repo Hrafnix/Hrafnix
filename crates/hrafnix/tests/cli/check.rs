@@ -1,7 +1,6 @@
 //! Integration tests for the `hrafnix check` subcommand.
 
-use crate::common::TempProject;
-use std::process::Command;
+use crate::common::{TempProject, hrafnix_command};
 
 /// Minimal valid spring-mass model fixture.
 const SPRING_MASS_MODEL: &str = include_str!("../data/spring_mass.hxm");
@@ -16,7 +15,7 @@ version = "0.1.0"
 
 #[test]
 fn localizes_check_subcommand_help() {
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .args(["check", "--help"])
         .env("LC_ALL", "de")
         .env_remove("LANGUAGE")
@@ -41,11 +40,7 @@ fn check_succeeds_for_valid_project_via_path_and_current_dir() {
     project.write_file("models/spring_mass.hxm", SPRING_MASS_MODEL);
     project.write_file("models/second_oscillator.hxm", SPRING_MASS_MODEL);
 
-    let by_path = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg("check")
-        .arg(&project.root)
-        .output()
-    {
+    let by_path = match hrafnix_command().arg("check").arg(&project.root).output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `check <path>`: {error}"),
     };
@@ -56,7 +51,7 @@ fn check_succeeds_for_valid_project_via_path_and_current_dir() {
     );
     assert_eq!(String::from_utf8_lossy(&by_path.stderr), "");
 
-    let by_cwd = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let by_cwd = match hrafnix_command()
         .arg("check")
         .current_dir(&project.root)
         .output()
@@ -77,7 +72,7 @@ fn check_fails_when_manifest_is_missing() {
     let project = TempProject::new();
     project.write_file("models/spring_mass.hxm", SPRING_MASS_MODEL);
 
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -94,7 +89,7 @@ fn check_fails_when_manifest_is_missing() {
     assert!(stderr.contains("error:"));
     assert!(stderr.contains("hrafnix.toml"));
 
-    let localized = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let localized = match hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "de")
@@ -122,11 +117,7 @@ fn check_reports_errors_across_multiple_models_and_dependencies() {
     project.write_file("models/broken.hxm", "{ not valid json");
     project.write_file("models/BadName.hxm", SPRING_MASS_MODEL);
 
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg("check")
-        .arg(&project.root)
-        .output()
-    {
+    let output = match hrafnix_command().arg("check").arg(&project.root).output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `check`: {error}"),
     };
@@ -161,11 +152,7 @@ fn check_validates_model_constraints_and_component_graph() {
     assert_ne!(missing_component_model, normalized_model);
     project.write_file("models/missing_dep.hxm", &missing_component_model);
 
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg("check")
-        .arg(&project.root)
-        .output()
-    {
+    let output = match hrafnix_command().arg("check").arg(&project.root).output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `check`: {error}"),
     };
@@ -188,7 +175,7 @@ fn check_fails_when_models_entry_is_not_a_directory() {
     project.write_file("hrafnix.toml", VALID_MANIFEST);
     project.write_file("models", "not a directory");
 
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .arg("check")
         .arg(&project.root)
         .env("LC_ALL", "en")
@@ -223,11 +210,7 @@ fn check_reports_non_utf8_model_filenames() {
     )
     .expect("failed to write non-UTF-8 model file");
 
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg("check")
-        .arg(&project.root)
-        .output()
-    {
+    let output = match hrafnix_command().arg("check").arg(&project.root).output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `check`: {error}"),
     };

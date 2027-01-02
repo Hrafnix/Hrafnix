@@ -134,6 +134,7 @@ pub fn check_time_grid(baseline_time: &[f64], actual_time: &[f64]) -> Result<(),
 ///
 /// Returns a localized [`Message`] if either slice is empty, lengths differ, or any sample
 /// is non-finite.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub fn compute_signal_metrics(baseline: &[f64], actual: &[f64]) -> Result<SignalMetrics, Message> {
     if baseline.is_empty() && actual.is_empty() {
         return Err(empty_series_error());
@@ -441,6 +442,7 @@ fn parse_canonical_usize(text: &str) -> Option<usize> {
 /// # Errors
 ///
 /// Returns a localized [`Message`] if `/time` is missing or cannot be opened or decoded.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub fn read_zarr_time<S>(store: Arc<S>) -> Result<Vec<f64>, Message>
 where
     S: ReadableStorageTraits + ListableStorageTraits + 'static,
@@ -465,6 +467,7 @@ where
 /// # Errors
 ///
 /// Returns a localized [`Message`] if the signal array cannot be opened or decoded.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub fn read_zarr_signal<S>(store: Arc<S>, signal: &str) -> Result<Option<Vec<f64>>, Message>
 where
     S: ReadableStorageTraits + ListableStorageTraits + 'static,
@@ -483,6 +486,7 @@ where
 /// # Errors
 ///
 /// Returns a localized [`Message`] if the store cannot be listed or metadata cannot be read.
+#[cfg_attr(feature = "hotpath", hotpath::measure)]
 pub fn list_zarr_signals<S>(store: &S) -> Result<Vec<String>, Message>
 where
     S: ReadableStorageTraits + ListableStorageTraits,

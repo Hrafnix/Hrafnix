@@ -1,14 +1,11 @@
 //! Integration tests for CLI help, version, subcommand dispatch, and localization.
 
-use std::process::Command;
+use crate::common::hrafnix_command;
 
 #[test]
 fn accepts_each_supported_subcommand() {
     let subcommand = "format";
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg(subcommand)
-        .output()
-    {
+    let output = match hrafnix_command().arg(subcommand).output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `{subcommand}`: {error}"),
     };
@@ -22,10 +19,7 @@ fn accepts_each_supported_subcommand() {
 
 #[test]
 fn reports_the_package_name_and_version() {
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-        .arg("--version")
-        .output()
-    {
+    let output = match hrafnix_command().arg("--version").output() {
         Ok(output) => output,
         Err(error) => panic!("failed to run `--version`: {error}"),
     };
@@ -67,7 +61,7 @@ fn localizes_help_for_each_supported_language() {
             "Hrafnix 프로젝트를 생성, 검사, 서식 지정, 시뮬레이션 및 테스트합니다.",
         ),
     ] {
-        let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = match hrafnix_command()
             .arg("--help")
             .env("LC_ALL", language)
             .env_remove("LANGUAGE")
@@ -88,7 +82,7 @@ fn localizes_help_for_each_supported_language() {
 
 #[test]
 fn localizes_subcommand_help() {
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .args(["new", "--help"])
         .env("LC_ALL", "de")
         .env_remove("LANGUAGE")
@@ -135,7 +129,7 @@ fn localizes_invalid_subcommand_errors_for_each_supported_language() {
         ),
         ("ko", "인식할 수 없는 하위 명령 'new2'", "힌트:", "사용법:"),
     ] {
-        let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+        let output = match hrafnix_command()
             .arg("new2")
             .env("LC_ALL", language)
             .env_remove("LANGUAGE")
@@ -166,10 +160,7 @@ fn localizes_invalid_subcommand_errors_for_each_supported_language() {
 #[test]
 fn rejects_language_options() {
     for arguments in [["-l", "de"], ["--language", "de"]] {
-        let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
-            .args(arguments)
-            .output()
-        {
+        let output = match hrafnix_command().args(arguments).output() {
             Ok(output) => output,
             Err(error) => panic!("failed to test removed language option: {error}"),
         };
@@ -180,7 +171,7 @@ fn rejects_language_options() {
 
 #[test]
 fn selects_the_first_supported_language_from_language_preferences() {
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .arg("--help")
         .env_remove("LC_ALL")
         .env("LANGUAGE", "unknown:de:en")
@@ -200,7 +191,7 @@ fn selects_the_first_supported_language_from_language_preferences() {
 
 #[test]
 fn shows_localized_help_when_no_command_is_given() {
-    let output = match Command::new(env!("CARGO_BIN_EXE_hrafnix"))
+    let output = match hrafnix_command()
         .env("LC_ALL", "de")
         .env_remove("LANGUAGE")
         .env_remove("LANG")
