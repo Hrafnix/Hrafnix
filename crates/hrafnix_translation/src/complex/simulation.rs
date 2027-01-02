@@ -363,13 +363,13 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
     translation_map.set_translation_key(
         "simulation_config_unrepresentable_timestamps",
         HashMap::from([
-            ("en", "The fixed time step cannot produce finite, strictly increasing simulation times over the requested range"),
-            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且严格递增的模拟时间"),
-            ("de", "Mit dem festen Zeitschritt lassen sich im angeforderten Zeitbereich keine endlichen, streng ansteigenden Simulationszeiten erzeugen"),
-            ("es", "El paso de tiempo fijo no puede generar tiempos de simulación finitos y estrictamente crecientes en el intervalo solicitado"),
-            ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis et strictement croissants sur l’intervalle demandé"),
-            ("ja", "指定された範囲では、固定時間ステップで有限かつ狭義単調増加のシミュレーション時刻を生成できません"),
-            ("ko", "요청된 범위에서는 고정 시간 간격으로 유한하고 엄격히 증가하는 시뮬레이션 시간을 생성할 수 없습니다"),
+            ("en", "The fixed time step cannot produce finite simulation times with at least 16 bits of sub-step precision over the requested range (increase the time step or reduce the stop time)"),
+            ("zh", "在请求的时间范围内，固定时间步长无法生成有限且具有至少 16 位子步精度的模拟时间（请增大时间步长或减小停止时间）"),
+            ("de", "Mit dem festen Zeitschritt lassen sich im angeforderten Zeitbereich keine endlichen Simulationszeiten mit mindestens 16 Bit Unterschritt-Genauigkeit erzeugen (Zeitschritt vergrößern oder Stoppzeit verringern)"),
+            ("es", "El paso de tiempo fijo no puede generar tiempos de simulación finitos con al menos 16 bits de precisión de subpaso en el intervalo solicitado (aumente el paso de tiempo o reduzca el tiempo final)"),
+            ("fr", "Le pas de temps fixe ne permet pas d’obtenir des temps de simulation finis avec au moins 16 bits de précision par pas sur l’intervalle demandé (augmentez le pas de temps ou réduisez le temps de fin)"),
+            ("ja", "指定された範囲では、固定時間ステップで有限かつ少なくとも16ビットのサブステップ精度を持つシミュレーション時刻を生成できません（時間ステップを大きくするか、終了時刻を小さくしてください）"),
+            ("ko", "요청된 범위에서는 고정 시간 간격으로 유한하며 최소 16비트의 하위 스텝 정밀도를 가진 시뮬레이션 시간을 생성할 수 없습니다(시간 간격을 늘리거나 종료 시간을 줄이세요)"),
         ]),
     );
     translation_map.set_translation_key(
