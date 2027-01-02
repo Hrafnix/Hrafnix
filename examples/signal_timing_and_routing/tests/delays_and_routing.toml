@@ -1,0 +1,26 @@
+file-version = "1"
+model = "delays_and_routing.hxm"
+signals = [
+    "carrier_wave/output/value",
+    "prev_tick_echo/output/value",
+    "pipe_transport_lag/output/value",
+    "adaptive_buffer_lag/output/value",
+    "adc_latch/output/value",
+    "two_way_mux/output/value",
+    "three_way_mux/output/value",
+    "four_way_mux/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "longer_delay"
+
+[case.parameters]
+p_delay_time = { value = 0.12, unit = "u_time_second" }

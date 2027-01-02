@@ -110,7 +110,13 @@ macro_rules! example_project_tests {
     };
 }
 
-example_project_tests!(spring_mass, signal_logic, signal_math, signal_sources);
+example_project_tests!(
+    spring_mass,
+    signal_logic,
+    signal_math,
+    signal_sources,
+    signal_timing_and_routing,
+);
 
 #[test]
 fn all_example_projects_are_registered() {

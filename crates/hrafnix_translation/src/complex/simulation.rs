@@ -841,6 +841,36 @@ pub(crate) fn add_simulation_translation_map(translation_map: &mut SharedStringT
         ]),
     );
     translation_map.set_translation_key(
+        "simulation_delay_buffer_allocation_failed",
+        HashMap::from([
+            (
+                "en",
+                "Delay buffer allocation failed: required history exceeds supported memory capacity",
+            ),
+            ("zh", "延迟缓冲区分配失败：所需历史记录超出支持的内存容量"),
+            (
+                "de",
+                "Zuweisung des Verzögerungspuffers fehlgeschlagen: Der erforderliche Verlauf überschreitet die unterstützte Speicherkapazität",
+            ),
+            (
+                "es",
+                "Error al asignar el búfer de retardo: el historial requerido supera la capacidad de memoria admitida",
+            ),
+            (
+                "fr",
+                "Échec de l’allocation du tampon de retard : l’historique requis dépasse la capacité mémoire prise en charge",
+            ),
+            (
+                "ja",
+                "遅延バッファの確保に失敗しました：必要な履歴がサポートされるメモリ容量を超えています",
+            ),
+            (
+                "ko",
+                "지연 버퍼 할당에 실패했습니다: 필요한 이력이 지원되는 메모리 용량을 초과합니다",
+            ),
+        ]),
+    );
+    translation_map.set_translation_key(
         "simulation_non_finite",
         HashMap::from([
             ("en", "Simulation value '%{name}' is not finite (%{value})"),
