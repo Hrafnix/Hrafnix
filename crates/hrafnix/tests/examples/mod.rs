@@ -115,6 +115,7 @@ example_project_tests!(
     signal_filters_and_control,
     signal_logic,
     signal_math,
+    signal_monitoring,
     signal_shaping,
     signal_sources,
     signal_timing_and_routing,
