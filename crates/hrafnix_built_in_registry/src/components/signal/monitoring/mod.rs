@@ -1,7 +1,5 @@
 //! Monitoring, logging, and simulation termination.
 
-/// Built-in `logger_v1` signal component.
-pub mod logger_v1;
 /// Built-in `sink_v1` signal component.
 pub mod sink_v1;
 /// Built-in `steady_state_identifier_v1` signal component.

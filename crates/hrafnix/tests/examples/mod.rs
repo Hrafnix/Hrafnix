@@ -112,8 +112,11 @@ macro_rules! example_project_tests {
 
 example_project_tests!(
     spring_mass,
+    signal_filters_and_control,
     signal_logic,
     signal_math,
+    signal_monitoring,
+    signal_shaping,
     signal_sources,
     signal_timing_and_routing,
 );

@@ -1,0 +1,554 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal monitoring and guards",
+      "description": "Exercises all 3 built-in signal monitoring components: steady-state identifier, stop simulation guard, and signal sink.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_settle_tolerance",
+        "type": "number",
+        "description": "Steady-state detection tolerance window",
+        "default": "0.05",
+        "constraint": {
+          "type": "range",
+          "min": 0.001,
+          "max": 1.0,
+          "min_inclusive": true,
+          "max_inclusive": true
+        }
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "1.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.01",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "overtemp_trip",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "stop_simulation",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Stop simulation",
+          "description": "Stops the simulation when the input satisfies the selected comparison with the threshold.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 140
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_comparison",
+            "type": "choice",
+            "definition": {
+              "description": "Comparison operator",
+              "default": "greater_than",
+              "items": [
+                {
+                  "id": "less_than",
+                  "description": "<"
+                },
+                {
+                  "id": "less_than_or_equal",
+                  "description": "<="
+                },
+                {
+                  "id": "greater_than",
+                  "description": ">"
+                },
+                {
+                  "id": "greater_than_or_equal",
+                  "description": ">="
+                }
+              ]
+            },
+            "value": "greater_than"
+          },
+          {
+            "key": "p_threshold",
+            "type": "number",
+            "definition": {
+              "description": "Threshold",
+              "default": "0.5",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "10.0"
+          },
+          {
+            "key": "p_stop_message",
+            "type": "string",
+            "definition": {
+              "description": "Stop message",
+              "default": "\"\""
+            },
+            "value": "\"\""
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "settle_watcher",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "steady_state_identifier",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Steady-state identifier",
+          "description": "Outputs 1 when the input signal has reached steady state, otherwise 0.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 160,
+          "y": 40
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_estimation_method",
+            "type": "choice",
+            "definition": {
+              "description": "Estimation method",
+              "default": "rectangular_window",
+              "items": [
+                {
+                  "id": "rectangular_window",
+                  "description": "Rectangular sliding window"
+                },
+                {
+                  "id": "variance_ratio",
+                  "description": "Variance ratio test (F-test)"
+                },
+                {
+                  "id": "ewma",
+                  "description": "Exponentially weighted moving average (R-test)"
+                }
+              ]
+            },
+            "value": "rectangular_window"
+          },
+          {
+            "key": "p_tolerance",
+            "type": "number",
+            "definition": {
+              "description": "Tolerance",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              }
+            },
+            "value": "p_settle_tolerance"
+          },
+          {
+            "key": "p_window_length",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Window length",
+              "default": "0.1",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.1",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_noise_std_dev",
+            "type": "number",
+            "definition": {
+              "description": "Noise standard deviation",
+              "default": "0.01",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              }
+            },
+            "value": "0.01"
+          },
+          {
+            "key": "p_filter_factor_1",
+            "type": "number",
+            "definition": {
+              "description": "Filter factor 1",
+              "default": "0.1",
+              "constraint": {
+                "type": "range",
+                "min": 0.0,
+                "max": 1.0,
+                "min_inclusive": false,
+                "max_inclusive": true
+              }
+            },
+            "value": "0.1"
+          },
+          {
+            "key": "p_filter_factor_2",
+            "type": "number",
+            "definition": {
+              "description": "Filter factor 2",
+              "default": "0.1",
+              "constraint": {
+                "type": "range",
+                "min": 0.0,
+                "max": 1.0,
+                "min_inclusive": false,
+                "max_inclusive": true
+              }
+            },
+            "value": "0.1"
+          },
+          {
+            "key": "p_filter_factor_3",
+            "type": "number",
+            "definition": {
+              "description": "Filter factor 3",
+              "default": "0.1",
+              "constraint": {
+                "type": "range",
+                "min": 0.0,
+                "max": 1.0,
+                "min_inclusive": false,
+                "max_inclusive": true
+              }
+            },
+            "value": "0.1"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "telemetry_sink",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sink",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Signal sink",
+          "description": "Consumes connected input signals without producing an output.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 320,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 24,
+            "height": 16
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input-multi",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 8
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "thermal_response",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "step_exponential_delay",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Step with exponential delay",
+          "description": "At the step time, the output jumps by the amplitude, then decays exponentially back to the base value.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "5.0"
+          },
+          {
+            "key": "p_time_constant",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Time constant",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.12",
+            "units": "u_time_second"
+          },
+          {
+            "key": "p_step_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.05",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "settle_watcher",
+        "source_port": "output",
+        "destination_component": "telemetry_sink",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "thermal_response",
+        "source_port": "output",
+        "destination_component": "overtemp_trip",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "thermal_response",
+        "source_port": "output",
+        "destination_component": "settle_watcher",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "thermal_response",
+        "source_port": "output",
+        "destination_component": "telemetry_sink",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}

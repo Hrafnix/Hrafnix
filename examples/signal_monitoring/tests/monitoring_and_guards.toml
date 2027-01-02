@@ -1,0 +1,20 @@
+file-version = "1"
+model = "monitoring_and_guards.hxm"
+signals = [
+    "thermal_response/output/value",
+    "settle_watcher/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "tighter_tolerance"
+
+[case.parameters]
+p_settle_tolerance = 0.01

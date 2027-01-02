@@ -638,7 +638,6 @@ mod tests {
                 "less_than",
                 "log",
                 "log10",
-                "logger",
                 "lookup_table_1d",
                 "lookup_table_2d",
                 "lookup_table_3d",
@@ -1035,7 +1034,7 @@ mod tests {
         );
 
         let unimplemented_key: BuiltinComponentKey =
-            builtin_component_key!("signal", "pid", 1).into();
+            builtin_component_key!("electric", "resistor", 1).into();
         let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();

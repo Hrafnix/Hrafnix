@@ -193,6 +193,108 @@ pub(crate) fn extract_integer(
     }
 }
 
+/// Extracts an evaluated string, choice identifier, or path parameter from `parameters`.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if `key` is missing or not string-like.
+pub(crate) fn extract_string(
+    parameters: &ParameterObjectComputedData,
+    key: &str,
+) -> Result<String, MessageCollector> {
+    use hrafnix_expression_engine::prelude::ComputedItem;
+
+    let Some(item) = parameters.get(key) else {
+        let mut errors = MessageCollector::new();
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_parameter_missing",
+            )
+            .with_object_path(Path::new(key))
+            .build(),
+        );
+        return Err(errors);
+    };
+
+    match item {
+        ComputedItem::String(value)
+        | ComputedItem::Identifier(value)
+        | ComputedItem::Path(value) => Ok(value.as_str().to_owned()),
+        ComputedItem::Boolean(_)
+        | ComputedItem::Integer(_)
+        | ComputedItem::Float(_)
+        | ComputedItem::FloatWithUnit { .. }
+        | ComputedItem::Table(_)
+        | ComputedItem::TableWithUnits(_)
+        | ComputedItem::Unit(_) => {
+            let mut errors = MessageCollector::new();
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "built_in_registry_parameter_invalid_type",
+                )
+                .with_object_path(Path::new(key))
+                .build(),
+            );
+            Err(errors)
+        }
+    }
+}
+
+/// Extracts an evaluated numeric table's rows from `parameters`.
+///
+/// # Errors
+///
+/// Returns a [`MessageCollector`] if `key` is missing or not a table.
+pub(crate) fn extract_table_rows(
+    parameters: &ParameterObjectComputedData,
+    key: &str,
+) -> Result<Vec<Vec<f64>>, MessageCollector> {
+    use hrafnix_expression_engine::prelude::ComputedItem;
+
+    let Some(item) = parameters.get(key) else {
+        let mut errors = MessageCollector::new();
+        errors.push(
+            MessageBuilder::new(
+                MessageLevel::Error,
+                MessageCategory::Component,
+                "built_in_registry_parameter_missing",
+            )
+            .with_object_path(Path::new(key))
+            .build(),
+        );
+        return Err(errors);
+    };
+
+    match item {
+        ComputedItem::Table(table) => Ok(table.rows().to_vec()),
+        ComputedItem::TableWithUnits(table) => Ok(table.rows().to_vec()),
+        ComputedItem::Boolean(_)
+        | ComputedItem::Integer(_)
+        | ComputedItem::Float(_)
+        | ComputedItem::FloatWithUnit { .. }
+        | ComputedItem::String(_)
+        | ComputedItem::Identifier(_)
+        | ComputedItem::Path(_)
+        | ComputedItem::Unit(_) => {
+            let mut errors = MessageCollector::new();
+            errors.push(
+                MessageBuilder::new(
+                    MessageLevel::Error,
+                    MessageCategory::Component,
+                    "built_in_registry_parameter_invalid_type",
+                )
+                .with_object_path(Path::new(key))
+                .build(),
+            );
+            Err(errors)
+        }
+    }
+}
+
 /// Placeholder factory for built-in components whose simulation implementation is not yet available.
 pub(crate) fn unimplemented_component(
     _parameters: &ParameterObjectComputedData,

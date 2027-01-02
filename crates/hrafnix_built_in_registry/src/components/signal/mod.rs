@@ -44,7 +44,7 @@ pub use math::{
     round_v1, sign_v1, sin_v1, sinh_v1, square_root_v1, square_v1, subtract_v1, sum_v1, tan_v1,
     tanh_v1,
 };
-pub use monitoring::{logger_v1, sink_v1, steady_state_identifier_v1, stop_simulation_v1};
+pub use monitoring::{sink_v1, steady_state_identifier_v1, stop_simulation_v1};
 pub use signal_shaping::{
     additive_noise_v1, dead_zone_v1, hysteresis_v1, lookup_table_1d_v1, lookup_table_2d_v1,
     lookup_table_3d_v1, rate_limiter_v1, saturation_v1,
@@ -95,7 +95,7 @@ mod tests {
                 definition
             ));
         }
-        assert_eq!(count, 79);
+        assert_eq!(count, 78);
     }
 
     #[test]
