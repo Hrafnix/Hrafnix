@@ -20,7 +20,7 @@ use hrafnix_keys::{ComponentKey, ConstBuiltinComponentKey, ConstPaletteCategoryK
 use hrafnix_message::message::{MessageBuilder, MessageCategory, MessageLevel};
 use hrafnix_message::message_collector::MessageCollector;
 use hrafnix_message::path::Path;
-use hrafnix_simulation_types::{ComponentPortBindings, SimulationComponent};
+use hrafnix_simulation_types::{ComponentPortBindings, SimulationComponent, ensure_finite};
 use std::borrow::Cow;
 
 /// Function that validates relationships between evaluated parameters and variables.
@@ -42,7 +42,7 @@ pub type CreateComponentFn = fn(
 ///
 /// # Errors
 ///
-/// Returns a [`MessageCollector`] if `key` is missing or has a non-numeric type.
+/// Returns a [`MessageCollector`] if `key` is missing, has a non-numeric type, or is not finite.
 pub(crate) fn extract_number(
     parameters: &ParameterObjectComputedData,
     key: &str,
@@ -64,7 +64,10 @@ pub(crate) fn extract_number(
     };
 
     match item {
-        ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. } => Ok(*value),
+        ComputedItem::Float(value) | ComputedItem::FloatWithUnit { value, .. } => {
+            ensure_finite(&[(key, *value)])?;
+            Ok(*value)
+        }
         ComputedItem::Boolean(_)
         | ComputedItem::Integer(_)
         | ComputedItem::String(_)
