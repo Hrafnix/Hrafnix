@@ -1,0 +1,27 @@
+file-version = "1"
+model = "shaping_and_lookup_tables.hxm"
+signals = [
+    "sweep_wave/output/value",
+    "sensor_dither/output/value",
+    "stick_deadband/output/value",
+    "schmitt_relay/output/value",
+    "slew_guard/output/value",
+    "rail_clamp/output/value",
+    "throttle_curve_1d/output/value",
+    "efficiency_map_2d/output/value",
+    "aero_volume_3d/output/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "stronger_drive"
+
+[case.parameters]
+p_drive_amplitude = 3.5
