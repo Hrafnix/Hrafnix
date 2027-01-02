@@ -1034,7 +1034,7 @@ mod tests {
         );
 
         let unimplemented_key: BuiltinComponentKey =
-            builtin_component_key!("signal", "pid", 1).into();
+            builtin_component_key!("electric", "resistor", 1).into();
         let errors = create_component(&unimplemented_key, &parameters, &variables, &ports)
             .unwrap()
             .unwrap_err();
