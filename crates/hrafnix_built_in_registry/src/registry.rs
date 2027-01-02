@@ -638,7 +638,6 @@ mod tests {
                 "less_than",
                 "log",
                 "log10",
-                "logger",
                 "lookup_table_1d",
                 "lookup_table_2d",
                 "lookup_table_3d",
