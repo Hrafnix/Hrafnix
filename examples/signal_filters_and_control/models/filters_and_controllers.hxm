@@ -1,0 +1,1586 @@
+{
+  "file-version": "1",
+  "model": {
+    "metadata": {
+      "display-name": "Signal filters and controllers",
+      "description": "Exercises all 9 built-in signal filter and control components: LP1 filter, LP2 filter, HP1 filter, HP2 filter, first-order transfer function, second-order transfer function, integrator, PID controller, and PI-lead controller.",
+      "author": "Hrafnix",
+      "minimum-version-major": 0,
+      "minimum-version-minor": 1
+    },
+    "parameter_definition": [
+      {
+        "key": "p_cutoff_omega",
+        "type": "number_with_units",
+        "description": "Shared break angular frequency for LP/HP filters",
+        "default": "30.0",
+        "constraint": {
+          "type": "range",
+          "min": 5.0,
+          "max": 200.0,
+          "min_inclusive": true,
+          "max_inclusive": true
+        },
+        "preferred_unit": "angular_frequency_radian_per_second"
+      }
+    ],
+    "variable_definition": [],
+    "constraint_definition": [],
+    "foreground_decorations": [],
+    "background_decorations": [],
+    "global_settings": [
+      {
+        "key": "g_start_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation start time",
+          "default": "0.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": true
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_stop_time",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation stop time",
+          "default": "10.0",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "1.0",
+        "units": "u_time_second"
+      },
+      {
+        "key": "g_time_step",
+        "type": "number_with_units",
+        "definition": {
+          "description": "Simulation time step",
+          "default": "0.001",
+          "constraint": {
+            "type": "min",
+            "min": 0.0,
+            "inclusive": false
+          },
+          "preferred_unit": "time_second"
+        },
+        "value": "0.005",
+        "units": "u_time_second"
+      }
+    ],
+    "components": [
+      {
+        "id": "butterworth_lp2",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "lp2_filter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Second-order low-pass filter",
+          "description": "Filters a scalar input with a second-order low-pass filter.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_break_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Break frequency",
+              "default": "1000.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "angular_frequency_radian_per_second"
+            },
+            "value": "p_cutoff_omega",
+            "units": "u_angular_frequency_radian_per_second"
+          },
+          {
+            "key": "p_damping_ratio",
+            "type": "number",
+            "definition": {
+              "description": "Damping ratio",
+              "default": "0.7",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              }
+            },
+            "value": "0.707"
+          },
+          {
+            "key": "p_upper_limit",
+            "type": "number",
+            "definition": {
+              "description": "Upper limit",
+              "default": "1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5e+300"
+          },
+          {
+            "key": "p_lower_limit",
+            "type": "number",
+            "definition": {
+              "description": "Lower limit",
+              "default": "-1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-1.5e+300"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_lower_limit <= p_upper_limit",
+            "message": "built_in_registry_lower_limit_exceeds_upper_limit"
+          }
+        ]
+      },
+      {
+        "id": "command_step",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "step",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Step",
+          "description": "Outputs a base value that steps by the amplitude at the step time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 80
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_base_value",
+            "type": "number",
+            "definition": {
+              "description": "Base value",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_step_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Step time",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.1",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "lag_tf1",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "first_order_transfer_function",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "First-order transfer function",
+          "description": "Filters a scalar input with a first-order transfer function.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 320
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_a_1",
+            "type": "number",
+            "definition": {
+              "description": "s^1 numerator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_a_0",
+            "type": "number",
+            "definition": {
+              "description": "s^0 numerator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_b_1",
+            "type": "number",
+            "definition": {
+              "description": "s^1 denominator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.05"
+          },
+          {
+            "key": "p_b_0",
+            "type": "number",
+            "definition": {
+              "description": "s^0 denominator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "abs(p_b_1) > 0.0 || abs(p_b_0) > 0.0",
+            "message": "built_in_registry_transfer_function_zero_denominator"
+          }
+        ]
+      },
+      {
+        "id": "lead_regulator",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "pi_lead",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "PI-lead controller",
+          "description": "A proportional-integral controller with a lead compensator.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 460,
+          "y": 380
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "yref",
+            "display_name": "Reference value",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "y",
+            "display_name": "Actual value",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "u",
+            "display_name": "Control signal",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_proportional_gain",
+            "type": "number",
+            "definition": {
+              "description": "Proportional gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "3.0"
+          },
+          {
+            "key": "p_integral_gain",
+            "type": "number",
+            "definition": {
+              "description": "Integral gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5"
+          },
+          {
+            "key": "p_lead_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Lead frequency",
+              "default": "10.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "angular_frequency_radian_per_second"
+            },
+            "value": "15.0",
+            "units": "u_angular_frequency_radian_per_second"
+          },
+          {
+            "key": "p_minimum_output",
+            "type": "number",
+            "definition": {
+              "description": "Minimum output",
+              "default": "-1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-10.0"
+          },
+          {
+            "key": "p_maximum_output",
+            "type": "number",
+            "definition": {
+              "description": "Maximum output",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "10.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_minimum_output <= p_maximum_output",
+            "message": "built_in_registry_minimum_output_exceeds_maximum_output"
+          }
+        ]
+      },
+      {
+        "id": "noisy_setpoint",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "add",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Add",
+          "description": "Adds two scalar input signals.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 120,
+          "y": 120
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "in1",
+            "display_name": "Input 1",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 12
+              }
+            }
+          },
+          {
+            "id": "in2",
+            "display_name": "Input 2",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 20
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "position_accumulator",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "integrator",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Integrator",
+          "description": "Integrates a scalar input signal over time.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 480
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "resonant_tf2",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "second_order_transfer_function",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Second-order transfer function",
+          "description": "Filters a scalar input with a second-order transfer function.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 400
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_a_2",
+            "type": "number",
+            "definition": {
+              "description": "s^2 numerator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_a_1",
+            "type": "number",
+            "definition": {
+              "description": "s^1 numerator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_a_0",
+            "type": "number",
+            "definition": {
+              "description": "s^0 numerator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "100.0"
+          },
+          {
+            "key": "p_b_2",
+            "type": "number",
+            "definition": {
+              "description": "s^2 denominator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.0"
+          },
+          {
+            "key": "p_b_1",
+            "type": "number",
+            "definition": {
+              "description": "s^1 denominator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "12.0"
+          },
+          {
+            "key": "p_b_0",
+            "type": "number",
+            "definition": {
+              "description": "s^0 denominator coefficient",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "100.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "abs(p_b_2) > 0.0 || abs(p_b_1) > 0.0 || abs(p_b_0) > 0.0",
+            "message": "built_in_registry_transfer_function_zero_denominator"
+          }
+        ]
+      },
+      {
+        "id": "ripple_carrier",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "sine_wave",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Sine wave",
+          "description": "Outputs a sine wave with the configured amplitude, frequency, and offset.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 0,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Frequency",
+              "default": "1.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "frequency_hertz"
+            },
+            "value": "20.0",
+            "units": "u_frequency_hertz"
+          },
+          {
+            "key": "p_amplitude",
+            "type": "number",
+            "definition": {
+              "description": "Amplitude",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.25"
+          },
+          {
+            "key": "p_offset",
+            "type": "number",
+            "definition": {
+              "description": "Offset",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.0"
+          },
+          {
+            "key": "p_start_time",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Start time",
+              "default": "0.0",
+              "constraint": {
+                "type": "none"
+              },
+              "preferred_unit": "time_second"
+            },
+            "value": "0.0",
+            "units": "u_time_second"
+          }
+        ],
+        "variables": [],
+        "constraints": []
+      },
+      {
+        "id": "ripple_hp2",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "hp2_filter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "Second-order high-pass filter",
+          "description": "Filters a scalar input with a second-order high-pass filter.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 240
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_break_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Break frequency",
+              "default": "1000.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "angular_frequency_radian_per_second"
+            },
+            "value": "p_cutoff_omega",
+            "units": "u_angular_frequency_radian_per_second"
+          },
+          {
+            "key": "p_damping_ratio",
+            "type": "number",
+            "definition": {
+              "description": "Damping ratio",
+              "default": "0.7",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": true
+              }
+            },
+            "value": "0.707"
+          },
+          {
+            "key": "p_upper_limit",
+            "type": "number",
+            "definition": {
+              "description": "Upper limit",
+              "default": "1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5e+300"
+          },
+          {
+            "key": "p_lower_limit",
+            "type": "number",
+            "definition": {
+              "description": "Lower limit",
+              "default": "-1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-1.5e+300"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_lower_limit <= p_upper_limit",
+            "message": "built_in_registry_lower_limit_exceeds_upper_limit"
+          }
+        ]
+      },
+      {
+        "id": "servo_pid",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "pid",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "PID controller",
+          "description": "Computes a PID control signal from reference and actual values.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 460,
+          "y": 280
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "yref",
+            "display_name": "Reference value",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 8
+              }
+            }
+          },
+          {
+            "id": "y",
+            "display_name": "Actual value",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "dy",
+            "display_name": "Derivative",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 24
+              }
+            }
+          },
+          {
+            "id": "u",
+            "display_name": "Control signal",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 8
+              }
+            }
+          },
+          {
+            "id": "ierr",
+            "display_name": "Limited error",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "ui",
+            "display_name": "Integral control signal",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 24
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_proportional_gain",
+            "type": "number",
+            "definition": {
+              "description": "Proportional gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "4.0"
+          },
+          {
+            "key": "p_integral_gain",
+            "type": "number",
+            "definition": {
+              "description": "Integral gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "2.0"
+          },
+          {
+            "key": "p_derivative_gain",
+            "type": "number",
+            "definition": {
+              "description": "Derivative gain",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "0.1"
+          },
+          {
+            "key": "p_minimum_output",
+            "type": "number",
+            "definition": {
+              "description": "Minimum output",
+              "default": "-1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-10.0"
+          },
+          {
+            "key": "p_maximum_output",
+            "type": "number",
+            "definition": {
+              "description": "Maximum output",
+              "default": "1.0",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "10.0"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_minimum_output <= p_maximum_output",
+            "message": "built_in_registry_minimum_output_exceeds_maximum_output"
+          }
+        ]
+      },
+      {
+        "id": "smooth_lp1",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "lp1_filter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "First-order low-pass filter",
+          "description": "Filters a scalar input with a first-order low-pass filter.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 0
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_break_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Break frequency",
+              "default": "1000.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "angular_frequency_radian_per_second"
+            },
+            "value": "p_cutoff_omega",
+            "units": "u_angular_frequency_radian_per_second"
+          },
+          {
+            "key": "p_upper_limit",
+            "type": "number",
+            "definition": {
+              "description": "Upper limit",
+              "default": "1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5e+300"
+          },
+          {
+            "key": "p_lower_limit",
+            "type": "number",
+            "definition": {
+              "description": "Lower limit",
+              "default": "-1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-1.5e+300"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_lower_limit <= p_upper_limit",
+            "message": "built_in_registry_lower_limit_exceeds_upper_limit"
+          }
+        ]
+      },
+      {
+        "id": "washout_hp1",
+        "source": {
+          "type": "builtin",
+          "plugin": "signal",
+          "component_key": "hp1_filter",
+          "version": 1
+        },
+        "metadata": {
+          "display-name": "First-order high-pass filter",
+          "description": "Filters a scalar input with a first-order high-pass filter.",
+          "author": "",
+          "minimum-version-major": 0,
+          "minimum-version-minor": 1
+        },
+        "position": {
+          "x": 280,
+          "y": 160
+        },
+        "rotation": 0,
+        "gui_metadata": {
+          "dimensions": {
+            "width": 32,
+            "height": 32
+          },
+          "icon": {
+            "type": "builtin"
+          }
+        },
+        "ports": [
+          {
+            "id": "input",
+            "display_name": "Input",
+            "type": "input",
+            "kind": "signal",
+            "required": true,
+            "gui_metadata": {
+              "location": {
+                "x": 0,
+                "y": 16
+              }
+            }
+          },
+          {
+            "id": "output",
+            "display_name": "Output",
+            "type": "output",
+            "kind": "signal",
+            "required": false,
+            "gui_metadata": {
+              "location": {
+                "x": 32,
+                "y": 16
+              }
+            }
+          }
+        ],
+        "required_port_groups": [],
+        "parameters": [
+          {
+            "key": "p_break_frequency",
+            "type": "number_with_units",
+            "definition": {
+              "description": "Break frequency",
+              "default": "1000.0",
+              "constraint": {
+                "type": "min",
+                "min": 0.0,
+                "inclusive": false
+              },
+              "preferred_unit": "angular_frequency_radian_per_second"
+            },
+            "value": "p_cutoff_omega",
+            "units": "u_angular_frequency_radian_per_second"
+          },
+          {
+            "key": "p_upper_limit",
+            "type": "number",
+            "definition": {
+              "description": "Upper limit",
+              "default": "1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "1.5e+300"
+          },
+          {
+            "key": "p_lower_limit",
+            "type": "number",
+            "definition": {
+              "description": "Lower limit",
+              "default": "-1.5e+300",
+              "constraint": {
+                "type": "none"
+              }
+            },
+            "value": "-1.5e+300"
+          }
+        ],
+        "variables": [],
+        "constraints": [
+          {
+            "expression": "p_lower_limit <= p_upper_limit",
+            "message": "built_in_registry_lower_limit_exceeds_upper_limit"
+          }
+        ]
+      }
+    ],
+    "connections": [
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "lag_tf1",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "lead_regulator",
+        "destination_port": "yref",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "noisy_setpoint",
+        "destination_port": "in1",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "position_accumulator",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "resonant_tf2",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "command_step",
+        "source_port": "output",
+        "destination_component": "servo_pid",
+        "destination_port": "yref",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "lag_tf1",
+        "source_port": "output",
+        "destination_component": "lead_regulator",
+        "destination_port": "y",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "lag_tf1",
+        "source_port": "output",
+        "destination_component": "servo_pid",
+        "destination_port": "y",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "noisy_setpoint",
+        "source_port": "output",
+        "destination_component": "butterworth_lp2",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "noisy_setpoint",
+        "source_port": "output",
+        "destination_component": "ripple_hp2",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "noisy_setpoint",
+        "source_port": "output",
+        "destination_component": "smooth_lp1",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "noisy_setpoint",
+        "source_port": "output",
+        "destination_component": "washout_hp1",
+        "destination_port": "input",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "ripple_carrier",
+        "source_port": "output",
+        "destination_component": "noisy_setpoint",
+        "destination_port": "in2",
+        "line": {
+          "midpoints": []
+        }
+      },
+      {
+        "source_component": "washout_hp1",
+        "source_port": "output",
+        "destination_component": "servo_pid",
+        "destination_port": "dy",
+        "line": {
+          "midpoints": []
+        }
+      }
+    ],
+    "translations": {
+      "language": "en",
+      "translations": {}
+    }
+  }
+}

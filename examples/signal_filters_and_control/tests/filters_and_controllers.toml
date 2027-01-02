@@ -1,0 +1,30 @@
+file-version = "1"
+model = "filters_and_controllers.hxm"
+signals = [
+    "noisy_setpoint/output/value",
+    "smooth_lp1/output/value",
+    "butterworth_lp2/output/value",
+    "washout_hp1/output/value",
+    "ripple_hp2/output/value",
+    "lag_tf1/output/value",
+    "resonant_tf2/output/value",
+    "position_accumulator/output/value",
+    "servo_pid/u/value",
+    "servo_pid/ierr/value",
+    "servo_pid/ui/value",
+    "lead_regulator/u/value",
+]
+
+[metrics]
+min-evs = 0.999
+min-r2 = 0.999
+max-smape = 0.01
+
+[[case]]
+name = "nominal"
+
+[[case]]
+name = "higher_cutoff"
+
+[case.parameters]
+p_cutoff_omega = { value = 60.0, unit = "u_angular_frequency_radian_per_second" }
